@@ -38,14 +38,21 @@ export function marketRecords(result, queryForItem = () => result.query) {
   });
 }
 
-export async function loadSelectionRecommendations(client, values, signal) {
+export async function loadSelectionRecommendations(client, values, signal, destination) {
   const keys = ['demand', 'competition', 'margin', 'supply', 'content'];
   const weights = Object.fromEntries(keys.map((key, index) => [key, values[index]]));
-  const result = await client.write('/api/v1/selection/recommendations', {weights}, signal);
+  const scope = destination ? {destinationMarket: destination.market, destinationPlatform: destination.platform} : {};
+  const result = await client.write('/api/v1/selection/recommendations', {weights, ...scope}, signal);
+  const screening = result?.destinationScreening;
+  if (destination && (screening?.market !== destination.market || screening?.platform !== destination.platform ||
+    !Number.isSafeInteger(screening.scannedCount) || !Number.isSafeInteger(screening.excludedCount) ||
+    screening.excludedCount < 0 || screening.excludedCount > screening.scannedCount || !Array.isArray(screening.rules)))
+    fail('后端未返回当前目的市场和平台的初筛结果。');
   const items = result?.items;
-  if (!text(result?.pool?.id) || result.pool.count !== 25 || !Array.isArray(items) || items.length !== 5 ||
-    new Set(items.map(item => text(item?.productType))).size !== 5 ||
-    new Set(items.map(item => item?.asin)).size !== 5 ||
+  if (!text(result?.pool?.id) || result.pool.count !== 25 || !Array.isArray(items) ||
+    (destination ? items.length > 5 : items.length !== 5) ||
+    new Set(items.map(item => text(item?.productType))).size !== items.length ||
+    new Set(items.map(item => item?.asin)).size !== items.length ||
     items.some(item => !/^[A-Z0-9]{10}$/.test(item?.asin) || !/\p{Script=Han}/u.test(text(item.productType)) ||
       !text(item.title) || !positive(item.price) || !Number.isFinite(item.score) || item.score < 0 || item.score > 100))
     fail('推荐返回的数据未满足五种不同商品的要求。');
@@ -57,7 +64,16 @@ export async function loadSelectionRecommendations(client, values, signal) {
       if (!marketQuery) fail('推荐商品缺少可用于历史检索的标题词。');
       return {...record, marketQuery, score: items[index].score};
     });
-  return {month: result.snapshot.month, pool: result.pool, records};
+  return {month: result.snapshot.month, pool: result.pool, records, ...(screening ? {destinationScreening: screening} : {})};
+}
+
+export function destinationScreeningMarkup(screening, escape) {
+  const descriptions = screening.rules.map(rule => {
+    const url = publicUrl(rule.url);
+    const reference = url.startsWith('https://') ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(rule.authority)}</a>` : escape(rule.authority);
+    return `依据${reference}，本轮按商品标题预先排除${escape(rule.label)} ${escape(rule.excludedCount)} 件`;
+  });
+  return `<p class="hint" data-destination-screening>已初筛 ${escape(screening.scannedCount.toLocaleString('zh-CN'))} 件。${descriptions.join('。')}。</p>`;
 }
 
 export function sourceSummary(record) {
@@ -317,7 +333,6 @@ export function installNativeBackend(win) {
     query = text(query);
     if (!query || query.length > 120) fail('请输入 1 至 120 个字符的商品关键词。');
     if (!scopeMatches()) fail('真实历史数据只覆盖美国 Amazon，请先在原市场与平台控件选择美国、Amazon。');
-    if (I.bridge.a.state().category) fail('历史关键词检索请先在原品类控件选择“不限”，避免与本机样例类目混用。');
     const serial = ++searchSerial;
     searchController?.abort(); searchController = new AbortController();
     message('正在查询 Amazon 美国站历史原表；市场来源不会改为仿真数据。');
@@ -352,26 +367,31 @@ export function installNativeBackend(win) {
     } else if (state.status === 'error') {
       content.innerHTML = `<p role="alert">${escape(state.message)}</p><button type="button" data-recommendation-retry>重新加载推荐</button>`;
     } else {
-      const {month, pool, records} = state.result;
-      content.innerHTML = `<p class="hint">${escape(month)} 美国 Amazon 历史快照 · 从 ${pool.count} 种商品中推荐 5 种 · 分数为演示评分</p>
+      const {month, records, destinationScreening} = state.result;
+      content.innerHTML = `${destinationScreeningMarkup(destinationScreening, escape)}
+        <p class="hint">${escape(month)} 美国 Amazon 历史商品</p>
+        ${records.length ? '' : '<p role="status">本轮暂无可推荐商品。</p>'}
         <div class="productGrid">${records.map((record, index) => `
           <article class="panel" data-recommended-asin="${escape(record.selectionRef.sourceAsin)}">
-            <div class="titleline"><h3>${index + 1}. ${escape(record.query)}</h3><span class="score">${record.score.toFixed(2)}</span></div>
+            <h3>${index + 1}. ${escape(record.query)}</h3>
             <p>${escape(record.title)}</p>
             <p class="hint">历史展示价 USD ${record.price.toFixed(2)} · ASIN ${escape(record.selectionRef.sourceAsin)}</p>
-            <button type="button" data-recommendation-view="${escape(record.id)}">查看选品依据</button>
+            ${record.url ? `<a href="${escape(record.url)}" target="_blank" rel="noopener noreferrer">在 Amazon 查看商品</a>` : ''}
+            ${scopeMatches() ? `<button type="button" data-recommendation-view="${escape(record.id)}">查看选品依据</button>` : ''}
           </article>`).join('')}</div>`;
     }
   }
   function updateRecommendations(force = false) {
-    const panel = scopeMatches() && I.route === 'research' && root.querySelector('[data-selection-recommendations]');
+    const panel = I.route === 'research' && root.querySelector('[data-selection-recommendations]');
     if (!panel) {
       recommendation?.controller?.abort();
       recommendation = renderedRecommendation = renderedPanel = undefined;
       return;
     }
     const weights = I.bridge.a.selectionWeights();
-    const key = weights.join(',');
+    const {market, platform} = I.bridge.a.current();
+    const destination = {market, platform: platform === 'Amazon' ? 'amazon' : 'tiktok_shop'};
+    const key = JSON.stringify([destination, weights]);
     if (!force && recommendation?.key === key) {
       renderRecommendations(panel, recommendation);
       return;
@@ -381,7 +401,7 @@ export function installNativeBackend(win) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]);
     recommendation = {key, controller, status: 'loading'};
     renderRecommendations(panel, recommendation);
-    void loadSelectionRecommendations(client, weights, signal).then(result => {
+    void loadSelectionRecommendations(client, weights, signal, destination).then(result => {
       if (recommendation?.controller !== controller) return;
       recommendation = {key, status: 'ready', result};
       updateRecommendations();

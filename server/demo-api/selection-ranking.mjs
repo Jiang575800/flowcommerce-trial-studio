@@ -1,5 +1,6 @@
 import {SelectionScoreStore, SCORE_KEYS} from './selection-score-store.mjs';
 import {approvedRecommendationPool} from './selection-recommendation-pool.mjs';
+import {recommendationDestination, screenRecommendationCatalog} from './selection-country-screening.mjs';
 import {legalMetadata} from './legal-screening.mjs';
 import {screenMarketProduct, selectionReference, validateProductFacts} from './market-product.mjs';
 import {resolveQuery} from './us-market.mjs';
@@ -96,16 +97,17 @@ export function updateSelectionScores(input) {
 }
 
 export function recommendSelection(input) {
-  if (record(input) && has(input, 'page')) {
-    objectKeys(input, ['weights', 'weightPresetId', 'page', 'pageSize', 'scoreRevision'], '分页推荐仅接受五项权重、权重预设、分页和评分修订号。');
-    return rankSelectionFor(input, true);
-  }
-  objectKeys(input, ['weights', 'weightPresetId'], '固定候选推荐仅接受五项权重或权重预设。');
-  const {id, datasetKey} = approvedRecommendationPool;
-  const result = rankSelection({...input, asins:[...recommendationCatalog.keys()], pageSize:featuredCount});
-  checkRecommendationPool(result.datasetKey, result.legalScreening.rawCount, result.items.length);
+  const paged = record(input) && has(input, 'page');
+  objectKeys(input, ['weights', 'weightPresetId', 'destinationMarket', 'destinationPlatform',
+    ...(paged ? ['page', 'pageSize', 'scoreRevision'] : [])], '推荐仅接受权重、分页、评分修订号及目标市场和平台。');
+  const {destinationMarket, destinationPlatform, ...request} = input;
+  const destination = recommendationDestination(destinationMarket, destinationPlatform);
+  if (paged) return rankSelectionFor(request, true, destination);
+  const {id} = approvedRecommendationPool;
+  const result = rankSelectionFor({...request, asins:[...recommendationCatalog.keys()], pageSize:featuredCount}, false, destination);
+  checkRecommendationPool(result.datasetKey, result.legalScreening.rawCount, destination ? null : result.items.length);
   return {...result, pool:{id, count:recommendationCatalog.size},
-    pagination:{...result.pagination, accessibleTotal:featuredCount, hasMore:false},
+    pagination:{...result.pagination, accessibleTotal:result.items.length, hasMore:false},
     items:result.items.map(item => {
       const {productType, imageUrl, url} = recommendationCatalog.get(item.asin);
       return {...item, productType, imageUrl, url};
@@ -116,7 +118,7 @@ function checkRecommendationPool(datasetKey, matchedCount, retainedCount) {
   if (datasetKey !== approvedRecommendationPool.datasetKey || matchedCount !== recommendationCatalog.size) {
     throw new RequestError(409, 'SELECTION_RECOMMENDATION_SOURCE_MISMATCH', '当前历史母表与固定候选池不匹配。');
   }
-  if (retainedCount !== featuredCount) {
+  if (retainedCount !== null && retainedCount !== featuredCount) {
     throw new RequestError(409, 'SELECTION_RECOMMENDATION_INSUFFICIENT', '固定候选池在当前初筛条件下不足五种。');
   }
 }
@@ -155,7 +157,7 @@ export function rankSelection(input) {
   return rankSelectionFor(input, false);
 }
 
-function rankSelectionFor(input, recommendations) {
+function rankSelectionFor(input, recommendations, destination = null) {
   objectKeys(input, ['market','platform','sourceMode','categoryId','query','asins','budgetCny','weights','weightPresetId',
     'page','pageSize','scoreRevision','ruleVersion','productFacts'], '候选排序包含未支持的参数。');
   const {market='US', platform='amazon', sourceMode='historical', page=1, pageSize=20, categoryId, budgetCny} = input;
@@ -176,6 +178,7 @@ function rankSelectionFor(input, recommendations) {
   const query = input.query?.trim() ?? '';
   const filter = query ? resolveQuery(query) : null;
   return withStore(true, store => {
+    const destinationScreening = destination ? screenRecommendationCatalog(store, destination) : null;
     const scoreRevision = revisionCheck(store, input.scoreRevision);
     if (categoryId != null) check(Boolean(store.db.prepare('SELECT id FROM market_source.market_categories WHERE id=?').get(categoryId)), '类目 ID 不在当前商品表中。');
     const conditions = [], bindings = [];
@@ -217,8 +220,12 @@ function rankSelectionFor(input, recommendations) {
       counts.rawCount++;
       const inPool = recommendations && recommendationCatalog.has(row.asin);
       if (inPool) matchedPoolCount++;
-      const result = screenMarketProduct(row, 'US', facts.get(row.asin), input.ruleVersion);
-      if (result.status !== 'not_flagged') {
+      if (destinationScreening?.excluded.has(row.asin)) {
+        counts.excludedCount++;
+        continue;
+      }
+      const result = destinationScreening ? null : screenMarketProduct(row, 'US', facts.get(row.asin), input.ruleVersion);
+      if (result && result.status !== 'not_flagged') {
         const key = result.status === 'excluded' ? 'excluded' : 'needsReview';
         counts[key + 'Count']++;
         if (examples[key].length < 5) examples[key].push({asin:row.asin,title:row.title,legal:result});
@@ -235,9 +242,11 @@ function rankSelectionFor(input, recommendations) {
     } } finally { store.activeRankingStatement = null; }
     const context = {market, platform, sourceMode, sourceVersion:`kaggle-v${store.snapshot.version}`, ruleVersion:legal.version};
     let ordered = top.values();
+    let prioritizedCount = 0;
     if (featured) {
       const first = featured.values();
-      checkRecommendationPool(store.datasetKey, matchedPoolCount, first.length);
+      prioritizedCount = first.length;
+      checkRecommendationPool(store.datasetKey, matchedPoolCount, destination ? null : first.length);
       const featuredAsins = new Set(first.map(({row}) => row.asin));
       // 全表堆最多移除五个优先项，前置这五项后仍覆盖请求页的末位。
       ordered = [...first, ...ordered.filter(({row}) => !featuredAsins.has(row.asin))];
@@ -261,7 +270,7 @@ function rankSelectionFor(input, recommendations) {
       score:Math.round(numerator/10000)/100, unroundedScore:numerator/1000000,
       scoreSource:{mode:row.mode,revision:row.revision,updatedAt:row.updated_at},
       requiredBudgetCny:row.required_budget_cny,
-      legal:screenMarketProduct(row,'US',facts.get(row.asin),input.ruleVersion),
+      ...(destinationScreening ? {} : {legal:screenMarketProduct(row,'US',facts.get(row.asin),input.ruleVersion)}),
       selectionRef:selectionReference(row.asin,context,facts.get(row.asin)),
       ...details.get(row.asin),
       ...(recommendations ? recommendationCatalog.get(row.asin) : undefined),
@@ -269,12 +278,13 @@ function rankSelectionFor(input, recommendations) {
     const accessibleTotal = Math.min(maxWindow, budget.retainedCount);
     return {methodVersion:'prefilled-five-factor-v1', market,platform,sourceMode,query,
       snapshot:source(store.snapshot), datasetKey:store.datasetKey, scoreRevision,
-      ...(recommendations ? {pool:{id:approvedRecommendationPool.id, count:recommendationCatalog.size, featuredCount}} : {}),
+      ...(recommendations ? {pool:{id:approvedRecommendationPool.id, count:recommendationCatalog.size, featuredCount:prioritizedCount}} : {}),
       scoring:{mode:scoring.mode,weightPresetId:scoring.presetId,effectiveWeights:scoring.weights,
         formula:'sum(scores[key] * weights[key] / 100)',
         ranking:[...(recommendations ? ['featuredPoolTopFive FIRST'] : []), 'unroundedScore DESC','scoreSource.revision DESC','asin ASC'],
         scoreMeaning:'预填演示或人工分数；未由真实市场数据推导五项指标。'},
       legalScreening:{...legal,...counts,examples}, budgetScreening:budget,
+      ...(destinationScreening ? {destinationScreening:destinationScreening.summary} : {}),
       filters:{categoryId:categoryId ?? null,asins:input.asins ?? null,budgetCny:budgetCny ?? null,query},
       status:items.length ? 'ranked' : 'no_candidates', items,
       pagination:{page,pageSize,total:budget.retainedCount,accessibleTotal,hasMore:start+items.length < accessibleTotal},

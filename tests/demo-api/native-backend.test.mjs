@@ -187,6 +187,24 @@ test('原状态重复重绘不再次写DOM，避免MutationObserver无限循环'
   assert.equal(writes, 2);
 });
 
+test('选品推荐发送筛选目的地，并接受当前目的地筛完后的空结果', async () => {
+  const scope = {market:'GB', platform:'tiktok_shop'};
+  const destinationScreening = {...scope, evidenceBasis:'listing_title', scannedCount:26, excludedCount:2,
+    rules:[{label:'测试商品类型', authority:'OPSS', url:'https://www.gov.uk/test', excludedCount:2}]};
+  const calls = [];
+  const client = {async write(path, body) {
+    calls.push({path, body});
+    return {...response(), items:[], pool:{id:'sample-pool', count:25}, destinationScreening};
+  }};
+  const weights = [30, 20, 25, 15, 10];
+  const result = await loadSelectionRecommendations(client, weights, undefined, scope);
+  assert.equal(calls[0].body.destinationMarket, 'GB');
+  assert.equal(calls[0].body.destinationPlatform, 'tiktok_shop');
+  assert.deepEqual(result.records, []);
+  assert.deepEqual(result.destinationScreening, destinationScreening);
+  await assert.rejects(loadSelectionRecommendations(client, weights, undefined, {...scope,market:'SG'}), /目的市场/);
+});
+
 test('任意首次选择清除演示费用，后续人工输入不被详情操作覆盖', () => {
   const project = {qty: 120, retail: 19.99, fee: 15, fx: 7.1, pack: 2};
   assert.equal(clearUnknownCosts(project), true);

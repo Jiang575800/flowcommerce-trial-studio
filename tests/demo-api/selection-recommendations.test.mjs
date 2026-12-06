@@ -111,4 +111,38 @@ test('加权推荐的固定前五与全表分页', async t => {
     assert.equal(stale.status, 409);
     assert.equal((await stale.json()).code, 'SELECTION_SCORE_REVISION_MISMATCH');
   });
+  const catalogue = new DatabaseSync(process.env.US_MARKET_DB_PATH);
+  const setTitle = catalogue.prepare('UPDATE market_products SET title=? WHERE asin=?');
+  setTitle.run('Baby Bottle Holder, Baby Self-Feeding Support Pillow', poolAsins[0]);
+  setTitle.run('Handheld Laser Pointer, 5 mW', poolAsins[1]);
+  setTitle.run('High Power Handheld Laser Pointer', outside);
+  catalogue.close();
+
+  const uk = await request({weights:weights(100, 0), destinationMarket:'GB', destinationPlatform:'tiktok_shop'});
+  assert.equal(uk.status, 200);
+  const ukResult = await uk.json();
+  assert.equal(ukResult.destinationScreening.scannedCount, 27);
+  assert.equal(ukResult.destinationScreening.excludedCount, 1);
+  assert.equal(ukResult.destinationScreening.market, 'GB');
+  assert.equal(ukResult.destinationScreening.platform, 'tiktok_shop');
+  assert.equal(ukResult.items[0].asin, poolAsins[1]);
+  assert.equal(ukResult.items.some(item => item.asin === poolAsins[0]), false);
+
+  const us = await request({weights:weights(100, 0), destinationMarket:'US', destinationPlatform:'amazon'});
+  assert.equal(us.status, 200);
+  const usResult = await us.json();
+  assert.equal(usResult.destinationScreening.excludedCount, 1);
+  assert.equal(usResult.items[0].asin, poolAsins[0]);
+  assert.equal(usResult.items[1].asin, poolAsins[1]);
+
+  const paged = await request({page:1, pageSize:20, weights:weights(100, 0), destinationMarket:'US', destinationPlatform:'amazon'});
+  assert.equal(paged.status, 200);
+  const pagedResult = await paged.json();
+  assert.equal(pagedResult.destinationScreening.scannedCount, 27);
+  assert.equal(pagedResult.pagination.total, 25);
+  assert.equal(pagedResult.items.some(item => item.asin === outside), false);
+  const next = await request({page:2, pageSize:20, scoreRevision:pagedResult.scoreRevision,
+    weights:weights(100, 0), destinationMarket:'US', destinationPlatform:'amazon'});
+  assert.equal(next.status, 200);
+  assert.equal((await next.json()).items[0].rank, 21);
 });

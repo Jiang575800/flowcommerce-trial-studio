@@ -53,23 +53,30 @@ export function marketRecords(result, queryForItem = () => result.query) {
   });
 }
 
-export async function loadSelectionRecommendations(client, values, {page = 1, scoreRevision, signal} = {}) {
+export async function loadSelectionRecommendations(client, values, {page = 1, scoreRevision, signal, destination} = {}) {
   const keys = ['demand', 'competition', 'margin', 'supply', 'content'];
   const weights = Object.fromEntries(keys.map((key, index) => [key, values[index]]));
   const pageSize = RECOMMENDATION_PAGE_SIZE;
-  const result = await client.write('/api/v1/selection/recommendations', {weights, page, pageSize, scoreRevision}, signal);
+  const scope = destination ? {destinationMarket: destination.market, destinationPlatform: destination.platform} : {};
+  const result = await client.write('/api/v1/selection/recommendations', {weights, page, pageSize, scoreRevision, ...scope}, signal);
+  const screening = result?.destinationScreening;
+  if (destination && (screening?.market !== destination.market || screening?.platform !== destination.platform ||
+      !Number.isSafeInteger(screening.scannedCount) || !Number.isSafeInteger(screening.excludedCount) ||
+      screening.excludedCount < 0 || screening.excludedCount > screening.scannedCount || !Array.isArray(screening.rules)))
+    fail('后端未返回当前目的市场和平台的初筛结果。');
   const items = result?.items, pagination = result?.pagination, total = pagination?.total;
   const start = (page - 1) * pageSize;
   if (!text(result?.pool?.id) || result.pool.count !== 25 || !Number.isSafeInteger(result.scoreRevision) ||
     result.scoreRevision < 0 || (scoreRevision !== undefined && result.scoreRevision !== scoreRevision) ||
     pagination?.page !== page || pagination.pageSize !== pageSize || !Number.isSafeInteger(total) ||
-    total < PRIORITY_COUNT || pagination.accessibleTotal !== total || start >= total ||
+    total < (destination ? 0 : PRIORITY_COUNT) || pagination.accessibleTotal !== total ||
+    (start >= total && !(destination && page === 1 && total === 0)) ||
     pagination.hasMore !== (start + pageSize < total) || !Array.isArray(items) ||
     items.length !== Math.min(pageSize, total - start) || new Set(items.map(item => item?.asin)).size !== items.length ||
     items.some((item, index) => item?.rank !== start + index + 1 || !/^[A-Z0-9]{10}$/.test(item.asin) ||
       !text(item.title) || !positive(item.price) || !Number.isFinite(item.score) || item.score < 0 || item.score > 100))
     fail('推荐返回的页码、名次或商品数据不完整。');
-  const priority = page === 1 ? items.slice(0, PRIORITY_COUNT) : [];
+  const priority = page === 1 ? items.slice(0, result.pool.featuredCount ?? PRIORITY_COUNT) : [];
   if (priority.some(item => !isProductType(item.productType)) ||
       new Set(priority.map(item => text(item.productType))).size !== priority.length)
     fail('推荐返回的前五名未满足五种不同商品的要求。');
@@ -84,7 +91,17 @@ export async function loadSelectionRecommendations(client, values, {page = 1, sc
         url: recommendationSourceUrl(url, 'www.amazon.com', path => path === '/dp/' + asin),
       };
     });
-  return {month: result.snapshot.month, pool: result.pool, scoreRevision: result.scoreRevision, pagination, records, weights};
+  return {month: result.snapshot.month, pool: result.pool, scoreRevision: result.scoreRevision, pagination, records, weights,
+    ...(screening ? {destinationScreening:screening} : {})};
+}
+
+export function destinationScreeningMarkup(screening, escape) {
+  const descriptions = screening.rules.map(rule => {
+    const url = publicUrl(rule.url);
+    const reference = url.startsWith('https://') ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(rule.authority)}</a>` : escape(rule.authority);
+    return `依据${reference}，本轮按商品标题预先排除${escape(rule.label)} ${escape(rule.excludedCount)} 件`;
+  });
+  return `<p class="hint" data-destination-screening>已初筛 ${escape(screening.scannedCount.toLocaleString('zh-CN'))} 件。${descriptions.join('。')}。</p>`;
 }
 
 export function sourceSummary(record) {
@@ -380,13 +397,10 @@ export function installNativeBackend(win) {
     query = text(query);
     if (!query || query.length > 120) fail('请输入 1 至 120 个字符的商品关键词。');
     if (!scopeMatches()) fail('真实历史数据只覆盖美国 Amazon，请先在原市场与平台控件选择美国、Amazon。');
-    if (I.bridge.a.state().category) fail('历史关键词检索请先在原品类控件选择“不限”，避免与本机样例类目混用。');
     const serial = ++searchSerial;
     searchController?.abort(); searchController = new AbortController();
     message('正在查询 Amazon 美国站历史原表；市场来源不会改为仿真数据。');
-    const legalInput=registry().legalMarketInput,scope=legalInput?.market==='US'?{...(legalInput.ruleVersion?{ruleVersion:legalInput.ruleVersion}:{}),...(legalInput.productFacts?{productFacts:clone(legalInput.productFacts)}:{})}:{};
-    win.document.dispatchEvent(new win.CustomEvent('flow-market-screening',{detail:null}));
-    const result = await client.write('/api/v1/research/us-market', {query, page, pageSize: 20,...scope}, searchController.signal);
+    const result = await client.write('/api/v1/research/us-market', {query, page, pageSize: 20}, searchController.signal);
     if (serial !== searchSerial || !scopeMatches() || root.querySelector('#research-category-search')?.value.trim() !== query) return;
     const records = marketRecords(result);
     hydrate(records);
@@ -394,13 +408,12 @@ export function installNativeBackend(win) {
       state.nativeBackend ||= {version: 1, records: {}};
       for (const record of records) {
         const old = state.nativeBackend.records[record.id];
-        state.nativeBackend.records[record.id] = {...old, ...record, marketQuery: undefined,...(scope.productFacts?{productFacts:scope.productFacts}:{}), queries: mergeSearchAliases(old?.queries, record.query)};
+        state.nativeBackend.records[record.id] = {...old, ...record, marketQuery: undefined,queries: mergeSearchAliases(old?.queries, record.query)};
       }
       state.nativeBackend.search = {query, page, pagination: clone(result.pagination), snapshot: clone(result.snapshot), match: clone(result.match),
         legalScreening: clone(result.legalScreening), evidenceGaps: clone(result.evidenceGaps), productIds: records.map(row => row.id)};
       return true;
     });
-    win.document.dispatchEvent(new win.CustomEvent('flow-market-screening',{detail:{query,snapshot:result.snapshot,legalScreening:result.legalScreening}}));
     win.CategorySearch?.enhance(); win.OperationsUI?.mount();
     const omitted = result.products.length - records.length;
     message(`${result.snapshot.month} 美国 Amazon 历史原表：匹配 ${result.pagination?.total ?? result.match?.count ?? records.length} 条，展示前 ${records.length} 个有历史价格的候选${omitted ? `；${omitted} 个缺价候选未填零导入` : ''}。当前售价、库存、趋势及评分待核。`);
@@ -414,9 +427,6 @@ export function installNativeBackend(win) {
     const escape = win.ProductUI.esc;
     const L = win.OperationsUI.L;
     setTextIfChanged(panel.querySelector('[data-recommendation-heading]'), L('加权推荐','Weighted recommendations'));
-    setTextIfChanged(panel.querySelector('[data-recommendation-caption]'), L(
-      '前五名从 25 款指定商品中按权重选出。第 6 名起，其余商品按同一组权重排序。',
-      'The first five are selected from 25 designated products. The remaining products follow from rank 6 using the same weights.'));
     const content = panel.querySelector('[data-recommendation-content]');
     content.setAttribute('aria-busy', String(state.status === 'loading'));
     if (state.status === 'loading') {
@@ -424,13 +434,13 @@ export function installNativeBackend(win) {
     } else if (state.status === 'error') {
       content.innerHTML = `<p role="alert">${escape(state.message)}</p><button type="button" data-recommendation-retry>${L('重新加载推荐','Reload recommendations')}</button>`;
     } else {
-      const {month, pagination: {page, pageSize, total, hasMore}, records, weights} = state.result;
+      const {month, pagination: {page, pageSize, total, hasMore}, records, destinationScreening} = state.result;
       const pageCount = Math.ceil(total / pageSize);
-      const firstRank = records[0].rank, lastRank = records.at(-1).rank;
+      const firstRank = records[0]?.rank, lastRank = records.at(-1)?.rank;
       const range = L(`第 ${firstRank}–${lastRank} 名，共 ${total.toLocaleString()} 款`, `Ranks ${firstRank}–${lastRank} of ${total.toLocaleString()}`);
-      const factors = {demand:L('市场需求','Demand'), competition:L('竞争机会','Competition'), margin:L('盈利空间','Margin'),
-        supply:L('供应可行性','Supply'), content:L('内容潜力','Content')};
-      content.innerHTML = `<p class="hint">${escape(month)} ${L('美国 Amazon 历史快照','US Amazon historical snapshot')} · ${range} · ${L('分数为预填或人工评分','Preset or manually maintained scores')}</p>
+      content.innerHTML = `${destinationScreeningMarkup(destinationScreening, escape)}
+        <p class="hint">${escape(month)} ${L('美国 Amazon 历史商品','US Amazon historical catalogue')}${records.length ? ' · '+range : ''}</p>
+        ${records.length ? '' : `<p role="status">${L('本轮暂无可推荐商品。','No recommendations in this round.')}</p>`}
         ${pageCount > 1 ? `<nav class="buttons" aria-label="${L('推荐分页','Recommendation pages')}">
           <button type="button" data-recommendation-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>${L('上一页','Previous page')}</button>
           <form class="buttons" data-recommendation-page-form><label>${L('页码','Page')} <input name="page" type="number" min="1" max="${pageCount}" value="${page}" required style="width:6em"> / ${pageCount}</label><button type="submit">${L('跳转','Go')}</button></form>
@@ -442,19 +452,17 @@ export function installNativeBackend(win) {
               ${record.rank > PRIORITY_COUNT ? 'loading="lazy"' : ''}
               referrerpolicy="no-referrer" width="320" height="160" style="display:block;width:100%;object-fit:contain">` : ''}
             <p class="hint" data-recommendation-image-fallback ${record.imageUrl ? 'hidden' : ''}>${L('图片暂不可用','Image unavailable')}</p>
-            <div class="titleline"><h3>${record.rank}. ${escape(record.productType || record.title)}</h3><span class="score">${record.score.toFixed(2)}</span></div>
+            <h3>${record.rank}. ${escape(record.productType || record.title)}</h3>
             ${record.productType ? `<p>${escape(record.title)}</p>` : `<p class="hint">${escape(record.product.category)}</p>`}
             <p class="hint">${L('历史展示价','Historical price')} USD ${record.price.toFixed(2)} · ASIN ${escape(record.selectionRef.sourceAsin)}</p>
             <div class="buttons">
               ${record.url ? `<a href="${escape(record.url)}" target="_blank" rel="noopener noreferrer">${L('在 Amazon 查看商品','View product on Amazon')}</a>`
                 : `<span class="hint">${L('Amazon 商品链接暂不可用','Amazon product link unavailable')}</span>`}
-              ${record.productType ? `<button type="button" data-recommendation-view="${escape(record.id)}">${L('查看选品依据','View research details')}</button>` : ''}
+              ${record.productType && scopeMatches() ? `<button type="button" data-recommendation-view="${escape(record.id)}">${L('查看选品依据','View research details')}</button>` : ''}
             </div>
-            ${record.productType ? '' : `<details><summary>${L('查看选品依据','View research details')}</summary>
+            ${record.productType || !scopeMatches() ? '' : `<details><summary>${L('查看选品依据','View research details')}</summary>
               <p>${[[L('星级','Stars'), record.stars], [L('评论数','Reviews'), record.reviews], [L('购买档位','Purchase tier'), record.purchaseSignal]]
                 .filter(([, value]) => Number.isFinite(value)).map(([label, value]) => `${label} ${value}`).join(' · ')}</p>
-              <ul>${Object.entries(factors).filter(([key]) => Number.isFinite(record.scores?.[key]))
-                .map(([key, label]) => `<li>${label} ${record.scores[key]} × ${escape(String(weights[key]))}%</li>`).join('')}</ul>
               <form data-recommendation-research="${escape(record.id)}"><label>${L('中文商品类型','Product type in Chinese')} <input name="productType" required maxlength="60" value="${escape(isProductType(recordFor(record.id)?.query) ? recordFor(record.id).query : '')}"></label>
                 <button type="submit">${L('进入商品研究','Open product research')}</button></form>
             </details>`}
@@ -462,13 +470,15 @@ export function installNativeBackend(win) {
     }
   }
   function updateRecommendations(navigation) {
-    const panel = scopeMatches() && I.route === 'research' && root.querySelector('[data-selection-recommendations]');
+    const panel = I.route === 'research' && root.querySelector('[data-selection-recommendations]');
     if (!panel) {
       recommendation = renderedRecommendation = renderedPanel = undefined;
       return;
     }
     const weights = I.bridge.a.selectionWeights();
-    const key = weights.join(',');
+    const {market, platform} = I.bridge.a.current();
+    const destination = {market, platform: platform === 'Amazon' ? 'amazon' : 'tiktok_shop'};
+    const key = JSON.stringify([destination, weights]);
     const sameWeights = recommendation?.key === key;
     if (!navigation && sameWeights) {
       renderRecommendations(panel, recommendation);
@@ -484,7 +494,7 @@ export function installNativeBackend(win) {
       heading.focus({preventScroll: true});
     }
     // 共用客户端会合并相同权重的请求，快速切换时只显示当前权重对应的回执。
-    void loadSelectionRecommendations(client, weights, {page, scoreRevision}).then(result => {
+    void loadSelectionRecommendations(client, weights, {page, scoreRevision, destination}).then(result => {
       if (recommendation !== pending) return;
       recommendation = {...pending, status: 'ready', result};
       updateRecommendations();
