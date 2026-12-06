@@ -31,9 +31,9 @@ export function mappedScope(mapping,{productId,storeId,platform,market,mode},met
 export const monitorCapabilities = Object.freeze({
   bootstrap:['C','沿既有保存層讀取本地演示與舊資料，不是後端同步。'],
   state:['C','沿既有保存層讀取；指定後端沒有 state 接口。'],
-  report:['D','缺每日、訂單與變體報表；只能回放既有演示快照。'],
+  report:['B','本地記錄按日聚合，未連接遠端店鋪。'],
   sync:['D','缺授權平台同步。'],settings:['C','只在本地保存偏好，不代表後端已執行。'],
-  jobs:['D','缺監控排程與任務接口。'],diagnose:['B','monitoring/check 僅固定仿真窗口的比較與證據，沒有 AI 診斷。'],
+  jobs:['D','缺監控排程與任務接口。'],diagnose:['B','本地雙周比較與銷量近鄰檢測，固定仿真仍使用 monitoring/check。'],
   mapping:['C','本地明確確認映射；後端缺持久 SKU 對應接口。'],ingest:['D','缺監控導入接口；原人工業務記錄仍本地保存。'],
   restore:['C','原備份還原保留本地資料；無法還原到指定監控後端。'],
   'activity-summary':['B','已有固定窗口活動證據，沒有模型摘要。'],
@@ -61,6 +61,10 @@ export function installMonitorAdapter(win,client,metadata) {
         if(!values||Object.values(values).some(x=>!Number.isFinite(x)||x<0))throw new ApiError('設定須為非負有限數字。',{code:'INVALID_LOCAL_SETTINGS'});
         await O.tx(s=>{s.nativeBackend||={version:1,records:{}};s.nativeBackend.monitorPreferences={...values,savedAt:new Date().toISOString(),execution:'local-only'};return true});
         return {savedLocally:true,executedOnBackend:false};
+      }
+      if(mode==='live'&&win.FlowMonitorData?.source()==='live') {
+        if(action==='report')return win.FlowMonitorData.localLiveReport();
+        if(action==='diagnose'&&!payload.useAI)return win.FlowMonitorData.analyze();
       }
       if(action==='report'&&mode==='demo') {
         const key=JSON.stringify([mode,payload.productId,payload.start,payload.end,payload.platform,payload.currency||'',payload.variantId||'',payload.size||'',payload.color||'',...(payload.reportScope?[payload.reportScope]:[]),...(payload.salesScope?['sales',payload.salesScope]:[])]);

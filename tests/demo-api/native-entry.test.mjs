@@ -1,3 +1,4 @@
+import {composeMonitor} from '../../frontend/monitor/compose.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -5,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 
-test('最新版首页保留原文且只加载原界面连接层', async () => {
+test('首页保留选品、整合监控且只加载一次原连接层', async () => {
   const project = fileURLToPath(new URL('../../', import.meta.url));
   const child = spawn(process.execPath, ['local.mjs'], {
     cwd: project, env: {...process.env, PORT: '0'}, stdio: ['ignore', 'pipe', 'pipe'],
@@ -21,6 +22,9 @@ test('最新版首页保留原文且只加载原界面连接层', async () => {
       });
     });
     const source = await readFile(new URL('../../frontend/FlowCommerce-最新版-2026-12-05.html', import.meta.url), 'utf8');
+    const expected = await composeMonitor(source);
+    assert.ok(expected.includes('data-selection-recommendations'));
+    assert.ok(expected.includes('window.FlowMonitorSurface ='));
     const bootstrap = '<script type="module" src="/native-backend/client.mjs"></script>';
     for (const path of ['/', '/index.html']) {
       const response = await fetch(address + path);
@@ -30,7 +34,7 @@ test('最新版首页保留原文且只加载原界面连接层', async () => {
       assert.equal(actual.split(bootstrap).length, 2, '只加载一次无新增界面的连接模块');
       const withoutBootstrap = actual.replace(bootstrap, '');
       assert.equal(createHash('sha256').update(withoutBootstrap).digest('hex'),
-        createHash('sha256').update(source).digest('hex'), '页面原文保持不变');
+        createHash('sha256').update(expected).digest('hex'), '仅替换监控并注入连接层');
     }
     const client = await fetch(address + '/native-backend/client.mjs');
     assert.equal(client.status, 200);
