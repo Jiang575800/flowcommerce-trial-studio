@@ -15,6 +15,8 @@ const validDecimal = value => typeof value === 'number' && Number.isFinite(value
   Number.isSafeInteger(Math.round(value * 100)) && Math.round(value * 100) / 100 === value;
 const textOrder = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const words = title => title.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? [];
+const featuredCount = 5;
+const recommendationCatalog = new Map(approvedRecommendationPool.items.map(item => [item.asin, item]));
 
 function objectKeys(value, allowed, message) {
   check(record(value) && Object.keys(value).every(key => allowed.includes(key)), message);
@@ -94,22 +96,29 @@ export function updateSelectionScores(input) {
 }
 
 export function recommendSelection(input) {
+  if (record(input) && has(input, 'page')) {
+    objectKeys(input, ['weights', 'weightPresetId', 'page', 'pageSize', 'scoreRevision'], '分页推荐仅接受五项权重、权重预设、分页和评分修订号。');
+    return rankSelectionFor(input, true);
+  }
   objectKeys(input, ['weights', 'weightPresetId'], '固定候选推荐仅接受五项权重或权重预设。');
-  const {id, datasetKey, items} = approvedRecommendationPool;
-  const catalog = new Map(items.map(item => [item.asin, item]));
-  const result = rankSelection({...input, asins:[...catalog.keys()], pageSize:5});
-  if (result.datasetKey !== datasetKey || result.legalScreening.rawCount !== catalog.size) {
-    throw new RequestError(409, 'SELECTION_RECOMMENDATION_SOURCE_MISMATCH', '当前历史母表与固定候选池不匹配。');
-  }
-  if (result.items.length !== 5) {
-    throw new RequestError(409, 'SELECTION_RECOMMENDATION_INSUFFICIENT', '固定候选池在当前初筛条件下不足五种。');
-  }
-  return {...result, pool:{id, count:catalog.size},
-    pagination:{...result.pagination, accessibleTotal:5, hasMore:false},
+  const {id, datasetKey} = approvedRecommendationPool;
+  const result = rankSelection({...input, asins:[...recommendationCatalog.keys()], pageSize:featuredCount});
+  checkRecommendationPool(result.datasetKey, result.legalScreening.rawCount, result.items.length);
+  return {...result, pool:{id, count:recommendationCatalog.size},
+    pagination:{...result.pagination, accessibleTotal:featuredCount, hasMore:false},
     items:result.items.map(item => {
-      const {productType, imageUrl, url} = catalog.get(item.asin);
+      const {productType, imageUrl, url} = recommendationCatalog.get(item.asin);
       return {...item, productType, imageUrl, url};
     })};
+}
+
+function checkRecommendationPool(datasetKey, matchedCount, retainedCount) {
+  if (datasetKey !== approvedRecommendationPool.datasetKey || matchedCount !== recommendationCatalog.size) {
+    throw new RequestError(409, 'SELECTION_RECOMMENDATION_SOURCE_MISMATCH', '当前历史母表与固定候选池不匹配。');
+  }
+  if (retainedCount !== featuredCount) {
+    throw new RequestError(409, 'SELECTION_RECOMMENDATION_INSUFFICIENT', '固定候选池在当前初筛条件下不足五种。');
+  }
 }
 
 // 堆顶保留最差一项，只存当前结果窗口，避免把整张母表装进内存。
@@ -143,13 +152,19 @@ function topWindow(limit, order) {
 }
 
 export function rankSelection(input) {
+  return rankSelectionFor(input, false);
+}
+
+function rankSelectionFor(input, recommendations) {
   objectKeys(input, ['market','platform','sourceMode','categoryId','query','asins','budgetCny','weights','weightPresetId',
     'page','pageSize','scoreRevision','ruleVersion','productFacts'], '候选排序包含未支持的参数。');
   const {market='US', platform='amazon', sourceMode='historical', page=1, pageSize=20, categoryId, budgetCny} = input;
   if (market !== 'US' || platform !== 'amazon' || sourceMode !== 'historical') throw new RequestError(422,
     'UNSUPPORTED_SELECTION_MARKET', '当前五维商品候选覆盖美国 Amazon 历史母表；其他市场平台尚未配置。');
-  check(positiveInteger(page) && positiveInteger(pageSize) && pageSize <= 100 && (page - 1) * pageSize < 10000,
-    '页码须为正整数，每页最多 100 条，查询窗口最多前 10000 条。');
+  check(positiveInteger(page) && positiveInteger(pageSize) && pageSize <= 100 &&
+    (recommendations ? Number.isSafeInteger(page * pageSize) : (page - 1) * pageSize < 10000),
+    recommendations ? '页码须为有效正整数，每页最多 100 条。' : '页码须为正整数，每页最多 100 条，查询窗口最多前 10000 条。');
+  const end = page * pageSize;
   check(categoryId === undefined || categoryId === null || positiveInteger(categoryId), '类目须为有效来源类目编号。');
   check(input.query === undefined || (typeof input.query === 'string' && [...input.query.trim()].length <= 120), '可选关键词最多 120 字符。');
   if (input.asins !== undefined) asinsInput(input.asins);
@@ -164,6 +179,12 @@ export function rankSelection(input) {
     const scoreRevision = revisionCheck(store, input.scoreRevision);
     if (categoryId != null) check(Boolean(store.db.prepare('SELECT id FROM market_source.market_categories WHERE id=?').get(categoryId)), '类目 ID 不在当前商品表中。');
     const conditions = [], bindings = [];
+    const hasOriginalDetails = recommendations && Boolean(store.db.prepare(`SELECT 1 FROM market_source.sqlite_schema
+      WHERE type='table' AND name='market_complete_details'`).get());
+    if (recommendations) {
+      conditions.push("p.price_cents > 0 AND p.stars > 0 AND p.reviews > 0 AND p.purchase_signal > 0 AND c.id IS NOT NULL AND TRIM(p.title) <> ''");
+      if (hasOriginalDetails) conditions.push('EXISTS (SELECT 1 FROM market_source.market_complete_details d WHERE d.asin=p.asin)');
+    }
     if (categoryId != null) { conditions.push('p.category_id = ?'); bindings.push(categoryId); }
     if (input.asins) { conditions.push(`p.asin IN (${input.asins.map(() => '?').join(',')})`); bindings.push(...input.asins); }
     if (filter?.mode === 'unsupported_chinese') conditions.push('0');
@@ -184,12 +205,18 @@ export function rankSelection(input) {
     const examples = {excluded:[], needsReview:[]};
     const budget = {enabled:budgetCny != null, maxCny:budgetCny ?? null, unknownCount:0, overBudgetCount:0, retainedCount:0};
     const order = (a,b) => b.numerator-a.numerator || b.row.revision-a.row.revision || textOrder(a.row.asin,b.row.asin);
-    const top = topWindow(Math.min(page * pageSize, 10000), order);
+    const start = end - pageSize;
+    const maxWindow = recommendations ? store.snapshot.row_count : 10000;
+    const top = topWindow(Math.max(1, Math.min(end, maxWindow)), order);
+    const featured = recommendations ? topWindow(featuredCount, order) : null;
+    let matchedPoolCount = 0;
     // Node 23 的 SQLite 游标不持续持有 Statement，必须保留到迭代结束。
     store.activeRankingStatement = statement;
     try { for (const row of store.activeRankingStatement.iterate(...bindings)) {
       if (filter?.phrase && !filter.phrase.test(words(row.title).join(' '))) continue;
       counts.rawCount++;
+      const inPool = recommendations && recommendationCatalog.has(row.asin);
+      if (inPool) matchedPoolCount++;
       const result = screenMarketProduct(row, 'US', facts.get(row.asin), input.ruleVersion);
       if (result.status !== 'not_flagged') {
         const key = result.status === 'excluded' ? 'excluded' : 'needsReview';
@@ -202,11 +229,28 @@ export function rankSelection(input) {
       if (budget.enabled && row.required_budget_cny > budgetCny) { budget.overBudgetCount++; continue; }
       budget.retainedCount++;
       const numerator = SCORE_KEYS.reduce((sum,key) => sum + Math.round(row[key]*100)*scoring.units[key], 0);
-      top.add({row,numerator});
+      const scored = {row,numerator};
+      top.add(scored);
+      if (inPool) featured.add(scored);
     } } finally { store.activeRankingStatement = null; }
     const context = {market, platform, sourceMode, sourceVersion:`kaggle-v${store.snapshot.version}`, ruleVersion:legal.version};
-    const start = (page-1)*pageSize;
-    const items = top.values().slice(start, start+pageSize).map(({row,numerator}, index) => ({
+    let ordered = top.values();
+    if (featured) {
+      const first = featured.values();
+      checkRecommendationPool(store.datasetKey, matchedPoolCount, first.length);
+      const featuredAsins = new Set(first.map(({row}) => row.asin));
+      // 全表堆最多移除五个优先项，前置这五项后仍覆盖请求页的末位。
+      ordered = [...first, ...ordered.filter(({row}) => !featuredAsins.has(row.asin))];
+    }
+    const displayed = ordered.slice(start, end);
+    const details = new Map();
+    if (hasOriginalDetails && displayed.length) {
+      const asins = displayed.map(({row}) => row.asin);
+      const media = store.db.prepare(`SELECT asin, product_url, image_url FROM market_source.market_complete_details
+        WHERE asin IN (${asins.map(() => '?').join(',')})`).all(...asins);
+      for (const detail of media) details.set(detail.asin, {url:detail.product_url, imageUrl:detail.image_url});
+    }
+    const items = displayed.map(({row,numerator}, index) => ({
       asin:row.asin, title:row.title, categoryId:row.category_id, category:row.category,
       price:row.price_cents === null ? null : row.price_cents/100, currency:'USD',
       stars:row.stars > 0 ? row.stars : null, reviews:row.reviews > 0 ? row.reviews : null,
@@ -219,18 +263,21 @@ export function rankSelection(input) {
       requiredBudgetCny:row.required_budget_cny,
       legal:screenMarketProduct(row,'US',facts.get(row.asin),input.ruleVersion),
       selectionRef:selectionReference(row.asin,context,facts.get(row.asin)),
+      ...details.get(row.asin),
+      ...(recommendations ? recommendationCatalog.get(row.asin) : undefined),
     }));
+    const accessibleTotal = Math.min(maxWindow, budget.retainedCount);
     return {methodVersion:'prefilled-five-factor-v1', market,platform,sourceMode,query,
       snapshot:source(store.snapshot), datasetKey:store.datasetKey, scoreRevision,
+      ...(recommendations ? {pool:{id:approvedRecommendationPool.id, count:recommendationCatalog.size, featuredCount}} : {}),
       scoring:{mode:scoring.mode,weightPresetId:scoring.presetId,effectiveWeights:scoring.weights,
         formula:'sum(scores[key] * weights[key] / 100)',
-        ranking:['unroundedScore DESC','scoreSource.revision DESC','asin ASC'],
+        ranking:[...(recommendations ? ['featuredPoolTopFive FIRST'] : []), 'unroundedScore DESC','scoreSource.revision DESC','asin ASC'],
         scoreMeaning:'预填演示或人工分数；未由真实市场数据推导五项指标。'},
       legalScreening:{...legal,...counts,examples}, budgetScreening:budget,
       filters:{categoryId:categoryId ?? null,asins:input.asins ?? null,budgetCny:budgetCny ?? null,query},
       status:items.length ? 'ranked' : 'no_candidates', items,
-      pagination:{page,pageSize,total:budget.retainedCount,accessibleTotal:Math.min(10000,budget.retainedCount),
-        hasMore:start+items.length < Math.min(10000,budget.retainedCount)},
+      pagination:{page,pageSize,total:budget.retainedCount,accessibleTotal,hasMore:start+items.length < accessibleTotal},
       limitations:[
         '商品标题、价格及购买标签来自 2023 年 9 月历史快照；五项评分另为演示或人工维护值。',
         '当前法规未标记不等于全面合规；调高分数不能越过法规、类目和预算筛选。',

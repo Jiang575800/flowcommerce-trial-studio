@@ -10,6 +10,7 @@ import {
   installNativeBackend,
   loadSelectionRecommendations,
 } from '../../frontend/native-backend.mjs';
+import {loadSelectionRecommendations as loadV05Recommendations} from '../../frontend/v0.5.0/native-backend.mjs';
 
 const selectionRef = {
   sourceAsin: 'B000000001', market: 'US', platform: 'amazon', sourceMode: 'historical',
@@ -139,6 +140,41 @@ test('固定池推荐只提交现有五项权重，并把五种商品的历史�
   await assert.rejects(loadSelectionRecommendations(client, [30, 20, 25, 15, 10]), /五种不同商品/);
   result.items = items.slice(0, 4);
   await assert.rejects(loadSelectionRecommendations(client, [30, 20, 25, 15, 10]), /五种不同商品/);
+});
+
+test('v0.5 推荐页保留优先五款和后续商品的名次，后续页沿用评分修订', async () => {
+  const base = response(), {products: [sample]} = base;
+  const types = ['收纳袋', '办公椅', '咖啡杯', '护袖', '手机壳'];
+  const items = Array.from({length: 21}, (_, index) => {
+    const asin = `B${String(index + 1).padStart(9, '0')}`;
+    return {...sample, asin, title: 'Original product title', productType: types[index], rank: index + 1,
+      score: index < 5 ? 80 - index : 100 - index / 100, url: `https://www.amazon.com/dp/${asin}`,
+      selectionRef: {...sample.selectionRef, sourceAsin: asin}};
+  });
+  const requests = [], values = [30, 20, 25, 15, 10];
+  const client = {async write(path, body) {
+    requests.push({path, body});
+    const {page, pageSize} = body;
+    return {...base, pool: {id: 'sample-pool', count: 25}, scoreRevision: 7,
+      pagination: {page, pageSize, total: 21, accessibleTotal: 21, hasMore: page === 1},
+      items: items.slice((page - 1) * pageSize, page * pageSize)};
+  }};
+  const first = await loadV05Recommendations(client, values);
+  assert.equal(first.records.length, 20);
+  assert.deepEqual(first.records.slice(0, 5).map(record => record.productType), types);
+  assert.equal(first.records[5].rank, 6);
+  assert.equal(first.records[5].productType, '');
+  assert.equal(first.records[5].product.category, sample.category);
+  const second = await loadV05Recommendations(client, values, {page: 2, scoreRevision: first.scoreRevision});
+  assert.deepEqual(second.records.map(record => record.rank), [21]);
+  assert.equal(second.records[0].url, items[20].url);
+  assert.equal(second.pagination.hasMore, false);
+  assert.deepEqual(requests.map(({path, body: {page, pageSize, scoreRevision}}) => ({path, page, pageSize, scoreRevision})), [
+    {path: '/api/v1/selection/recommendations', page: 1, pageSize: 20, scoreRevision: undefined},
+    {path: '/api/v1/selection/recommendations', page: 2, pageSize: 20, scoreRevision: 7},
+  ]);
+  items[20].rank = 20;
+  await assert.rejects(loadV05Recommendations(client, values, {page: 2, scoreRevision: 7}), /页码|名次/);
 });
 
 test('原状态重复重绘不再次写DOM，避免MutationObserver无限循环', () => {

@@ -13,7 +13,7 @@ const request = body => selectionRankingFetch(new Request('http://localhost' + p
   method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
 }));
 
-test('推荐只从固定的25种商品按权重取前5项', async t => {
+test('加权推荐的固定前五与全表分页', async t => {
   assert.equal(selectionRankingMethod(path), 'POST');
   const {approvedRecommendationPool: pool} = await import('../../server/demo-api/selection-recommendation-pool.mjs');
   const poolAsins = pool.items.map(item => item.asin);
@@ -30,17 +30,22 @@ test('推荐只从固定的25种商品按权重取前5项', async t => {
     CREATE TABLE market_snapshot (version INTEGER, row_count INTEGER, category_count INTEGER, products_sha256 TEXT, categories_sha256 TEXT);
     CREATE TABLE market_categories (id INTEGER PRIMARY KEY, name TEXT);
     CREATE TABLE market_products (id INTEGER PRIMARY KEY, asin TEXT UNIQUE, title TEXT, category_id INTEGER, price_cents INTEGER, stars REAL, reviews INTEGER, purchase_signal INTEGER);
+    CREATE TABLE market_complete_details (asin TEXT PRIMARY KEY, product_url TEXT NOT NULL, image_url TEXT NOT NULL);
     INSERT INTO market_categories VALUES (1, '测试类目');
   `);
   const [, productsHash, categoriesHash] = pool.datasetKey.split(':');
-  source.prepare('INSERT INTO market_snapshot VALUES (17, 26, 1, ?, ?)').run(productsHash, categoriesHash);
+  source.prepare('INSERT INTO market_snapshot VALUES (17, 27, 1, ?, ?)').run(productsHash, categoriesHash);
   const insert = source.prepare("INSERT INTO market_products VALUES (?, ?, 'Storage case', 1, 1999, 4.5, 40, 50)");
   const outside = 'Z000000000';
-  [...poolAsins, outside].forEach((asin, index) => insert.run(index + 1, asin));
+  const incomplete = 'Z000000001';
+  [...poolAsins, outside, incomplete].forEach((asin, index) => insert.run(index + 1, asin));
+  const imageUrl = 'https://m.media-amazon.com/images/I/test.jpg';
+  const insertDetails = source.prepare('INSERT INTO market_complete_details VALUES (?, ?, ?)');
+  [...poolAsins, outside].forEach(asin => insertDetails.run(asin, `https://www.amazon.com/dp/${asin}`, imageUrl));
   source.close();
 
   updateSelectionScores({items:[...poolAsins.map((asin, index) => ({asin, scores:weights(75-index, 45+index)})),
-    {asin:outside, scores:weights(100, 100)}]});
+    {asin:outside, scores:weights(100, 100)}, {asin:incomplete, scores:weights(100, 100)}]});
   const first = await request({weights:weights(100, 0)});
   assert.equal(first.status, 200);
   const demand = await first.json();
@@ -68,4 +73,42 @@ test('推荐只从固定的25种商品按权重取前5项', async t => {
   }
   assert.equal((await request({asins:[outside]})).status, 400);
   assert.equal((await request({pageSize:10})).status, 400);
+
+  await t.test('前五名优先，其余完整商品按同一权重分页且不重复', async () => {
+    const pagedInput = {page:1, pageSize:6, weights:weights(100, 0)};
+    const paged = await request(pagedInput);
+    assert.equal(paged.status, 200);
+    const firstPage = await paged.json();
+    assert.deepEqual(firstPage.items.map(item => item.asin), [...poolAsins.slice(0, 5), outside]);
+    assert.deepEqual(firstPage.items.map(item => item.rank), [1, 2, 3, 4, 5, 6]);
+    assert.equal(firstPage.items[5].score, 100);
+    assert.equal(firstPage.items[5].imageUrl, imageUrl);
+    assert.equal(firstPage.items[5].url, `https://www.amazon.com/dp/${outside}`);
+    assert.equal(firstPage.items[0].imageUrl, pool.items[0].imageUrl);
+    assert.equal(firstPage.pool.featuredCount, 5);
+    assert.equal(firstPage.pagination.total, 26);
+    assert.equal(firstPage.pagination.accessibleTotal, 26);
+    assert.equal(firstPage.pagination.hasMore, true);
+
+    const nextInput = {...pagedInput, page:2, scoreRevision:firstPage.scoreRevision};
+    const nextResponse = await request(nextInput);
+    assert.equal(nextResponse.status, 200);
+    const nextPage = await nextResponse.json();
+    assert.deepEqual(nextPage.items.map(item => item.asin), poolAsins.slice(5, 11));
+    assert.deepEqual(nextPage.items.map(item => item.rank), [7, 8, 9, 10, 11, 12]);
+    const lastResponse = await request({...nextInput, page:5});
+    const lastPage = await lastResponse.json();
+    assert.deepEqual(lastPage.items.map(item => item.asin), poolAsins.slice(-2));
+    assert.equal(lastPage.pagination.hasMore, false);
+
+    const split = await request({...nextInput, pageSize:4});
+    assert.deepEqual((await split.json()).items.map(item => item.asin), [poolAsins[4], outside, ...poolAsins.slice(5, 7)]);
+
+    const newWeights = await request({...pagedInput, weights:weights(0, 100)});
+    assert.deepEqual((await newWeights.json()).items.map(item => item.asin), [...poolAsins.slice(-5).reverse(), outside]);
+    updateSelectionScores({items:[{asin:outside, scores:{demand:99}}]});
+    const stale = await request(nextInput);
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).code, 'SELECTION_SCORE_REVISION_MISMATCH');
+  });
 });
