@@ -1,0 +1,42 @@
+{
+  "version": "simulation-v1",
+  "generatedAt": "2026-12-04T18:39:24Z",
+  "modes": {
+    "simulation": {
+      "status": "available",
+      "description": "人工编写的离线样本，文字、标识、链接、供应主体和挂牌价格均为仿真。"
+    },
+    "recorded": {
+      "status": "partial",
+      "description": "美国 Amazon 男士平角内裤已登记真实知乎社区回执，可离线重放；日本手机壳社区与两套场景的1688供应均无已登记的真实存档。",
+      "evidencePath": "specs/008-community-sourcing/验收/知乎真实接线验收-2026-12-05.json"
+    },
+    "live": {
+      "status": "not_applicable",
+      "description": "由实时适配器执行。"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "us-boxer-briefs",
+      "market": "US",
+      "productType": "男士平角内裤",
+      "path": "simulation-v1/us-boxer-briefs.json"
+    },
+    {
+      "id": "jp-phone-case",
+      "market": "JP",
+      "productType": "手机壳",
+      "path": "simulation-v1/jp-phone-case.json"
+    }
+  ],
+  "recordedCommunity": [
+    {
+      "id": "us-boxer-briefs",
+      "market": "US",
+      "platform": "amazon",
+      "productType": "男士平角内裤",
+      "path": "recorded-v1/us-boxer-briefs-zhihu.json"
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+{
+  "id": "jp-phone-case",
+  "version": "simulation-v1",
+  "mode": "simulation",
+  "generatedAt": "2026-12-04T18:39:24Z",
+  "market": "JP",
+  "platform": "amazon",
+  "productType": "手机壳",
+  "purchaseQuantity": 120,
+  "unitConversion": {
+    "purchaseUnit": "个",
+    "salesUnit": "个",
+    "purchaseUnitsPerSalesUnit": 1,
+    "source": "simulation"
+  },
+  "community": {
+    "zhihu_search": {
+      "Code": 0,
+      "Message": "",
+      "Data": {
+        "HasMore": false,
+        "SearchHashId": "sim-jp-phone-case",
+        "Items": [
+          {
+            "Title": "透明手机壳长期使用时哪里容易发黄？",
+            "ContentType": "answer",
+            "ContentID": "sim-jp-phone-case-a1",
+            "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q1/answer/sim-jp-phone-case-a1",
+            "ContentText": "夏天骑车导航后，我发现透明壳的四角先发黄。我怀疑侧边软料比背板更容易变色，擦过之后颜色仍然存在。",
+            "AuthorName": "仿真体验作者甲",
+            "CommentCount": 9,
+            "VoteUpCount": 4,
+            "CommentInfoList": [
+              {
+                "Content": "我每天骑车也会用，先黄的是手握的位置。"
+              }
+            ],
+            "AuthorityLevel": 0,
+            "RankingScore": 0.92
+          },
+          {
+            "Title": "手机壳购买推荐",
+            "ContentType": "article",
+            "ContentID": "sim-jp-phone-case-post1",
+            "Url": "https://zhihu.example.invalid/jp-phone-case/article/1",
+            "ContentText": "店铺推广：链接里的手机壳宣称永远不发黄，直播间领券。",
+            "AuthorName": "仿真推广账号",
+            "CommentCount": 0,
+            "VoteUpCount": 0
+          },
+          {
+            "Title": "透明手机壳长期使用时哪里容易发黄？",
+            "ContentType": "answer",
+            "ContentID": "sim-jp-phone-case-a2",
+            "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q1/answer/sim-jp-phone-case-a2",
+            "ContentText": "我的透明壳用了半年，日常放桌上居多，四角还没有变黄。",
+            "AuthorName": "仿真体验作者乙",
+            "VoteUpCount": 2
+          }
+        ]
+      }
+    },
+    "question_recommend": {
+      "Code": 0,
+      "Message": "",
+      "Data": {
+        "Items": [
+          {
+            "Title": "透明手机壳长期使用时哪里容易发黄？",
+            "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q1"
+          },
+          {
+            "Title": "手机壳侧键按压发硬怎么挑款？",
+            "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q2"
+          },
+          {
+            "Title": "平板电脑支架该选多高？",
+            "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q3"
+          }
+        ]
+      }
+    },
+    "question_answers": {
+      "sim-jp-phone-case-q1": {
+        "Code": 0,
+        "Message": "",
+        "Data": {
+          "Items": [
+            {
+              "ContentType": "answer",
+              "ContentToken": "sim-jp-phone-case-a1",
+              "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q1/answer/sim-jp-phone-case-a1",
+              "Summary": "夏天骑车导航后，我发现透明壳的四角先发黄。我怀疑侧边软料比背板更容易变色，擦过之后颜色仍然存在。我会先区分边框和背板材质，再挑深色边框的透明背板款。"
+            },
+            {
+              "ContentType": "answer",
+              "ContentToken": "sim-jp-phone-case-a2",
+              "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q1/answer/sim-jp-phone-case-a2",
+              "Summary": "我的透明壳用了半年，日常放桌上居多，四角还没有变黄。"
+            },
+            {
+              "ContentType": "answer",
+              "ContentToken": "sim-jp-phone-case-a3",
+              "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q1/answer/sim-jp-phone-case-a3",
+              "Summary": "显示器支架适合配什么颜色的桌面？"
+            }
+          ],
+          "Paging": {
+            "IsEnd": false,
+            "NextOffset": 3
+          }
+        }
+      },
+      "sim-jp-phone-case-q2": {
+        "Code": 0,
+        "Message": "",
+        "Data": {
+          "Items": [
+            {
+              "ContentType": "answer",
+              "ContentToken": "sim-jp-phone-case-a4",
+              "Url": "https://zhihu.example.invalid/jp-phone-case/question/sim-jp-phone-case-q2/answer/sim-jp-phone-case-a4",
+              "Summary": "我会先区分边框和背板材质，再挑深色边框的透明背板款。"
+            }
+          ],
+          "Paging": {
+            "IsEnd": true,
+            "NextOffset": null
+          }
+        }
+      }
+    },
+    "claims": [
+      {
+        "type": "scenario",
+        "text": "样本作者描述了骑车导航场景。",
+        "quote": "夏天骑车导航后，我发现透明壳的四角先发黄。",
+        "stance": "support",
+        "scope": {
+          "audience": null,
+          "scenario": "骑车导航",
+          "commercialClaim": "no"
+        }
+      },
+      {
+        "type": "problem",
+        "text": "夏天骑车导航后，我发现透明壳的四角先发黄。",
+        "quote": "夏天骑车导航后，我发现透明壳的四角先发黄。",
+        "stance": "support",
+        "scope": {
+          "audience": null,
+          "scenario": null,
+          "commercialClaim": "no"
+        }
+      },
+      {
+        "type": "author_cause",
+        "text": "我怀疑侧边软料比背板更容易变色，擦过之后颜色仍然存在。",
+        "quote": "我怀疑侧边软料比背板更容易变色，擦过之后颜色仍然存在。",
+        "stance": "support",
+        "scope": {
+          "audience": null,
+          "scenario": null,
+          "commercialClaim": "no"
+        }
+      },
+      {
+        "type": "method",
+        "text": "我会先区分边框和背板材质，再挑深色边框的透明背板款。",
+        "quote": "我会先区分边框和背板材质，再挑深色边框的透明背板款。",
+        "stance": "support",
+        "scope": {
+          "audience": null,
+          "scenario": null,
+          "commercialClaim": "no"
+        }
+      },
+      {
+        "type": "counterexample",
+        "text": "我的透明壳用了半年，日常放桌上居多，四角还没有变黄。",
+        "quote": "我的透明壳用了半年，日常放桌上居多，四角还没有变黄。",
+        "stance": "counter",
+        "scope": {
+          "audience": null,
+          "scenario": null,
+          "commercialClaim": "no"
+        }
+      }
+    ]
+  },
+  "suppliers": {
+    "success": true,
+    "model": {
+      "data": [
+        {
+          "itemId": "sim-jp-phone-case-item1",
+          "skuId": "sim-jp-phone-case-item1-sku1",
+          "title": "手机壳 · 透明背板深色边框",
+          "skuTitle": "透明背板深色边框",
+          "company": "仿真供货主体1",
+          "detailUrl": "https://supply.example.invalid/sim-jp-phone-case-item1",
+          "currentPrice": 8,
+          "unit": "个",
+          "quantityBegin": 50,
+          "storeAmount": 600,
+          "sellingPoints": [
+            "透明背板深色边框"
+          ]
+        },
+        {
+          "itemId": "sim-jp-phone-case-item2",
+          "skuId": "sim-jp-phone-case-item2-sku1",
+          "title": "手机壳 · 透明背板灰色边框",
+          "skuTitle": "透明背板灰色边框",
+          "company": "仿真供货主体2",
+          "detailUrl": "https://supply.example.invalid/sim-jp-phone-case-item2",
+          "currentPrice": 9,
+          "unit": "个",
+          "quantityBegin": 60,
+          "storeAmount": 600,
+          "sellingPoints": [
+            "透明背板灰色边框"
+          ]
+        },
+        {
+          "itemId": "sim-jp-phone-case-item3",
+          "skuId": "sim-jp-phone-case-item3-sku1",
+          "title": "手机壳 · 双只组合装",
+          "skuTitle": "双只组合装",
+          "company": "仿真供货主体3",
+          "detailUrl": "https://supply.example.invalid/sim-jp-phone-case-item3",
+          "currentPrice": 19,
+          "unit": "包",
+          "quantityBegin": 10,
+          "storeAmount": 600,
+          "sellingPoints": [
+            "双只组合装"
+          ]
+        },
+        {
+          "itemId": "sim-jp-phone-case-item4",
+          "skuId": null,
+          "title": "手机壳 · 高透基础款",
+          "skuTitle": null,
+          "company": "仿真供货主体4",
+          "detailUrl": "https://supply.example.invalid/sim-jp-phone-case-item4",
+          "currentPrice": null,
+          "unit": null,
+          "quantityBegin": null,
+          "storeAmount": null,
+          "sellingPoints": []
+        }
+      ]
+    }
+  }
+}

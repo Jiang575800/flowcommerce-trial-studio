@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {test} from 'node:test';
+import {selectionRankingMethod, selectionRankingFetch} from '../../server/demo-api/selection-ranking-http.mjs';
+import {updateSelectionScores} from '../../server/demo-api/selection-ranking.mjs';
+
+const path = '/api/v1/selection/recommendations';
+const weights = (demand, content) => ({demand, competition:0, margin:0, supply:0, content});
+const request = body => selectionRankingFetch(new Request('http://localhost' + path, {
+  method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
+}));
+
+test('推荐只从固定的25种商品按权重取前5项', async t => {
+  assert.equal(selectionRankingMethod(path), 'POST');
+  const {approvedRecommendationPool: pool} = await import('../../server/demo-api/selection-recommendation-pool.mjs');
+  const poolAsins = pool.items.map(item => item.asin);
+  assert.equal(poolAsins.length, 25);
+  assert.equal(new Set(poolAsins).size, 25);
+  assert.equal(new Set(pool.items.map(item => item.productType)).size, 25);
+
+  const folder = mkdtempSync(join(tmpdir(), 'selection-recommendations-'));
+  t.after(() => rmSync(folder, {recursive:true, force:true}));
+  process.env.US_MARKET_DB_PATH = join(folder, 'market.sqlite');
+  process.env.SELECTION_SCORES_DB_PATH = join(folder, 'scores.sqlite');
+  const source = new DatabaseSync(process.env.US_MARKET_DB_PATH);
+  source.exec(`
+    CREATE TABLE market_snapshot (version INTEGER, row_count INTEGER, category_count INTEGER, products_sha256 TEXT, categories_sha256 TEXT);
+    CREATE TABLE market_categories (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE market_products (id INTEGER PRIMARY KEY, asin TEXT UNIQUE, title TEXT, category_id INTEGER, price_cents INTEGER, stars REAL, reviews INTEGER, purchase_signal INTEGER);
+    INSERT INTO market_categories VALUES (1, '测试类目');
+  `);
+  const [, productsHash, categoriesHash] = pool.datasetKey.split(':');
+  source.prepare('INSERT INTO market_snapshot VALUES (17, 26, 1, ?, ?)').run(productsHash, categoriesHash);
+  const insert = source.prepare("INSERT INTO market_products VALUES (?, ?, 'Storage case', 1, 1999, 4.5, 40, 50)");
+  const outside = 'Z000000000';
+  [...poolAsins, outside].forEach((asin, index) => insert.run(index + 1, asin));
+  source.close();
+
+  updateSelectionScores({items:[...poolAsins.map((asin, index) => ({asin, scores:weights(75-index, 45+index)})),
+    {asin:outside, scores:weights(100, 100)}]});
+  const first = await request({weights:weights(100, 0)});
+  assert.equal(first.status, 200);
+  const demand = await first.json();
+  assert.deepEqual(demand.items.map(item => item.asin), poolAsins.slice(0, 5));
+  assert.deepEqual(demand.items.map(item => item.score), [75, 74, 73, 72, 71]);
+  assert.deepEqual(demand.items.map(item => item.productType), pool.items.slice(0, 5).map(item => item.productType));
+  assert.equal(demand.pool.count, 25);
+  assert.equal(demand.pagination.accessibleTotal, 5);
+  assert.equal(demand.pagination.hasMore, false);
+
+  const second = await request({weights:weights(0, 100)});
+  assert.equal(second.status, 200);
+  assert.deepEqual((await second.json()).items.map(item => item.asin), poolAsins.slice(-5).reverse());
+  assert.equal((await request({asins:[outside]})).status, 400);
+  assert.equal((await request({pageSize:10})).status, 400);
+});

@@ -1,0 +1,77 @@
+{
+  "asOf": "2026-12-02T12:00:00+08:00",
+  "categories": [
+    {"id":"mens-tees","label":"男士 T 恤"},
+    {"id":"mens-shirts","label":"男士衬衫"},
+    {"id":"apparel-accessories","label":"服饰配件"}
+  ],
+  "sources": [
+    {"id":"src-catalog","label":"仓内固定目录与伪随机扩容目录","basis":"同版商品 ID 稳定；扩容目录只有商品基础资料"},
+    {"id":"src-policy","label":"出口、进口、刊登三项演示门槛","basis":"固定仿真资格，仅供展示判断分支"},
+    {"id":"src-logistics","label":"演示海运装箱及承运条件","basis":"按外箱整箱取整后的实际毛重判断起发门槛"},
+    {"id":"src-factors","label":"冻结的可比较选品指标分数","basis":"需求、竞争友好度、毛利潜力、供货与素材就绪度分别为 0 到 100 的仿真分项"},
+    {"id":"src-reviews","label":"宽松棉 T 恤的仿真评论","basis":"八条去重仿真评论，四条提及版型、两条提及尺码、两条未归主题"},
+    {"id":"src-quote","label":"仓内演示供应商阶梯价","basis":"CNY 分/件，到期以数据版本冻结时间核对"},
+    {"id":"src-fees","label":"仓内仿真物流、仓储、平台费用与退税","basis":"费用金额为最小单位，费用 ID 对应付款事项"},
+    {"id":"src-fx","label":"仓内演示汇率","basis":"1 SGD = 5 CNY，固定计算比例"},
+    {"id":"src-facts","label":"主商品的演示事实卡","basis":"适用于固定 SKU 的仿真属性"},
+    {"id":"src-promotion","label":"Amazon 演示内容与素材审核规则","basis":"项目规则 v1，包含无露脸、可见 AI 标识与团队禁用词表"},
+    {"id":"src-media","label":"仓内早期原型图片和实测视频","basis":"T 恤平铺图用于主样例；收纳包视频是独立的格式参考"},
+    {"id":"src-activity","label":"SG 竞品优惠券活动记录（模拟）"},
+    {"id":"src-own","label":"自店按件销量（模拟）","basis":"模拟商家导出，同 SKU、同计量单位"},
+    {"id":"src-competitor","label":"竞品按件销量（模拟估算）","basis":"同一估算口径及观察窗"},
+    {"id":"src-listing-sg","label":"SG 两份 Listing 快照（模拟）"},
+    {"id":"src-listing-us","label":"US 两份 Listing 快照（模拟）"},
+    {"id":"src-listing-gb","label":"GB 单份 Listing 快照（模拟）"}
+  ],
+  "products": [
+    {
+      "productId":"FC-SG-TEE-001","title":"宽松棉 T 恤","categoryId":"mens-tees","aliases":"宽松棉T恤 男士短袖 relaxed cotton tee",
+      "imageUrl":"/demo-api/media/shirt.jpg",
+      "policy":{"export":"allowed","import":"allowed","listing":"allowed"},
+      "logistics":{"unitWeightG":220,"unitsPerCarton":50,"cartonTareG":800,"cartonDimensionsCm":[55,40,35],"minShipmentWeightG":20000,"maxShipmentWeightG":1000000,"moq":100},
+      "factors":{"demand":80,"competition":60,"margin":90,"supply":70,"content":50},
+      "reviewCounts":{"sampleSize":8,"positive":4,"negative":2},
+      "facts":{"fit":"宽松","material":"95% 棉、5% 氨纶","size":"S 至 XL","color":"深绿、黑"},
+      "cost":{"supplier":"演示供应商甲","tiers":[[100,1450],[500,1200]],"domestic":15000,"linehaul":95000,"customs":20000,"retailSgd":860}
+    },
+    {
+      "productId":"FC-SG-TEE-002","title":"轻薄圆领 T 恤","categoryId":"mens-tees","aliases":"宽松棉 T 恤 男士短袖 cotton tee",
+      "policy":{"export":"allowed","import":"allowed","listing":"allowed"},
+      "logistics":{"unitWeightG":180,"unitsPerCarton":50,"cartonTareG":800,"cartonDimensionsCm":[50,35,30],"minShipmentWeightG":10000,"maxShipmentWeightG":1000000,"moq":100},
+      "factors":{"demand":70,"competition":74,"margin":68,"supply":76,"content":65},
+      "facts":{"fit":"常规","material":"100% 棉","size":"S 至 XL","color":"白、灰"},
+      "cost":{"supplier":"演示供应商乙","tiers":[[100,1450],[500,1320]],"domestic":3000,"linehaul":18000,"customs":2000,"retailSgd":820}
+    },
+    {
+      "productId":"FC-SG-TEE-003","title":"印花宽松 T 恤","categoryId":"mens-tees","aliases":"宽松棉 T 恤 男士短袖 cotton tee",
+      "policy":{"export":"allowed","import":"allowed","listing":"unknown"},
+      "logistics":{"unitWeightG":210,"unitsPerCarton":50,"cartonTareG":800,"cartonDimensionsCm":[55,40,35],"minShipmentWeightG":20000,"maxShipmentWeightG":1000000,"moq":100},
+      "factors":{"demand":65,"competition":70,"margin":null,"supply":72,"content":55},
+      "cost":{"supplier":"演示供应商丙","tiers":[[100,1500],[500,1350]],"domestic":15000,"linehaul":95000,"customs":20000,"retailSgd":860,"platformShipping":null}
+    },
+    {
+      "productId":"FC-SG-TEE-004","title":"重磅落肩 T 恤","categoryId":"mens-tees","aliases":"宽松棉 T 恤 男士短袖 cotton tee",
+      "policy":{"export":"allowed","import":"allowed","listing":"allowed"},
+      "logistics":{"unitWeightG":300,"unitsPerCarton":30,"cartonTareG":1000,"cartonDimensionsCm":[60,45,40],"minShipmentWeightG":200000,"maxShipmentWeightG":1000000,"moq":800},
+      "factors":{"demand":0,"competition":42,"margin":53,"supply":30,"content":50},
+      "cost":{"supplier":"演示供应商丁","tiers":[[800,1650]],"domestic":22000,"linehaul":115000,"customs":26000,"retailSgd":1100}
+    }
+  ],
+  "monitoring": {
+    "beforeWindow":{"start":"2026-11-17T00:00:00+08:00","endExclusive":"2026-11-24T00:00:00+08:00","timezone":"Asia/Singapore"},
+    "afterWindow":{"start":"2026-11-24T00:00:00+08:00","endExclusive":"2026-12-01T00:00:00+08:00","timezone":"Asia/Singapore"},
+    "activity":{"market":"SG","productId":"FC-SG-TEE-002","subject":"competitor","label":"同类竞品优惠券","status":"observed","evidenceIds":["src-activity"]},
+    "metrics":[
+      {"market":"SG","productId":"FC-SG-TEE-001","subject":"own","basis":"自店仿真导出","before":30,"after":45,"evidenceIds":["src-own"]},
+      {"market":"SG","productId":"FC-SG-TEE-002","subject":"competitor","basis":"竞品仿真估算","before":20,"after":24,"evidenceIds":["src-competitor"]},
+      {"market":"SG","productId":"FC-SG-TEE-001","subject":"own","metric":"period_return_units","basis":"自店仿真退货件数","before":0,"after":1,"evidenceIds":["src-own"]},
+      {"market":"SG","productId":"FC-SG-TEE-002","subject":"competitor","metric":"period_return_units","basis":"竞品仿真估算","before":null,"after":null,"evidenceIds":["src-competitor"]}
+    ],
+    "listings":{
+      "SG":{"listingId":"listing-sg-shirt-001","evidenceIds":["src-listing-sg"],"before":{"observedAt":"2026-11-23T18:00:00+08:00","variants":{"父商品/黑色-M":"SG-旧父商品","父商品/深绿-M":"SG-主商品"},"keywords":{"标题观察词":"棉质短袖"}},"after":{"observedAt":"2026-11-30T18:00:00+08:00","variants":{"父商品/黑色-M":"SG-主商品","父商品/深绿-M":"SG-主商品"},"keywords":{"标题观察词":"棉质短袖"}}},
+      "US":{"listingId":"listing-us-shirt-001","evidenceIds":["src-listing-us"],"before":{"observedAt":"2026-11-23T18:00:00-05:00","variants":{},"keywords":{"标题观察词":"cotton tee"}},"after":{"observedAt":"2026-11-30T18:00:00-05:00","variants":{},"keywords":{"标题观察词":"relaxed cotton tee"}}},
+      "GB":{"listingId":"listing-gb-shirt-001","evidenceIds":["src-listing-gb"],"before":{"observedAt":"2026-11-23T18:00:00Z","variants":{},"keywords":{"标题观察词":"cotton tee"}}}
+    }
+  }
+}

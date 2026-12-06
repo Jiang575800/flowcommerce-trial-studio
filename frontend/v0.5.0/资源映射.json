@@ -1,0 +1,9 @@
+{
+  "client.mjs": "connection-entry.mjs",
+  "api-client.mjs": "api-client.mjs",
+  "native-backend.mjs": "native-backend.mjs",
+  "connection-ui.mjs": "connection-ui.mjs",
+  "legal-connect.mjs": "legal-connect.mjs",
+  "audit-status.mjs": "audit-status.mjs",
+  "backend-adapters.mjs": "backend-adapters.mjs"
+}

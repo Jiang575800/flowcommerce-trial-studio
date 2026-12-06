@@ -1,0 +1,256 @@
+{
+  "id": "us-boxer-briefs",
+  "version": "simulation-v1",
+  "mode": "simulation",
+  "generatedAt": "2026-12-04T18:39:24Z",
+  "market": "US",
+  "platform": "amazon",
+  "productType": "男士平角内裤",
+  "purchaseQuantity": 120,
+  "unitConversion": {
+    "purchaseUnit": "条",
+    "salesUnit": "套",
+    "purchaseUnitsPerSalesUnit": 3,
+    "source": "simulation"
+  },
+  "community": {
+    "zhihu_search": {
+      "Code": 0,
+      "Message": "",
+      "Data": {
+        "HasMore": false,
+        "SearchHashId": "sim-us-boxer-briefs",
+        "Items": [
+          {
+            "Title": "男士平角内裤长距离步行时卷边怎么办？",
+            "ContentType": "answer",
+            "ContentID": "sim-us-boxer-briefs-a1",
+            "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q1/answer/sim-us-boxer-briefs-a1",
+            "ContentText": "通勤步行半小时后，裤腿会往上卷，走路时需要反复整理。我把卷边归因于裤腿太短，坐下再起身时更明显。",
+            "AuthorName": "仿真体验作者甲",
+            "CommentCount": 9,
+            "VoteUpCount": 4,
+            "CommentInfoList": [
+              {
+                "Content": "我也会卷边，但只有骑行时才发生。"
+              }
+            ],
+            "AuthorityLevel": 0,
+            "RankingScore": 0.92
+          },
+          {
+            "Title": "平角内裤购买推荐",
+            "ContentType": "article",
+            "ContentID": "sim-us-boxer-briefs-post1",
+            "Url": "https://zhihu.example.invalid/us-boxer-briefs/article/1",
+            "ContentText": "店铺推广：带货款宣称整天不卷边，点进商品卡有优惠。",
+            "AuthorName": "仿真推广账号",
+            "CommentCount": 0,
+            "VoteUpCount": 0
+          },
+          {
+            "Title": "男士平角内裤长距离步行时卷边怎么办？",
+            "ContentType": "answer",
+            "ContentID": "sim-us-boxer-briefs-a2",
+            "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q1/answer/sim-us-boxer-briefs-a2",
+            "ContentText": "同一尺码我穿长裤腿款反而更闷，短裤腿款也没有卷边。",
+            "AuthorName": "仿真体验作者乙",
+            "VoteUpCount": 2
+          }
+        ]
+      }
+    },
+    "question_recommend": {
+      "Code": 0,
+      "Message": "",
+      "Data": {
+        "Items": [
+          {
+            "Title": "男士平角内裤长距离步行时卷边怎么办？",
+            "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q1"
+          },
+          {
+            "Title": "男士平角内裤的腰围和裤腿怎么选？",
+            "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q2"
+          },
+          {
+            "Title": "女士塑身衣日常怎么搭配？",
+            "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q3"
+          }
+        ]
+      }
+    },
+    "question_answers": {
+      "sim-us-boxer-briefs-q1": {
+        "Code": 0,
+        "Message": "",
+        "Data": {
+          "Items": [
+            {
+              "ContentType": "answer",
+              "ContentToken": "sim-us-boxer-briefs-a1",
+              "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q1/answer/sim-us-boxer-briefs-a1",
+              "Summary": "通勤步行半小时后，裤腿会往上卷，走路时需要反复整理。我把卷边归因于裤腿太短，坐下再起身时更明显。下次我会先确认裤腿长度，再试一条裤腿较长的同尺码款。"
+            },
+            {
+              "ContentType": "answer",
+              "ContentToken": "sim-us-boxer-briefs-a2",
+              "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q1/answer/sim-us-boxer-briefs-a2",
+              "Summary": "同一尺码我穿长裤腿款反而更闷，短裤腿款也没有卷边。"
+            },
+            {
+              "ContentType": "answer",
+              "ContentToken": "sim-us-boxer-briefs-a3",
+              "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q1/answer/sim-us-boxer-briefs-a3",
+              "Summary": "腰带颜色怎么搭配西装？"
+            }
+          ],
+          "Paging": {
+            "IsEnd": false,
+            "NextOffset": 3
+          }
+        }
+      },
+      "sim-us-boxer-briefs-q2": {
+        "Code": 0,
+        "Message": "",
+        "Data": {
+          "Items": [
+            {
+              "ContentType": "answer",
+              "ContentToken": "sim-us-boxer-briefs-a4",
+              "Url": "https://zhihu.example.invalid/us-boxer-briefs/question/sim-us-boxer-briefs-q2/answer/sim-us-boxer-briefs-a4",
+              "Summary": "下次我会先确认裤腿长度，再试一条裤腿较长的同尺码款。"
+            }
+          ],
+          "Paging": {
+            "IsEnd": true,
+            "NextOffset": null
+          }
+        }
+      }
+    },
+    "claims": [
+      {
+        "type": "scenario",
+        "text": "样本作者描述了通勤步行场景。",
+        "quote": "通勤步行半小时后，裤腿会往上卷，走路时需要反复整理。",
+        "stance": "support",
+        "scope": {
+          "audience": null,
+          "scenario": "通勤步行",
+          "commercialClaim": "no"
+        }
+      },
+      {
+        "type": "problem",
+        "text": "通勤步行半小时后，裤腿会往上卷，走路时需要反复整理。",
+        "quote": "通勤步行半小时后，裤腿会往上卷，走路时需要反复整理。",
+        "stance": "support",
+        "scope": {
+          "audience": null,
+          "scenario": null,
+          "commercialClaim": "no"
+        }
+      },
+      {
+        "type": "author_cause",
+        "text": "我把卷边归因于裤腿太短，坐下再起身时更明显。",
+        "quote": "我把卷边归因于裤腿太短，坐下再起身时更明显。",
+        "stance": "support",
+        "scope": {
+          "audience": null,
+          "scenario": null,
+          "commercialClaim": "no"
+        }
+      },
+      {
+        "type": "method",
+        "text": "下次我会先确认裤腿长度，再试一条裤腿较长的同尺码款。",
+        "quote": "下次我会先确认裤腿长度，再试一条裤腿较长的同尺码款。",
+        "stance": "support",
+        "scope": {
+          "audience": null,
+          "scenario": null,
+          "commercialClaim": "no"
+        }
+      },
+      {
+        "type": "counterexample",
+        "text": "同一尺码我穿长裤腿款反而更闷，短裤腿款也没有卷边。",
+        "quote": "同一尺码我穿长裤腿款反而更闷，短裤腿款也没有卷边。",
+        "stance": "counter",
+        "scope": {
+          "audience": null,
+          "scenario": null,
+          "commercialClaim": "no"
+        }
+      }
+    ]
+  },
+  "suppliers": {
+    "success": true,
+    "model": {
+      "data": [
+        {
+          "itemId": "sim-us-boxer-briefs-item1",
+          "skuId": "sim-us-boxer-briefs-item1-sku1",
+          "title": "平角内裤 · 长裤腿黑色",
+          "skuTitle": "长裤腿黑色",
+          "company": "仿真供货主体1",
+          "detailUrl": "https://supply.example.invalid/sim-us-boxer-briefs-item1",
+          "currentPrice": 8,
+          "unit": "条",
+          "quantityBegin": 50,
+          "storeAmount": 600,
+          "sellingPoints": [
+            "长裤腿黑色"
+          ]
+        },
+        {
+          "itemId": "sim-us-boxer-briefs-item2",
+          "skuId": "sim-us-boxer-briefs-item2-sku1",
+          "title": "平角内裤 · 长裤腿深灰色",
+          "skuTitle": "长裤腿深灰色",
+          "company": "仿真供货主体2",
+          "detailUrl": "https://supply.example.invalid/sim-us-boxer-briefs-item2",
+          "currentPrice": 9,
+          "unit": "条",
+          "quantityBegin": 60,
+          "storeAmount": 600,
+          "sellingPoints": [
+            "长裤腿深灰色"
+          ]
+        },
+        {
+          "itemId": "sim-us-boxer-briefs-item3",
+          "skuId": "sim-us-boxer-briefs-item3-sku1",
+          "title": "平角内裤 · 三条装混色",
+          "skuTitle": "三条装混色",
+          "company": "仿真供货主体3",
+          "detailUrl": "https://supply.example.invalid/sim-us-boxer-briefs-item3",
+          "currentPrice": 19,
+          "unit": "包",
+          "quantityBegin": 10,
+          "storeAmount": 600,
+          "sellingPoints": [
+            "三条装混色"
+          ]
+        },
+        {
+          "itemId": "sim-us-boxer-briefs-item4",
+          "skuId": null,
+          "title": "平角内裤 · 基础黑色款",
+          "skuTitle": null,
+          "company": "仿真供货主体4",
+          "detailUrl": "https://supply.example.invalid/sim-us-boxer-briefs-item4",
+          "currentPrice": null,
+          "unit": null,
+          "quantityBegin": null,
+          "storeAmount": null,
+          "sellingPoints": []
+        }
+      ]
+    }
+  }
+}

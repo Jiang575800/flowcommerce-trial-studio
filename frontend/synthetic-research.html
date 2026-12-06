@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#125c58">
+  <title>全仿真研究 · 出海试销台</title>
+  <link rel="stylesheet" href="/simulation/style.css">
+  <script type="module" src="/simulation/client.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#stage-panel">跳到研究步骤</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">出</span><span>出海试销台<small>研究演示室</small></span></a>
+      <div class="provenance" aria-label="演示边界"><span class="live-dot" aria-hidden="true"></span><strong>全仿真</strong><span>有限主题规则识别</span><span>无真实交易</span></div>
+    </div>
+  </header>
+  <main class="page-shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div><p class="eyebrow">一份假设，走完一次选品决策</p><h1 id="page-title">从市场研究到<br class="mobile-break">小批试销</h1><p class="hero-description">从知乎提炼改进候选，直接进入询价验样，再比较三个产品方案。目标市场接受度待小批试销验证。</p></div>
+      <button type="button" id="export-button" class="button secondary export-button" disabled><span aria-hidden="true">↓</span> 下载输入与结果</button>
+    </section>
+
+    <section class="setup-card" aria-labelledby="setup-title">
+      <div class="section-heading"><div><p class="eyebrow">01 / 设置这次研究</p><h2 id="setup-title">先给研究一个起点</h2></div><span class="scope-tag">美国 · Amazon · 成人平角内裤</span></div>
+      <div class="preset-bar"><span class="preset-label">一键演示</span><div class="preset-buttons" id="preset-buttons"><button type="button" class="preset-button active" data-preset="baseline" aria-pressed="true">默认情景</button><button type="button" class="preset-button" data-preset="changed" aria-pressed="false">改款资料失效</button><button type="button" class="preset-button" data-preset="missing" aria-pressed="false">缺少资料</button><button type="button" class="preset-button" data-preset="budget" aria-pressed="false">预算不足</button><button type="button" class="preset-button" data-preset="costly" aria-pressed="false">广告成本升高</button></div></div>
+      <form id="research-form" novalidate>
+        <div class="primary-fields">
+          <div class="field query-field"><label for="query">研究商品</label><input id="query" name="query" type="text" value="男士平角内裤" required maxlength="120" autocomplete="off"><span class="field-hint">当前仅覆盖成人平角内裤主题</span></div>
+          <div class="field"><label for="budgetCny">试销预算 <span>人民币 / 批</span></label><div class="input-with-unit"><input id="budgetCny" name="budgetCny" type="number" value="10000" min="0" step="100" required inputmode="decimal"><span>¥</span></div></div>
+          <div class="field"><label for="quantity">首批数量 <span>三条装 / 套</span></label><div class="input-with-unit"><input id="quantity" name="quantity" type="number" value="100" min="1" step="1" required inputmode="numeric"><span>套</span></div></div>
+          <div class="field"><label for="priceUsd">销售价格 <span>美元 / 套</span></label><div class="input-with-unit"><input id="priceUsd" name="priceUsd" type="number" value="24.99" min="0.01" step="0.01" required inputmode="decimal"><span>$</span></div></div>
+        </div>
+        <details class="parameter-details">
+          <summary><span>调整成本、资料与试销情景</span><span class="details-hint">展开更多参数</span></summary>
+          <div class="advanced-fields">
+            <div class="field"><label for="cpcUsd">广告单次点击 <span>美元 / 点击</span></label><input id="cpcUsd" name="cpcUsd" type="number" value="0.45" min="0" step="0.01" required inputmode="decimal"></div>
+            <div class="field"><label for="conversionPct">广告转化率 <span>%</span></label><input id="conversionPct" name="conversionPct" type="number" value="10" min="0" max="100" step="0.1" required inputmode="decimal"></div>
+            <div class="field"><label for="purchaseDeltaCny">改款采购加价 <span>人民币 / 套</span></label><input id="purchaseDeltaCny" name="purchaseDeltaCny" type="number" value="0" min="0" step="0.5" required inputmode="decimal" aria-describedby="purchase-hint"><span class="field-hint" id="purchase-hint">仅尺寸稳定性与升级面料方案加价，基础版不变</span></div>
+            <div class="field"><label for="shipping">运输方式</label><select id="shipping" name="shipping"><option value="sea">海运</option><option value="air">空运</option></select></div>
+            <div class="field"><label for="complianceScenario">法规与资料状态</label><select id="complianceScenario" name="complianceScenario"><option value="complete">资料完整</option><option value="missing">升级版缺检测资料</option><option value="changed">改款后旧资料失效</option></select></div>
+            <div class="field"><label for="trialScenario">试销表现</label><select id="trialScenario" name="trialScenario"><option value="steady">平稳试销</option><option value="costly">广告获客变贵</option><option value="returns">退货增加</option></select></div>
+            <div class="field day-field"><div class="day-label"><label for="day">观察到第几天</label><output id="day-output" for="day">第 7 天</output></div><input id="day" name="day" type="range" min="1" max="30" step="1" value="7"><div class="day-shortcuts"><span>第 1 天</span><div><button type="button" data-day="3">3 天</button><button type="button" data-day="7">7 天</button><button type="button" data-day="30">30 天</button></div><span>第 30 天</span></div></div>
+          </div>
+        </details>
+        <div class="form-footer"><p id="run-status" role="status" aria-live="polite">准备载入默认情景…</p><div class="form-actions"><button type="button" id="reset-button" class="button text-button">重置参数</button><button type="submit" id="run-button" class="button primary"><span aria-hidden="true">↗</span><span id="run-button-label">运行完整研究</span></button></div></div>
+        <div id="error-box" class="error-box" role="alert" hidden></div>
+      </form>
+    </section>
+
+    <section id="research-result" aria-label="研究结果" aria-busy="true">
+      <div id="decision-summary" class="decision-summary skeleton-summary"><p class="eyebrow">当前研究结论</p><h2>正在连接仿真研究服务</h2><p>市场、社区、供货、法规、成本与试销，将使用同一组参数重新计算。</p></div>
+      <section class="walkthrough" aria-labelledby="journey-title">
+        <div class="section-heading journey-heading"><div><p class="eyebrow">02 / 顺着证据看决策</p><h2 id="journey-title">七步，走完研究闭环</h2></div><p class="section-caption" id="journey-caption">每一步都能查看输入、判断与原始证据</p></div>
+        <nav id="step-navigation" class="step-navigation" aria-label="研究步骤"></nav>
+        <article id="stage-panel" class="stage-panel" tabindex="-1" aria-live="polite"><div class="empty-state"><span class="loading-ring" aria-hidden="true"></span><p>正在生成研究过程…</p></div></article>
+        <div class="walkthrough-footer"><button type="button" id="previous-step" class="button secondary" disabled>← 上一步</button><span id="step-progress">第 1 / 7 步</span><button type="button" id="next-step" class="button primary" disabled>下一步 →</button></div>
+      </section>
+      <section class="plans-section" aria-labelledby="plans-title"><div class="section-heading"><div><p class="eyebrow">03 / 把选择摆在一起</p><h2 id="plans-title">三个方案，同一把尺子</h2></div><p class="section-caption">先看证据与准入，再比较费用</p></div><div id="plan-cards" class="plan-grid"><p class="muted">研究完成后展示方案、规格、费用与判定原因。</p></div></section>
+      <details class="audit-details"><summary>演示边界与计算说明</summary><div class="audit-content"><p>所有商品、社区发言、报价、规则和试销记录均为仿真数据；数字只用于解释决策过程。本页通过有限主题词典提炼知乎改进候选，接入询价验样、资料核查、成本计算与试销复盘。目标市场接受度待小批试销验证。</p><p>采购与库存以“三条装销售套”为单位。每套、每单、每批费用分别展示；首批投入与后续回款现金不能混为一谈。仿真法规结果不构成真实合规结论。</p><div id="audit-data"></div></div></details>
+    </section>
+    <footer class="page-footer"><span>出海试销台 · 全仿真闭环演示</span><span>看清依据，也看清还不知道什么。</span></footer>
+  </main>
+</body>
+</html>

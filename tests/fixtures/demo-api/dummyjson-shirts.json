@@ -1,0 +1,53 @@
+{
+  "commit": "3d78fed5f35b7f1087db1c162edc412f2a736722",
+  "products": [
+    {
+      "id": 84,
+      "title": "Gigabyte Aorus Men Tshirt",
+      "category": "mens-shirts",
+      "sku": "MEN-GIG-GIG-084",
+      "rating": 3.18,
+      "reviews": [
+        {
+          "rating": 5,
+          "comment": "Excellent quality!",
+          "date": "2025-04-30T09:41:02.053Z"
+        },
+        {
+          "rating": 5,
+          "comment": "Awesome product!",
+          "date": "2025-04-30T09:41:02.053Z"
+        },
+        {
+          "rating": 1,
+          "comment": "Disappointing product!",
+          "date": "2025-04-30T09:41:02.053Z"
+        }
+      ]
+    },
+    {
+      "id": 86,
+      "title": "Man Short Sleeve Shirt",
+      "category": "mens-shirts",
+      "sku": "MEN-CAS-SHO-086",
+      "rating": 2.9,
+      "reviews": [
+        {
+          "rating": 5,
+          "comment": "Highly recommended!",
+          "date": "2025-04-30T09:41:02.053Z"
+        },
+        {
+          "rating": 2,
+          "comment": "Poor quality!",
+          "date": "2025-04-30T09:41:02.053Z"
+        },
+        {
+          "rating": 1,
+          "comment": "Would not recommend!",
+          "date": "2025-04-30T09:41:02.053Z"
+        }
+      ]
+    }
+  ]
+}
