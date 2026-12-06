@@ -86,10 +86,11 @@ export function calculateResearchPlan(store, context, input) {
   requireInput(input.costMode === undefined || referenceOnly, 'costMode', '只支持 live_reference');
   requireInput(!referenceOnly || input.options === undefined, 'options', '实时参考试算不接收经营试算参数');
   // blocked与needs_inputs同样不能绕过旧在线版本的撤回、到期和国别检查。
-  if (context.selectionRef.ruleVersion.startsWith('online-')) legalMetadata(context.selectionRef.market, context.selectionRef.ruleVersion);
+  if (context.selectionRef?.ruleVersion.startsWith('online-')) legalMetadata(context.selectionRef.market, context.selectionRef.ruleVersion);
   const options = input.options === undefined ? {} : input.options;
   const productContext = { ...context.marketSnapshot, selectionRef: context.selectionRef };
-  const validated = referenceOnly ? null : validateSelectedStockOptions(productContext, options);
+  const keywordResearch = context.kind === 'product_keyword';
+  const validated = referenceOnly || keywordResearch ? null : validateSelectedStockOptions(productContext, options);
   return store.transaction(() => {
     const saveHandoff = ({ sourceRef, calculationInput, sourceMap, result, communityClaims, referenceCost }) => {
       const status = result.status;
@@ -101,10 +102,13 @@ export function calculateResearchPlan(store, context, input) {
       store.setCurrent(context.id, 'plan', handoff.id);
       return { status, handoff };
     };
-    if (context.status === 'blocked' || productContext.legal.status !== 'not_flagged') {
+    if (context.status === 'blocked' || (keywordResearch ? !referenceOnly : productContext.legal.status !== 'not_flagged')) {
       return saveHandoff({
         sourceRef: null, calculationInput: null, sourceMap: {}, communityClaims: [],
-        result: { status: 'blocked', plans: [], missingInputs: [], reasons: ['法规初筛禁止或待核，无法生成试销执行方案'] },
+        result: { status: 'blocked', plans: [], missingInputs: [], reasons: [
+          keywordResearch ? '关键词研究仅可查资料和参考货款，生成试销方案须重新完成市场与法规核对。'
+            : '法规初筛禁止或待核，无法生成试销执行方案',
+        ] },
       });
     }
     const { selection, snapshot, candidate, effectiveQuoteUnit } = readSelection(store, context, selectionId);

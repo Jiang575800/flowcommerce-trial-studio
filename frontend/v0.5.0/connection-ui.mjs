@@ -144,11 +144,66 @@ export function installConnectionUI(win,{client,native,health,metadata,connectio
   const details=(title,value)=>`<details><summary>${E(title)}</summary><pre>${E(JSON.stringify(value,null,2))}</pre></details>`;
   const prefs=async patch=>O.tx(s=>{s.nativeBackend||={version:1,records:{}};s.nativeBackend.preferences={...s.nativeBackend.preferences,...patch};return true});
   let liveCostPending = false;
+  const productResearchPending = new Set();
+  function mountProductResearch(anchor, id, costPage = false) {
+    if (!id || !anchor) return;
+    let section = anchor.previousElementSibling;
+    const record = native.record(id);
+    if (!section?.matches('[data-live-product-research]')) {
+      section = win.document.createElement('section');
+      section.className = 'panel ops';
+      section.setAttribute('data-live-product-research', '');
+      section.setAttribute('data-no-i18n', '');
+      anchor.before(section);
+    }
+    if (section.dataset.product !== id || section.dataset.locale !== win.UII18n.locale) {
+      section.dataset.product = id;
+      section.dataset.locale = win.UII18n.locale;
+      const label = I.catalog().find(product => product.id === id)?.name || '';
+      const keyword = [...(record?.researchKeyword || record?.query || label)].slice(0,60).join('');
+      section.innerHTML = `<form data-live-product-form>
+        <label>${L('商品關鍵詞','Product keyword')} <input name="keyword" maxlength="60" required value="${E(keyword)}"></label>
+        ${costPage ? '' : `<label>${L('採購數量','Purchase quantity')} <input name="quantity" type="number" min="1" max="100000" step="1" required value="${E(native.currentQuantity(id) || '')}"></label>`}
+        <button type="submit" ${productResearchPending.has(id) ? 'disabled' : ''}>${L('開始實時知乎研究與 1688 找貨','Start live Zhihu research and 1688 sourcing')}</button>
+        <p role="status"></p>
+      </form><div data-live-product-status></div>`;
+    }
+    const current = record?.modes?.community === 'live' && record?.modes?.sourcing === 'live' ? record : null;
+    const community = current?.workflow?.community;
+    const suppliers = current?.workflow?.suppliers;
+    const evidence = community?.evidence || [];
+    const verified = community?.claims?.filter(row => row.status === 'supported_excerpt').length || 0;
+    const statuses = {
+      ready: L('已完成','Complete'), partial: L('已取得部分資料','Partial'),
+      empty: L('未找到結果','No results'), needs_review: L('待核實','Needs review'),
+      timeout: L('查詢超時','Timed out'), rate_limited: L('來源限流','Rate limited'),
+      unauthorized: L('待授權','Authorization required'), authorization_required: L('待授權','Authorization required'),
+      upstream_error: L('來源暫不可用','Source unavailable'), blocked: L('待核對法規','Compliance review required'),
+    };
+    const wait = L('未查詢','Not requested');
+    const communityStatus = current?.communityError || statuses[community?.status] || wait;
+    const supplierStatus = current?.supplierError && current.supplierError.code !== 'SUPPLIER_NEEDS_VERIFICATION'
+      ? current.supplierError.message : statuses[suppliers?.status] || wait;
+    const output = section.querySelector('[data-live-product-status]');
+    const markup = current ? `<p>${L('本次查詢','Current query')} · ${E(current.researchKeyword || current.query)} ·
+      ${L('知乎','Zhihu')} ${E(communityStatus)} · ${verified} ${L('條有據觀點','supported findings')} ·
+      1688 ${E(supplierStatus)} · ${suppliers?.candidates?.length || 0} ${L('條候選','candidates')}</p>
+      ${current.contextKind === 'product_keyword' ? `<p>${L('按關鍵詞查詢，市場資料與法規仍待核對。','Keyword research; market data and compliance remain unassessed.')}</p>` : ''}
+      ${evidence.length ? `<details><summary>${L('知乎來源與摘錄','Zhihu sources and excerpts')} · ${evidence.length}</summary>
+        <ul>${evidence.map(item => {
+          const title = E(item.title || L('知乎原頁','Zhihu source'));
+          const link = /^https:\/\/(?:[\w-]+\.)?zhihu\.com\//i.test(item.url)
+            ? `<a href="${E(item.url)}" target="_blank" rel="noopener noreferrer">${title}</a>` : title;
+          return `<li>${link} · ${item.extent === 'answer_summary' ? L('回答摘要','Answer summary') : L('搜尋摘錄','Search excerpt')}<p>${E(item.excerpt)}</p></li>`;
+        }).join('')}</ul></details>` : ''}` : '';
+    if (output.supplierMarkup !== markup) {output.supplierMarkup = markup; output.innerHTML = markup;}
+  }
   function mountLiveSuppliers() {
     if (I.route !== 'cost') return;
     const panel = win.document.querySelector('[data-live-supplier-comparison]');
     if (!panel) return;
     const id = panel.dataset.liveSupplierComparison;
+    mountProductResearch(panel, id, true);
     const markup = liveSupplierMarkup(native.record(id), Number(win.SourcingCompare.view(id).qty), L, E, U.table, liveCostPending);
     if (panel.supplierMarkup === markup) return;
     panel.supplierMarkup = markup;
@@ -247,6 +302,7 @@ export function installConnectionUI(win,{client,native,health,metadata,connectio
     mountLiveSuppliers();
     if(I.route!=='research')return;
     const form=root.querySelector('[data-category-search-form]');if(!form)return;
+    mountProductResearch(form,current());
     if(!form.querySelector('[data-native-search-mode]')) {
       const label=win.document.createElement('label');label.setAttribute('data-no-i18n','');
       label.innerHTML=`${L('搜尋來源','Search source')}<select data-native-search-mode><option value="local">${L('本地商品與演示（保留原搜尋）','Local catalogue and demo (original search)')}</option><option value="history">${L('後端：美國 Amazon 歷史市場','Backend: US Amazon historical market')}</option><option value="catalog">${L('後端：仿真選品目錄（依 metadata）','Backend: simulated selection catalogue (metadata)')}</option></select>`;
@@ -269,7 +325,7 @@ export function installConnectionUI(win,{client,native,health,metadata,connectio
       <div class="ops-actions"><label>${L('社區來源','Community source')}<select data-native-community>${['live','recorded','simulation'].map(x=>`<option value="${x}" ${x===(registry().preferences?.community||health?.nativeWorkflow?.communityMode||'live')?'selected':''}>${E(modeLabel(x))}</option>`).join('')}</select></label><label>${L('貨源模式','Sourcing mode')}<select data-native-sourcing>${['live','simulation'].map(x=>`<option value="${x}" ${x===(registry().preferences?.sourcing||health?.nativeWorkflow?.sourcingMode||'live')?'selected':''}>${E(modeLabel(x))}</option>`).join('')}</select></label></div>
       <p>${L('切換模式只作用於下一次新研究，不覆寫已凍結的來源；simulation／recorded 均不代表實時來源。','Mode changes apply to a new research context, without rewriting frozen sources. Simulation and recorded sources are not live data.')}</p>
       ${rec?.contextId?`<button type="button" data-native-read>${L('回讀研究進度','Read saved research progress')}</button><button type="button" data-native-community-retry>${L('查詢／重試社區研究','Collect / retry community research')}</button>${details(L('目前研究與缺資料','Current workflow and missing inputs'),{contextId:rec.contextId,modes:rec.modes,workflow:rec.workflow,handoffCurrent:rec.handoffCurrent,staleHandoffId:rec.staleHandoffId,communityError:rec.communityError})}`:''}
-      ${rec?.supplierCandidates?.length?U.table([L('貨源候選','Supplier candidate'),L('價格與單位','Price and unit'),L('缺資料','Missing'),L('操作','Action')],rec.supplierCandidates.map(c=>[E(c.display?.skuTitle||c.display?.title),E(c.quote?.priceCny??'—')+' CNY / '+E(c.quote?.unit||L('待核實','Unverified')),E((c.missing||[]).join(', ')),`<button type="button" data-native-candidate="${E(c.id)}">${L('核對單位並選擇','Verify units and select')}</button>`])):''}
+      ${rec?.supplierCandidates?.length?U.table([L('貨源候選','Supplier candidate'),L('價格與單位','Price and unit'),L('缺資料','Missing'),L('操作','Action')],rec.supplierCandidates.map(c=>[E(c.display?.skuTitle||c.display?.title),E(c.quote?.priceCny??'—')+' CNY / '+E(c.quote?.unit||L('待核實','Unverified')),E((c.missing||[]).join(', ')),rec.contextKind==='product_keyword'?'—':`<button type="button" data-native-candidate="${E(c.id)}">${L('核對單位並選擇','Verify units and select')}</button>`])):''}
       ${registry().search?.pagination?`<p>${L('歷史市場分頁（已載入候選保留）','Historical market pages (loaded candidates retained)')} · ${registry().search.page} / ${Math.max(1,Math.ceil(registry().search.pagination.total/20))}</p><div class="ops-actions"><button data-native-history-page="${registry().search.page-1}" ${registry().search.page<=1?'disabled':''}>${L('上一頁','Previous page')}</button><button data-native-history-page="${registry().search.page+1}" ${registry().search.page*20>=registry().search.pagination.total?'disabled':''}>${L('載入下一頁','Load next page')}</button></div>`:''}
       ${registry().catalogResult?catalogResults(registry().catalogResult):''}`;
     win.UnifiedSelect?.enhance(panel);win.UnifiedSelect?.enhance(form);
@@ -337,6 +393,34 @@ export function installConnectionUI(win,{client,native,health,metadata,connectio
       status.textContent=({partial:L('部分資料','Partial'),complete:L('本窗口資料齊全','Complete within this window'),unsupported:L('不支援','Unsupported')})[r.dataStatus]+' · '+saved.calculatedAt;
     }catch(error){status.textContent=error.message;message(error)}finally{from.disabled=false}
   }
+  async function runProductResearch(event) {
+    const form = event.composedPath().find(node => node?.matches?.('[data-live-product-form]'));
+    if (!form) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const button = form.querySelector('button');
+    const id = form.closest('[data-live-product-research]').dataset.product;
+    if (button.disabled || productResearchPending.has(id)) return;
+    const quantity = form.elements.quantity?.valueAsNumber ?? Number(win.SourcingCompare.view(id).qty);
+    const status = form.querySelector('[role=status]');
+    productResearchPending.add(id);
+    button.disabled = true;
+    status.textContent = L('正在查詢知乎與 1688…','Querying Zhihu and 1688…');
+    try {
+      await native.suppliers(id, quantity, {productType: form.elements.keyword.value.trim(), forceLive: true});
+      status.textContent = '';
+    } catch (error) {
+      status.textContent = error.code === 'SUPPLIER_NEEDS_VERIFICATION' ? '' : error.message;
+    } finally {
+      productResearchPending.delete(id);
+      const activeForm = win.document.querySelector(`[data-live-product-research][data-product="${CSS.escape(id)}"] form`) ||
+        root.querySelector(`[data-live-product-research][data-product="${CSS.escape(id)}"] form`);
+      (activeForm?.querySelector('button') || button).disabled = false;
+      mount();
+    }
+  }
+  win.document.addEventListener('submit',runProductResearch,true);
+  root.addEventListener('submit',runProductResearch,true);
   root.addEventListener('submit',event=>{if(!event.target.matches('[data-category-search-form]')||searchMode()!=='catalog')return;event.preventDefault();event.stopImmediatePropagation();const q=event.target.elements.categorySearch.value.trim();void catalogSearch(q).catch(message)},true);
   root.addEventListener('change',event=>{if(event.target.matches('[data-native-search-mode]'))void prefs({searchMode:event.target.value}).then(()=>{win.CategorySearch?.enhance();mount()}).catch(message);if(event.target.matches('[data-native-category]'))void prefs({categoryId:event.target.value}).catch(message);if(event.target.matches('[data-native-community],[data-native-sourcing]')){const community=root.querySelector('[data-native-community]').value,sourcing=root.querySelector('[data-native-sourcing]').value;native.setModes({community,sourcing});void prefs({community,sourcing}).catch(message)}},true);
   win.document.addEventListener('click',event=>{const b=event.composedPath().find(x=>x?.matches?.('[data-native-close],[data-native-read],[data-native-community-retry],[data-native-candidate],[data-native-map],[data-native-observe],[data-native-calculation],[data-native-page],[data-native-history-page]'));if(!b)return;

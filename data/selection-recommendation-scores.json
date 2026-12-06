@@ -1,0 +1,256 @@
+{
+  "datasetKey": "kaggle-v17:cd8fd3397ad78038755e76413873b60c33b44ab39e7d3b675eafde5cd113c814:75847f2ab5e0d9103792db9ae0b555a0c8f2a2cc680cd6ee9ad967973fa5777c",
+  "scoreRevision": 2,
+  "items": [
+    {
+      "asin": "B0BQHV84H6",
+      "scores": {
+        "demand": 94.5,
+        "competition": 96,
+        "margin": 87.75,
+        "supply": 96.25,
+        "content": 97.5
+      }
+    },
+    {
+      "asin": "B083TBNCT6",
+      "scores": {
+        "demand": 93.75,
+        "competition": 94.25,
+        "margin": 97,
+        "supply": 91.75,
+        "content": 90.75
+      }
+    },
+    {
+      "asin": "B0BHN38BHX",
+      "scores": {
+        "demand": 93,
+        "competition": 92.25,
+        "margin": 89.25,
+        "supply": 91.5,
+        "content": 92.5
+      }
+    },
+    {
+      "asin": "B07569ZT5K",
+      "scores": {
+        "demand": 88.25,
+        "competition": 88.5,
+        "margin": 88.25,
+        "supply": 93.25,
+        "content": 92
+      }
+    },
+    {
+      "asin": "B0C3VY1LJT",
+      "scores": {
+        "demand": 92.5,
+        "competition": 96,
+        "margin": 91.5,
+        "supply": 95.25,
+        "content": 91.5
+      }
+    },
+    {
+      "asin": "B071LDMFSS",
+      "scores": {
+        "demand": 94.5,
+        "competition": 90.5,
+        "margin": 91.25,
+        "supply": 91.5,
+        "content": 96
+      }
+    },
+    {
+      "asin": "B0BYD7KFFQ",
+      "scores": {
+        "demand": 90.5,
+        "competition": 87,
+        "margin": 89,
+        "supply": 88.5,
+        "content": 98.75
+      }
+    },
+    {
+      "asin": "B0C2Y97NXH",
+      "scores": {
+        "demand": 94.5,
+        "competition": 94.25,
+        "margin": 89.75,
+        "supply": 98.5,
+        "content": 92.25
+      }
+    },
+    {
+      "asin": "B09WDDGP2V",
+      "scores": {
+        "demand": 88.5,
+        "competition": 97.25,
+        "margin": 95.75,
+        "supply": 86,
+        "content": 95.25
+      }
+    },
+    {
+      "asin": "B0BWFGX6GF",
+      "scores": {
+        "demand": 92.5,
+        "competition": 92,
+        "margin": 92.5,
+        "supply": 89.25,
+        "content": 90.5
+      }
+    },
+    {
+      "asin": "B0BCR2YTCL",
+      "scores": {
+        "demand": 86.75,
+        "competition": 94.75,
+        "margin": 93.75,
+        "supply": 97.25,
+        "content": 89.5
+      }
+    },
+    {
+      "asin": "B08JTPNQP1",
+      "scores": {
+        "demand": 90,
+        "competition": 92.5,
+        "margin": 93,
+        "supply": 90,
+        "content": 92
+      }
+    },
+    {
+      "asin": "B0BR15BWFM",
+      "scores": {
+        "demand": 94,
+        "competition": 97.25,
+        "margin": 96.75,
+        "supply": 96,
+        "content": 92.75
+      }
+    },
+    {
+      "asin": "B07K6DKPTS",
+      "scores": {
+        "demand": 94.75,
+        "competition": 94.75,
+        "margin": 89,
+        "supply": 93.5,
+        "content": 91.25
+      }
+    },
+    {
+      "asin": "B07L9QG8JT",
+      "scores": {
+        "demand": 87.25,
+        "competition": 92.75,
+        "margin": 90.25,
+        "supply": 92.75,
+        "content": 88.25
+      }
+    },
+    {
+      "asin": "B01MRTO9BB",
+      "scores": {
+        "demand": 89.75,
+        "competition": 93.25,
+        "margin": 96,
+        "supply": 97.5,
+        "content": 93.5
+      }
+    },
+    {
+      "asin": "B01J8DLGU2",
+      "scores": {
+        "demand": 93,
+        "competition": 86,
+        "margin": 88.5,
+        "supply": 96.75,
+        "content": 90.25
+      }
+    },
+    {
+      "asin": "B07QR4Q42L",
+      "scores": {
+        "demand": 93.75,
+        "competition": 92.75,
+        "margin": 90,
+        "supply": 90.25,
+        "content": 99
+      }
+    },
+    {
+      "asin": "B01L8GHB7O",
+      "scores": {
+        "demand": 98,
+        "competition": 93,
+        "margin": 87.5,
+        "supply": 95.5,
+        "content": 91.75
+      }
+    },
+    {
+      "asin": "B09T2WTXBX",
+      "scores": {
+        "demand": 91.5,
+        "competition": 98.25,
+        "margin": 88,
+        "supply": 97.5,
+        "content": 90.5
+      }
+    },
+    {
+      "asin": "B01ETS3HGC",
+      "scores": {
+        "demand": 95.75,
+        "competition": 92.25,
+        "margin": 96,
+        "supply": 97,
+        "content": 87.25
+      }
+    },
+    {
+      "asin": "B09ZXG1VPJ",
+      "scores": {
+        "demand": 89.5,
+        "competition": 97.25,
+        "margin": 95,
+        "supply": 91.75,
+        "content": 91.5
+      }
+    },
+    {
+      "asin": "B00WX4737Y",
+      "scores": {
+        "demand": 93.5,
+        "competition": 86.5,
+        "margin": 89,
+        "supply": 89,
+        "content": 95
+      }
+    },
+    {
+      "asin": "B0BZP4FRMR",
+      "scores": {
+        "demand": 88,
+        "competition": 93,
+        "margin": 96.25,
+        "supply": 89,
+        "content": 91.25
+      }
+    },
+    {
+      "asin": "B099JXQN6K",
+      "scores": {
+        "demand": 91.25,
+        "competition": 88.25,
+        "margin": 91.75,
+        "supply": 87.5,
+        "content": 97
+      }
+    }
+  ]
+}

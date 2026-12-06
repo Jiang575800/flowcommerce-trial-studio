@@ -2,9 +2,12 @@ import {createApiClient} from './api-client.mjs';
 import {legalEvidenceSummary,validateSourcingTags} from './audit-status.mjs';
 // 原页面的连接层，使用首页声明的推荐区域和原有研究入口。
 const ROOT = '/api/v1/research/contexts';
+const RECOMMENDATION_PAGE_SIZE = 20;
+const PRIORITY_COUNT = 5;
 const FEE_FIELDS = ['pack', 'freight', 'customs', 'rebate', 'fixed', 'retail', 'fx', 'fee', 'loss'];
 const clone = value => structuredClone(value);
 const text = value => typeof value === 'string' ? value.trim() : '';
+const isProductType = value => typeof value === 'string' && value.length <= 60 && /\p{Script=Han}/u.test(value);
 const positive = value => typeof value === 'number' && Number.isFinite(value) && value > 0;
 const fail = (message,fields={}) => { throw Object.assign(new Error(message),fields); };
 const publicUrl = value => {
@@ -50,30 +53,38 @@ export function marketRecords(result, queryForItem = () => result.query) {
   });
 }
 
-export async function loadSelectionRecommendations(client, values, signal) {
+export async function loadSelectionRecommendations(client, values, {page = 1, scoreRevision, signal} = {}) {
   const keys = ['demand', 'competition', 'margin', 'supply', 'content'];
   const weights = Object.fromEntries(keys.map((key, index) => [key, values[index]]));
-  const result = await client.write('/api/v1/selection/recommendations', {weights}, signal);
-  const items = result?.items;
-  if (!text(result?.pool?.id) || result.pool.count !== 25 || !Array.isArray(items) || items.length !== 5 ||
-    new Set(items.map(item => text(item?.productType))).size !== 5 ||
-    new Set(items.map(item => item?.asin)).size !== 5 ||
-    items.some(item => !/^[A-Z0-9]{10}$/.test(item?.asin) || !/\p{Script=Han}/u.test(text(item.productType)) ||
+  const pageSize = RECOMMENDATION_PAGE_SIZE;
+  const result = await client.write('/api/v1/selection/recommendations', {weights, page, pageSize, scoreRevision}, signal);
+  const items = result?.items, pagination = result?.pagination, total = pagination?.total;
+  const start = (page - 1) * pageSize;
+  if (!text(result?.pool?.id) || result.pool.count !== 25 || !Number.isSafeInteger(result.scoreRevision) ||
+    result.scoreRevision < 0 || (scoreRevision !== undefined && result.scoreRevision !== scoreRevision) ||
+    pagination?.page !== page || pagination.pageSize !== pageSize || !Number.isSafeInteger(total) ||
+    total < PRIORITY_COUNT || pagination.accessibleTotal !== total || start >= total ||
+    pagination.hasMore !== (start + pageSize < total) || !Array.isArray(items) ||
+    items.length !== Math.min(pageSize, total - start) || new Set(items.map(item => item?.asin)).size !== items.length ||
+    items.some((item, index) => item?.rank !== start + index + 1 || !/^[A-Z0-9]{10}$/.test(item.asin) ||
       !text(item.title) || !positive(item.price) || !Number.isFinite(item.score) || item.score < 0 || item.score > 100))
-    fail('推荐返回的数据未满足五种不同商品的要求。');
-  const records = marketRecords({...result, products: items}, item => item.productType)
+    fail('推荐返回的页码、名次或商品数据不完整。');
+  const priority = page === 1 ? items.slice(0, PRIORITY_COUNT) : [];
+  if (priority.some(item => !isProductType(item.productType)) ||
+      new Set(priority.map(item => text(item.productType))).size !== priority.length)
+    fail('推荐返回的前五名未满足五种不同商品的要求。');
+  const records = marketRecords({...result, products: items}, item => text(item.productType) || text(item.category) || item.title)
     .map((record, index) => {
-      // 推荐使用中文商品类型，历史检索则需要原始商品标题中已有的索引词。
+      // 历史检索沿用原始标题中的索引词，人工填写的商品类型用于社区和找货。
       const words = record.title.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? [];
       const marketQuery = [...new Set(words.filter(word => word.length <= 24))].slice(0, 4).join(' ');
-      if (!marketQuery) fail('推荐商品缺少可用于历史检索的标题词。');
-      const {asin, imageUrl, url, score} = items[index];
-      return {...record, marketQuery, score,
+      const {asin, imageUrl, url, score, scores, rank, productType} = items[index];
+      return {...record, marketQuery, score, scores, rank, productType: isProductType(productType) ? text(productType) : '',
         imageUrl: recommendationSourceUrl(imageUrl, 'm.media-amazon.com', path => path.startsWith('/images/I/')),
         url: recommendationSourceUrl(url, 'www.amazon.com', path => path === '/dp/' + asin),
       };
     });
-  return {month: result.snapshot.month, pool: result.pool, records};
+  return {month: result.snapshot.month, pool: result.pool, scoreRevision: result.scoreRevision, pagination, records, weights};
 }
 
 export function sourceSummary(record) {
@@ -128,7 +139,7 @@ export function requirePurchaseBasis(project) {
 
 export function contextInput(record, quantity, modes = {community: 'live', sourcing: 'live'}) {
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000) fail('请在原采购数量控件填写 1 至 100000 的整数采购数量。');
-  if (!/\p{Script=Han}/u.test(record.query || '') || record.query.length > 60) fail('请用明确的中文商品类型重新搜索，再建立社区与货源研究。');
+  if (!isProductType(record.query)) fail('请用明确的中文商品类型重新搜索，再建立社区与货源研究。');
   if (record.selectionRef?.sourceMode !== 'historical') fail('研究必须保留真实历史来源引用。');
   return {query: record.marketQuery || record.query, productType: record.query, selectionRef: clone(record.selectionRef),...(record.productFacts?{productFacts:clone(record.productFacts)}:{}),
     purchaseQuantity: quantity, modes: clone(modes)};
@@ -234,7 +245,7 @@ export function installNativeBackend(win) {
   const I = win.Integration, O = win.Operations, root = I?.roots?.['trial-host'];
   if (!I || !O || !root || win.NativeBackend) return null;
   const client = win.FlowApiClient || createResearchClient({fetcher: win.fetch.bind(win), uuid: () => win.crypto.randomUUID()});
-  const jobs = new Map(), supplierJobs = new Map();
+  const jobs = new Map(), supplierJobs = new Map(), communityJobs = new Map();
   const managed = new Map();
   const contextSerial = new Map();
   let searchSerial = 0, searchController, statusMessage = '', modes;
@@ -266,6 +277,7 @@ export function installNativeBackend(win) {
   function hydrate(records = Object.values(registry().records)) {
     const products = I.bridge.b.products();
     for (const record of records) {
+      if (!record.product) continue;
       // 专用 ID 且只补不存在的对象，不覆盖商家已有商品或已补充事实。
       if (record.product && !products.some(item => item.id === record.product.id)) products.push(clone(record.product));
       managed.set(record.product.id, record);
@@ -289,33 +301,52 @@ export function installNativeBackend(win) {
     const project = I.bridge.a.summary().project;
     if (clearUnknownCosts(project)) I.bridge.a.select('flow-' + record.product.id, 'US');
   }
-  async function ensureContext(id, quantity) {
+  async function ensureContext(id, quantity, {productType, forceLive = false} = {}) {
     legalGuard(id);
-    const record = recordFor(id); if (!record) fail('请先通过原搜索框选择后端返回的历史商品。');
-    if (!scopeMatches()) fail('该来源只支持美国 Amazon，请在原市场和平台控件中切回对应范围。');
-    const input = contextInput(record, quantity, await configuredModes()), identity = JSON.stringify(input);
+    const record = recordFor(id) || {};
+    const modes = forceLive ? {community: 'live', sourcing: 'live'} : await configuredModes();
+    const keyword = text(productType || record.researchKeyword || record.query || I.catalog().find(product => product.id === id)?.name);
+    if (!/[\p{L}\p{N}]/u.test(keyword) || [...keyword].length > 60) fail('请在实时研究栏填写 60 字以内的商品关键词。');
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000) fail('请填写 1 至 100000 的整数采购数量。');
+    const keywordInput = modes.community === 'live' && modes.sourcing === 'live'
+      ? {kind: 'product_keyword', query: keyword, productType: keyword, purchaseQuantity: quantity, modes} : null;
+    const historic = record.selectionRef && scopeMatches() && keyword === record.query && isProductType(record.query);
+    const priorKeyword = keywordInput && JSON.stringify(keywordInput) === record.contextIdentity;
+    let input = historic && !priorKeyword ? contextInput(record, quantity, modes) : keywordInput;
+    if (!input) fail('当前商品没有历史引用。请使用实时关键词研究。');
+    let identity = JSON.stringify(input);
     if (record.contextIdentity === identity && record.contextId) {
-      if(record.contextStatus==='blocked')fail('此研究已被後端標記 blocked，請補證並重新選擇。',{code:'RESEARCH_BLOCKED',contextId:record.contextId});
+      if (record.contextStatus === 'blocked') fail('法规初筛尚未放行，请先核对待补条件。',{code:'RESEARCH_BLOCKED'});
       return record.contextId;
     }
     const key = 'context:' + id + ':' + identity;
     if (jobs.has(key)) return jobs.get(key);
-    const serial = (contextSerial.get(id) || 0) + 1; contextSerial.set(id, serial);
+    const serial = (contextSerial.get(id) || 0) + 1;
+    contextSerial.set(id, serial);
     const task = (async () => {
-      const response = await client.write(ROOT, input);
-      if(contextSerial.get(id) !== serial) fail('採購條件已變更，舊研究未回寫。');
-      if(!response.contextId)fail('後端未返回研究 ID，不能進入後續流程。',{code:'CONTEXT_ID_MISSING',requestId:response.requestId});
+      let response;
+      try {
+        response = await client.write(ROOT, input);
+      } catch (error) {
+        if (!historic || !keywordInput || !['MARKET_PRODUCT_NOT_FOUND','MARKET_PRODUCT_REFERENCE_MISMATCH'].includes(error.code)) throw error;
+        input = keywordInput;
+        identity = JSON.stringify(input);
+        response = await client.write(ROOT, input);
+      }
+      if (contextSerial.get(id) !== serial) fail('采购条件已变更，本次结果未写入页面。');
+      if (!response.contextId) fail('后端未返回研究 ID。',{code:'CONTEXT_ID_MISSING',requestId:response.requestId});
       const contextId = response.contextId;
-      await save(id, {contextId, contextStatus:response.status, contextRequestId:response.requestId,contextIdentity: identity, modes: input.modes, purchaseQuantity: quantity, workflow: null, communityRequested: false,
-        contextHistory:record.contextId?{...record.contextHistory,[record.contextId]:{contextId:record.contextId,workflow:record.workflow,selectedTags:record.selectedTags||[],sourcingTagDrafts:record.sourcingTagDrafts||{},savedAt:new Date().toISOString()}}:record.contextHistory||{},selectedTags:[],sourcingTagDrafts:{},
-        handoffCurrent: false, staleHandoffId: record.handoff?.id || null,
-        supplierSnapshot: null, supplierCandidates: [], supplierMessage: '尚未查询实时货源。'});
+      await save(id, {id,contextId,contextKind:response.context?.kind,contextStatus:response.status,contextRequestId:response.requestId,
+        contextIdentity:identity,researchKeyword:keyword,modes:input.modes,purchaseQuantity:quantity,workflow:null,communityRequested:false,
+        contextHistory:record.contextId?{...record.contextHistory,[record.contextId]:{contextId:record.contextId,workflow:record.workflow,selectedTags:record.selectedTags||[],sourcingTagDrafts:record.sourcingTagDrafts||{},savedAt:new Date().toISOString()}}:record.contextHistory||{},
+        selectedTags:[],sourcingTagDrafts:{},communityError:null,supplierError:null,handoffCurrent:false,
+        staleHandoffId:record.handoff?.id||null,supplierSnapshot:null,supplierCandidates:[],supplierMessage:'尚未查询实时货源。'});
       await refreshWorkflow(id, contextId);
-      if(record.selectedTags?.length)message('採購條件已變更；原觀點與屬性保留在研究歷史，新研究需重新確認找貨屬性。');
-      if(response.status==='blocked')fail('法规初筛尚未放行，研究已保存供補證回讀，不能进入货源与成本计算。',{code:'RESEARCH_BLOCKED',contextId,requestId:response.requestId});
+      if(response.status==='blocked')fail('法规初筛尚未放行，研究已保存供补证回读。',{code:'RESEARCH_BLOCKED',contextId,requestId:response.requestId});
       return contextId;
     })();
-    jobs.set(key, task); try { return await task; } finally { jobs.delete(key); }
+    jobs.set(key, task);
+    try { return await task; } finally { jobs.delete(key); }
   }
   async function refreshWorkflow(id, contextId) {
     const response = await client.read(path(contextId));
@@ -324,8 +355,14 @@ export function installNativeBackend(win) {
     return response;
   }
   async function collectCommunity(id, contextId, {refresh=false} = {}) {
+    if (communityJobs.has(contextId)) return communityJobs.get(contextId);
     if (recordFor(id)?.communityRequested && !refresh) return;
-    await save(id, {communityRequested: true});
+    const task = runCommunity(id, contextId, refresh);
+    communityJobs.set(contextId, task);
+    try { return await task; } finally { communityJobs.delete(contextId); }
+  }
+  async function runCommunity(id, contextId, refresh) {
+    await save(id, {communityRequested: true, communityError: null});
     try {
       const result = await client.write(path(contextId, 'community'), {action: 'collect', ...(refresh ? {refresh:true} : {})});
       if (recordFor(id)?.contextId !== contextId) return;
@@ -378,8 +415,8 @@ export function installNativeBackend(win) {
     const L = win.OperationsUI.L;
     setTextIfChanged(panel.querySelector('[data-recommendation-heading]'), L('加权推荐','Weighted recommendations'));
     setTextIfChanged(panel.querySelector('[data-recommendation-caption]'), L(
-      '固定候选池仅按当前权重排序。品类和预算用于本地样例，关键词检索另有结果。',
-      'Only weights rank the fixed pool. Category and budget apply to local samples. Keyword results are separate.'));
+      '前五名从 25 款指定商品中按权重选出。第 6 名起，其余商品按同一组权重排序。',
+      'The first five are selected from 25 designated products. The remaining products follow from rank 6 using the same weights.'));
     const content = panel.querySelector('[data-recommendation-content]');
     content.setAttribute('aria-busy', String(state.status === 'loading'));
     if (state.status === 'loading') {
@@ -387,25 +424,44 @@ export function installNativeBackend(win) {
     } else if (state.status === 'error') {
       content.innerHTML = `<p role="alert">${escape(state.message)}</p><button type="button" data-recommendation-retry>${L('重新加载推荐','Reload recommendations')}</button>`;
     } else {
-      const {month, pool, records} = state.result;
-      content.innerHTML = `<p class="hint">${escape(month)} ${L('美国 Amazon 历史快照','US Amazon historical snapshot')} · ${L(`从 ${pool.count} 种商品中推荐 5 种`,`5 recommendations from ${pool.count} product types`)} · ${L('分数为演示评分','Demo scores')}</p>
-        <div class="productGrid">${records.map((record, index) => `
-          <article class="panel" data-recommended-asin="${escape(record.selectionRef.sourceAsin)}">
-            ${record.imageUrl ? `<img data-recommendation-image src="${escape(record.imageUrl)}" alt="${escape(L(record.query + '商品图片', 'Product image: ' + record.query))}"
+      const {month, pagination: {page, pageSize, total, hasMore}, records, weights} = state.result;
+      const pageCount = Math.ceil(total / pageSize);
+      const firstRank = records[0].rank, lastRank = records.at(-1).rank;
+      const range = L(`第 ${firstRank}–${lastRank} 名，共 ${total.toLocaleString()} 款`, `Ranks ${firstRank}–${lastRank} of ${total.toLocaleString()}`);
+      const factors = {demand:L('市场需求','Demand'), competition:L('竞争机会','Competition'), margin:L('盈利空间','Margin'),
+        supply:L('供应可行性','Supply'), content:L('内容潜力','Content')};
+      content.innerHTML = `<p class="hint">${escape(month)} ${L('美国 Amazon 历史快照','US Amazon historical snapshot')} · ${range} · ${L('分数为预填或人工评分','Preset or manually maintained scores')}</p>
+        ${pageCount > 1 ? `<nav class="buttons" aria-label="${L('推荐分页','Recommendation pages')}">
+          <button type="button" data-recommendation-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>${L('上一页','Previous page')}</button>
+          <form class="buttons" data-recommendation-page-form><label>${L('页码','Page')} <input name="page" type="number" min="1" max="${pageCount}" value="${page}" required style="width:6em"> / ${pageCount}</label><button type="submit">${L('跳转','Go')}</button></form>
+          <button type="button" data-recommendation-page="${page + 1}" ${hasMore ? '' : 'disabled'}>${L('下一页','Next page')}</button>
+        </nav>` : ''}
+        <div class="productGrid">${records.map(record => `
+          <article class="panel" data-recommended-asin="${escape(record.selectionRef.sourceAsin)}" data-recommendation-rank="${record.rank}">
+            ${record.imageUrl ? `<img data-recommendation-image src="${escape(record.imageUrl)}" alt="${escape(L((record.productType || record.title) + '商品图片', 'Product image: ' + (record.productType || record.title)))}"
+              ${record.rank > PRIORITY_COUNT ? 'loading="lazy"' : ''}
               referrerpolicy="no-referrer" width="320" height="160" style="display:block;width:100%;object-fit:contain">` : ''}
             <p class="hint" data-recommendation-image-fallback ${record.imageUrl ? 'hidden' : ''}>${L('图片暂不可用','Image unavailable')}</p>
-            <div class="titleline"><h3>${index + 1}. ${escape(record.query)}</h3><span class="score">${record.score.toFixed(2)}</span></div>
-            <p>${escape(record.title)}</p>
+            <div class="titleline"><h3>${record.rank}. ${escape(record.productType || record.title)}</h3><span class="score">${record.score.toFixed(2)}</span></div>
+            ${record.productType ? `<p>${escape(record.title)}</p>` : `<p class="hint">${escape(record.product.category)}</p>`}
             <p class="hint">${L('历史展示价','Historical price')} USD ${record.price.toFixed(2)} · ASIN ${escape(record.selectionRef.sourceAsin)}</p>
             <div class="buttons">
               ${record.url ? `<a href="${escape(record.url)}" target="_blank" rel="noopener noreferrer">${L('在 Amazon 查看商品','View product on Amazon')}</a>`
                 : `<span class="hint">${L('Amazon 商品链接暂不可用','Amazon product link unavailable')}</span>`}
-              <button type="button" data-recommendation-view="${escape(record.id)}">${L('查看选品依据','View research details')}</button>
+              ${record.productType ? `<button type="button" data-recommendation-view="${escape(record.id)}">${L('查看选品依据','View research details')}</button>` : ''}
             </div>
+            ${record.productType ? '' : `<details><summary>${L('查看选品依据','View research details')}</summary>
+              <p>${[[L('星级','Stars'), record.stars], [L('评论数','Reviews'), record.reviews], [L('购买档位','Purchase tier'), record.purchaseSignal]]
+                .filter(([, value]) => Number.isFinite(value)).map(([label, value]) => `${label} ${value}`).join(' · ')}</p>
+              <ul>${Object.entries(factors).filter(([key]) => Number.isFinite(record.scores?.[key]))
+                .map(([key, label]) => `<li>${label} ${record.scores[key]} × ${escape(String(weights[key]))}%</li>`).join('')}</ul>
+              <form data-recommendation-research="${escape(record.id)}"><label>${L('中文商品类型','Product type in Chinese')} <input name="productType" required maxlength="60" value="${escape(isProductType(recordFor(record.id)?.query) ? recordFor(record.id).query : '')}"></label>
+                <button type="submit">${L('进入商品研究','Open product research')}</button></form>
+            </details>`}
           </article>`).join('')}</div>`;
     }
   }
-  function updateRecommendations(force = false) {
+  function updateRecommendations(navigation) {
     const panel = scopeMatches() && I.route === 'research' && root.querySelector('[data-selection-recommendations]');
     if (!panel) {
       recommendation = renderedRecommendation = renderedPanel = undefined;
@@ -413,23 +469,41 @@ export function installNativeBackend(win) {
     }
     const weights = I.bridge.a.selectionWeights();
     const key = weights.join(',');
-    if (!force && recommendation?.key === key) {
+    const sameWeights = recommendation?.key === key;
+    if (!navigation && sameWeights) {
       renderRecommendations(panel, recommendation);
       return;
     }
-    const pending = {key, status: 'loading'};
+    const {page = 1, scoreRevision} = (sameWeights ? navigation : null) ?? {};
+    const pending = {key, page, scoreRevision, status: 'loading'};
     recommendation = pending;
     renderRecommendations(panel, pending);
+    if (sameWeights && navigation) {
+      const heading = panel.querySelector('[data-recommendation-heading]');
+      heading.tabIndex = -1;
+      heading.focus({preventScroll: true});
+    }
     // 共用客户端会合并相同权重的请求，快速切换时只显示当前权重对应的回执。
-    void loadSelectionRecommendations(client, weights).then(result => {
+    void loadSelectionRecommendations(client, weights, {page, scoreRevision}).then(result => {
       if (recommendation !== pending) return;
-      recommendation = {key, status: 'ready', result};
+      recommendation = {...pending, status: 'ready', result};
       updateRecommendations();
     }).catch(error => {
       if (recommendation !== pending) return;
-      recommendation = {key, status: 'error', message: error.message};
+      if (scoreRevision !== undefined && error.code === 'SELECTION_SCORE_REVISION_MISMATCH') {
+        message(win.OperationsUI.L('评分已更新，已返回第 1 页。', 'Scores changed. Returning to page 1.'));
+        updateRecommendations({page: 1});
+        return;
+      }
+      recommendation = {...pending, status: 'error', message: error.message};
       updateRecommendations();
     });
+  }
+  function showRecommendationPage(page) {
+    const result = recommendation?.result;
+    if (!result || !Number.isSafeInteger(page) || page < 1 || page === result.pagination.page ||
+      page > Math.ceil(result.pagination.total / result.pagination.pageSize)) return;
+    updateRecommendations({page, scoreRevision: result.scoreRevision});
   }
   async function view(id, {checkContext = false} = {}) {
     const record = recordFor(id); if (!record) return;
@@ -441,17 +515,35 @@ export function installNativeBackend(win) {
     const sourceMode = (await configuredModes()).sourcing;
     message(sourceSummary(record) + `。原货源查询将使用${sourceMode === 'simulation' ? '明确标注的仿真货源' : '实时货源'}。`);
   }
-  async function suppliers(id, quantity) {
-    const key = id + ':' + quantity;
+  async function openRecommendation(id, button, productType) {
+    const record = recommendation?.result?.records.find(item => item.id === id);
+    if (!record || button?.disabled) return;
+    if (button) button.disabled = true;
+    try {
+      const existing = recordFor(id);
+      if (existing?.selectionRef && isProductType(existing.query) && (!productType || productType === existing.query)) {
+        await view(id);
+        return;
+      }
+      productType ||= record.productType;
+      const product = existing?.product || {...record.product, name: `【历史 ${record.month}】${productType} · ${record.title}`};
+      await save(id, {...(existing?.selectionRef ? existing : record), product, query: productType,
+        marketQuery: record.marketQuery, queries: mergeSearchAliases(existing?.queries, productType)});
+      hydrate([recordFor(id)]);
+      await view(id, {checkContext: true});
+    } finally { if (button) button.disabled = false; }
+  }
+  async function suppliers(id, quantity, options = {}) {
+    const key = JSON.stringify([id, quantity, options.productType, options.forceLive]);
     if (supplierJobs.has(key)) return supplierJobs.get(key);
     const task = (async () => {
-      const contextId = await ensureContext(id, quantity);
-      await save(id,{handoffCurrent:false});
+      let contextId, community;
       O.queryProgress.set(id, {status: 'loading'});
       win.document.dispatchEvent(new Event('operations-progress'));
       try {
-        // 一次明确查询动作触发一次配置模式的找货和至多一次社区采集；没有隐式回退或自动重试。
-        void collectCommunity(id, contextId);
+        contextId = await ensureContext(id, quantity, options);
+        await save(id, {handoffCurrent: false, supplierError: null});
+        community = collectCommunity(id, contextId, {refresh: options.forceLive && recordFor(id).communityRequested});
         const previous = recordFor(id)?.supplierSnapshot;
         const current = recordFor(id), tags = validateSourcingTags(current?.workflow?.community?.claims||[], (current?.selectedTags||[]).map(tag=>({...tag,text:current?.sourcingTagDrafts?.[tag.claimId]??tag.text})));
         const response = await client.write(path(contextId, 'suppliers'), {tags, ...(previous ? {refresh: true} : {})});
@@ -459,6 +551,13 @@ export function installNativeBackend(win) {
         await save(id, {supplierSnapshot: response.snapshot, supplierCandidates: response.candidates || [],supplierStatus:response.status,supplierRequestId:response.requestId});
         const read=await refreshWorkflow(id, contextId);
         if(response.snapshot&&read.workflow?.suppliers?.snapshotId!==response.snapshot.id)fail('貨源快照與回讀進度不符，未把舊結果當成目前報價。',{code:'SUPPLIER_SNAPSHOT_MISMATCH',requestId:read.requestId});
+        if (recordFor(id)?.contextKind === 'product_keyword' && response.candidates?.length) {
+          const note = `1688 实时找货完成，共 ${response.candidates.length} 条候选。请在实时货源区核对报价。`;
+          await save(id, {supplierMessage: note});
+          O.queryProgress.set(id, {status:'done', qty:quantity});
+          win.OperationsUI?.mount(); message(note);
+          return [];
+        }
         const quotes = [], rejected = [];
         for (const [index, candidate] of (response.candidates || []).entries()) {
           try { quotes.push(candidateQuote(candidate, response.snapshot, id, quantity, {...recordFor(id).modes, index})); }
@@ -474,9 +573,15 @@ export function installNativeBackend(win) {
         win.OperationsUI?.mount(); message(resultMessage); return quotes;
       } catch (error) {
         O.queryProgress.set(id, {status: error.code==='SUPPLIER_NEEDS_VERIFICATION'?'needs-review':'failed', error: error.message});
-        await save(id, {supplierMessage: error.message,supplierError:{code:error.code||null,message:error.message,requestId:error.requestId||null}});
+        if (contextId && recordFor(id)?.contextId === contextId)
+          await save(id, {supplierMessage: error.message,supplierError:{code:error.code||null,message:error.message,requestId:error.requestId||null}});
         message(error.message); throw error;
-      } finally { win.document.dispatchEvent(new Event('operations-progress')); renderStatus(); }
+      } finally {
+        await community;
+        win.FlowConnectionUI?.mount();
+        win.document.dispatchEvent(new Event('operations-progress'));
+        renderStatus();
+      }
     })();
     supplierJobs.set(key, task); try { return await task; } finally { supplierJobs.delete(key); }
   }
@@ -543,19 +648,22 @@ export function installNativeBackend(win) {
   };
   const originalQuery = O.query, originalQueryAll = O.queryAll, originalSuppliers = I.bridge.suppliers;
   O.query = async (id, quantity) => {
-    if (!recordFor(id)) return originalQuery(id, quantity);
+    if (!recordFor(id) && (await configuredModes()).sourcing !== 'live') return originalQuery(id, quantity);
     try { return await suppliers(id, quantity); } catch { return null; }
   };
   O.queryAll = async items => {
     // 原 queryAll 闭包引用旧 query，必须从导出入口逐项调用，避免绕过连接层。
-    if (!items.some(item => recordFor(item.productId))) return originalQueryAll(items);
+    if (!items.some(item => recordFor(item.productId)) && (await configuredModes()).sourcing !== 'live') return originalQueryAll(items);
     for (const item of items) await O.query(item.productId, item.qty);
   };
   I.bridge.suppliers = async (query, quantity, options) => {
-    const record = selected(); if (!record) return originalSuppliers(query, quantity, options);
+    const id = I.current()?.id;
+    if (!id || (!selected() && (await configuredModes()).sourcing !== 'live')) return originalSuppliers(query, quantity, options);
     try {
       requirePurchaseBasis(I.bridge.a.summary().project);
-      const quotes = await suppliers(record.id, quantity);
+      const quotes = await suppliers(id, quantity);
+      const record = recordFor(id);
+      if (!quotes.length && record?.supplierCandidates?.length) return Response.json({error: record.supplierMessage}, {status:422});
       return Response.json({items: quotes.map(quote => ({title: quote.spec, supplier: quote.supplier,
         price: quote.tiers[0].price, moq: quote.moq, url: quote.source, unit: quote.purchaseUnit}))});
     } catch (error) { return Response.json({error: error.message}, {status: 422}); }
@@ -567,6 +675,24 @@ export function installNativeBackend(win) {
     image.remove();
   }, true);
   root.addEventListener('submit', event => {
+    const form = event.target;
+    if (form.matches('[data-recommendation-page-form]')) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      showRecommendationPage(form.elements.page.valueAsNumber);
+      return;
+    }
+    if (form.matches('[data-recommendation-research]')) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      const input = form.elements.productType;
+      const productType = text(input.value);
+      if (!isProductType(productType)) {
+        message(win.OperationsUI.L('请输入 60 字以内的明确中文商品类型。', 'Enter a specific product type in Chinese, up to 60 characters.'));
+        input.focus();
+        return;
+      }
+      void openRecommendation(form.dataset.recommendationResearch, event.submitter, productType).catch(error => message(error.message));
+      return;
+    }
     if (!event.target.matches('[data-category-search-form]') || win.FlowConnectionUI?.searchMode() !== 'history') return;
     event.preventDefault(); event.stopImmediatePropagation();
     const query = event.target.elements.categorySearch.value;
@@ -579,24 +705,13 @@ export function installNativeBackend(win) {
     ++searchSerial; searchController?.abort(); statusMessage = '';
   }, true);
   root.addEventListener('click', event => {
+    const page = event.target.closest('[data-recommendation-page]');
+    if (page) { showRecommendationPage(Number(page.dataset.recommendationPage)); return; }
     const retry = event.target.closest('[data-recommendation-retry]');
-    if (retry) { updateRecommendations(true); return; }
+    if (retry) { updateRecommendations({page: recommendation?.page, scoreRevision: recommendation?.scoreRevision}); return; }
     const recommend = event.target.closest('[data-recommendation-view]');
     if (recommend) {
-      const record = recommendation?.result?.records.find(item => item.id === recommend.dataset.recommendationView);
-      if (record) void (async () => {
-        recommend.disabled = true;
-        try {
-          const existing = recordFor(record.id);
-          if (existing?.selectionRef && existing.query) {
-            await view(record.id);
-          } else {
-            await save(record.id, {...record, queries: mergeSearchAliases(existing?.queries, record.query)});
-            hydrate([recordFor(record.id)]);
-            await view(record.id, {checkContext: true});
-          }
-        } finally { recommend.disabled = false; }
-      })().catch(error => message(error.message));
+      void openRecommendation(recommend.dataset.recommendationView, recommend).catch(error => message(error.message));
       return;
     }
     const button = event.target.closest('[data-category-action="view"]');
@@ -633,7 +748,7 @@ export function installNativeBackend(win) {
       win.localStorage.setItem(key, JSON.stringify(merged));
     } catch { /* 保留原目录；Operations 中的来源记录仍可恢复，不能覆盖损坏的用户数据。 */ }
   });
-  const api = {search, view, suppliers, selectQuote, record: recordFor, sourceSummary, renderStatus, refreshWorkflow, collectCommunity, client, setModes(value) { modes = clone(value); }};
+  const api = {search, view, suppliers, currentQuantity, selectQuote, record: recordFor, sourceSummary, renderStatus, refreshWorkflow, collectCommunity, client, setModes(value) { modes = clone(value); }};
   win.NativeBackend = api;
   const researchApp = root.querySelector('#app');
   if (researchApp) {
