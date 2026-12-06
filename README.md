@@ -21,11 +21,22 @@ node frontend/v0.5.0/启动联调.mjs
 
 ## 数据和环境配置
 
-首次初始化将 `data/` 内的三份 SQLite 样本复制到 `.demo-data/`，供运行和编辑使用。样本共有 **36,285 条商品**，包括美国 Amazon 历史商品、仿真市场分配和对应的五维评分。重复初始化会保留已有工作库。需要显式选用这一范围时，设置 `FLOW_MARKET_DATA_SCOPE=complete`。
+首次初始化将 `data/` 内的四份 SQLite 样本复制到 `.demo-data/`，供运行和编辑使用。市场样本共有 **36,285 条商品**，包括美国 Amazon 历史商品、仿真市场分配和对应的五维评分。重复初始化会保留已有工作库。需要显式选用这一范围时，设置 `FLOW_MARKET_DATA_SCOPE=complete`。
 
 历史商品来自 Asaniczka 的 [Amazon Products Dataset 2023，v17](https://www.kaggle.com/datasets/asaniczka/amazon-products-dataset-2023-1-4m-products)（DOI `10.34740/kaggle/ds/3798081`），发布者标注 [ODC Attribution License 1.0](https://opendatacommons.org/licenses/by/1-0/)。这里发布的是字段齐全的历史子集及衍生索引。市场分配、法规演示属性和五维基础分用于演示，标注为仿真或人工维护值。
 
-[`.env.example`](.env.example) 列出运行配置。离线演示可直接使用仿真社区和货源。实时服务配置由各自的本机或部署环境注入。早期目录演示可另行运行 `npm run demo:seed` 初始化本机目录。
+[`.env.example`](.env.example) 列出运行配置。离线演示可直接使用仿真社区和货源。实时服务配置由各自的本机或部署环境注入。
+
+`data/catalog.sqlite` 是更新包的独立演示目录，包含 300 条和 3,000 条两个版本的商品记录及固定监控样例。这两个版本有重叠，不计入上述市场商品数。初始化后可直接使用 `/api/v1/catalog/metadata` 和 `/api/v1/monitoring/check`。已有工作库会保留，需要补齐缺少的演示版本时可运行 `npm run demo:seed` 和 `npm run demo:seed -- 3000`。
+
+如需使用更新包的 1,426,337 条全量市场数据，请在本机解压，保留 `app/.demo-data/` 下的两份配套文件。在仓库根目录执行以下命令，将第一行换成实际目录。默认初始化仍使用精简库。
+
+```sh
+FULL_DIR="/path/to/app/.demo-data"
+FLOW_MARKET_DATA_SCOPE=full \
+US_MARKET_DB_PATH="$FULL_DIR/us-market.sqlite" \
+SIMULATED_MARKET_DB_PATH="$FULL_DIR/simulated-market.sqlite" npm start
+```
 
 ## 经营监控
 
