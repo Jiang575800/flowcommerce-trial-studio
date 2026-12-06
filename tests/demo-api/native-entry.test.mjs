@@ -1,4 +1,4 @@
-import {composeMonitor} from '../../frontend/monitor/compose.mjs';
+import {composeStudio as composeMonitor} from '../../frontend/monitor/compose-studio.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -21,9 +21,11 @@ test('首页保留选品、整合监控且只加载一次原连接层', async ()
         if (url) {clearTimeout(timer); resolve(url);}
       });
     });
-    const source = await readFile(new URL('../../frontend/FlowCommerce-最新版-2026-12-05.html', import.meta.url), 'utf8');
+    const source = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
     const expected = await composeMonitor(source);
     assert.ok(expected.includes('data-selection-recommendations'));
+    assert.ok(expected.includes('src="studio/tree.js"'));
+    assert.ok(expected.includes('src="studio/catalog.js"'));
     assert.ok(expected.includes('window.FlowMonitorSurface ='));
     const bootstrap = '<script type="module" src="/native-backend/client.mjs"></script>';
     for (const path of ['/', '/index.html']) {

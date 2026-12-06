@@ -1,5 +1,9 @@
-import {composeMonitor} from '../monitor/compose.mjs';
+import {composeStudio as composeMonitor} from '../monitor/compose-studio.mjs';
 import http from 'node:http';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+import {createStudioAssets} from '../../server/studio-assets.mjs';
+const studioAsset=createStudioAssets();
 import { readFile } from 'node:fs/promises';
 
 const host = '127.0.0.1';
@@ -15,7 +19,7 @@ const origin = `http://${host}:${port}`;
 const backendOrigin = `http://${host}:${backendPort}`;
 const assetDirectory = new URL('./', import.meta.url);
 
-const html = (await composeMonitor(await readFile(new URL('FlowCommerce(2).html', assetDirectory), 'utf8')))
+const html = (await composeMonitor(await readFile(new URL('../../index.html', assetDirectory), 'utf8')))
   .replace(/<script\b[^>]*src=["']\/native-backend\/client\.mjs["'][^>]*>[\s\S]*?<\/script>/gi, '')
   .replace('</head>', '<script>window.FlowConnectionReady=new Promise(resolve=>{window.__resolveFlowConnection=resolve});setTimeout(()=>window.__resolveFlowConnection(),15000);</script></head>')
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
@@ -44,7 +48,7 @@ function sendError(response, status, code, message) {
   response.end(JSON.stringify({ code, message }));
 }
 
-http.createServer((request, response) => {
+http.createServer(async (request, response) => {
   if (request.headers.host !== `${host}:${port}` ||
       (request.headers.origin && request.headers.origin !== origin)) {
     return sendError(response, 403, 'INVALID_ORIGIN', '请从本机联调地址访问。');
@@ -69,6 +73,20 @@ http.createServer((request, response) => {
     return response.end(request.method === 'HEAD' ? undefined : asset.body);
   }
 
+  if(request.method==='GET'||request.method==='HEAD') {
+    try {
+      const staticResponse=await studioAsset(new Request(new URL(request.url,origin),{method:request.method,headers:request.headers}));
+      if(staticResponse){
+        response.writeHead(staticResponse.status,Object.fromEntries(staticResponse.headers));
+        if(staticResponse.body)await pipeline(Readable.fromWeb(staticResponse.body),response);
+        else response.end();
+        return;
+      }
+    }catch{
+      if(response.headersSent||response.destroyed){response.destroy();return;}
+      return sendError(response,500,'ASSET_READ_FAILED','未能读取演示素材。');
+    }
+  }
   const headers = relayHeaders(request.headers);
   headers.host = `${host}:${backendPort}`;
   if (request.headers.origin) headers.origin = backendOrigin;

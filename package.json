@@ -11,7 +11,8 @@
     "demo:seed:markets": "python3 scripts/seed-simulated-market.py",
     "demo:seed:scores": "node scripts/seed-selection-scores.mjs",
     "test:demo": "node --test tests/demo-api/*.test.mjs",
-    "demo:setup": "python3 scripts/setup-demo-data.py"
+    "demo:setup": "python3 scripts/setup-demo-data.py",
+    "studio:offline-downloads": "node scripts/prepare-offline-downloads.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "3.8.1",

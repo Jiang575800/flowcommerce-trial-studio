@@ -14,3 +14,6 @@ node_modules/
 !/data/simulated-market-complete-36285.sqlite
 !/data/selection-scores.sqlite
 !/data/catalog.sqlite
+
+# Generated on demand from the committed MP4s for file:// downloads on a source checkout.
+/成片与分镜/offline/

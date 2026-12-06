@@ -1,5 +1,8 @@
-import {composeMonitor} from './frontend/monitor/compose.mjs';
+import {composeStudio as composeMonitor} from './frontend/monitor/compose-studio.mjs';
 import http from 'node:http';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+import {createStudioAssets} from './server/studio-assets.mjs';
 import {createHash, webcrypto} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createSite} from './routes.js';
@@ -16,9 +19,10 @@ webcrypto.subtle.digest = async function (algorithm, bytes) {
   return originalDigest(algorithm, bytes);
 };
 
-const html = (await composeMonitor(await readFile(new URL('frontend/FlowCommerce-最新版-2026-12-05.html', import.meta.url), 'utf8')))
+const html = (await composeMonitor(await readFile(new URL('index.html', import.meta.url), 'utf8')))
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
 const site = createSite(html);
+const studioAsset = createStudioAssets();
 const port = Number(process.env.PORT || 43220);
 const host = '127.0.0.1';
 
@@ -66,11 +70,19 @@ const server = http.createServer(async (req, res) => {
       headers: req.headers,
       body: bodyInput, signal:controller.signal,
     });
+    const asset = await studioAsset(request);
+    if(asset){
+      res.writeHead(asset.status,Object.fromEntries(asset.headers));
+      if(asset.body)await pipeline(Readable.fromWeb(asset.body),res);
+      else res.end();
+      return;
+    }
     const response = (await nativeFetch(request, process.env)) ?? (await demoFetch(request)) ?? await site.fetch(request, process.env);
     const body = Buffer.from(await response.arrayBuffer());
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(body);
   } catch(error) {
+    if(res.destroyed||res.headersSent){if(!res.writableEnded)res.destroy();return;}
     if(rankingMethod) {
       const transportError=error.status===400
         ? {status:400,code:'INVALID_INPUT',message:'接收评分请求正文时已截止。'} :error;
