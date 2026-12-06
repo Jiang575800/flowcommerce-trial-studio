@@ -96,17 +96,20 @@ export function updateSelectionScores(input) {
 export function recommendSelection(input) {
   objectKeys(input, ['weights', 'weightPresetId'], '固定候选推荐仅接受五项权重或权重预设。');
   const {id, datasetKey, items} = approvedRecommendationPool;
-  const types = new Map(items.map(item => [item.asin, item.productType]));
-  const result = rankSelection({...input, asins:[...types.keys()], pageSize:5});
-  if (result.datasetKey !== datasetKey || result.legalScreening.rawCount !== types.size) {
+  const catalog = new Map(items.map(item => [item.asin, item]));
+  const result = rankSelection({...input, asins:[...catalog.keys()], pageSize:5});
+  if (result.datasetKey !== datasetKey || result.legalScreening.rawCount !== catalog.size) {
     throw new RequestError(409, 'SELECTION_RECOMMENDATION_SOURCE_MISMATCH', '当前历史母表与固定候选池不匹配。');
   }
   if (result.items.length !== 5) {
     throw new RequestError(409, 'SELECTION_RECOMMENDATION_INSUFFICIENT', '固定候选池在当前初筛条件下不足五种。');
   }
-  return {...result, pool:{id, count:types.size},
+  return {...result, pool:{id, count:catalog.size},
     pagination:{...result.pagination, accessibleTotal:5, hasMore:false},
-    items:result.items.map(item => ({...item, productType:types.get(item.asin)}))};
+    items:result.items.map(item => {
+      const {productType, imageUrl, url} = catalog.get(item.asin);
+      return {...item, productType, imageUrl, url};
+    })};
 }
 
 // 堆顶保留最差一项，只存当前结果窗口，避免把整张母表装进内存。

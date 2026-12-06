@@ -12,6 +12,16 @@ const publicUrl = value => {
   catch { return ''; }
 };
 
+function recommendationSourceUrl(value, hostname, pathMatches) {
+  try {
+    if (typeof value !== 'string' || /[\s\\]/u.test(value)) return '';
+    const url = new URL(value);
+    if (url.protocol === 'https:' && url.hostname === hostname && !url.port && !url.username && !url.password &&
+      pathMatches(url.pathname)) return value;
+  } catch { /* 不使用失效的来源链接。 */ }
+  return '';
+}
+
 export function marketRecords(result, queryForItem = () => result.query) {
   if (result?.market !== 'US' || result?.platform !== 'amazon') fail('当前真实历史来源只覆盖美国 Amazon。');
   if (!/^\d{4}-\d{2}$/.test(result.snapshot?.month || '')) fail('历史来源月份缺失，不能标记为当前数据。');
@@ -57,7 +67,11 @@ export async function loadSelectionRecommendations(client, values, signal) {
       const words = record.title.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? [];
       const marketQuery = [...new Set(words.filter(word => word.length <= 24))].slice(0, 4).join(' ');
       if (!marketQuery) fail('推荐商品缺少可用于历史检索的标题词。');
-      return {...record, marketQuery, score: items[index].score};
+      const {asin, imageUrl, url, score} = items[index];
+      return {...record, marketQuery, score,
+        imageUrl: recommendationSourceUrl(imageUrl, 'm.media-amazon.com', path => path.startsWith('/images/I/')),
+        url: recommendationSourceUrl(url, 'www.amazon.com', path => path === '/dp/' + asin),
+      };
     });
   return {month: result.snapshot.month, pool: result.pool, records};
 }
@@ -377,10 +391,17 @@ export function installNativeBackend(win) {
       content.innerHTML = `<p class="hint">${escape(month)} ${L('美国 Amazon 历史快照','US Amazon historical snapshot')} · ${L(`从 ${pool.count} 种商品中推荐 5 种`,`5 recommendations from ${pool.count} product types`)} · ${L('分数为演示评分','Demo scores')}</p>
         <div class="productGrid">${records.map((record, index) => `
           <article class="panel" data-recommended-asin="${escape(record.selectionRef.sourceAsin)}">
+            ${record.imageUrl ? `<img data-recommendation-image src="${escape(record.imageUrl)}" alt="${escape(L(record.query + '商品图片', 'Product image: ' + record.query))}"
+              referrerpolicy="no-referrer" width="320" height="160" style="display:block;width:100%;object-fit:contain">` : ''}
+            <p class="hint" data-recommendation-image-fallback ${record.imageUrl ? 'hidden' : ''}>${L('图片暂不可用','Image unavailable')}</p>
             <div class="titleline"><h3>${index + 1}. ${escape(record.query)}</h3><span class="score">${record.score.toFixed(2)}</span></div>
             <p>${escape(record.title)}</p>
             <p class="hint">${L('历史展示价','Historical price')} USD ${record.price.toFixed(2)} · ASIN ${escape(record.selectionRef.sourceAsin)}</p>
-            <button type="button" data-recommendation-view="${escape(record.id)}">${L('查看选品依据','View research details')}</button>
+            <div class="buttons">
+              ${record.url ? `<a href="${escape(record.url)}" target="_blank" rel="noopener noreferrer">${L('在 Amazon 查看商品','View product on Amazon')}</a>`
+                : `<span class="hint">${L('Amazon 商品链接暂不可用','Amazon product link unavailable')}</span>`}
+              <button type="button" data-recommendation-view="${escape(record.id)}">${L('查看选品依据','View research details')}</button>
+            </div>
           </article>`).join('')}</div>`;
     }
   }
@@ -539,6 +560,12 @@ export function installNativeBackend(win) {
         price: quote.tiers[0].price, moq: quote.moq, url: quote.source, unit: quote.purchaseUnit}))});
     } catch (error) { return Response.json({error: error.message}, {status: 422}); }
   };
+  root.addEventListener('error', event => {
+    const image = event.target;
+    if (!image.matches?.('[data-recommendation-image]')) return;
+    image.nextElementSibling.hidden = false;
+    image.remove();
+  }, true);
   root.addEventListener('submit', event => {
     if (!event.target.matches('[data-category-search-form]') || win.FlowConnectionUI?.searchMode() !== 'history') return;
     event.preventDefault(); event.stopImmediatePropagation();

@@ -47,13 +47,25 @@ test('推荐只从固定的25种商品按权重取前5项', async t => {
   assert.deepEqual(demand.items.map(item => item.asin), poolAsins.slice(0, 5));
   assert.deepEqual(demand.items.map(item => item.score), [75, 74, 73, 72, 71]);
   assert.deepEqual(demand.items.map(item => item.productType), pool.items.slice(0, 5).map(item => item.productType));
+  assert.equal(demand.items[0].imageUrl, 'https://m.media-amazon.com/images/I/71th-m6UKOL._AC_UL320_.jpg');
+  assert.equal(demand.items[0].url, 'https://www.amazon.com/dp/B0BQHV84H6');
+  for (const item of demand.items) {
+    assert.equal(new URL(item.imageUrl).origin, 'https://m.media-amazon.com');
+    assert.equal(item.url, `https://www.amazon.com/dp/${item.asin}`);
+  }
   assert.equal(demand.pool.count, 25);
   assert.equal(demand.pagination.accessibleTotal, 5);
   assert.equal(demand.pagination.hasMore, false);
 
   const second = await request({weights:weights(0, 100)});
   assert.equal(second.status, 200);
-  assert.deepEqual((await second.json()).items.map(item => item.asin), poolAsins.slice(-5).reverse());
+  const content = await second.json();
+  assert.deepEqual(content.items.map(item => item.asin), poolAsins.slice(-5).reverse());
+  const entries = new Map(pool.items.map(item => [item.asin, item]));
+  for (const item of content.items) {
+    assert.equal(item.imageUrl, entries.get(item.asin).imageUrl);
+    assert.equal(item.url, entries.get(item.asin).url);
+  }
   assert.equal((await request({asins:[outside]})).status, 400);
   assert.equal((await request({pageSize:10})).status, 400);
 });
