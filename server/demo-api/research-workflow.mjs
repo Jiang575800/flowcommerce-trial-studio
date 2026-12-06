@@ -49,12 +49,19 @@ function readCommunity(store, context, summaries) {
   // 超时会保留已取到的阶段；结束前没有保存汇总时，仍能从这些阶段恢复进度。
   const observedStatus = stages.some(stage => ['ready', 'partial'].includes(stage.status)) ? 'partial'
     : stages.findLast(stage => stage.status !== 'not_requested')?.status;
+  const evidence = (recorded?.evidence ?? []).flatMap(item => {
+    const fragment = item.fragments?.find(entry => ['search_excerpt','answer_summary'].includes(entry.textExtent));
+    const url = item.sourceMetadata?.url;
+    const title = item.fragments?.find(entry => entry.textExtent === 'title_only')?.text;
+    return fragment && url ? [{title, url, excerpt: fragment.text.slice(0,360), extent: fragment.textExtent}] : [];
+  }).slice(0,8);
   return {
     status: recorded?.status ?? observedStatus ?? 'not_requested',
     mode: context.modes.community,
     resultId: recorded?.id ?? null,
     ...readClaims(store, context.id, summaries, stages, recorded),
     coverage: recorded?.coverage ?? null,
+    evidence,
     stages,
   };
 }
@@ -166,7 +173,7 @@ export function readResearchWorkflow(store, context, summary) {
   const entryScreening = marketSnapshot.entryScreening ?? null;
   const market = {
     status: entryScreening?.status ?? marketSnapshot.status ?? context.status,
-    source: entryScreening?.source ?? marketSnapshot.product?.source ?? marketSnapshot.snapshot ?? null,
+    source: entryScreening?.source ?? marketSnapshot.product?.source ?? marketSnapshot.source ?? marketSnapshot.snapshot ?? null,
     entryScreening,
     selectedDirection: context.selectedDirection ?? null,
     product: marketSnapshot.product ?? null,

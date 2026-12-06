@@ -245,7 +245,7 @@ export function installNativeBackend(win) {
   const I = win.Integration, O = win.Operations, root = I?.roots?.['trial-host'];
   if (!I || !O || !root || win.NativeBackend) return null;
   const client = win.FlowApiClient || createResearchClient({fetcher: win.fetch.bind(win), uuid: () => win.crypto.randomUUID()});
-  const jobs = new Map(), supplierJobs = new Map();
+  const jobs = new Map(), supplierJobs = new Map(), communityJobs = new Map();
   const managed = new Map();
   const contextSerial = new Map();
   let searchSerial = 0, searchController, statusMessage = '', modes;
@@ -277,6 +277,7 @@ export function installNativeBackend(win) {
   function hydrate(records = Object.values(registry().records)) {
     const products = I.bridge.b.products();
     for (const record of records) {
+      if (!record.product) continue;
       // 专用 ID 且只补不存在的对象，不覆盖商家已有商品或已补充事实。
       if (record.product && !products.some(item => item.id === record.product.id)) products.push(clone(record.product));
       managed.set(record.product.id, record);
@@ -300,33 +301,52 @@ export function installNativeBackend(win) {
     const project = I.bridge.a.summary().project;
     if (clearUnknownCosts(project)) I.bridge.a.select('flow-' + record.product.id, 'US');
   }
-  async function ensureContext(id, quantity) {
+  async function ensureContext(id, quantity, {productType, forceLive = false} = {}) {
     legalGuard(id);
-    const record = recordFor(id); if (!record) fail('请先通过原搜索框选择后端返回的历史商品。');
-    if (!scopeMatches()) fail('该来源只支持美国 Amazon，请在原市场和平台控件中切回对应范围。');
-    const input = contextInput(record, quantity, await configuredModes()), identity = JSON.stringify(input);
+    const record = recordFor(id) || {};
+    const modes = forceLive ? {community: 'live', sourcing: 'live'} : await configuredModes();
+    const keyword = text(productType || record.researchKeyword || record.query || I.catalog().find(product => product.id === id)?.name);
+    if (!/[\p{L}\p{N}]/u.test(keyword) || [...keyword].length > 60) fail('请在实时研究栏填写 60 字以内的商品关键词。');
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000) fail('请填写 1 至 100000 的整数采购数量。');
+    const keywordInput = modes.community === 'live' && modes.sourcing === 'live'
+      ? {kind: 'product_keyword', query: keyword, productType: keyword, purchaseQuantity: quantity, modes} : null;
+    const historic = record.selectionRef && scopeMatches() && keyword === record.query && isProductType(record.query);
+    const priorKeyword = keywordInput && JSON.stringify(keywordInput) === record.contextIdentity;
+    let input = historic && !priorKeyword ? contextInput(record, quantity, modes) : keywordInput;
+    if (!input) fail('当前商品没有历史引用。请使用实时关键词研究。');
+    let identity = JSON.stringify(input);
     if (record.contextIdentity === identity && record.contextId) {
-      if(record.contextStatus==='blocked')fail('此研究已被後端標記 blocked，請補證並重新選擇。',{code:'RESEARCH_BLOCKED',contextId:record.contextId});
+      if (record.contextStatus === 'blocked') fail('法规初筛尚未放行，请先核对待补条件。',{code:'RESEARCH_BLOCKED'});
       return record.contextId;
     }
     const key = 'context:' + id + ':' + identity;
     if (jobs.has(key)) return jobs.get(key);
-    const serial = (contextSerial.get(id) || 0) + 1; contextSerial.set(id, serial);
+    const serial = (contextSerial.get(id) || 0) + 1;
+    contextSerial.set(id, serial);
     const task = (async () => {
-      const response = await client.write(ROOT, input);
-      if(contextSerial.get(id) !== serial) fail('採購條件已變更，舊研究未回寫。');
-      if(!response.contextId)fail('後端未返回研究 ID，不能進入後續流程。',{code:'CONTEXT_ID_MISSING',requestId:response.requestId});
+      let response;
+      try {
+        response = await client.write(ROOT, input);
+      } catch (error) {
+        if (!historic || !keywordInput || !['MARKET_PRODUCT_NOT_FOUND','MARKET_PRODUCT_REFERENCE_MISMATCH'].includes(error.code)) throw error;
+        input = keywordInput;
+        identity = JSON.stringify(input);
+        response = await client.write(ROOT, input);
+      }
+      if (contextSerial.get(id) !== serial) fail('采购条件已变更，本次结果未写入页面。');
+      if (!response.contextId) fail('后端未返回研究 ID。',{code:'CONTEXT_ID_MISSING',requestId:response.requestId});
       const contextId = response.contextId;
-      await save(id, {contextId, contextStatus:response.status, contextRequestId:response.requestId,contextIdentity: identity, modes: input.modes, purchaseQuantity: quantity, workflow: null, communityRequested: false,
-        contextHistory:record.contextId?{...record.contextHistory,[record.contextId]:{contextId:record.contextId,workflow:record.workflow,selectedTags:record.selectedTags||[],sourcingTagDrafts:record.sourcingTagDrafts||{},savedAt:new Date().toISOString()}}:record.contextHistory||{},selectedTags:[],sourcingTagDrafts:{},
-        handoffCurrent: false, staleHandoffId: record.handoff?.id || null,
-        supplierSnapshot: null, supplierCandidates: [], supplierMessage: '尚未查询实时货源。'});
+      await save(id, {id,contextId,contextKind:response.context?.kind,contextStatus:response.status,contextRequestId:response.requestId,
+        contextIdentity:identity,researchKeyword:keyword,modes:input.modes,purchaseQuantity:quantity,workflow:null,communityRequested:false,
+        contextHistory:record.contextId?{...record.contextHistory,[record.contextId]:{contextId:record.contextId,workflow:record.workflow,selectedTags:record.selectedTags||[],sourcingTagDrafts:record.sourcingTagDrafts||{},savedAt:new Date().toISOString()}}:record.contextHistory||{},
+        selectedTags:[],sourcingTagDrafts:{},communityError:null,supplierError:null,handoffCurrent:false,
+        staleHandoffId:record.handoff?.id||null,supplierSnapshot:null,supplierCandidates:[],supplierMessage:'尚未查询实时货源。'});
       await refreshWorkflow(id, contextId);
-      if(record.selectedTags?.length)message('採購條件已變更；原觀點與屬性保留在研究歷史，新研究需重新確認找貨屬性。');
-      if(response.status==='blocked')fail('法规初筛尚未放行，研究已保存供補證回讀，不能进入货源与成本计算。',{code:'RESEARCH_BLOCKED',contextId,requestId:response.requestId});
+      if(response.status==='blocked')fail('法规初筛尚未放行，研究已保存供补证回读。',{code:'RESEARCH_BLOCKED',contextId,requestId:response.requestId});
       return contextId;
     })();
-    jobs.set(key, task); try { return await task; } finally { jobs.delete(key); }
+    jobs.set(key, task);
+    try { return await task; } finally { jobs.delete(key); }
   }
   async function refreshWorkflow(id, contextId) {
     const response = await client.read(path(contextId));
@@ -335,8 +355,14 @@ export function installNativeBackend(win) {
     return response;
   }
   async function collectCommunity(id, contextId, {refresh=false} = {}) {
+    if (communityJobs.has(contextId)) return communityJobs.get(contextId);
     if (recordFor(id)?.communityRequested && !refresh) return;
-    await save(id, {communityRequested: true});
+    const task = runCommunity(id, contextId, refresh);
+    communityJobs.set(contextId, task);
+    try { return await task; } finally { communityJobs.delete(contextId); }
+  }
+  async function runCommunity(id, contextId, refresh) {
+    await save(id, {communityRequested: true, communityError: null});
     try {
       const result = await client.write(path(contextId, 'community'), {action: 'collect', ...(refresh ? {refresh:true} : {})});
       if (recordFor(id)?.contextId !== contextId) return;
@@ -507,17 +533,17 @@ export function installNativeBackend(win) {
       await view(id, {checkContext: true});
     } finally { if (button) button.disabled = false; }
   }
-  async function suppliers(id, quantity) {
-    const key = id + ':' + quantity;
+  async function suppliers(id, quantity, options = {}) {
+    const key = JSON.stringify([id, quantity, options.productType, options.forceLive]);
     if (supplierJobs.has(key)) return supplierJobs.get(key);
     const task = (async () => {
-      const contextId = await ensureContext(id, quantity);
-      await save(id,{handoffCurrent:false});
+      let contextId, community;
       O.queryProgress.set(id, {status: 'loading'});
       win.document.dispatchEvent(new Event('operations-progress'));
       try {
-        // 一次明确查询动作触发一次配置模式的找货和至多一次社区采集；没有隐式回退或自动重试。
-        void collectCommunity(id, contextId);
+        contextId = await ensureContext(id, quantity, options);
+        await save(id, {handoffCurrent: false, supplierError: null});
+        community = collectCommunity(id, contextId, {refresh: options.forceLive && recordFor(id).communityRequested});
         const previous = recordFor(id)?.supplierSnapshot;
         const current = recordFor(id), tags = validateSourcingTags(current?.workflow?.community?.claims||[], (current?.selectedTags||[]).map(tag=>({...tag,text:current?.sourcingTagDrafts?.[tag.claimId]??tag.text})));
         const response = await client.write(path(contextId, 'suppliers'), {tags, ...(previous ? {refresh: true} : {})});
@@ -525,6 +551,13 @@ export function installNativeBackend(win) {
         await save(id, {supplierSnapshot: response.snapshot, supplierCandidates: response.candidates || [],supplierStatus:response.status,supplierRequestId:response.requestId});
         const read=await refreshWorkflow(id, contextId);
         if(response.snapshot&&read.workflow?.suppliers?.snapshotId!==response.snapshot.id)fail('貨源快照與回讀進度不符，未把舊結果當成目前報價。',{code:'SUPPLIER_SNAPSHOT_MISMATCH',requestId:read.requestId});
+        if (recordFor(id)?.contextKind === 'product_keyword' && response.candidates?.length) {
+          const note = `1688 实时找货完成，共 ${response.candidates.length} 条候选。请在实时货源区核对报价。`;
+          await save(id, {supplierMessage: note});
+          O.queryProgress.set(id, {status:'done', qty:quantity});
+          win.OperationsUI?.mount(); message(note);
+          return [];
+        }
         const quotes = [], rejected = [];
         for (const [index, candidate] of (response.candidates || []).entries()) {
           try { quotes.push(candidateQuote(candidate, response.snapshot, id, quantity, {...recordFor(id).modes, index})); }
@@ -540,9 +573,15 @@ export function installNativeBackend(win) {
         win.OperationsUI?.mount(); message(resultMessage); return quotes;
       } catch (error) {
         O.queryProgress.set(id, {status: error.code==='SUPPLIER_NEEDS_VERIFICATION'?'needs-review':'failed', error: error.message});
-        await save(id, {supplierMessage: error.message,supplierError:{code:error.code||null,message:error.message,requestId:error.requestId||null}});
+        if (contextId && recordFor(id)?.contextId === contextId)
+          await save(id, {supplierMessage: error.message,supplierError:{code:error.code||null,message:error.message,requestId:error.requestId||null}});
         message(error.message); throw error;
-      } finally { win.document.dispatchEvent(new Event('operations-progress')); renderStatus(); }
+      } finally {
+        await community;
+        win.FlowConnectionUI?.mount();
+        win.document.dispatchEvent(new Event('operations-progress'));
+        renderStatus();
+      }
     })();
     supplierJobs.set(key, task); try { return await task; } finally { supplierJobs.delete(key); }
   }
@@ -609,19 +648,22 @@ export function installNativeBackend(win) {
   };
   const originalQuery = O.query, originalQueryAll = O.queryAll, originalSuppliers = I.bridge.suppliers;
   O.query = async (id, quantity) => {
-    if (!recordFor(id)) return originalQuery(id, quantity);
+    if (!recordFor(id) && (await configuredModes()).sourcing !== 'live') return originalQuery(id, quantity);
     try { return await suppliers(id, quantity); } catch { return null; }
   };
   O.queryAll = async items => {
     // 原 queryAll 闭包引用旧 query，必须从导出入口逐项调用，避免绕过连接层。
-    if (!items.some(item => recordFor(item.productId))) return originalQueryAll(items);
+    if (!items.some(item => recordFor(item.productId)) && (await configuredModes()).sourcing !== 'live') return originalQueryAll(items);
     for (const item of items) await O.query(item.productId, item.qty);
   };
   I.bridge.suppliers = async (query, quantity, options) => {
-    const record = selected(); if (!record) return originalSuppliers(query, quantity, options);
+    const id = I.current()?.id;
+    if (!id || (!selected() && (await configuredModes()).sourcing !== 'live')) return originalSuppliers(query, quantity, options);
     try {
       requirePurchaseBasis(I.bridge.a.summary().project);
-      const quotes = await suppliers(record.id, quantity);
+      const quotes = await suppliers(id, quantity);
+      const record = recordFor(id);
+      if (!quotes.length && record?.supplierCandidates?.length) return Response.json({error: record.supplierMessage}, {status:422});
       return Response.json({items: quotes.map(quote => ({title: quote.spec, supplier: quote.supplier,
         price: quote.tiers[0].price, moq: quote.moq, url: quote.source, unit: quote.purchaseUnit}))});
     } catch (error) { return Response.json({error: error.message}, {status: 422}); }
@@ -706,7 +748,7 @@ export function installNativeBackend(win) {
       win.localStorage.setItem(key, JSON.stringify(merged));
     } catch { /* 保留原目录；Operations 中的来源记录仍可恢复，不能覆盖损坏的用户数据。 */ }
   });
-  const api = {search, view, suppliers, selectQuote, record: recordFor, sourceSummary, renderStatus, refreshWorkflow, collectCommunity, client, setModes(value) { modes = clone(value); }};
+  const api = {search, view, suppliers, currentQuantity, selectQuote, record: recordFor, sourceSummary, renderStatus, refreshWorkflow, collectCommunity, client, setModes(value) { modes = clone(value); }};
   win.NativeBackend = api;
   const researchApp = root.querySelector('#app');
   if (researchApp) {

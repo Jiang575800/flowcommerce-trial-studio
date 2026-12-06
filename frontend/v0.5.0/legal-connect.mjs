@@ -62,7 +62,7 @@ export function installLegalConnect(win,{client,native,health}) {
     const attributes=JSON.parse(fields.attributes||'{}');if(!attributes||Array.isArray(attributes)||typeof attributes!=='object')throw Error('商品事實須為 JSON 物件。');
     const input={market,...(fields.ruleVersion?{ruleVersion:fields.ruleVersion}:{}),products:[{productId:product.id,title:record?.title||product.name,category:fields.category,attributes,attributeSource:'provided'}]};
     const screen=await client.write('/api/v1/compliance/screen',input),old=data().legalReviews?.[expected]||{};
-    await save({screen,...(fields.ruleVersion&&fields.ruleVersion===old.pack?.pack?.version?{}:{job:null,pack:null}),facts:attributes,productFacts:record?[{asin:record.selectionRef.sourceAsin,attributes,source:'provided'}]:[],
+    await save({screen,...(fields.ruleVersion&&fields.ruleVersion===old.pack?.pack?.version?{}:{job:null,pack:null}),facts:attributes,productFacts:record?.selectionRef?.sourceAsin?[{asin:record.selectionRef.sourceAsin,attributes,source:'provided'}]:[],
       evidenceHistory:[...(old.evidenceHistory||[]),{job:old.job,pack:old.pack,screen:old.screen}].slice(-30),
       versions:[...(old.versions||[]),{version:screen.metadata.version,requestId:screen.requestId,status:screen.results[0]?.status,at:new Date().toISOString(),input}].slice(-30)},expected);mount();return screen;
   }

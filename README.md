@@ -36,3 +36,9 @@ node frontend/v0.5.0/启动联调.mjs
 返回的 `handoff.referenceCost` 包含 `currency`、`purchaseQuantity`、`purchaseUnit`、`listingPriceCny`、`merchandiseSubtotalCny`、`freightCny`、`taxCny` 和 `landedTotalCny`。参考货款等于挂牌价乘以本次报价适用数量，保留到分。单位缺失、费用缺失和无法得出的金额以 `null` 表示。挂牌价、SKU 或起订条件无法核对时，参考货款也为 `null`。回执保留实时来源、`needs_inputs` 和待补字段，完整方案列表为空。
 
 研究详情在 `latestPlan.referenceCost` 保留回执，并在 `workflow.evaluation.referenceCost` 提供当前结果。快照刷新后不再将旧参考成本作为当前结果。仿真与存档快照不能调用此模式。省略 `costMode` 时沿用完整经营试算合同。
+
+## 无历史商品引用的实时关键词研究
+
+创建研究可传 `kind: "product_keyword"`、相同的 `query` 与 `productType`、适用采购数量 `purchaseQuantity` 及 `modes: {"community":"live","sourcing":"live"}`。随后仍通过原 `/community` 和 `/suppliers` 接口分别发起请求。词条可来自本地商品名称或用户补充的商品关键词。
+
+此研究的市场与法规状态为 `not_assessed`，可查询公开知乎资料、1688 挂牌和参考货款。完整经营试算仍需建立带有效市场引用的研究。研究详情的 `workflow.community.evidence` 可回读当轮搜索摘录和回答摘要。另行校验的观点仍由 `workflow.community.claims` 返回。

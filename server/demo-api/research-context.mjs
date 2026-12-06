@@ -5,13 +5,23 @@ import {searchSimulatedMarket} from './simulated-market.mjs';
 import {readResearchWorkflow} from './research-workflow.mjs';
 
 export function createResearchContext(store, input, resolveFilter = resolveQuery) {
-  fields(input, ['query','productType','selectionRef','productFacts','purchaseQuantity','modes','entryDirectionId']);
+  fields(input, ['kind','query','productType','selectionRef','productFacts','purchaseQuantity','modes','entryDirectionId']);
   const query = textField(input.query,'query');
   const productType = textField(input.productType,'productType',60);
-  requireInput(/\p{Script=Han}/u.test(productType),'productType','须明确中文商品类型');
   requireInput(Number.isSafeInteger(input.purchaseQuantity) && input.purchaseQuantity >= 1 && input.purchaseQuantity <= 100000,'purchaseQuantity');
   fields(input.modes,['community','sourcing'],'modes');
   for (const key of ['community','sourcing']) requireInput(MODES.includes(input.modes[key]),`modes.${key}`);
+  if (input.kind !== undefined) {
+    fields(input, ['kind','query','productType','purchaseQuantity','modes']);
+    requireInput(input.kind === 'product_keyword','kind');
+    requireInput(query === productType && /[\p{L}\p{N}]/u.test(productType),'productType','请提供明确商品关键词');
+    requireInput(input.modes.community === 'live' && input.modes.sourcing === 'live','modes','关键词研究仅支持实时来源');
+    const status = 'ready';
+    const context = store.createContext({kind: input.kind, query, productType, selectionRef: null, purchaseQuantity: input.purchaseQuantity,
+      modes: input.modes, marketSnapshot: {status: 'not_assessed', source: {kind: 'product_keyword'}, legal: {status: 'not_assessed'}}, status});
+    return {context,status,contextId:context.id,revision:context.revision,modes:context.modes};
+  }
+  requireInput(/\p{Script=Han}/u.test(productType),'productType','须明确中文商品类型');
   const ref = input.selectionRef;
   fields(ref,['sourceAsin','market','platform','sourceMode','sourceVersion','simulationVersion','ruleVersion','factsDigest'],'selectionRef');
   for (const key of ['sourceAsin','market','platform','sourceMode','sourceVersion','ruleVersion','factsDigest']) textField(ref[key],`selectionRef.${key}`,200);
