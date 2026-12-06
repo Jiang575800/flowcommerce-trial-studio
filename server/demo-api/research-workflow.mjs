@@ -82,6 +82,7 @@ function readEvaluation(handoff) {
     current,
     handoffId: handoff?.id ?? null,
     calculationInput: current ? handoff.calculationInput ?? null : null,
+    ...(current && handoff.referenceCost ? {referenceCost: handoff.referenceCost} : {}),
     sourceMap: current ? handoff.sourceMap ?? null : null,
     result: result ?? null,
     trialDecision: trial ? { action: trial.action, reason: trial.reason, simulationOnly: trial.simulationOnly } : null,

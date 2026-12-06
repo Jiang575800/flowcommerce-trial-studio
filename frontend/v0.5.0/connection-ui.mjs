@@ -1,5 +1,6 @@
 import {candidateQuote} from './native-backend.mjs';
 import {moneyMinor, platformCode, monitorCapabilities} from './backend-adapters.mjs';
+import {legalEvidenceSummary} from './audit-status.mjs';
 
 export function marketScreeningMarkup(search, L, E) {
   const summary = search?.legalScreening;
@@ -31,6 +32,109 @@ export function marketScreeningMarkup(search, L, E) {
   ${(review || excluded) ? `<details><summary>${L('查看原因','View reasons')}</summary>${report('excluded','excluded',excluded,L('已排除','Excluded'))}${report('needsReview','needs_review',review,L('待核','Needs review'))}</details>` : ''}`;
 }
 
+function currentLiveCandidates(record) {
+  const snapshot = record?.supplierSnapshot;
+  if (record?.modes?.sourcing !== 'live' || snapshot?.mode !== 'live' ||
+      !['ready', 'partial'].includes(snapshot.status)) return [];
+  return (record.supplierCandidates || []).filter(candidate => candidate.snapshotId === snapshot.id);
+}
+
+function supportsReferenceSubtotal(candidate, quantity) {
+  const {priceCny, purchaseQuantity} = candidate.quote || {};
+  const {moq, meetsMoq} = candidate.conditions || {};
+  return Number.isFinite(priceCny) && priceCny > 0 &&
+    Number.isSafeInteger(quantity) && quantity === purchaseQuantity &&
+    Number.isSafeInteger(moq) && moq > 0 && quantity >= moq && meetsMoq === true &&
+    !!candidate.itemId && !!candidate.skuId && !candidate.missing?.some(field => field !== 'unit');
+}
+
+export async function checkLiveSupplierCost(client, record, candidateId, quantity) {
+  const candidate = currentLiveCandidates(record).find(row => row.id === candidateId);
+  if (!record?.contextId || !candidate || !supportsReferenceSubtotal(candidate, quantity))
+    throw Error('請選擇符合採購數量的當前實時貨源。');
+  const {snapshotId} = candidate;
+  const path = '/api/v1/research/contexts/' + encodeURIComponent(record.contextId);
+  const before = await client.read(path);
+  const suppliers = before.workflow?.suppliers;
+  const upstream = suppliers?.candidates?.find(row => row.id === candidateId);
+  if (before.status !== 'ready' || before.modes?.sourcing !== 'live' || suppliers?.mode !== 'live' ||
+      suppliers.snapshotId !== snapshotId || before.context?.purchaseQuantity !== quantity ||
+      !upstream || upstream.snapshotId !== snapshotId || !supportsReferenceSubtotal(upstream, quantity) ||
+      upstream.itemId !== candidate.itemId || upstream.skuId !== candidate.skuId ||
+      upstream.quote.priceCny !== candidate.quote.priceCny)
+    throw Error('研究、數量或實時報價已變更，請回讀當前結果。');
+
+  const matchesSelection = selection => selection?.id && selection.candidateId === candidateId &&
+    selection.snapshotId === snapshotId && selection.unitConversion === null;
+  const selected = before.selection?.status === 'needs_inputs' && matchesSelection(before.selection)
+    ? {status: before.selection.status, selection: before.selection}
+    : await client.write(path + '/supplier-selection', {candidateId, snapshotId});
+  const {status, selection} = selected;
+  if (status !== 'needs_inputs' || !matchesSelection(selection))
+    throw Error('後端未保存本次待補單位的貨源。');
+  const checked = await client.write(path + '/plan', {selectionId: selection.id, costMode: 'live_reference'});
+  const current = await client.read(path);
+  const handoff = current.latestPlan;
+  const source = handoff?.sourceMap?.totalPurchaseCny;
+  const referenceCost = handoff?.referenceCost;
+  if (checked.status !== 'needs_inputs' || !handoff?.current ||
+      current.selection?.id !== selection.id || handoff.selectionId !== selection.id || handoff.id !== checked.handoff?.id ||
+      handoff.sourceRef?.candidateId !== candidateId || handoff.sourceRef?.snapshotId !== snapshotId ||
+      handoff.result?.status !== 'needs_inputs' || handoff.result.plans?.length !== 0 ||
+      handoff.calculationInput !== null || source?.mode !== 'live' || source.simulated !== false ||
+      source.priceCny !== candidate.quote.priceCny || source.purchaseQuantity !== quantity ||
+      referenceCost?.currency !== 'CNY' || referenceCost.purchaseQuantity !== quantity ||
+      referenceCost.listingPriceCny !== source.priceCny || !Number.isFinite(referenceCost.merchandiseSubtotalCny))
+    throw Error('後端未回讀本次實時貨源的待補成本。');
+  return {candidateId, snapshotId, quantity, selectionId: selection.id, handoffId: handoff.id, referenceCost};
+}
+
+export function liveSupplierMarkup(record, quantity, L, E, table, busy = false) {
+  const candidates = currentLiveCandidates(record);
+  if (!candidates.length) return '';
+  const pending = L('待核實', 'Unverified');
+  const check = record.liveCostCheck;
+  const reference = check?.referenceCost;
+  const selected = candidates.find(candidate => reference && check.quantity === quantity &&
+    check.snapshotId === candidate.snapshotId && check.candidateId === candidate.id && supportsReferenceSubtotal(candidate, quantity));
+  const costAmount = amount => Number.isFinite(amount) ? amount.toFixed(2) + ' CNY' : pending;
+  const rows = candidates.map(candidate => {
+    const {quote, conditions, display} = candidate;
+    const unit = quote?.unit?.trim();
+    const price = quote?.priceCny;
+    const moq = conditions?.moq;
+    const title = [...new Set([display?.title, display?.skuTitle].filter(Boolean))].map(E).join(' · ');
+    const url = /^https:\/\/detail\.1688\.com\//i.test(display?.url || '') ? E(display.url) : '';
+    const source = url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${title}</a>` : title;
+    const applicable = supportsReferenceSubtotal(candidate, quantity);
+    const subtotal = applicable ? (price * quantity).toFixed(2) + ' CNY' : L('請核對數量與報價', 'Check quantity and quote');
+    const action = candidate === selected ? L('已選擇', 'Selected')
+      : applicable && record.contextId ? `<button type="button" data-live-cost-candidate="${E(candidate.id)}" ${busy ? 'disabled' : ''}>${L('選擇並試算', 'Select and check costs')}</button>` : '—';
+    return [source + (display?.company ? `<small>${E(display.company)}</small>` : ''),
+      price == null ? '—' : E(price) + ' CNY',
+      E(unit || pending),
+      moq == null ? '—' : E(moq) + (unit ? ' ' + E(unit) : ''),
+      subtotal, action];
+  });
+  const selectedCosts = selected ? `
+    <section data-live-cost-result tabindex="-1">
+      <h4>${L('已選貨源 · 成本試算', 'Selected supplier · Cost check')}</h4>
+      <p>${E(selected.display?.skuTitle || selected.display?.title || '')} · ${E(selected.display?.company || '')}</p>
+      ${table([L('成本項目', 'Cost item'), L('金額或狀態', 'Amount or status')], [
+        [L('參考貨款', 'Reference subtotal'), costAmount(reference.merchandiseSubtotalCny)],
+        [L('計價單位', 'Price unit'), E(reference.purchaseUnit || pending)],
+        [L('運費', 'Freight'), costAmount(reference.freightCny)],
+        [L('稅費', 'Tax'), costAmount(reference.taxCny)],
+        [L('到貨總成本', 'Total landed cost'), costAmount(reference.landedTotalCny)],
+      ])}
+      <p>${L('金額來自後端實時貨源試算。完整試算仍需確認採購與銷售單位的換算及費用。','Amounts come from the backend live sourcing check. A full estimate requires purchase-to-sales unit conversion and verified fees.')}</p>
+    </section>` : '';
+  return `<h3>${L('1688 實時貨源候選', '1688 live supplier candidates')} · ${candidates.length}</h3>
+    <p>${L('參考貨款按挂牌價乘以適用數量試算。計價單位待核時，金額供初步比較。到貨成本另需物流、稅費等資料。','The reference subtotal multiplies the listing price by the applicable quantity. When the price unit is unverified, the amount is for preliminary comparison. Landed costs require freight, tax and other fees.')}</p>
+    ${selectedCosts}
+    ${table([L('商品與規格', 'Product and specification'), L('挂牌價', 'Listing price'), L('計價單位', 'Price unit'), L('起訂量', 'MOQ'), L('參考貨款', 'Reference subtotal'), L('操作', 'Action')], rows)}`;
+}
+
 export function installConnectionUI(win,{client,native,health,metadata,connectionError}) {
   const I=win.Integration,O=win.Operations,U=win.OperationsUI,E=win.ProductUI.esc,L=U.L;
   const root=I.roots['trial-host'],registry=()=>O.data().nativeBackend||{},current=()=>I.current()?.id;
@@ -39,6 +143,44 @@ export function installConnectionUI(win,{client,native,health,metadata,connectio
   const message=e=>I.notify(e.message||String(e));
   const details=(title,value)=>`<details><summary>${E(title)}</summary><pre>${E(JSON.stringify(value,null,2))}</pre></details>`;
   const prefs=async patch=>O.tx(s=>{s.nativeBackend||={version:1,records:{}};s.nativeBackend.preferences={...s.nativeBackend.preferences,...patch};return true});
+  let liveCostPending = false;
+  function mountLiveSuppliers() {
+    if (I.route !== 'cost') return;
+    const panel = win.document.querySelector('[data-live-supplier-comparison]');
+    if (!panel) return;
+    const id = panel.dataset.liveSupplierComparison;
+    const markup = liveSupplierMarkup(native.record(id), Number(win.SourcingCompare.view(id).qty), L, E, U.table, liveCostPending);
+    if (panel.supplierMarkup === markup) return;
+    panel.supplierMarkup = markup;
+    panel.hidden = !markup;
+    panel.innerHTML = markup;
+  }
+  async function selectLiveCost(button) {
+    if (liveCostPending) return;
+    const id = button.closest('[data-live-supplier-comparison]').dataset.liveSupplierComparison;
+    const candidateId = button.dataset.liveCostCandidate;
+    const record = native.record(id);
+    const quantity = Number(win.SourcingCompare.view(id).qty);
+    const review = registry().legalReviews?.[I.bridge.a.current().market + '|' + id];
+    if (['needs_review', 'excluded'].includes(legalEvidenceSummary(review).status))
+      throw Error(L('商品法規初篩仍待覆核或已排除。', 'The product is pending compliance review or was excluded.'));
+    liveCostPending = true;
+    mountLiveSuppliers();
+    try {
+      const check = await checkLiveSupplierCost(client, record, candidateId, quantity);
+      await O.tx(state => {
+        const latest = state.nativeBackend?.records[id];
+        if (latest?.contextId !== record.contextId || latest.supplierSnapshot?.id !== check.snapshotId)
+          return false;
+        latest.liveCostCheck = check;
+        return true;
+      });
+    } finally {
+      liveCostPending = false;
+      mountLiveSuppliers();
+    }
+    win.document.querySelector('[data-live-cost-result]')?.focus();
+  }
   let displayedScreening = null;
   function mountMarketScreening(form) {
     let panel = root.querySelector('[data-market-screening]');
@@ -102,6 +244,7 @@ export function installConnectionUI(win,{client,native,health,metadata,connectio
     });
   }
   function mount() {
+    mountLiveSuppliers();
     if(I.route!=='research')return;
     const form=root.querySelector('[data-category-search-form]');if(!form)return;
     if(!form.querySelector('[data-native-search-mode]')) {
@@ -212,6 +355,12 @@ export function installConnectionUI(win,{client,native,health,metadata,connectio
   win.document.addEventListener('flow-market-screening',event=>{displayedScreening=event.detail;mount();});
   let scheduled=false;const observer=new MutationObserver(()=>{if(scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;mount();monitorControls()})});observer.observe(root,{subtree:true,childList:true});observer.observe(win.document.body,{subtree:true,childList:true});
   win.document.addEventListener('integration-route-change',mount);win.document.addEventListener('ui-language-change',mount);
+  win.document.addEventListener('operations-progress',mountLiveSuppliers);
+  win.document.addEventListener('input',event=>{if(event.target.matches('[data-source-qty]'))mountLiveSuppliers();});
+  win.document.addEventListener('click',event=>{
+    const button = event.target.closest('[data-live-cost-candidate]');
+    if (button) void selectLiveCost(button).catch(message);
+  });
   native.setModes({community:registry().preferences?.community||health?.nativeWorkflow?.communityMode||'live',sourcing:registry().preferences?.sourcing||health?.nativeWorkflow?.sourcingMode||'live'});mount();
   return {searchMode,chooseQuote,mount,metadata,health};
 }

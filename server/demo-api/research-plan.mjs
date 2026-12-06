@@ -1,4 +1,4 @@
-import { digest, fields, MODES, RequestError, validId } from './research-common.mjs';
+import { digest, fields, MODES, RequestError, requireInput, validId } from './research-common.mjs';
 import { evaluateSelectedStockPlan, validateSelectedStockOptions } from './product-plan.mjs';
 import { priceSnapshotDigest } from './supplier-research.mjs';
 import { legalMetadata } from './legal-screening.mjs';
@@ -80,19 +80,23 @@ function purchaseSources(context, snapshot, candidate, selection, effectiveQuote
 }
 
 export function calculateResearchPlan(store, context, input) {
-  fields(input, ['selectionId', 'options']);
+  fields(input, ['selectionId', 'options', 'costMode']);
   const selectionId = validId(input.selectionId, 'selectionId');
+  const referenceOnly = input.costMode === 'live_reference';
+  requireInput(input.costMode === undefined || referenceOnly, 'costMode', '只支持 live_reference');
+  requireInput(!referenceOnly || input.options === undefined, 'options', '实时参考试算不接收经营试算参数');
   // blocked与needs_inputs同样不能绕过旧在线版本的撤回、到期和国别检查。
   if (context.selectionRef.ruleVersion.startsWith('online-')) legalMetadata(context.selectionRef.market, context.selectionRef.ruleVersion);
   const options = input.options === undefined ? {} : input.options;
   const productContext = { ...context.marketSnapshot, selectionRef: context.selectionRef };
-  const validated = validateSelectedStockOptions(productContext, options);
+  const validated = referenceOnly ? null : validateSelectedStockOptions(productContext, options);
   return store.transaction(() => {
-    const saveHandoff = ({ sourceRef, calculationInput, sourceMap, result, communityClaims }) => {
+    const saveHandoff = ({ sourceRef, calculationInput, sourceMap, result, communityClaims, referenceCost }) => {
       const status = result.status;
       const handoff = store.putRecord('handoff', {
         contextId: context.id, selectionId, sourceRef, calculationInput, sourceMap, status,
         result, missingInputs: result.missingInputs, communityClaims, createdAt: store.now(),
+        ...(referenceCost ? {referenceCost} : {}),
       });
       store.setCurrent(context.id, 'plan', handoff.id);
       return { status, handoff };
@@ -104,6 +108,8 @@ export function calculateResearchPlan(store, context, input) {
       });
     }
     const { selection, snapshot, candidate, effectiveQuoteUnit } = readSelection(store, context, selectionId);
+    if (referenceOnly && snapshot.mode !== 'live')
+      throw new RequestError(409, 'SOURCE_MISMATCH', '实时参考试算必须使用当前实时供应快照。');
     const { missingInputs, salesQuantity, purchaseCnyPerSalesUnit, totalPurchaseCny } = pricing(candidate, selection, effectiveQuoteUnit);
     const { source, conversion, moq, purchaseUnit } = purchaseSources(context, snapshot, candidate, selection, effectiveQuoteUnit);
     const sourceRef = {
@@ -112,8 +118,34 @@ export function calculateResearchPlan(store, context, input) {
       priceSnapshotDigest: selection.priceSnapshotDigest, unitConversionDigest: selection.unitConversionDigest,
       ...(selection.quoteUnitConfirmation ? { quoteUnitConfirmationDigest: selection.quoteUnitConfirmationDigest } : {}),
     };
+    const quantitySource = { kind: 'user_input', sourceId: context.id, unit: effectiveQuoteUnit };
+    if (referenceOnly) {
+      const missing = new Set(missingInputs);
+      const subtotalMinor = Math.round(totalPurchaseCny * 100);
+      if (!Number.isSafeInteger(subtotalMinor)) missing.add('priceCny');
+      if (candidate.conditions.meetsMoq === false) missing.add('purchaseQuantityBelowMoq');
+      if (selection.unitConversion?.source !== 'user_confirmed') missing.add('unitConversion');
+      const hasApplicableQuote = [...missing].every(field => field === 'unit' || field === 'unitConversion');
+      const referenceCost = {
+        currency: 'CNY',
+        purchaseQuantity: context.purchaseQuantity,
+        purchaseUnit: effectiveQuoteUnit,
+        listingPriceCny: missing.has('priceCny') ? null : candidate.quote.priceCny,
+        merchandiseSubtotalCny: hasApplicableQuote ? subtotalMinor / 100 : null,
+        freightCny: null,
+        taxCny: null,
+        landedTotalCny: null,
+      };
+      const listing = {...source, conversion: null};
+      return saveHandoff({
+        sourceRef, referenceCost, calculationInput: null,
+        sourceMap: {purchaseQuantity: quantitySource, purchaseUnit, purchaseUnitPriceCny: listing, totalPurchaseCny: listing},
+        result: {status: 'needs_inputs', plans: [], missingInputs: [...missing, 'freightCny', 'taxCny']},
+        communityClaims: [],
+      });
+    }
     const sourceMap = {
-      purchaseQuantity: { kind: 'user_input', sourceId: context.id, unit: effectiveQuoteUnit },
+      purchaseQuantity: quantitySource,
       purchaseUnit,
       purchaseUnitPriceCny: source, purchaseCnyPerSalesUnit: source, totalPurchaseCny: source,
       salesQuantity: conversion, unitConversion: conversion, moq,

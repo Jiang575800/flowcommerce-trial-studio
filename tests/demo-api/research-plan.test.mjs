@@ -3,7 +3,7 @@ import { after, test } from 'node:test';
 import { priceSnapshotDigest, selectResearchSupplier } from '../../server/demo-api/supplier-research.mjs';
 import { calculateResearchPlan as calculate } from '../../server/demo-api/research-plan.mjs';
 import { digest } from '../../server/demo-api/research-common.mjs';
-import { createResearchContext } from '../../server/demo-api/research-context.mjs';
+import { createResearchContext, readResearchContext } from '../../server/demo-api/research-context.mjs';
 import { ResearchStore } from '../../server/demo-api/research-store.mjs';
 import { contextInput, setupResearchMarket } from './research-test-utils.mjs';
 
@@ -67,6 +67,54 @@ test('两份挂牌价各自进入贡献、资金与单一现货八因素', t => 
     assert.equal(plan.assumptions.conversionRate, 0.06);
     assert.equal(plan.scoring.factors.length, 8);
   }
+});
+
+test('实时参考试算持久化后端货款和未知费用，缺单位时不生成完整方案', t => {
+  const {store, context} = research(t, {modes: {community: 'live', sourcing: 'live'}});
+  const snapshot = suppliers(store, context);
+  const {candidateId} = select(store, context, snapshot, 8.83, null, {
+    quote: {priceCny: 8.83, unit: null, purchaseQuantity: 120, priceType: 'listing_reference'},
+    conditions: {moq: 10, meetsMoq: true}, missing: ['unit'],
+  });
+  const {selection} = selectResearchSupplier(store, context, {candidateId, snapshotId: snapshot.id});
+  const input = {selectionId: selection.id, costMode: 'live_reference'};
+  const {status, handoff} = calculate(store, context, input);
+  assert.equal(status, 'needs_inputs');
+  assert.equal(handoff.calculationInput, null);
+  assert.deepEqual(handoff.result.plans, []);
+  assert.deepEqual(handoff.referenceCost, {
+    currency: 'CNY', purchaseQuantity: 120, purchaseUnit: null, listingPriceCny: 8.83,
+    merchandiseSubtotalCny: 1059.60, freightCny: null, taxCny: null, landedTotalCny: null,
+  });
+  assert.deepEqual(handoff.missingInputs, ['unit', 'unitConversion', 'freightCny', 'taxCny']);
+  assert.equal(handoff.sourceMap.totalPurchaseCny.simulated, false);
+  assert.equal(handoff.sourceMap.totalPurchaseCny.mode, 'live');
+  assert.equal(handoff.sourceMap.salePriceUsd, undefined);
+  const read = readResearchContext(store, context.id);
+  assert.deepEqual(read.latestPlan.referenceCost, handoff.referenceCost);
+  assert.deepEqual(read.workflow.evaluation.referenceCost, handoff.referenceCost);
+  assert.throws(() => calculate(store, context, {...input, options}), {status: 400});
+  suppliers(store, context);
+  assert.throws(() => calculate(store, context, input), {status: 409, code: 'STALE_SUPPLIER_SELECTION'});
+  assert.equal(readResearchContext(store, context.id).workflow.evaluation.referenceCost, undefined);
+});
+
+test('实时参考试算拒绝仿真与回放，低于起订量不计算参考货款', t => {
+  for (const sourcing of ['simulation', 'recorded']) {
+    const {store, context} = research(t, {modes: {community: 'live', sourcing}});
+    const snapshot = suppliers(store, context);
+    const selection = select(store, context, snapshot);
+    assert.throws(() => calculate(store, context, {selectionId: selection.id, costMode: 'live_reference'}),
+      {status: 409, code: 'SOURCE_MISMATCH'});
+  }
+  const {store, context} = research(t, {modes: {community: 'live', sourcing: 'live'}});
+  const snapshot = suppliers(store, context);
+  const selection = select(store, context, snapshot, 8, null, {
+    conditions: {moq: 121, meetsMoq: false},
+  });
+  const {handoff} = calculate(store, context, {selectionId: selection.id, costMode: 'live_reference'});
+  assert.equal(handoff.referenceCost.merchandiseSubtotalCny, null);
+  assert.ok(handoff.missingInputs.includes('purchaseQuantityBelowMoq'));
 });
 
 test('单条销售、缺项、非整除及旧快照的约束', t => {
