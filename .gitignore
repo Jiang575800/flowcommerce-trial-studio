@@ -13,3 +13,4 @@ node_modules/
 !/data/us-market-complete-36285.sqlite
 !/data/simulated-market-complete-36285.sqlite
 !/data/selection-scores.sqlite
+!/data/catalog.sqlite

@@ -1,3 +1,4 @@
+import {monitorFetch} from './server/monitor.mjs';
 import {request1688, supplierRows} from './server/demo-api/supplier-adapter.mjs';
 
 function json(body,status=200){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}})}
@@ -14,6 +15,7 @@ export function createSite(html, {supplierLookup = request1688} = {}) {
   return {
     async fetch(request, env = {}) {
       const url = new URL(request.url);
+      if (["/api/monitor/diagnose","/api/monitor/report"].includes(url.pathname)) return monitorFetch(request);
       if (url.pathname === "/api/suppliers") {
         if (request.method !== "POST") return json({error: "请使用 POST 提交查询。"}, 405);
         const origin = request.headers.get("Origin");

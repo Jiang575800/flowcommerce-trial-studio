@@ -1,3 +1,4 @@
+import {composeMonitor} from '../monitor/compose.mjs';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 
@@ -14,7 +15,7 @@ const origin = `http://${host}:${port}`;
 const backendOrigin = `http://${host}:${backendPort}`;
 const assetDirectory = new URL('./', import.meta.url);
 
-const html = (await readFile(new URL('FlowCommerce(2).html', assetDirectory), 'utf8'))
+const html = (await composeMonitor(await readFile(new URL('FlowCommerce(2).html', assetDirectory), 'utf8')))
   .replace(/<script\b[^>]*src=["']\/native-backend\/client\.mjs["'][^>]*>[\s\S]*?<\/script>/gi, '')
   .replace('</head>', '<script>window.FlowConnectionReady=new Promise(resolve=>{window.__resolveFlowConnection=resolve});setTimeout(()=>window.__resolveFlowConnection(),15000);</script></head>')
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');

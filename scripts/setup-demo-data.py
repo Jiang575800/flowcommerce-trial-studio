@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -6,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 working = root / '.demo-data'
 working.mkdir(exist_ok=True)
 
-for name in ('us-market-complete-36285.sqlite',
+for name in ('catalog.sqlite', 'us-market-complete-36285.sqlite',
              'simulated-market-complete-36285.sqlite', 'selection-scores.sqlite'):
     target = working / name
     if target.exists():
@@ -16,7 +17,7 @@ for name in ('us-market-complete-36285.sqlite',
         staged = Path(temporary) / name
         copyfile(root / 'data' / name, staged)
         try:
-            target.hardlink_to(staged)
+            os.link(staged, target)
         except FileExistsError:
             print(f'保留现有工作库 {name}')
         else:
