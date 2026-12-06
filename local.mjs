@@ -1,3 +1,4 @@
+import {composeMonitor} from './frontend/monitor/compose.mjs';
 import http from 'node:http';
 import {createHash, webcrypto} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -15,7 +16,7 @@ webcrypto.subtle.digest = async function (algorithm, bytes) {
   return originalDigest(algorithm, bytes);
 };
 
-const html = (await readFile(new URL('frontend/FlowCommerce-最新版-2026-12-05.html', import.meta.url), 'utf8'))
+const html = (await composeMonitor(await readFile(new URL('frontend/FlowCommerce-最新版-2026-12-05.html', import.meta.url), 'utf8')))
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
 const site = createSite(html);
 const port = Number(process.env.PORT || 43220);
@@ -43,7 +44,7 @@ const server = http.createServer(async (req, res) => {
   try {requestPath=new URL(req.url, 'http://127.0.0.1').pathname;}
   catch {res.writeHead(400, {'Content-Type':'application/json'});res.end(JSON.stringify({error:'请求路径无效。'}));return;}
   const native=['/api/collect','/api/model','/api/model/status'].includes(requestPath);
-  const research=native || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
+  const research=native || ['/api/monitor/diagnose','/api/monitor/report'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
   const rankingMethod=selectionRankingMethod(requestPath);
   const limitBody=research || Boolean(rankingMethod);
   const bodyLimit=requestPath==='/api/v1/compliance/screen'?1024*1024:65536;

@@ -1,0 +1,16 @@
+原页面数据
+商品目录：用户本次对话最初提供的 FlowCommerce.html。
+监控记录：此前提供的 FlowCommerce_監控圖表化_互動預覽.html 中的 MonitorDemo 数据快照。
+这些原文件内置记录保留 mode/demo/source 标记，没有被改写为真实店铺记录。
+
+公开零售数据
+Chen, D. (2015). Online Retail [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5BW33.
+https://archive.ics.uci.edu/dataset/352/online%2Bretail
+Licensed CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Changes: Excluded CustomerID from processing and all browser payloads.; Aggregated invoice lines by product and day; original InvoiceNo values are not exported.; Filtered non-merchandise/adjustment entries as documented.; Converted GBP values to exact integer pence.
+
+StockCode matches 5 digits followed by 0–3 letters; UnitPrice > 0. Sales have Quantity > 0 and no C invoice prefix; cancellations have Quantity < 0 and C invoice prefix. Fees, postage, other nonstandard codes, zero/negative prices and non-cancellation adjustments are excluded. Repeated source rows are retained because no reliable order-line identifier is supplied.
+
+Gross merchandise invoice value in GBP, Quantity × UnitPrice, before cancellation deductions; not proof of payment or settlement.
+Negative-quantity C-prefixed merchandise invoice lines. Cancellation value is not claimed to be a settled refund.
