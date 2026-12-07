@@ -1,5 +1,11 @@
+import {loadSelectionRecommendations} from './v0.5.0/native-backend.mjs';
+import {checkLiveSupplierCost, liveSupplierMarkup} from './v0.5.0/connection-ui.mjs';
+
+export {loadSelectionRecommendations};
+
 // 原页面的连接层，使用首页声明的推荐区域和原有研究入口。
 const ROOT = '/api/v1/research/contexts';
+const STANDALONE_RESEARCH = 'native-keyword-research';
 const FEE_FIELDS = ['pack', 'freight', 'customs', 'rebate', 'fixed', 'retail', 'fx', 'fee', 'loss'];
 const clone = value => structuredClone(value);
 const text = value => typeof value === 'string' ? value.trim() : '';
@@ -36,35 +42,6 @@ export function marketRecords(result, queryForItem = () => result.query) {
       },
     }];
   });
-}
-
-export async function loadSelectionRecommendations(client, values, signal, destination) {
-  const keys = ['demand', 'competition', 'margin', 'supply', 'content'];
-  const weights = Object.fromEntries(keys.map((key, index) => [key, values[index]]));
-  const scope = destination ? {destinationMarket: destination.market, destinationPlatform: destination.platform} : {};
-  const result = await client.write('/api/v1/selection/recommendations', {weights, ...scope}, signal);
-  const screening = result?.destinationScreening;
-  if (destination && (screening?.market !== destination.market || screening?.platform !== destination.platform ||
-    !Number.isSafeInteger(screening.scannedCount) || !Number.isSafeInteger(screening.excludedCount) ||
-    screening.excludedCount < 0 || screening.excludedCount > screening.scannedCount || !Array.isArray(screening.rules)))
-    fail('后端未返回当前目的市场和平台的初筛结果。');
-  const items = result?.items;
-  if (!text(result?.pool?.id) || result.pool.count !== 25 || !Array.isArray(items) ||
-    (destination ? items.length > 5 : items.length !== 5) ||
-    new Set(items.map(item => text(item?.productType))).size !== items.length ||
-    new Set(items.map(item => item?.asin)).size !== items.length ||
-    items.some(item => !/^[A-Z0-9]{10}$/.test(item?.asin) || !/\p{Script=Han}/u.test(text(item.productType)) ||
-      !text(item.title) || !positive(item.price) || !Number.isFinite(item.score) || item.score < 0 || item.score > 100))
-    fail('推荐返回的数据未满足五种不同商品的要求。');
-  const records = marketRecords({...result, products: items}, item => item.productType)
-    .map((record, index) => {
-      // 推荐使用中文商品类型，历史检索则需要原始商品标题中已有的索引词。
-      const words = record.title.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? [];
-      const marketQuery = [...new Set(words.filter(word => word.length <= 24))].slice(0, 4).join(' ');
-      if (!marketQuery) fail('推荐商品缺少可用于历史检索的标题词。');
-      return {...record, marketQuery, score: items[index].score};
-    });
-  return {month: result.snapshot.month, pool: result.pool, records, ...(screening ? {destinationScreening: screening} : {})};
 }
 
 export function destinationScreeningMarkup(screening, escape) {
@@ -243,6 +220,7 @@ export function installNativeBackend(win) {
   if (!I || !O || !root || win.NativeBackend) return null;
   const client = createResearchClient({fetcher: win.fetch.bind(win), uuid: () => win.crypto.randomUUID()});
   const jobs = new Map(), supplierJobs = new Map();
+  const keywordJobs = new Map(), costJobs = new Map(), keywordDrafts = new Map();
   const managed = new Map();
   let searchSerial = 0, searchController, statusMessage = '', modes;
   let recommendation, renderedRecommendation, renderedPanel;
@@ -268,7 +246,8 @@ export function installNativeBackend(win) {
     const products = I.bridge.b.products();
     for (const record of records) {
       // 专用 ID 且只补不存在的对象，不覆盖商家已有商品或已补充事实。
-      if (record.product && !products.some(item => item.id === record.product.id)) products.push(clone(record.product));
+      if (!record.product) continue;
+      if (!products.some(item => item.id === record.product.id)) products.push(clone(record.product));
       managed.set(record.product.id, record);
       if (win.DemoEntities?.products) win.DemoEntities.products[record.id] = mergeSearchAliases(win.DemoEntities.products[record.id], record.query);
     }
@@ -291,7 +270,9 @@ export function installNativeBackend(win) {
     if (clearUnknownCosts(project)) I.bridge.a.select('flow-' + record.product.id, 'US');
   }
   async function ensureContext(id, quantity) {
-    const record = recordFor(id); if (!record) fail('请先通过原搜索框选择后端返回的历史商品。');
+    const record = recordFor(id);
+    if (record?.contextKind === 'product_keyword') return ensureKeywordContext(id, record.researchKeyword, quantity);
+    if (!record) fail('请先选择后端返回的历史商品，或填写商品关键词。');
     if (!scopeMatches()) fail('该来源只支持美国 Amazon，请在原市场和平台控件中切回对应范围。');
     const input = contextInput(record, quantity, await configuredModes()), identity = JSON.stringify(input);
     if (record.contextIdentity === identity && record.contextId) return record.contextId;
@@ -301,23 +282,90 @@ export function installNativeBackend(win) {
       const response = await client.write(ROOT, input);
       if (response.status === 'blocked' || !response.contextId) fail('法规初筛尚未放行，不能进入货源与成本计算。');
       const contextId = response.contextId;
-      await save(id, {contextId, contextIdentity: identity, modes: input.modes, purchaseQuantity: quantity, workflow: null, communityRequested: false,
+      await save(id, {contextId, contextIdentity: identity, contextKind: response.context?.kind, modes: input.modes,
+        purchaseQuantity: quantity, workflow: null, communityRequested: false, communityError: null, supplierError: null, liveCostCheck: null,
         supplierSnapshot: null, supplierCandidates: [], supplierMessage: '尚未查询实时货源。'});
       await refreshWorkflow(id, contextId);
       return contextId;
     })();
     jobs.set(key, task); try { return await task; } finally { jobs.delete(key); }
   }
+  async function ensureKeywordContext(id, keyword, quantity) {
+    keyword = text(keyword);
+    if (!/[\p{L}\p{N}]/u.test(keyword) || [...keyword].length > 60) fail('请填写 60 字以内的商品关键词。');
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000)
+      fail('请填写 1 至 100000 的整数采购数量。');
+    const input = {kind: 'product_keyword', query: keyword, productType: keyword, purchaseQuantity: quantity,
+      modes: {community: 'live', sourcing: 'live'}};
+    const identity = JSON.stringify(input);
+    const previous = recordFor(id);
+    if (previous?.contextIdentity === identity && previous.contextId) return previous.contextId;
+    const response = await client.write(ROOT, input);
+    if (response.status !== 'ready' || !response.contextId) fail('实时研究尚未建立，请核对商品关键词。');
+    const history = {...previous?.contextHistory};
+    if (previous?.contextId) history[previous.contextId] = {contextId: previous.contextId,
+      workflow: previous.workflow, supplierSnapshot: previous.supplierSnapshot,
+      supplierCandidates: previous.supplierCandidates, liveCostCheck: previous.liveCostCheck};
+    await save(id, {id, contextId: response.contextId, contextKind: input.kind, contextIdentity: identity,
+      researchKeyword: keyword, modes: input.modes, purchaseQuantity: quantity, workflow: null,
+      contextHistory: history, communityRequested: false, community: null, communityError: null,
+      supplierSnapshot: null, supplierCandidates: [], supplierError: null, liveCostCheck: null});
+    return response.contextId;
+  }
+  async function researchKeyword(keyword, quantity, id = STANDALONE_RESEARCH) {
+    if (keywordJobs.has(id) || supplierJobs.has(id) || costJobs.has(id)) fail('这个商品的实时研究或试算正在进行。');
+    const task = (async () => {
+      const contextId = await ensureKeywordContext(id, keyword, quantity);
+      const record = recordFor(id);
+      const [, sourcing] = await Promise.allSettled([
+        collectCommunity(id, contextId, record.communityRequested),
+        fetchSupplierCandidates(id, contextId),
+      ]);
+      if (recordFor(id)?.contextId !== contextId) return;
+      if (sourcing.status === 'rejected') await save(id, {supplierError: sourcing.reason.message});
+      await refreshWorkflow(id, contextId);
+    })();
+    keywordJobs.set(id, task);
+    mountLiveResearch();
+    try { return await task; }
+    finally { keywordJobs.delete(id); mountLiveResearch(); }
+  }
+  async function fetchSupplierCandidates(id, contextId) {
+    const previous = recordFor(id)?.supplierSnapshot;
+    const response = await client.write(path(contextId, 'suppliers'), {tags: [], ...(previous ? {refresh: true} : {})});
+    if (recordFor(id)?.contextId !== contextId) fail('采购条件已变化，本次旧结果未写入报价。');
+    await save(id, {supplierSnapshot: response.snapshot, supplierCandidates: response.candidates || [],
+      supplierError: null, liveCostCheck: null});
+    return response;
+  }
+  async function selectLiveCost(id, candidateId, quantity) {
+    if (costJobs.has(id) || keywordJobs.has(id) || supplierJobs.has(id)) fail('查询或货款试算仍在进行。');
+    const record = recordFor(id);
+    const task = checkLiveSupplierCost(client, record, candidateId, quantity);
+    costJobs.set(id, task);
+    mountLiveResearch();
+    try {
+      const check = await task;
+      await O.tx(state => {
+        const latest = state.nativeBackend?.records[id];
+        if (latest?.contextId !== record.contextId || latest.supplierSnapshot?.id !== check.snapshotId)
+          fail('货源快照已刷新，请选择当前候选。');
+        latest.liveCostCheck = check;
+        return true;
+      });
+      return check;
+    } finally { costJobs.delete(id); mountLiveResearch(); }
+  }
   async function refreshWorkflow(id, contextId) {
     const response = await client.read(path(contextId));
     if (recordFor(id)?.contextId === contextId) await save(id, {workflow: response.workflow});
     return response;
   }
-  async function collectCommunity(id, contextId) {
-    if (recordFor(id)?.communityRequested) return;
-    await save(id, {communityRequested: true});
+  async function collectCommunity(id, contextId, refresh = false) {
+    if (recordFor(id)?.communityRequested && !refresh) return;
+    await save(id, {communityRequested: true, communityError: null});
     try {
-      const result = await client.write(path(contextId, 'community'), {action: 'collect'});
+      const result = await client.write(path(contextId, 'community'), {action: 'collect', ...(refresh ? {refresh: true} : {})});
       if (recordFor(id)?.contextId !== contextId) return;
       await save(id, {community: result});
       await refreshWorkflow(id, contextId);
@@ -355,6 +403,133 @@ export function installNativeBackend(win) {
     const omitted = result.products.length - records.length;
     message(`${result.snapshot.month} 美国 Amazon 历史原表：匹配 ${result.pagination?.total ?? result.match?.count ?? records.length} 条，展示前 ${records.length} 个有历史价格的候选${omitted ? `；${omitted} 个缺价候选未填零导入` : ''}。当前售价、库存、趋势及评分待核。`);
   }
+  function mountLiveResearch() {
+    const costPage = I.route === 'cost';
+    const costSection = win.document.querySelector('#native-live-sourcing');
+    if (!costPage && costSection) costSection.hidden = true;
+    let section;
+    if (costPage) {
+      section = costSection;
+      const anchor = win.document.querySelector('#ops-panel');
+      if (!section && anchor) {
+        section = win.document.createElement('section');
+        section.id = 'native-live-sourcing';
+        section.className = 'panel ops';
+        section.setAttribute('data-no-i18n', '');
+        anchor.before(section);
+      }
+      if (section) section.hidden = false;
+    } else if (I.route === 'research') {
+      section = root.querySelector('[data-native-keyword-research]');
+      const app = root.querySelector('#app');
+      if (!section && app) {
+        section = win.document.createElement('section');
+        section.className = 'panel ops';
+        section.setAttribute('data-native-keyword-research', '');
+        section.setAttribute('data-no-i18n', '');
+        app.prepend(section);
+      }
+    }
+    if (!section) return;
+
+    const product = I.current();
+    const id = product?.id || STANDALONE_RESEARCH;
+    const record = recordFor(id);
+    const escape = win.ProductUI.esc;
+    const {L, table} = win.OperationsUI;
+    const active = keywordJobs.has(id), checkingCost = costJobs.has(id);
+    if (section.dataset.product !== id) {
+      section.dataset.product = id;
+      const draft = keywordDrafts.get(id);
+      const defaultKeyword = record?.researchKeyword ||
+        (record?.rank ? record.productType : record?.query || (!product?.demo && product?.name)) || '';
+      const defaultQuantity = record?.purchaseQuantity || (product && currentQuantity(id)) || 100;
+      section.innerHTML = `<h2>${L('实时商品研究','Live product research')}</h2>
+        <form class="ops-actions" data-live-keyword-form>
+          <label>${L('商品关键词','Product keyword')} <input name="keyword" maxlength="60" required
+            placeholder="${L('例如 耳機','For example, headphones')}" value="${escape(draft?.keyword ?? [...defaultKeyword].slice(0, 60).join(''))}"></label>
+          <label>${L('采购数量','Purchase quantity')} <input name="quantity" type="number" min="1" max="100000" step="1" required
+            value="${escape(draft?.quantity ?? defaultQuantity)}"></label>
+          <button type="submit">${L('查知乎和 1688','Search Zhihu and 1688')}</button>
+        </form>
+        <p role="status" data-live-keyword-status></p>
+        <div data-live-keyword-evidence></div>
+        <div data-native-live-candidates></div>`;
+    }
+    const form = section.querySelector('[data-live-keyword-form]');
+    form.querySelector('button').disabled = active || checkingCost;
+    const status = section.querySelector('[data-live-keyword-status]');
+    const community = record?.modes?.community === 'live' ? record.workflow?.community : null;
+    const evidence = community?.evidence || [];
+    const snapshot = record?.modes?.sourcing === 'live' ? record.supplierSnapshot : null;
+    const statuses = {
+      ready: L('已完成','Complete'), partial: L('已取得部分资料','Partial'), empty: L('未找到结果','No results'),
+      needs_review: L('待核实','Needs review'), timeout: L('查询超时','Timed out'),
+      rate_limited: L('来源限流','Rate limited'), unauthorized: L('待授权','Authorization required'),
+      authorization_required: L('待授权','Authorization required'), upstream_error: L('来源暂不可用','Source unavailable'),
+      failed: L('查询失败','Search failed'), blocked: L('待核对法规','Compliance review required'),
+    };
+    const waiting = L('未查询','Not requested');
+    const communityStatus = record?.communityError || statuses[community?.status] || waiting;
+    const supplierStatus = record?.supplierError || statuses[snapshot?.status] || waiting;
+    const supported = community?.claims?.filter(item => item.status === 'supported_excerpt').length || 0;
+    setTextIfChanged(status, active ? L('正在查询知乎和 1688…','Searching Zhihu and 1688…') :
+      record?.researchKeyword || snapshot || community ?
+        [record.researchKeyword || record.query, `知乎 ${communityStatus} · ${supported} ${L('条有据观点','supported findings')}`,
+          `1688 ${supplierStatus} · ${record.supplierCandidates?.length || 0} ${L('条候选','candidates')}`].join(' ｜ ') : '');
+    const evidencePanel = section.querySelector('[data-live-keyword-evidence]');
+    const evidenceMarkup = evidence.length ? `<details><summary>${L('知乎来源与摘录','Zhihu sources and excerpts')} · ${evidence.length}</summary><ul>
+      ${evidence.map(item => {
+        const title = escape(item.title || L('知乎原页','Zhihu source'));
+        const url = new URL(publicUrl(item.url) || 'about:blank');
+        const link = url.protocol === 'https:' && /(?:^|\.)zhihu\.com$/.test(url.hostname) ?
+          `<a href="${escape(url.href)}" target="_blank" rel="noopener noreferrer">${title}</a>` : title;
+        return `<li>${link}<p>${escape(item.excerpt || '')}</p></li>`;
+      }).join('')}</ul></details>` : '';
+    if (evidencePanel.markup !== evidenceMarkup) {
+      evidencePanel.markup = evidenceMarkup;
+      evidencePanel.innerHTML = evidenceMarkup;
+    }
+    const comparison = section.querySelector('[data-native-live-candidates]');
+    const qty = Number(form.elements.quantity.value);
+    const comparisonMarkup = liveSupplierMarkup(record, qty, L, escape, table, active || checkingCost);
+    if (comparison.markup !== comparisonMarkup) {
+      comparison.markup = comparisonMarkup;
+      comparison.innerHTML = comparisonMarkup;
+    }
+  }
+
+  function keywordSection(target) {
+    return target.closest('[data-native-keyword-research], #native-live-sourcing');
+  }
+  function liveResearchInput(event) {
+    const form = event.target.closest('[data-live-keyword-form]');
+    const section = form && keywordSection(form);
+    if (!section) return;
+    keywordDrafts.set(section.dataset.product, {keyword: form.elements.keyword.value, quantity: form.elements.quantity.value});
+    mountLiveResearch();
+  }
+  function liveResearchSubmit(event) {
+    const form = event.target;
+    const section = form.matches('[data-live-keyword-form]') && keywordSection(form);
+    if (!section) return false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    void researchKeyword(form.elements.keyword.value, Number(form.elements.quantity.value), section.dataset.product).catch(error => message(error.message));
+    return true;
+  }
+  function liveCostClick(event) {
+    const button = event.target.closest('[data-live-cost-candidate]');
+    const section = button && keywordSection(button);
+    if (!section) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const quantity = Number(section.querySelector('[data-live-keyword-form]').elements.quantity.value);
+    void selectLiveCost(section.dataset.product, button.dataset.liveCostCandidate, quantity)
+      .then(() => section.querySelector('[data-live-cost-result]')?.focus())
+      .catch(error => message(error.message));
+  }
+
   function renderRecommendations(panel, state) {
     if (panel === renderedPanel && state === renderedRecommendation) return;
     renderedPanel = panel;
@@ -367,21 +542,33 @@ export function installNativeBackend(win) {
     } else if (state.status === 'error') {
       content.innerHTML = `<p role="alert">${escape(state.message)}</p><button type="button" data-recommendation-retry>重新加载推荐</button>`;
     } else {
-      const {month, records, destinationScreening} = state.result;
+      const {month, records, destinationScreening, pagination: {page, pageSize, total, hasMore}} = state.result;
+      const pageCount = Math.ceil(total / pageSize);
+      const pagination = pageCount > 1 ? `<nav class="buttons" aria-label="推荐分页">
+        <button type="button" data-recommendation-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>上一页</button>
+        <form class="buttons" data-recommendation-page-form><label>页码
+          <input name="page" type="number" min="1" max="${pageCount}" value="${page}" required style="width:6em"> / ${pageCount}
+        </label><button type="submit">跳转</button></form>
+        <button type="button" data-recommendation-page="${page + 1}" ${hasMore ? '' : 'disabled'}>下一页</button>
+      </nav>` : '';
       content.innerHTML = `${destinationScreeningMarkup(destinationScreening, escape)}
-        <p class="hint">${escape(month)} 美国 Amazon 历史商品</p>
+        <p class="hint">${escape(month)} 美国 Amazon 历史商品 · 共 ${total.toLocaleString('zh-CN')} 款 · 每页 ${pageSize} 款</p>
+        ${pagination}
         ${records.length ? '' : '<p role="status">本轮暂无可推荐商品。</p>'}
-        <div class="productGrid">${records.map((record, index) => `
-          <article class="panel" data-recommended-asin="${escape(record.selectionRef.sourceAsin)}">
-            <h3>${index + 1}. ${escape(record.query)}</h3>
-            <p>${escape(record.title)}</p>
+        <div class="productGrid">${records.map(record => `
+          <article class="panel" data-recommended-asin="${escape(record.selectionRef.sourceAsin)}" data-recommendation-rank="${record.rank}">
+            ${record.imageUrl ? `<img data-recommendation-image src="${escape(record.imageUrl)}" alt="${escape(record.query + '商品图片')}"
+              referrerpolicy="no-referrer" width="320" height="160" style="display:block;width:100%;object-fit:contain">` : ''}
+            <p class="hint" data-recommendation-image-fallback ${record.imageUrl ? 'hidden' : ''}>图片暂不可用</p>
+            <h3>${record.rank}. ${escape(record.productType || record.title)}</h3>
+            ${record.productType ? `<p>${escape(record.title)}</p>` : ''}
             <p class="hint">历史展示价 USD ${record.price.toFixed(2)} · ASIN ${escape(record.selectionRef.sourceAsin)}</p>
             ${record.url ? `<a href="${escape(record.url)}" target="_blank" rel="noopener noreferrer">在 Amazon 查看商品</a>` : ''}
             ${scopeMatches() ? `<button type="button" data-recommendation-view="${escape(record.id)}">查看选品依据</button>` : ''}
           </article>`).join('')}</div>`;
     }
   }
-  function updateRecommendations(force = false) {
+  function updateRecommendations(navigation) {
     const panel = I.route === 'research' && root.querySelector('[data-selection-recommendations]');
     if (!panel) {
       recommendation?.controller?.abort();
@@ -392,16 +579,19 @@ export function installNativeBackend(win) {
     const {market, platform} = I.bridge.a.current();
     const destination = {market, platform: platform === 'Amazon' ? 'amazon' : 'tiktok_shop'};
     const key = JSON.stringify([destination, weights]);
-    if (!force && recommendation?.key === key) {
+    const sameScope = recommendation?.key === key;
+    if (!navigation && sameScope) {
       renderRecommendations(panel, recommendation);
       return;
     }
     recommendation?.controller?.abort();
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]);
+    const page = sameScope ? navigation?.page || 1 : 1;
+    const scoreRevision = page > 1 ? recommendation.result.scoreRevision : undefined;
     recommendation = {key, controller, status: 'loading'};
     renderRecommendations(panel, recommendation);
-    void loadSelectionRecommendations(client, weights, signal, destination).then(result => {
+    void loadSelectionRecommendations(client, weights, {page, scoreRevision, signal, destination}).then(result => {
       if (recommendation?.controller !== controller) return;
       recommendation = {key, status: 'ready', result};
       updateRecommendations();
@@ -411,19 +601,29 @@ export function installNativeBackend(win) {
       updateRecommendations();
     });
   }
+  function showRecommendationPage(page) {
+    const pagination = recommendation?.result?.pagination;
+    if (!pagination || !Number.isSafeInteger(page) || page < 1 || page === pagination.page ||
+      page > Math.ceil(pagination.total / pagination.pageSize)) return;
+    updateRecommendations({page});
+  }
   async function view(id) {
     const record = recordFor(id); if (!record) return;
     if (!scopeMatches()) fail('此商品来自美国 Amazon 历史原表，请使用对应市场与平台查看。');
     if (!I.select(id, 'US')) fail('当前商品暂时无法切换，请完成正在进行的操作。');
     initializeProject(record); I.show('research', 'trial'); renderStatus();
     // 普通详情只建立本机研究上下文；实时上游仅在用户点击原查询按钮后调用。
-    if (!record.contextId) await ensureContext(id, currentQuantity(id));
+    if (!record.contextId && (record.productType || !record.rank)) await ensureContext(id, currentQuantity(id));
     const sourceMode = (await configuredModes()).sourcing;
     message(sourceSummary(record) + `。原货源查询将使用${sourceMode === 'simulation' ? '明确标注的仿真货源' : '实时货源'}。`);
   }
   async function suppliers(id, quantity) {
-    const key = id + ':' + quantity;
-    if (supplierJobs.has(key)) return supplierJobs.get(key);
+    if (keywordJobs.has(id) || costJobs.has(id)) fail('这个商品的实时研究或试算正在进行。');
+    const running = supplierJobs.get(id);
+    if (running) {
+      if (running.quantity === quantity) return running.task;
+      fail('请等待当前货源查询结束后再调整采购数量。');
+    }
     const task = (async () => {
       const contextId = await ensureContext(id, quantity);
       O.queryProgress.set(id, {status: 'loading'});
@@ -431,11 +631,12 @@ export function installNativeBackend(win) {
       try {
         // 一次明确查询动作触发一次配置模式的找货和至多一次社区采集；没有隐式回退或自动重试。
         void collectCommunity(id, contextId);
-        const previous = recordFor(id)?.supplierSnapshot;
-        const response = await client.write(path(contextId, 'suppliers'), {tags: [], ...(previous ? {refresh: true} : {})});
-        if (recordFor(id)?.contextId !== contextId) fail('采购条件已变化，本次旧结果未写入报价。');
-        await save(id, {supplierSnapshot: response.snapshot, supplierCandidates: response.candidates || []});
+        const response = await fetchSupplierCandidates(id, contextId);
         await refreshWorkflow(id, contextId);
+        if (response.snapshot?.mode === 'live' && response.candidates?.length) {
+          O.queryProgress.set(id, {status: 'done', qty: quantity});
+          mountLiveResearch();
+        }
         const quotes = [], rejected = [];
         for (const [index, candidate] of (response.candidates || []).entries()) {
           try { quotes.push(candidateQuote(candidate, response.snapshot, id, quantity, {...recordFor(id).modes, index})); }
@@ -445,6 +646,7 @@ export function installNativeBackend(win) {
         const resultMessage = quotes.length ?
           `已收到 ${quotes.length} 个单位明确的${simulated ? '仿真挂牌，非真实可采购报价' : '实时挂牌'}；${rejected.length ? `${rejected.length} 个候选资料待核。` : ''}${simulated ? '男士内裤仿真按3条装销售，采购量须能被3整除；选择报价后调用后端试算。' : '销售单位及换算仍待人工确认，未生成完整成本方案。'}` : missingSupplierMessage(response);
         await save(id, {supplierMessage: resultMessage});
+        if (!quotes.length && response.snapshot?.mode === 'live' && response.candidates?.length) return [];
         if (!quotes.length) fail(resultMessage);
         await O.tx(state => { for (const quote of quotes) O.saveQuote(state, quote); return true; });
         O.queryProgress.set(id, {status: 'done', qty: quantity});
@@ -455,7 +657,7 @@ export function installNativeBackend(win) {
         message(error.message); throw error;
       } finally { win.document.dispatchEvent(new Event('operations-progress')); renderStatus(); }
     })();
-    supplierJobs.set(key, task); try { return await task; } finally { supplierJobs.delete(key); }
+    supplierJobs.set(id, {task, quantity}); try { return await task; } finally { supplierJobs.delete(id); }
   }
   async function selectQuote(quote) {
     const id = quote.productId, record = recordFor(id), quantity = Number(win.SourcingCompare.view(id).qty);
@@ -528,11 +730,21 @@ export function installNativeBackend(win) {
     try {
       requirePurchaseBasis(I.bridge.a.summary().project);
       const quotes = await suppliers(record.id, quantity);
+      if (!quotes.length && recordFor(record.id)?.supplierCandidates?.length) {
+        return Response.json({error: '已收到实时挂牌，请在实时货源候选中选择并试算参考货款。'}, {status: 422});
+      }
       return Response.json({items: quotes.map(quote => ({title: quote.spec, supplier: quote.supplier,
         price: quote.tiers[0].price, moq: quote.moq, url: quote.source, unit: quote.purchaseUnit}))});
     } catch (error) { return Response.json({error: error.message}, {status: 422}); }
   };
   root.addEventListener('submit', event => {
+    if (liveResearchSubmit(event)) return;
+    if (event.target.matches('[data-recommendation-page-form]')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      showRecommendationPage(Number(event.target.elements.page.value));
+      return;
+    }
     if (!event.target.matches('[data-category-search-form]')) return;
     event.preventDefault(); event.stopImmediatePropagation();
     const query = event.target.elements.categorySearch.value;
@@ -546,14 +758,19 @@ export function installNativeBackend(win) {
   }, true);
   root.addEventListener('click', event => {
     const retry = event.target.closest('[data-recommendation-retry]');
-    if (retry) { updateRecommendations(true); return; }
+    if (retry) { updateRecommendations({page: 1}); return; }
+    const page = event.target.closest('[data-recommendation-page]');
+    if (page) { showRecommendationPage(Number(page.dataset.recommendationPage)); return; }
     const recommend = event.target.closest('[data-recommendation-view]');
     if (recommend) {
       const record = recommendation?.result?.records.find(item => item.id === recommend.dataset.recommendationView);
       if (record) void (async () => {
-        await save(record.id, {...record, queries: mergeSearchAliases(recordFor(record.id)?.queries, record.query)});
-        hydrate([record]);
+        const existing = recordFor(record.id);
+        await save(record.id, {...record, ...(existing?.product ? {product: existing.product} : {}),
+          queries: mergeSearchAliases(existing?.queries, record.query)});
+        hydrate([recordFor(record.id)]);
         await view(record.id);
+        mountLiveResearch();
       })().catch(error => message(error.message));
       return;
     }
@@ -583,6 +800,18 @@ export function installNativeBackend(win) {
     event.preventDefault(); event.stopImmediatePropagation();
     message('销售单位与采购单位换算尚未确认；不能将实时挂牌直接带入完整成本试算。');
   }, true);
+  root.addEventListener('error', event => {
+    const image = event.target;
+    if (!image.matches?.('[data-recommendation-image]')) return;
+    image.nextElementSibling.hidden = false;
+    image.remove();
+  }, true);
+  for (const target of [root, win.document]) {
+    target.addEventListener('input', liveResearchInput, true);
+    target.addEventListener('click', liveCostClick, true);
+  }
+  // Shadow-root forms dispatch submit inside the root; the normal cost page does not.
+  win.document.addEventListener('submit', liveResearchSubmit, true);
   hydrate();
   // 原引擎持有私有写入版本头。只在页面真正卸载前追加原目录，避免破坏本页原生新增/导入。
   win.addEventListener('pagehide', event => {
@@ -595,14 +824,17 @@ export function installNativeBackend(win) {
       win.localStorage.setItem(key, JSON.stringify(merged));
     } catch { /* 保留原目录；Operations 中的来源记录仍可恢复，不能覆盖损坏的用户数据。 */ }
   });
-  const api = {search, view, suppliers, selectQuote, record: recordFor, sourceSummary, renderStatus};
+  const api = {search, view, suppliers, selectQuote, researchKeyword, selectLiveCost, record: recordFor, sourceSummary, renderStatus};
   win.NativeBackend = api;
   const researchApp = root.querySelector('#app');
+  const update = () => { updateRecommendations(); mountLiveResearch(); };
   if (researchApp) {
-    new win.MutationObserver(() => updateRecommendations()).observe(researchApp, {childList: true});
-    win.document.addEventListener('integration-route-change', () => updateRecommendations());
+    new win.MutationObserver(update).observe(researchApp, {childList: true});
+    win.document.addEventListener('integration-route-change', update);
+    win.document.addEventListener('operations-updated', mountLiveResearch);
+    win.document.addEventListener('operations-progress', mountLiveResearch);
     if (I.route === 'research') I.bridge.a.refresh();
-    updateRecommendations();
+    update();
   }
   renderStatus();
   return api;
