@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hans"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>出海试销台 · 操作助手</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="dock.css">
+</head><body>
+<main id="stage"><iframe id="native" title="出海试销台原工作台" src="../index.html"></iframe>
+<div id="target" aria-hidden="true" hidden></div><div id="bubble" aria-hidden="true" hidden></div>
+<button id="launch" hidden><span data-icon="spark"></span>操作助手</button></main>
+<aside id="panel" aria-label="操作助手">
+<header>
+<div id="brand"><span class="mark" data-icon="spark"></span><h1>操作助手</h1><small>本地预览</small></div>
+<div class="row"><button class="square" id="history" aria-label="操作记录" title="操作记录" data-icon="history"></button><button class="square" id="collapse" aria-label="收起助手" title="收起助手" data-icon="close"></button></div>
+</header>
+<div class="toolbar">
+<button id="flows" title="切换流程" aria-label="切换流程"></button>
+<div id="modes"><button data-mode="auto" aria-pressed="true">帮我操作</button><button data-mode="teach" aria-pressed="false">教我操作</button></div>
+</div>
+<div id="steps"></div>
+<div id="content"></div>
+<div id="feedback" role="status"></div>
+<div id="foot"></div>
+<section id="sheet" hidden><div class="sheetTop"><h2></h2><button class="square" data-action="dismiss" aria-label="关闭列表" data-icon="close"></button></div><div id="items"></div></section>
+</aside>
+<div id="loader"><span class="mark" data-icon="spark"></span><strong>正在打开试销工作台…</strong></div>
+<script type="module" src="dock.mjs"></script></body></html>

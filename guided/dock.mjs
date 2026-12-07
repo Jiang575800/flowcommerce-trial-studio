@@ -1,0 +1,381 @@
+import {icon} from './icons.mjs'
+import {connect} from './bridge.mjs'
+import {monitor} from './monitor.mjs'
+import {trialSteps} from './trial-steps.mjs'
+import {monitorSteps} from './monitor-steps.mjs'
+import {moreSteps} from './more-steps.mjs'
+import {spotlight} from './spotlight.mjs'
+import {command,example} from './commands.mjs'
+
+const $=s=>document.querySelector(s)
+const frame=$('#native'),panel=$('#panel'),history=[],undoStack=[]
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const same=(a,b)=>String(a)===String(b)
+const short=(s,n=22)=>String(s).length>n?String(s).slice(0,n)+'…':String(s)
+const groups=[['商品管理','research','cost','catalog','warehouse'],['投流工作台','work','creators','creative','plans','sources'],['数据洞察','monitor','service'],['店铺管理','stores','risks']]
+const routeNames={cost:'货源与成本',monitor:'销量与流量监控',research:'选品研究'}
+const pointers={},checked={},drafts={}
+const lastContext={}
+let app,win,doc,spot,routes,route='',key='',mode='auto',busy=false,opening=false,seq=0,receipt=null,status='',seen,scrollTimer,followTimer
+const all=()=>routes[route]?.steps||[]
+const steps=()=>all().filter(q=>!q.visible||q.visible())
+const question=()=>all().find(q=>q.key===key)
+const getOpt=q=>q?.options||[]
+const safeRead=q=>{try{return q?.read?.()}catch{return undefined}}
+const money=v=>v==null?"暂无报价":'¥'+Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2})
+function show(q,v){
+  const choice=getOpt(q).find(o=>same(o.value,v))
+  if(choice)return String(choice.label)
+  if(q.key==='budget'&&v===0)return '不限'
+  if(v==null||v==='')return '未填写'
+  return String(v)+(q.unit?(q.unit==='%'?'':' ')+q.unit:'')
+}
+function mark(key){(checked[route]??=new Set()).add(key)}
+function feedback(text=''){$('#feedback').textContent=text}
+function fail(e){feedback(e?.message||'该项需要你在原页面上核对。')}
+function stop(){
+  opening=false
+  ++seq
+  busy=false
+  status=''
+  clearTimeout(scrollTimer)
+  spot.clear()
+  feedback()
+}
+function shortcuts(q){
+  const options=getOpt(q)
+  if(options.length)return options
+  const current=Number(safeRead(q))
+  if(!Number.isFinite(current))return []
+  const vals={qty:[q.min,Math.max(q.min,Number.isFinite(current)?current:100),q.tier??Math.max(q.min,160)],retail:[19.9,21,24.9],pack:[1,1.5,2],freight:[10,12,14],fee:[8,12,15],budget:[0,1500,3000,5000],loss:[2,4,6],customs:[0,2,4],rebate:[0,1,2],fixed:[0,100,300]}[q.key]||(q.key.startsWith('weight')?[10,20,30,40]:[])
+  return [...new Set(vals)].filter(v=>v>=(q.min??0)&&v<=(q.max??Infinity)).map(value=>({value,label:show(q,value)}))
+}
+function metrics(){
+  try{
+    if(route==='cost'){
+      const c=app.bridge.a.summary().cost
+      return {'采购单价':money(c.cost),'备货资金':money(c.capital),'单件可用':money(c.margin)}
+    }
+    if(route==='monitor'){
+      const s=win.FlowMonitorData.report().summary
+      return {'销量':s.units?.toLocaleString('zh-CN')+' 件','订单':s.orders?.toLocaleString('zh-CN')+' 单'}
+    }
+    if(route==='research')return {'五项权重':all().filter(q=>q.key.startsWith('weight')).map(safeRead).join(' / ')}
+  }catch{}
+  return {}
+}
+function log(q,prev,next,diffs,actor){
+  const item={route,label:q.label,prev,next,diffs,actor,at:new Date().toLocaleTimeString('zh-CN',{hour12:false})}
+  receipt=item
+  history.unshift(item)
+}
+function details(r,full=false){
+  if(!r)return ''
+  return `<div class="receipt"><div class="between">${esc(full?routes[r.route].name+' · '+r.actor:r.actor)}${full?esc(r.at):'<button data-action="history">查看记录 '+icon('right',12)+'</button>'}</div>
+  ${[[r.label,r.prev,r.next],...r.diffs].map(([name,a,b])=>`<div class="line"><span>${esc(name)}</span><strong>${esc(full?a:short(a,15))} → ${esc(full?b:short(b,15))}</strong></div>`).join('')}</div>`
+}
+function select(q){
+  key=q?.key||''
+  pointers[route]=key
+  seen=safeRead(q)
+}
+function render(){
+  const list=steps(),q=question(),n=list.indexOf(q),count=list.length,manual=q&&(mode==='teach'||q.manual||!q.write)
+  const name=routes[route]?.name||'选择流程'
+  $('#flows').innerHTML=esc(name)+icon('down',16)
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))
+  $('#steps').innerHTML=`<div class="progress"><span><b>${esc(q?.group||(count?'流程回顾':'操作指引'))}</b>　${count?Math.min(n<0?count:n+1,count)+' / '+count:''}</span><button data-action="steps">步骤目录 ${icon('layout',14)}</button></div><div class="track">${list.map((s,i)=>`<span class="${n===i?'now':checked[route]?.has(s.key)?'done':i<n?'past':''}"></span>`).join('')}</div>`
+  const batch=receipt&&receipt.route===route?details(receipt):''
+  const area=$('#content'),foot=$('#foot')
+  if(!q){
+    area.innerHTML=count?`${batch}<h2 class="question">已走完${esc(name)}的引导</h2><p class="hint">共 ${count} 步，已核对 ${list.filter(s=>checked[route]?.has(s.key)).length} 步。可以从目录回看，或选择下一个流程。</p>`:
+      '<h2 class="question">想先做什么？</h2><p class="hint">打开流程列表，从原工作台的选品、成本、投流或经营分析开始。你也可以直接用原页面的导航。</p>'
+    foot.innerHTML=`<div class="between">${count?'<button class="outline" data-action="restart">重新引导</button>':''}<button class="lime" data-action="flows">选择流程 ${icon('next')}</button></div>`
+    return
+  }
+  const current=show(q,safeRead(q))
+  const choices=manual?[]:shortcuts(q)
+  const place=`<div class="place"><span class="spot">${icon('location',17)}</span><div><small>${esc(q.label)}</small><strong>${esc(short(current,50))}</strong></div><button data-action="locate">定位${icon('location',13)}</button></div>`
+  if(busy){
+    area.innerHTML=`<h2 class="question">${esc(status)}</h2>${place}${batch}<p class="hint">可以随时停止，已完成的修改会保留。</p>`
+    foot.innerHTML=`<div class="between"><button class="dark" data-action="stop">${icon('stop')}停止操作</button></div>`
+  }else{
+    area.innerHTML=`<h2 class="question">${esc(q.question)}</h2><p class="hint">${esc(q.hint)}</p>${place}
+      ${manual?`<div class="instruction">${q.manual?'这一步需要你亲自核对。请查看高亮区域，完成后再继续。':'请在高亮位置自行选择或输入，确认后点「下一步」。助手不会替你填写。'}</div>`:
+      `<div class="options">${choices.map((o,i)=>`<button class="option" data-option="${i}" aria-pressed="${same(o.value,safeRead(q))}">${esc(o.label)}</button>`).join('')}</div>`}
+      ${batch?'<div style="height:14px"></div>'+batch:''}`
+    const canUndo=route==='cost'&&undoStack.some(item=>item.route===route&&item.context===context())
+    const sample=manual?'':example(route,list,q)
+    const isText=q.type==='text'||q.type==='textarea'
+    foot.innerHTML=`${manual?'':`<form id="composer"><textarea rows="2" id="answer" aria-label="回答当前问题" maxlength="300" placeholder="${esc(isText?'填写内容…':getOpt(q).length?'输入选项或操作指令…':'输入'+q.label+(q.unit?'（'+q.unit+'）':'')+'…')}">${esc(drafts[route]||'')}</textarea><div class="composer-row">${sample?`<button type="button" class="sample" data-action="sample">${icon('bolt',14)}试填示例</button>`:'<span></span>'}<button class="send" aria-label="发送" title="发送">${icon('send')}</button></div></form>`}
+      <div class="between"><button class="square" title="撤销上次单项修改" aria-label="撤销" data-action="undo" ${canUndo?'':'disabled'}>${icon('undo',16)}</button><button class="outline" data-action="prev" ${n<=0?'disabled':''}>上一步</button>
+      <button class="lime" data-action="next">${n===count-1?'完成引导':manual?'下一步':'保持当前值'} ${icon('next',16)}</button></div>`
+  }
+  area.scrollTop=0
+}
+function context(){
+  return [route,app.engine,app.current()?.id,app.db().context?.market,app.bridge.a.state().platform,route==='monitor'?win.FlowMonitorData.source():''].join('|')
+}
+function sheet(kind){
+  if(busy){stop();render()}
+  const node=$('#sheet')
+  node.hidden=false
+  $('#sheet h2').textContent={flows:'选择操作流程',steps:'步骤目录',history:'操作记录'}[kind]
+  let html=''
+  if(kind==='flows'){
+    for(const [title,...keys] of groups){
+      html+='<h3>'+title+'</h3>'
+      for(const id of keys.filter(k=>routes[k])){
+        const def=routes[id]
+        html+=`<button class="entry ${route===id?'selected':''}" data-route="${id}">${icon(['research','cost','monitor'].includes(id)?id:'layout',17)}${esc(def.name)}<small>${def.steps.length} 项</small>${icon('right',14)}</button>`
+      }
+    }
+    html+='<p class="muted">显示各流程最多可用的引导项。实际步骤会随商品、数据来源和页面状态变化。</p>'
+  }else if(kind==='steps'){
+    let group=''
+    steps().forEach((s,i)=>{
+      if(group!==s.group){group=s.group;html+='<h3>'+esc(group)+'</h3>'}
+      html+=`<button class="entry ${s.key===key?'selected':''}" data-key="${esc(s.key)}"><span class="index">${checked[route]?.has(s.key)?icon('check',14):i+1}</span>${esc(s.label)}<small>${s.manual?'人工核对':esc(short(show(s,safeRead(s)),14))}</small></button>`
+    })
+    if(!html)html='<button class="entry" data-action="flows">请先选择操作流程</button>'
+  }else html='<p class="muted">仅保留本次预览的变动。撤销支持成本单项修改，选品联动和筛选可在原页调整。</p>'+history.map(r=>details(r,true)).join('')+(history.length?'':'<p class="muted">暂时没有变动。</p>')
+  $('#items').innerHTML=html
+  $('#items').scrollTop=0
+}
+async function point(q,editing=false){
+  if(!q||panel.hidden)return
+  const token=seq
+  try{
+    const ok=await spot.focus(q,{caption:(mode==='teach'||q.manual?'请核对':'当前步骤')+' · '+q.label,editing})
+    if(!ok&&token===seq)feedback('该控件暂未显示。请在原页展开对应区域，或从步骤目录选择其他项。')
+  }catch(e){if(token===seq)fail(e)}
+}
+function move(q){
+  stop()
+  select(q)
+  render()
+  if(q)point(q)
+}
+async function changeRoute(id,fromPage=false){
+  stop()
+  const token=seq
+  $('#sheet').hidden=true
+  opening=true
+  try{
+    if(!fromPage&&routes[id])await routes[id].open()
+    await wait(125)
+    if(seq!==token)return
+    route=app.route
+    receipt=null
+    if(['cost','work','creators'].includes(route)){
+      const currentContext=context()
+      if(lastContext[route]!==currentContext){
+        pointers[route]=''
+        checked[route]=new Set()
+        drafts[route]=''
+      }
+      lastContext[route]=currentContext
+    }
+    const list=steps()
+    select(list.find(s=>s.key===pointers[route])||list[0])
+    render()
+    opening=false
+    if(!panel.hidden&&question())await point(question())
+  }catch(e){if(token===seq){route=app.route;select(null);render();fail(e)}}
+  finally{if(seq===token)opening=false}
+}
+
+function nextAfter(q){
+  const list=steps(),i=list.indexOf(q)
+  if(i>=0)return list[i+1]
+  return list.find(s=>all().indexOf(s)>all().indexOf(q))
+}
+async function apply(ops,undo=null){
+  if(!ops?.length||busy)return
+  stop()
+  const token=seq,origin=route,previous=question()
+  const alive=()=>token===seq&&app.route===origin&&route===origin
+  busy=true
+  let lastQ
+  try{
+    for(const [index,[field,value]] of ops.entries()){
+      if(!alive())return
+      const q=steps().find(s=>s.key===field)
+      if(!q?.write||q.manual)throw Error('当前步骤需要手动核对，已停止后续修改。')
+      select(q)
+      const before=q.read(),old=show(q,before),num=index+1+' / '+ops.length
+      status=`${ops.length>1?num+' · ':''}正在定位${q.label}`
+      render()
+      if(!await spot.focus(q,{value,caption:'即将填写 · '+q.label})){
+        if(!alive())return
+        throw Error('没有找到可见的「'+q.label+'」，已停止修改。')
+      }
+      await wait(430)
+      if(!alive())return
+      if(!same(q.read(),before))throw Error('你刚调整了原表单，已停止代填。')
+      const metricsBefore=metrics()
+      if(!same(before,value))await q.write(value)
+      if(!alive())return
+      await wait(85)
+      if(!alive())return
+      const after=q.read(),updated=show(q,after)
+      const stats=metrics()
+      if(!same(after,value))throw Error('原表单没有确认修改，请检查「'+q.label+'」。')
+      if(!same(before,after)){
+        const diffs=Object.keys(stats).filter(k=>stats[k]!==metricsBefore[k]).map(k=>[k,metricsBefore[k],stats[k]])
+        log(q,old,updated,diffs,undo?'已撤销':'已修改')
+        if(!undo&&route==='cost')undoStack.push({route,context:context(),q,before,after})
+        if(undo)undoStack.splice(undoStack.indexOf(undo),1)
+      }
+      seen=after
+      if(undo)checked[route]?.delete(q.key)
+      else mark(q.key)
+      await spot.focus(q,{value:after,instant:true,caption:'已核对 · '+q.label})
+      if(!alive())return
+      if(!same(before,after))spot.flash(short(old,17),short(updated,17),q.label)
+      status=`${ops.length>1?num+' · ':''}${same(before,after)?'已保留':'已更新'}${q.label}`
+      render()
+      lastQ=q
+      await wait(same(before,after)?550:1450)
+    }
+    if(!alive())return
+    drafts[route]=''
+    busy=false
+    const list=steps()
+    const next=undo?undo.q:ops.length>1?list.find(s=>!checked[route]?.has(s.key)):previous===lastQ?nextAfter(lastQ):previous
+    move(next)
+  }catch(e){
+    if(!alive())return
+    busy=false
+    render()
+    fail(e)
+  }
+}
+function undoLast(){
+  const item=undoStack.findLast(r=>r.route===route&&r.context===context())
+  if(!item)return
+  if(!same(item.q.read(),item.after))return feedback('这项已在原页面手动改过，保留你的新值。')
+  apply([[item.q.key,item.before]],item)
+}
+function toggle(fold){
+  stop()
+  panel.hidden=fold
+  $('#launch').hidden=!fold
+  document.body.classList.toggle('folded',fold)
+  $('#sheet').hidden=true
+  if(!fold)changeRoute(app.route,true)
+}
+function handle(action){
+  if(['history','steps','flows'].includes(action))return sheet(action)
+  if(action==='dismiss'){$('#sheet').hidden=true;return}
+  if(action==='collapse')return toggle(true)
+  if(action==='launch')return toggle(false)
+  if(action==='stop'){stop();render();feedback('已停止。之前的修改已保留。');return}
+  const q=question(),list=steps()
+  if(action==='restart'){checked[route]=new Set();receipt=null;move(list[0]);return}
+  if(action==='locate'){if(busy)return;feedback();point(q,mode==='teach'&&!q.manual);return}
+  if(action==='next'){mark(q.key);move(nextAfter(q));return}
+  if(action==='prev')return move(list[list.indexOf(q)-1])
+  if(action==='undo')return undoLast()
+  if(action==='sample'){
+    const text=example(route,list,q)
+    drafts[route]=$('#answer').value=text
+    $('#answer').focus()
+    $('#answer').select()
+    feedback('示例已填入，点右侧箭头后开始操作。')
+  }
+}
+function syncManual(){
+  if(opening||busy||app.route!==route||panel.hidden||!question())return
+  const q=question(),value=safeRead(q)
+  if(!steps().includes(q)){move(nextAfter(q));return}
+  if(value===undefined||same(value,seen))return
+  const old=show(q,seen),updated=show(q,value)
+  seen=value
+  log(q,old,updated,[],'你已修改')
+  render()
+  const token=seq
+  spot.focus(q,{instant:true,caption:q.label}).then(ok=>{
+    if(ok&&token===seq)spot.flash(short(old,17),short(updated,17),q.label)
+  }).catch(fail)
+}
+function bind(){
+  document.addEventListener('click',e=>{
+    const el=e.target.closest('button')
+    if(!el||el.disabled)return
+    const {mode:m,option:i,route:r,key:k,action:a}=el.dataset
+    try{
+      if(m){
+        stop()
+        mode=m
+        render()
+        if(question())point(question())
+      }else if(r)changeRoute(r)
+      else if(k){$('#sheet').hidden=true;move(steps().find(s=>s.key===k))}
+      else if(i!==undefined&&!busy&&mode==='auto'){
+        const q=question(),opt=shortcuts(q)[Number(i)]
+        if(opt)apply([[key,opt.value]])
+      }else if(a||el.id)handle(a||el.id)
+    }catch(e){fail(e)}
+  })
+  panel.addEventListener('input',e=>{if(e.target.id==='answer'){feedback();drafts[route]=e.target.value}})
+  panel.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){if(!$('#sheet').hidden)handle('dismiss');else if(busy)handle('stop');else toggle(true)}
+    if(e.target.id==='answer'&&e.key==='Enter'&&!e.isComposing&&!e.shiftKey){e.preventDefault();e.target.form.requestSubmit()}
+  })
+  panel.addEventListener('submit',e=>{
+    e.preventDefault()
+    if(mode==='teach'||busy)return
+    try{apply(command(route,steps(),question(),$('#answer').value))}catch(e){fail(e)}
+  })
+  doc.addEventListener('integration-route-change',()=>{
+    if(opening)return
+    if(app.route===route){
+      if(!busy&&['cost','work','creators'].includes(route)&&context()!==lastContext[route]){
+        clearTimeout(followTimer)
+        followTimer=setTimeout(()=>changeRoute(app.route,true),100)
+      }
+      return
+    }
+    stop()
+    clearTimeout(followTimer)
+    followTimer=setTimeout(()=>changeRoute(app.route,true),110)
+  })
+  const manualEvent=e=>{
+    if(!e.isTrusted)return
+    if(busy&&['pointerdown','keydown'].includes(e.type))handle('stop')
+    if(e.type==='click'||e.type==='change'||e.type==='keyup'){
+      clearTimeout(scrollTimer)
+      scrollTimer=setTimeout(syncManual,220)
+    }
+  }
+  for(const root of [doc,...Object.values(app.roots)])for(const type of ['pointerdown','keydown','click','change','keyup'])root.addEventListener(type,manualEvent,true)
+}
+for(const n of document.querySelectorAll('[data-icon]'))n.innerHTML=icon(n.dataset.icon,18)
+try{
+  await connect(frame)
+  win=frame.contentWindow
+  doc=frame.contentDocument
+  app=win.Integration
+  if(win.UII18n?.locale==='zh-Hant')win.UII18n.set('zh-Hans')
+  const trial=trialSteps(frame)
+  spot=spotlight(frame,$('#target'),$('#bubble'))
+  function trialOpen(id){
+    if(!app.current()&&!app.select('trial:shirt','US'))throw Error('请在原工作台选择商品。')
+    if(app.route!==id||app.engine!=='trial')app.show(id,'trial')
+    const detail=doc.querySelector('#compact-native-cost')
+    if(id==='cost'&&detail)detail.open=true
+  }
+  routes={...moreSteps(frame),
+    cost:{name:routeNames.cost,steps:trial.cost,open:()=>trialOpen('cost')},
+    research:{name:routeNames.research,steps:trial.research,open:()=>trialOpen('research')},
+    monitor:{name:routeNames.monitor,steps:monitorSteps(frame),open:()=>monitor(frame).open()}
+  }
+  bind()
+  await changeRoute('cost')
+  $('#loader').hidden=true
+}catch(e){
+  $('#loader').innerHTML='<strong>'+esc(e.message)+'</strong><button class="dark">重新加载</button>'
+  $('#loader button').onclick=()=>location.reload()
+}
