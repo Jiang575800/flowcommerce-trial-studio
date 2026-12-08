@@ -28,6 +28,7 @@ function fixture(){
   const el=(tag,cls,text)=>new Node(tag,cls,text), mount=context.window.FCPromotionGallery({
     el,button:txt=>el('button','',txt),t:(_zh,en)=>en,readError:()=>el('p')
   });
+  document.createElementNS=(_ns,tag)=>el(tag,'');
   document.createTextNode=txt=>el('#text','',txt);
   const items=[1,2,3].map(i=>({src:i+'.jpg',width:1000,height:1130,copy:[['Title '+i,'Preview']]}));
   const post={shortTitle:'Wall Shelves, Set of 4',fullTitle:'Four Wood Wall Shelves with Brackets',tags:['#FloatingShelves','#DeskSetup','#WallDecor']};
@@ -119,6 +120,22 @@ test('the English Shop strip, sample byline and tagged caption stay put as photo
   pointer('down',290,44,0);pointer('move',100,46,150);pointer('up',98,46,180);assert.equal(state.slide,1);
   pick('next').emit('click');assert.equal(state.slide,2);
   assert.equal(panel.one('fc-photo-post'),post);assert.equal(panel.one('fc-result-caption'),caption);
+});
+test('the US photo feed keeps the archived slides, product, dots and byline inside one screen',()=>{
+  const {panel,pick,data}=deck(),screen=panel.one('fc-feed-screen'),body=screen.one('fc-feed-body');
+  assert.equal(screen.lang,'en-US');assert.equal(screen.dir,'ltr');
+  assert.deepEqual(screen.children.map(n=>n.className),['fc-feed-header','fc-feed-body','fc-feed-nav']);
+  assert.deepEqual(body.one('fc-card-track').all('fc-result-card-image').map(n=>[n.src,n.width,n.height]),
+    data.cards.map(i=>[i.src,i.width,i.height]));
+  assert.equal(body.one('fc-photo-post').one('fc-post-shop').title,data.post.fullTitle);
+  assert.equal(body.one('fc-card-count'),pick('count'));assert.equal(body.all('fc-card-dot').length,3);
+  for(const cls of ['fc-feed-header','fc-feed-rail','fc-feed-nav']){
+    const n=screen.one(cls);assert.equal(n.attrs.get('aria-hidden'),'true');
+    assert(!n.all().some(child=>['button','a','input','audio','video'].includes(child.tag)));
+  }
+  assert.equal(screen.all('fc-card-arrow').length,0);
+  const rail=body.one('fc-feed-rail'),footer=screen.one('fc-feed-nav');
+  pick('next').emit('click');assert.equal(body.one('fc-feed-rail'),rail);assert.equal(screen.one('fc-feed-nav'),footer);
 });
 test('an old export without photo labels still displays its own original caption',()=>{
   const {mount,panel,data}=fixture();delete data.post;mount.cards(panel,data,{slide:0});
