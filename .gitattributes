@@ -1,0 +1,6 @@
+# Preserve the exact media bytes across Windows and macOS checkouts.
+*.mp4 binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary

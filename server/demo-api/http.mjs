@@ -14,6 +14,8 @@ import {check, evidenceFor, hasText, record, RequestError} from './shared.mjs';
 const root = new URL('../../', import.meta.url);
 const resources = new Map([
   ['/native-backend/client.mjs', ['frontend/native-backend.mjs', 'text/javascript; charset=utf-8']],
+  ...['native-backend', 'connection-ui', 'backend-adapters', 'api-client', 'audit-status'].map(name =>
+    [`/native-backend/v0.5.0/${name}.mjs`, [`frontend/v0.5.0/${name}.mjs`, 'text/javascript; charset=utf-8']]),
   ['/simulation', ['frontend/synthetic-research.html', 'text/html; charset=utf-8']],
   ['/simulation/', ['frontend/synthetic-research.html', 'text/html; charset=utf-8']],
   ['/simulation/client.mjs', ['frontend/synthetic-research.mjs', 'text/javascript; charset=utf-8']],

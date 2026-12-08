@@ -122,15 +122,22 @@ test('固定池推荐只提交现有五项权重，并把五种商品的历史�
     return {...base.products[0], asin, title: titles[index], productType, score: 99 - index, rank: index + 1,
       selectionRef: {...selectionRef, sourceAsin: asin}};
   });
-  const result = {...base, items, pool: {id: 'sample-pool', count: 25}};
+  for (const item of items) item.url = 'https://www.amazon.com/dp/' + item.asin;
+  const result = {...base, items, pool: {id: 'sample-pool', count: 25}, scoreRevision: 7,
+    pagination: {page: 1, pageSize: 20, total: 5, accessibleTotal: 5, hasMore: false}};
+  const originalImage = 'https://m.media-amazon.com/images/I/sample.jpg';
+  items[0].imageUrl = originalImage;
+  items[1].imageUrl = 'https://other.example/images/I/sample.jpg';
   const calls = [];
   const client = {async write(path, body) { calls.push({path, body}); return result; }};
   const recommendations = await loadSelectionRecommendations(client, [30, 20, 25, 15, 10]);
   assert.deepEqual(calls, [{path: '/api/v1/selection/recommendations', body: {
+    page: 1, pageSize: 20, scoreRevision: undefined,
     weights: {demand: 30, competition: 20, margin: 25, supply: 15, content: 10},
   }}]);
   assert.deepEqual(recommendations.records.map(record => [record.query, record.score, record.selectionRef.sourceAsin]),
     items.map(item => [item.productType, item.score, item.asin]));
+  assert.deepEqual(recommendations.records.slice(0, 3).map(record => record.imageUrl), [originalImage, '', '']);
   assert.deepEqual(contextInput(recommendations.records[0], 100), {
     query: 'packing cubes', productType: '收纳袋', selectionRef, purchaseQuantity: 100,
     modes: {community: 'live', sourcing: 'live'},
@@ -139,7 +146,7 @@ test('固定池推荐只提交现有五项权重，并把五种商品的历史�
   result.items = [...items.slice(0, 4), {...items[4], productType: types[0]}];
   await assert.rejects(loadSelectionRecommendations(client, [30, 20, 25, 15, 10]), /五种不同商品/);
   result.items = items.slice(0, 4);
-  await assert.rejects(loadSelectionRecommendations(client, [30, 20, 25, 15, 10]), /五种不同商品/);
+  await assert.rejects(loadSelectionRecommendations(client, [30, 20, 25, 15, 10]), /页码|名次/);
 });
 
 test('v0.5 推荐页保留优先五款和后续商品的名次，后续页沿用评分修订', async () => {
@@ -159,13 +166,13 @@ test('v0.5 推荐页保留优先五款和后续商品的名次，后续页沿用
       pagination: {page, pageSize, total: 21, accessibleTotal: 21, hasMore: page === 1},
       items: items.slice((page - 1) * pageSize, page * pageSize)};
   }};
-  const first = await loadV05Recommendations(client, values);
+  const first = await loadSelectionRecommendations(client, values);
   assert.equal(first.records.length, 20);
   assert.deepEqual(first.records.slice(0, 5).map(record => record.productType), types);
   assert.equal(first.records[5].rank, 6);
   assert.equal(first.records[5].productType, '');
   assert.equal(first.records[5].product.category, sample.category);
-  const second = await loadV05Recommendations(client, values, {page: 2, scoreRevision: first.scoreRevision});
+  const second = await loadSelectionRecommendations(client, values, {page: 2, scoreRevision: first.scoreRevision});
   assert.deepEqual(second.records.map(record => record.rank), [21]);
   assert.equal(second.records[0].url, items[20].url);
   assert.equal(second.pagination.hasMore, false);
@@ -174,7 +181,8 @@ test('v0.5 推荐页保留优先五款和后续商品的名次，后续页沿用
     {path: '/api/v1/selection/recommendations', page: 2, pageSize: 20, scoreRevision: 7},
   ]);
   items[20].rank = 20;
-  await assert.rejects(loadV05Recommendations(client, values, {page: 2, scoreRevision: 7}), /页码|名次/);
+  await assert.rejects(loadSelectionRecommendations(client, values, {page: 2, scoreRevision: 7}), /页码|名次/);
+  assert.equal((await loadV05Recommendations(client, values)).records.length, 20);
 });
 
 test('原状态重复重绘不再次写DOM，避免MutationObserver无限循环', () => {
@@ -194,15 +202,16 @@ test('选品推荐发送筛选目的地，并接受当前目的地筛完后的�
   const calls = [];
   const client = {async write(path, body) {
     calls.push({path, body});
-    return {...response(), items:[], pool:{id:'sample-pool', count:25}, destinationScreening};
+    return {...response(), items:[], pool:{id:'sample-pool', count:25}, destinationScreening, scoreRevision: 1,
+      pagination: {page: 1, pageSize: 20, total: 0, accessibleTotal: 0, hasMore: false}};
   }};
   const weights = [30, 20, 25, 15, 10];
-  const result = await loadSelectionRecommendations(client, weights, undefined, scope);
+  const result = await loadSelectionRecommendations(client, weights, {destination: scope});
   assert.equal(calls[0].body.destinationMarket, 'GB');
   assert.equal(calls[0].body.destinationPlatform, 'tiktok_shop');
   assert.deepEqual(result.records, []);
   assert.deepEqual(result.destinationScreening, destinationScreening);
-  await assert.rejects(loadSelectionRecommendations(client, weights, undefined, {...scope,market:'SG'}), /目的市场/);
+  await assert.rejects(loadSelectionRecommendations(client, weights, {destination: {...scope,market:'SG'}}), /目的市场/);
 });
 
 test('任意首次选择清除演示费用，后续人工输入不被详情操作覆盖', () => {
@@ -369,4 +378,39 @@ test('搜索完成后原页面重写自己的状态，不会与连接层形成�
     assert.equal(contextInput(api.record('flow:native-history-B000000001'), 100).query, '男士平角内裤');
     assert.ok(notifications.some(value => value.includes('历史原表')));
   } finally { globalThis.queueMicrotask = originalQueue; }
+});
+
+
+test('手填商品没有历史引用也能从新版连接层并行采集知乎和 1688', async () => {
+  const state = {};
+  const requests = [];
+  const root = {addEventListener() {}, querySelector: () => null};
+  const context = '/api/v1/research/contexts';
+  const supplierSnapshot = {id: 'supplier-1', mode: 'live', status: 'partial'};
+  const sourced = {id: 'candidate-1', snapshotId: supplierSnapshot.id};
+  const win = {
+    async fetch(path, options) {
+      if (options.method === 'GET') return Response.json({status: 'ready', workflow: {}});
+      requests.push([path, JSON.parse(options.body)]);
+      if (path === context) return Response.json({contextId: 'live-1', status: 'ready'});
+      if (path.endsWith('/community')) return Response.json({snapshot: {mode: 'live', status: 'ready'}});
+      if (path.endsWith('/suppliers')) return Response.json({snapshot: supplierSnapshot, candidates: [sourced]});
+      throw Error('Unexpected request ' + path);
+    },
+    crypto: {randomUUID: () => 'test-key'},
+    document: {addEventListener() {}, querySelector: () => null},
+    addEventListener() {},
+    Operations: {data: () => state, tx: async update => update(state)},
+    Integration: {roots: {'trial-host': root}, current: () => null, snapshot() {}, notify() {},
+      bridge: {a: {select() {}}, b: {products: () => []}}},
+  };
+  const api = installNativeBackend(win);
+  await api.researchKeyword(' 耳機 ', 120, 'flow:merchant');
+  assert.deepEqual(requests[0], [context, {kind: 'product_keyword', query: '耳機', productType: '耳機',
+    purchaseQuantity: 120, modes: {community: 'live', sourcing: 'live'}}]);
+  assert.deepEqual(requests.slice(1).map(([path]) => path).sort(),
+    [context + '/live-1/community', context + '/live-1/suppliers']);
+  assert.deepEqual(api.record('flow:merchant').supplierCandidates, [sourced]);
+  await assert.rejects(api.researchKeyword('耳機', 0, 'flow:merchant'), /采购数量/);
+  assert.equal(requests.length, 3);
 });

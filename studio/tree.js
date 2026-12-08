@@ -1,0 +1,93 @@
+/* Only the seven original configuration buttons are adapted. Native checkboxes,
+   official help links, the plan summary and the multi-product view keep their handlers. */
+window.FCTree=(()=>{
+ 'use strict';
+ const rules=Object.freeze({
+  TikTok:Object.freeze({video:['视频生产',5,6],images:['图文生成',4],incubation:['自有 KOL 账号孵化','calendar'],partners:['达人投放','creators'],traffic:['流量投放','ads']}),
+  Amazon:Object.freeze({detail:['A+ 页面生产',4],ads:['广告投放','ads']})
+ });
+ let active=null,returnMark=null,turn=0;
+ const I=()=>window.Integration;
+ const sample=n=>window.FCproducts.find(p=>p.n===Number(n));
+ const onTree=()=>I()?.route==='work'&&I().engine==='trial';
+ const actual=()=>{
+  const selection=I()?.bridge?.a.current();
+  if(!selection||selection.market!=='US')return;
+  const canonical=I().catalog().find(p=>p.trialId===selection.id);
+  return canonical&&window.FCproducts.find(p=>p.id===canonical.flowId)
+ };
+ const id=x=>x==='Amazon'?'amazon':'tiktok';
+ const platform=x=>x==='amazon'?'Amazon':x==='tiktok'?'TikTok':null;
+ const rootURL=()=>{const p=actual();return p?'#tree/'+p.n:'#flow/work'};
+ const leafURL=(leaf,step)=>'#tree/'+leaf.n+'/'+id(leaf.platform)+'/'+leaf.module+(leaf.steps.length>1?'/'+step:'');
+ function replace(h){try{if(location.hash!==h)history.replaceState(history.state,'',h)}catch{}}
+ function focusTree(mark){
+  const seq=++turn;
+  const settle=()=>{if(seq!==turn||!onTree()||window.FlowPromotionBranch?.active)return;
+   const root=I().roots['trial-host'],map=root.querySelector('.rollout-map');
+   if(!map)return;
+   const node=mark&&root.querySelector('[data-config="'+mark.platform+'"][data-start-module="'+mark.module+'"]');
+   if(node){node.focus({preventScroll:true});node.scrollIntoView({block:'center',behavior:'instant',inline:'nearest'})}
+   else{
+    const content=document.querySelector('#content'),head=document.querySelector('.site-header');
+    const top=map.getBoundingClientRect().top-(head?.getBoundingClientRect().bottom||0)-12;
+    content?.scrollBy({top,behavior:'instant'});
+   }
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(settle))
+ }
+ function openRoot(n,mark){
+  const p=sample(n);
+  if(p&&!I().select('flow:'+p.id,'US'))return;
+  active=null;returnMark=mark||null;
+  I().show('work','trial')
+ }
+ function onRoute(){
+  if(onTree()){const mark=returnMark||active;active=null;returnMark=null;
+   replace(rootURL());focusTree(mark&&actual()?.n===mark.n?mark:null);return}
+  if(!['fc-promotion','fc-materials'].includes(I()?.route)){active=null;returnMark=null}
+ }
+ function enter(n,k,mod,stage,push=false){
+  const p=sample(n),r=rules[k]?.[mod];
+  if(!p||!r)return false;
+  const leaf={n:p.n,platform:k,module:mod,title:r[0],steps:r.slice(1)};
+  const st=leaf.steps.find(x=>String(x)===String(stage))??leaf.steps[0];
+  if(push){const orig=rootURL();replace(orig);try{history.pushState({...history.state,treeOrigin:orig},'',leafURL(leaf,st))}catch{}}
+  active=leaf;++turn;
+  FCHub.open(p.n,id(k),st,typeof st==='number'?'fc-materials':undefined,true);return true
+ }
+ function back(){
+  const a=active;if(!a)return;
+  returnMark=a;
+  if(history.state?.treeOrigin==='#tree/'+a.n&&location.hash.startsWith('#tree/')){
+   history.back();return
+  }
+  openRoot(a.n,a)
+ }
+ function routeHash(hash){
+  if(!hash.startsWith('#tree/'))return false;
+  const [,n,m,mod,st]=hash.split('/');
+  if(!sample(n)){openRoot();return true}
+  if(!m||!enter(n,platform(m),mod,st,false))openRoot(n,returnMark||active);
+  return true
+ }
+ function followSelection(){
+  if(!active)return false;
+  const p=actual(),l=active;if(p?.n===l.n)return false;
+  if(!p){active=null;returnMark=null;I().show('work','trial');return true}
+  const cur=FCHub.status,step=cur&&(cur.area==='promotion'?cur.tab:cur.stage);
+  return enter(p.n,l.platform,l.module,step,false)
+ }
+ function clicks(e){
+  if(!onTree())return;
+  const b=e.composedPath().find(v=>v?.matches?.('button[data-config][data-start-module],button[data-store-product]'));
+  if(!b||b.getRootNode()!==I().roots['trial-host'])return;
+  if(b.hasAttribute('data-store-product')){requestAnimationFrame(()=>{if(onTree())replace(rootURL())});return}
+  if(!b.closest('.rollout-map .tree-tactic'))return;
+  const p=actual(),r=rules[b.dataset.config]?.[b.dataset.startModule];if(!p||!r||b.disabled)return;
+  e.preventDefault();e.stopImmediatePropagation();enter(p.n,b.dataset.config,b.dataset.startModule,r[1],true)
+ }
+ document.addEventListener('click',clicks,true);
+ document.addEventListener('change',()=>{if(onTree())requestAnimationFrame(()=>{if(onTree())replace(rootURL())})},true);
+ return {get active(){return active},onTree,openRoot,onRoute,followSelection,routeHash,leafURL,back,clear(){active=null;returnMark=null;turn++}}
+})();
