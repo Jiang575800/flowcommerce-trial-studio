@@ -1,0 +1,34 @@
+{
+  "meta": [
+    {
+      "id": 1,
+      "dataset_key": "kaggle-v17:cd8fd3397ad78038755e76413873b60c33b44ab39e7d3b675eafde5cd113c814:75847f2ab5e0d9103792db9ae0b555a0c8f2a2cc680cd6ee9ad967973fa5777c",
+      "revision": 1,
+      "seeded": 0
+    }
+  ],
+  "modes": [
+    [
+      "manual",
+      25
+    ],
+    [
+      "simulation",
+      36260
+    ]
+  ],
+  "unknownBudgets": 36285,
+  "bottle": {
+    "asin": "B0BR15BWFM",
+    "demand": 70.0,
+    "competition": 83.0,
+    "margin": 81.0,
+    "supply": 78.0,
+    "content": 65.0,
+    "mode": "manual",
+    "revision": 1,
+    "updated_at": "2026-12-06T08:05:51.623Z",
+    "required_budget_cny": null
+  },
+  "auditCount": 25
+}
