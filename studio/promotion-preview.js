@@ -30,14 +30,8 @@ window.FCPromotionPreview = (() => {
   function readError() {
     return el('p', 'fc-result-note', t('未能读取这份本地成品。', 'This local file could not be opened.'));
   }
-  function linkedImage(item, compact) {
-    const img = el('img', compact ? 'fc-result-card-image' : 'fc-result-aplus-image');
-    img.alt = item.copy.map(([title, body]) => title + ' — ' + body).join(' · ');
-    img.lang = 'en';
-    img.addEventListener('error', () => img.replaceWith(readError()), {once:true});
-    img.src = item.src;
-    return img;
-  }
+  let gallery;
+  const media = () => gallery ??= window.FCPromotionGallery({el, button, t, readError});
   function film(panel, data, name) {
     const box = el('div', 'fc-result-film');
     const v = el('video');
@@ -46,25 +40,6 @@ window.FCPromotionPreview = (() => {
     v.poster = data.poster; v.src = data.src;
     v.addEventListener('error', () => v.replaceWith(readError()), {once:true});
     box.append(v); panel.append(box);
-  }
-  function richCards(panel, data, state) {
-    const container = el('div', 'fc-result-deck'), figure = el('figure'), controls = el('div', 'fc-result-pager');
-    const prev = button(t('上一张', 'Previous')), next = button(t('下一张', 'Next'));
-    const position = el('span', 'fc-result-position'); position.setAttribute('aria-live', 'polite');
-    function show(i) {
-      state.slide = Math.max(0, Math.min(i, data.cards.length-1));
-      figure.replaceChildren(linkedImage(data.cards[state.slide], true));
-      position.textContent = (state.slide+1) + ' / ' + data.cards.length;
-      prev.disabled = state.slide === 0; next.disabled = state.slide === data.cards.length-1;
-    }
-    prev.onclick = () => show(state.slide-1); next.onclick = () => show(state.slide+1);
-    controls.append(prev, position, next); container.append(figure, controls); panel.append(container);
-    const cap = el('p','fc-result-caption',data.caption); cap.lang='en'; panel.append(cap);
-    show(state.slide);
-  }
-  function aplus(panel, data) {
-    const stack = el('div', 'fc-result-aplus');
-    data.aplus.forEach(item => stack.append(linkedImage(item, false))); panel.append(stack);
   }
   function plan(panel, record, method) {
     const doc = el('article', 'fc-result-plan');
@@ -89,7 +64,7 @@ window.FCPromotionPreview = (() => {
   function release() {
     if (!live) return;
     const s = live; live=null;
-    s.observer.disconnect(); s.root.removeEventListener('change', queue, true);
+    s.clearMedia?.(); s.observer.disconnect(); s.root.removeEventListener('change', queue, true);
     if(s.frame) cancelAnimationFrame(s.frame);
     s.host?.classList.remove('fc-show-results'); s.view?.remove();
   }
@@ -98,6 +73,7 @@ window.FCPromotionPreview = (() => {
     live.frame=requestAnimationFrame(() => {if(live){live.frame=0;sync()}});
   }
   function paintPanel(s) {
+    s.clearMedia?.(); s.clearMedia=null;
     const [p,m] = s.active.split(':'), data = example(s.context().product);
     const currentButton = s.buttons.get(s.active);
     for (const [key, b] of s.buttons) { b.setAttribute('aria-selected', String(s.active===key)); b.tabIndex=s.active===key?0:-1; }
@@ -108,16 +84,33 @@ window.FCPromotionPreview = (() => {
     const title = el('h4','fc-result-title',platforms[p]+' · '+t(...methods[p][m]));
     s.panel.append(title);
     if (m==='video') return film(s.panel,data.film,data.name);
-    if (m==='images') return richCards(s.panel,data,s);
-    if (m==='detail') return aplus(s.panel,data);
+    if (m==='images') return media().cards(s.panel,data,s);
+    if (m==='detail') {s.clearMedia=media().aplus(s.panel,data);return;}
     plan(s.panel,data[p],m==='traffic'?'ads':m);
   }
+  // Position only on entry to a preview. The gallery's own controls never call this.
+  function revealIfNeeded(s) {
+    const view=s.view, key=s.active, style=s.root.querySelector('link[data-fc-preview-style]');
+    const place=()=>{
+      if(s!==live || s.view!==view || s.active!==key || !view.isConnected)return;
+      const bounds=document.querySelector('#content')?.getBoundingClientRect();
+      const top=Math.max(0,bounds?.top||0,document.querySelector('.site-header')?.getBoundingClientRect().bottom||0)+8;
+      const bottom=Math.min(innerHeight,bounds?.bottom??innerHeight)-8;
+      const heading=view.querySelector('.fc-result-head').getBoundingClientRect();
+      const asset=s.panel.querySelector('.fc-card-window,.fc-result-aplus,.fc-result-film') || s.panel;
+      const box=asset.getBoundingClientRect(), visible=Math.min(bottom,box.bottom)-Math.max(top,box.top);
+      if(heading.top<top || heading.bottom>bottom || visible<Math.min(box.height,(bottom-top)*.55))
+        view.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+    };
+    if(style && !style.sheet)style.addEventListener('load',()=>requestAnimationFrame(place),{once:true});
+    else requestAnimationFrame(place);
+  }
   function activate(s, key, focus) {
-    if (s.active !== key) { s.active=key; paintPanel(s); }
+    if (s.active !== key) { s.active=key; paintPanel(s); revealIfNeeded(s); }
     if (focus) s.buttons.get(key)?.focus({preventScroll:true});
   }
   function draw(s, keys) {
-    s.view?.remove();
+    s.clearMedia?.(); s.view?.remove();
     const view=el('section','fc-promotion-results'); s.view=view;
     view.setAttribute('data-no-i18n',''); view.setAttribute('aria-labelledby','fc-results-heading');
     const head=el('div','fc-result-head'), title=el('h3','',t('成品预览','Result preview')); title.id='fc-results-heading';
@@ -158,6 +151,7 @@ window.FCPromotionPreview = (() => {
     const keys=selected(s.root); if(!keys.length){release();return;}
     const sig=JSON.stringify([keys,window.UII18n?.locale,context.product?.id]);
     if(s.host!==host){
+      s.clearMedia?.();
       s.host?.classList.remove('fc-show-results'); s.host=host;
       if(s.view && s.sig===sig) host.querySelector('.rollout-summary-heading').after(s.view);
     }
@@ -172,14 +166,15 @@ window.FCPromotionPreview = (() => {
       const link=el('link'); link.rel='stylesheet'; link.href='studio/promotion-preview.css';
       link.setAttribute('data-fc-preview-style',''); root.append(link);
     }
+    const firstOpen=!live?.view?.isConnected;
     if(!live){
       live={root, context, key:context().key, active:null, slide:0, observer:new MutationObserver(queue)};
       root.addEventListener('change',queue,true); live.observer.observe(root,{childList:true,subtree:true});
     }
     sync();
-    if(live){
+    if(live && firstOpen){
       live.buttons.get(live.active)?.focus({preventScroll:true});
-      live.view.scrollIntoView({block:'start',behavior:'instant'});
+      revealIfNeeded(live);
     }
   }
   document.addEventListener('integration-route-change',()=>{if(live && !live.context().active) release();else queue()});

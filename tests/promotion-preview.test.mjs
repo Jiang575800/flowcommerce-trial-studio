@@ -32,6 +32,7 @@ test('all selected formats point at finished, product-specific local media and o
       assert.equal(x[key].flatMap(frame=>frame.copy).length,key==='aplus'?5:3);
       for(const [i,frame] of x[key].entries()){
         assert.equal(frame.src,`studio/promotion-previews/${String(p.n).padStart(2,'0')}/${key}-${i+1}.jpg`);
+        assert.equal(frame.width,key==='aplus'?1464:1000);assert.equal(frame.height,key==='aplus'?[630,650,536][i]:1130);
         assert(!sources.has(frame.src));sources.add(frame.src);assert(frame.copy.every(([a,b])=>a&&b));
         const res=await get(frame.src);assert.equal(res.status,200);assert.equal(res.headers.get('content-type'),'image/jpeg');
         const buf=Buffer.from(await res.arrayBuffer());assert.equal(buf.readUInt16BE(0),0xffd8);assert.equal(buf.readUInt16BE(buf.length-2),0xffd9);
@@ -52,7 +53,7 @@ test('the single-product result action consumes the click, uses the checked prod
   const p=products[0],root={},doc={addEventListener:(type,fn)=>listeners.set(type,fn)};
   const integration={route:'work',engine:'trial',roots:{'trial-host':root},
     bridge:{a:{current:()=>({id:'trial-1',market:'US'})}},catalog:()=>[{trialId:'trial-1',flowId:p.id}]};
-  const w={Integration:integration,FCproducts:products,FCPromotionExamples:examples,FCPromotionPreview:{open:(r,read)=>calls.push([r,read()])}};
+  const w={Integration:integration,FCproducts:products,FCPromotionExamples:examples,FCPromotionGallery:()=>{},FCPromotionPreview:{open:(r,read)=>calls.push([r,read()])}};
   root.querySelector=()=>null;
   vm.runInNewContext(await read('studio/tree.js'),{window:w,document:doc,Promise,console});
   function fire(scope,work){

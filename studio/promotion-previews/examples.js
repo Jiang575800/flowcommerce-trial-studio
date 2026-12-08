@@ -4,6 +4,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/01/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Four shelves, your spacing",
@@ -13,6 +15,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/01/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Clear the desktop",
@@ -30,6 +34,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/01/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Try a single line",
@@ -41,6 +47,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/01/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Running out of desk space?",
@@ -50,6 +58,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/01/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Look underneath",
@@ -59,6 +69,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/01/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Try one long row",
@@ -93,6 +105,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/02/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Color follows the light",
@@ -102,6 +116,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/02/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "A pattern up close",
@@ -119,6 +135,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/02/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Sun on the sill",
@@ -130,6 +148,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/02/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Look closely at the pattern",
@@ -139,6 +159,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/02/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Peel, wet and smooth",
@@ -148,6 +170,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/02/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Watch the light change",
@@ -182,6 +206,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/03/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "A wall of nine",
@@ -191,6 +217,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/03/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Two print sizes",
@@ -208,6 +236,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/03/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Beyond the gallery wall",
@@ -219,6 +249,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/03/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Pick nine favorites",
@@ -228,6 +260,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/03/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Two ways to frame a print",
@@ -237,6 +271,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/03/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Save one for your desk",
@@ -271,6 +307,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/04/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "A pair in teal",
@@ -280,6 +318,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/04/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Texture you can see",
@@ -297,6 +337,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/04/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Pair it with neutrals",
@@ -308,6 +350,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/04/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "An easy sofa change",
@@ -317,6 +361,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/04/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Chenille up close",
@@ -326,6 +372,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/04/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "A zipper in the seam",
@@ -360,6 +408,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/05/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "A curtain for a small opening",
@@ -369,6 +419,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/05/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Two adjustable rods",
@@ -386,6 +438,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/05/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Inside a cupboard",
@@ -397,6 +451,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/05/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Will the rod fit?",
@@ -406,6 +462,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/05/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Two sections slide together",
@@ -415,6 +473,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/05/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Make use of a recess",
@@ -449,6 +509,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/06/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "A little green overhead",
@@ -458,6 +520,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/06/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Look at a single leaf",
@@ -475,6 +539,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/06/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Change the direction",
@@ -486,6 +552,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/06/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Start with the longest drops",
@@ -495,6 +563,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/06/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Frame a curtain",
@@ -504,6 +574,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/06/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Take a few overhead",
@@ -538,6 +610,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/07/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "A low, flowing stream",
@@ -547,6 +621,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/07/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Follow the flow",
@@ -564,6 +640,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/07/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Room at the tray",
@@ -575,6 +653,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/07/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Two ways to take a sip",
@@ -584,6 +664,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/07/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "A closer look at the stream",
@@ -593,6 +675,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/07/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Time for a refill?",
@@ -627,6 +711,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/08/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "A scratch, then a nap",
@@ -636,6 +722,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/08/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Five pads in the stack",
@@ -653,6 +741,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/08/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Rest between rounds",
@@ -664,6 +754,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/08/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "A box worth keeping",
@@ -673,6 +765,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/08/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Swap the top pad",
@@ -682,6 +776,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/08/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Back to the same spot",
@@ -716,6 +812,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/09/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "A front-row window seat",
@@ -725,6 +823,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/09/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "When the curtains close",
@@ -742,6 +842,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/09/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "A spot by the glass",
@@ -753,6 +855,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/09/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "A seat by the window",
@@ -762,6 +866,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/09/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Closing the curtains?",
@@ -771,6 +877,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/09/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Check all four cups",
@@ -805,6 +913,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/10/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Two bowls, one mealtime",
@@ -814,6 +924,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/10/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "A raised profile",
@@ -831,6 +943,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/10/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Set out the next meal",
@@ -842,6 +956,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/10/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Two dishes, one spot",
@@ -851,6 +967,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/10/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Carry one dish to the sink",
@@ -860,6 +978,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/10/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Set the bowl back in place",
@@ -894,6 +1014,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/11/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Start where paws land",
@@ -903,6 +1025,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/11/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "A closer look underfoot",
@@ -920,6 +1044,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/11/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Room for the next step",
@@ -931,6 +1057,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/11/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Gather the loose litter",
@@ -940,6 +1068,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/11/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Vacuum between the loops",
@@ -949,6 +1079,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/11/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Put it in the exit path",
@@ -983,6 +1115,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/12/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "From suitcase to sink",
@@ -992,6 +1126,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/12/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "See what you packed",
@@ -1009,6 +1145,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/12/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Ready to check out",
@@ -1020,6 +1158,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/12/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "First stop, the sink",
@@ -1029,6 +1169,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/12/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Keep small things up front",
@@ -1038,6 +1180,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/12/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Ready to head home",
@@ -1072,6 +1216,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/13/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Pack your own routine",
@@ -1081,6 +1227,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/13/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Four soft bottles",
@@ -1098,6 +1246,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/13/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "All 16 pieces",
@@ -1109,6 +1259,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/13/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Start at the wide opening",
@@ -1118,6 +1270,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/13/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Flip the cap to dispense",
@@ -1127,6 +1281,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/13/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Pack all 16 pieces",
@@ -1161,6 +1317,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/14/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Start with the jacket",
@@ -1170,6 +1328,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/14/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Zip it into a duffel",
@@ -1187,6 +1347,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/14/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Carry it your way",
@@ -1198,6 +1360,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/14/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Lay the jacket in first",
@@ -1207,6 +1371,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/14/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Give shoes their own end",
@@ -1216,6 +1382,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/14/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Switch to suitcase mode",
@@ -1250,6 +1418,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/15/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Start with the fit",
@@ -1259,6 +1429,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/15/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "A place for cards",
@@ -1276,6 +1448,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/15/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Adjust the strap",
@@ -1287,6 +1461,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/15/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Check the crossbody fit",
@@ -1296,6 +1472,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/15/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Keep cards on the inside",
@@ -1305,6 +1483,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/15/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "A bottle within reach",
@@ -1339,6 +1519,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/16/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Shape, refine and buff",
@@ -1348,6 +1530,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/16/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Choose a grit",
@@ -1365,6 +1549,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/16/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Finish with the block",
@@ -1376,6 +1562,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/16/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Choose the coarser face",
@@ -1385,6 +1573,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/16/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Turn to the finer face",
@@ -1394,6 +1584,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/16/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Finish with a block",
@@ -1428,6 +1620,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/17/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Check pressure in low light",
@@ -1437,6 +1631,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/17/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Read the display",
@@ -1454,6 +1650,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/17/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Keep it in the car",
@@ -1465,6 +1663,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/17/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Find the valve in low light",
@@ -1474,6 +1674,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/17/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Read the blue display",
@@ -1483,6 +1685,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/17/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Stow it between checks",
@@ -1517,6 +1721,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/18/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "From the trunk to the tire",
@@ -1526,6 +1732,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/18/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Set a target",
@@ -1543,6 +1751,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/18/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Cord, hose and adapters",
@@ -1554,6 +1764,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/18/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Take the cord with you",
@@ -1563,6 +1775,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/18/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Set the target on the panel",
@@ -1572,6 +1786,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/18/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Follow the hose to the tire",
@@ -1606,6 +1822,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/19/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Start with the shape",
@@ -1615,6 +1833,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/19/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Four nylon profiles",
@@ -1632,6 +1852,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/19/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Keep the set together",
@@ -1643,6 +1865,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/19/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Which end fits the job?",
@@ -1652,6 +1876,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/19/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Look for the forked tip",
@@ -1661,6 +1887,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/19/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Keep the five pieces together",
@@ -1695,6 +1923,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/20/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Close to the tailgate",
@@ -1704,6 +1934,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/20/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "At the anchor point",
@@ -1721,6 +1953,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/20/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Plan for the fit",
@@ -1732,6 +1966,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/20/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Measure between the anchors",
@@ -1741,6 +1977,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/20/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Find the corner clips",
@@ -1750,6 +1988,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/20/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Slip small items inside",
@@ -1784,6 +2024,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/21/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Letter paper fits inside",
@@ -1793,6 +2035,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/21/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Ready for the classroom",
@@ -1810,6 +2054,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/21/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "From paper to display",
@@ -1821,6 +2067,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/21/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Start with Letter paper",
@@ -1830,6 +2078,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/21/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Leave room for a seal",
@@ -1839,6 +2089,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/21/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Check for a 3 mil setting",
@@ -1873,6 +2125,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/22/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Start with a name",
@@ -1882,6 +2136,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/22/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Meet the D110",
@@ -1899,6 +2155,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/22/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "From pantry to paperwork",
@@ -1910,6 +2168,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/22/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Choose a short name",
@@ -1919,6 +2179,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/22/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Print from your phone",
@@ -1928,6 +2190,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/22/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Peel and press",
@@ -1962,6 +2226,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/23/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "One box here, one there",
@@ -1971,6 +2237,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/23/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Choose from the color guide",
@@ -1988,6 +2256,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/23/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Find the same shade",
@@ -1999,6 +2269,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/23/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Two places to draw",
@@ -2008,6 +2280,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/23/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Find a shade again",
@@ -2017,6 +2291,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/23/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Count pencils, then packs",
@@ -2051,6 +2327,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/24/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "Choose your first project",
@@ -2060,6 +2338,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/24/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "The green frog",
@@ -2077,6 +2357,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/24/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "Start with the supplies",
@@ -2088,6 +2370,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/24/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Choose your first project",
@@ -2097,6 +2381,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/24/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Gather the colors",
@@ -2106,6 +2392,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/24/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Take it one stitch at a time",
@@ -2140,6 +2428,8 @@ window.FCPromotionExamples = {
   "aplus": [
    {
     "src": "studio/promotion-previews/25/aplus-1.jpg",
+    "width": 1464,
+    "height": 630,
     "copy": [
      [
       "From strand to shape",
@@ -2149,6 +2439,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/25/aplus-2.jpg",
+    "width": 1464,
+    "height": 650,
     "copy": [
      [
       "Light on the strand",
@@ -2166,6 +2458,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/25/aplus-3.jpg",
+    "width": 1464,
+    "height": 536,
     "copy": [
      [
       "One spool, one shade",
@@ -2177,6 +2471,8 @@ window.FCPromotionExamples = {
   "cards": [
    {
     "src": "studio/promotion-previews/25/cards-1.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "See the light on a curve",
@@ -2186,6 +2482,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/25/cards-2.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "What comes on the spool",
@@ -2195,6 +2493,8 @@ window.FCPromotionExamples = {
    },
    {
     "src": "studio/promotion-previews/25/cards-3.jpg",
+    "width": 1000,
+    "height": 1130,
     "copy": [
      [
       "Check the printer first",

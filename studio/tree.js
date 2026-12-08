@@ -93,7 +93,8 @@ window.FCTree=(()=>{
   const label=(zh,en)=>window.UII18n?.locale==='en'?en:window.UII18n?.translate(zh)||zh;
   const note=status();if(note)note.textContent=label('正在打开已有成品…','Opening saved results…');
   try{
-   previewLoad??=Promise.all([window.FCPromotionPreview||script('promotion-preview.js'),window.FCPromotionExamples||script('promotion-previews/examples.js')])
+   previewLoad??=Promise.all([window.FCPromotionPreview||script('promotion-preview.js'),
+     window.FCPromotionGallery||script('promotion-gallery.js'),window.FCPromotionExamples||script('promotion-previews/examples.js')])
      .catch(error=>{previewLoad=null;throw error});
    await previewLoad;
    if(ticket!==previewRequest||!previewContext().active||previewContext().key!==context.key)return;

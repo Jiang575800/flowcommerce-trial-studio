@@ -9,6 +9,24 @@ ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / "studio" / "promotion-previews"
 
 
+def jpeg_dimensions(data):
+    """Read dimensions from the exported JPEG's start-of-frame segment."""
+    pos = 2
+    if data[:2] != b"\xff\xd8":
+        raise ValueError("Expected a JPEG")
+    while pos + 4 <= len(data) and data[pos] == 0xff:
+        while pos < len(data) and data[pos] == 0xff:
+            pos += 1
+        marker = data[pos]
+        size = int.from_bytes(data[pos+1:pos+3], "big")
+        if marker in (0xc0, 0xc1, 0xc2) and size >= 8:
+            return int.from_bytes(data[pos+6:pos+8], "big"), int.from_bytes(data[pos+4:pos+6], "big")
+        if marker in (0xda, 0xd9) or size < 2:
+            break
+        pos += size + 1
+    raise ValueError("Missing JPEG dimensions")
+
+
 def read_plan(archive, product, platform):
     source = f"25款商品推广方案/{product['n']:02d} {product['name']}/{platform} 美国站.md"
     raw = archive.read(source).decode("utf-8-sig").replace("\r\n", "\n")
@@ -53,7 +71,8 @@ def import_exports(folder):
                     path = DEST / num / f"{key}-{order}.jpg"
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(data)  # Preserve the exported JPEG, including its typeset text.
-                    frames[key].append({"src": path.relative_to(ROOT).as_posix(), "copy": [[r["t"], r["b"]] for r in captions]})
+                    width, height = jpeg_dimensions(data)
+                    frames[key].append({"src": path.relative_to(ROOT).as_posix(), "width": width, "height": height, "copy": [[r["t"], r["b"]] for r in captions]})
                 if key == "cards":
                     frames["caption"] = spec["copy"]["desc"]
             film, = [f for f in films if f["product"] == p["n"] and f["platform"] == "TikTok"]
