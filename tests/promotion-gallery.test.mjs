@@ -68,14 +68,40 @@ test('vertical panning, a second pointer and cancelled or lost gestures leave th
     assert.equal(pick('track').style.transform,'translate3d(0%,0,0)');assert.equal(state.slide,0);
   }
 });
+test('a vertical mouse drag over the second photo scrolls the workbench in either direction without turning the photo',()=>{
+  const {pointer,pick,state,scroller}=deck(),mouse=(type,x,y,ms)=>pointer(type,x,y,ms,{pointerType:'mouse'});
+  pick('next').emit('click');
+  mouse('down',170,100,0);
+  assert(!pick('window').hasPointerCapture(1));
+  mouse('move',174,150,30);assert.equal(scroller.scrollTop,620);
+  mouse('move',178,210,60);assert.equal(scroller.scrollTop,560);
+  mouse('up',178,210,65);assert(!pick('window').hasPointerCapture(1));
+  mouse('down',150,210,100);mouse('move',146,100,140);mouse('up',146,100,150);
+  assert.equal(scroller.scrollTop,670);assert.equal(state.slide,1);
+  assert.equal(pick('track').style.transform,'translate3d(-100%,0,0)');
+});
+test('touch and pen can pan vertically from a diagonal start without the gallery taking capture or moving the page itself',()=>{
+  for(const pointerType of ['touch','pen']){
+    const {pointer,pick,state,scroller}=deck(),send=(type,x,y,ms)=>pointer(type,x,y,ms,{pointerType});
+    pick('next').emit('click');
+    assert(!send('down',120,80,0).defaultPrevented);assert(!pick('window').hasPointerCapture(1));
+    assert(!send('move',137,95,20).defaultPrevented);assert(!pick('window').hasPointerCapture(1));
+    assert(!send('move',145,200,60).defaultPrevented);send('up',146,220,70);
+    assert.equal(scroller.scrollTop,670);assert.equal(state.slide,1);
+    send('down',220,80,100);send('move',100,82,150);assert(pick('window').hasPointerCapture(1));
+    send('up',95,83,160);assert.equal(state.slide,2);assert(!pick('window').hasPointerCapture(1));
+  }
+});
 test('buttons, dots and keyboard share a bounded slide index and do not scroll the outer page',()=>{
   const {panel,state,pick,scroller}=deck(),dots=panel.all('fc-card-dot'),group=panel.one('fc-result-deck');
   assert.equal(pick('next').attrs.get('aria-label'),'Next');assert.equal(pick('next').textContent,'');
   dots[2].emit('click');assert.equal(state.slide,2);assert.equal(dots[2].attrs.get('aria-current'),'true');
   pick('next').emit('click');assert.equal(state.slide,2);
-  for(const [key,result] of [['Home',0],['ArrowRight',1],['End',2],['ArrowLeft',1]]){
+  for(const [key,result] of [['ArrowLeft',1],['ArrowLeft',0],['ArrowRight',1]]){
     assert(group.emit('keydown',{key}).defaultPrevented);assert.equal(state.slide,result);
   }
+  for(const key of ['Home','End','PageUp','PageDown','ArrowUp','ArrowDown',' ']) assert(!group.emit('keydown',{key}).defaultPrevented,key);
+  assert(!pick('window').emit('wheel',{deltaX:3,deltaY:-120}).defaultPrevented);
   assert(!group.emit('keydown',{key:'ArrowRight',altKey:true}).defaultPrevented);assert.equal(state.slide,1);assert.equal(scroller.scrollTop,670);
 });
 test('the English Shop strip, sample byline and tagged caption stay put as photos advance',()=>{

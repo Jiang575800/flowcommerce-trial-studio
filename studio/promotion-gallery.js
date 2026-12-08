@@ -76,36 +76,44 @@ window.FCPromotionGallery = ({el, button, t, readError}) => {
     next.onclick=()=>{if(state.slide<last)show(state.slide+1)};
     deck.addEventListener('keydown',e=>{
       if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
-      const dest={ArrowLeft:state.slide-1,ArrowRight:state.slide+1,Home:0,End:last}[e.key];
+      const dest={ArrowLeft:state.slide-1,ArrowRight:state.slide+1}[e.key];
       if(typeof dest==='number'){e.preventDefault();e.stopPropagation();show(dest)}
     });
-    // Preserve vertical page panning and pinch zoom. Only a horizontal gesture moves the track.
+    // Touch and wheel scrolling belong to the browser. A mouse can also grab the photo to pan the page.
     let drag=null;
     function releasePointer(id) {
       if(viewport.hasPointerCapture(id)) viewport.releasePointerCapture(id);
     }
     function reset() {
       if(!drag)return;
-      const {id,horizontal}=drag; drag=null; releasePointer(id);
-      if(horizontal)show(state.slide);
+      const {id,axis}=drag; drag=null; releasePointer(id);
+      if(axis==='x')show(state.slide);
     }
     viewport.addEventListener('pointerdown',e=>{
-      if(drag || !e.isPrimary || e.button!==0)return;
+      if(!e.isPrimary){if(e.pointerType!=='mouse')reset();return}
+      if(drag || e.button!==0)return;
       const rect=viewport.getBoundingClientRect(); if(!rect.width)return;
       if(e.pointerType==='mouse'){e.preventDefault();viewport.focus({preventScroll:true})}
-      drag={id:e.pointerId,x:e.clientX,y:e.clientY,width:rect.width,horizontal:false,samples:[[e.timeStamp,e.clientX]]};
-      viewport.setPointerCapture(e.pointerId);
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,width:rect.width,axis:null,samples:[[e.timeStamp,e.clientX]]};
     });
     viewport.addEventListener('pointermove',e=>{
       const g=drag;if(!g || e.pointerId!==g.id)return;
       const dx=e.clientX-g.x,dy=e.clientY-g.y;
-      if(!g.horizontal){
-        if(Math.max(Math.abs(dx),Math.abs(dy))<6)return;
-        if(Math.abs(dy)>=Math.abs(dx)){reset();return}
-        g.horizontal=true;
-        g.base=track.getBoundingClientRect().left-viewport.getBoundingClientRect().left;
-        track.classList.add('is-dragging');
+      if(!g.axis){
+        const x=Math.abs(dx),y=Math.abs(dy);
+        if(x>=8 && x>y*1.35){
+          g.axis='x';
+          g.base=track.getBoundingClientRect().left-viewport.getBoundingClientRect().left;
+          track.classList.add('is-dragging');
+        }else if(y>=8){
+          if(e.pointerType!=='mouse'){reset();return}
+          g.scroller=document.querySelector('#content')||document.scrollingElement;
+          if(!g.scroller){reset();return}
+          g.axis='y';g.top=g.scroller.scrollTop;
+        }else return;
+        viewport.setPointerCapture(e.pointerId);
       }
+      if(g.axis==='y'){g.scroller.scrollTop=g.top-dy;return}
       // Resist pulling beyond either end. Do not wrap to another product or scroll the document.
       const raw=g.base+dx, min=-last*g.width, limit=Math.max(min,Math.min(0,raw)), extra=raw-limit;
       const offset=limit+extra*.3/(1+Math.abs(extra)/g.width);
@@ -115,12 +123,17 @@ window.FCPromotionGallery = ({el, button, t, readError}) => {
     });
     viewport.addEventListener('pointerup',e=>{
       const g=drag;if(!g || e.pointerId!==g.id)return;
-      drag=null;releasePointer(g.id);if(!g.horizontal)return;
+      drag=null;releasePointer(g.id);
+      if(g.axis==='y'){g.scroller.scrollTop=g.top-(e.clientY-g.y);return}
+      if(g.axis!=='x')return;
       const dx=e.clientX-g.x, recent=g.samples.find(([when])=>e.timeStamp-when<=120);
       const speed=recent?(e.clientX-recent[1])/Math.max(1,e.timeStamp-recent[0]):0;
       const flick=Math.abs(dx)>=16 && Math.sign(speed)===Math.sign(dx) && Math.abs(speed)>=.45;
       const step=flick || Math.abs(dx)>=Math.min(g.width*.22,96) ? -Math.sign(dx):0;
       show(state.slide+step);
+    });
+    viewport.addEventListener('pointerleave',e=>{
+      if(e.pointerType==='mouse' && e.pointerId===drag?.id && !drag.axis)reset();
     });
     for(const name of ['pointercancel','lostpointercapture'])viewport.addEventListener(name,e=>{if(e.pointerId===drag?.id)reset()});
     deck.addEventListener('click',e=>e.stopPropagation());

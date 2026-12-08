@@ -88,37 +88,18 @@ window.FCPromotionPreview = (() => {
     if (m==='detail') {s.clearMedia=media().aplus(s.panel,data);return;}
     plan(s.panel,data[p],m==='traffic'?'ads':m);
   }
-  // Position only on entry to a preview. The gallery's own controls never call this.
-  function revealIfNeeded(s) {
-    const view=s.view, key=s.active, style=s.root.querySelector('link[data-fc-preview-style]');
-    const place=()=>{
-      if(s!==live || s.view!==view || s.active!==key || !view.isConnected)return;
-      const scroller=document.querySelector('#content'), bounds=scroller?.getBoundingClientRect();
-      const top=Math.max(0,bounds?.top||0,document.querySelector('.site-header')?.getBoundingClientRect().bottom||0)+8;
-      const bottom=Math.min(innerHeight,bounds?.bottom??innerHeight)-8;
-      const heading=view.querySelector('.fc-result-head').getBoundingClientRect();
-      const asset=s.panel.querySelector('.fc-card-window,.fc-result-aplus,.fc-result-film') || s.panel;
-      const box=asset.getBoundingClientRect(), visible=Math.min(bottom,box.bottom)-Math.max(top,box.top);
-      // A photo post has copy below its image. On entry reveal both together if they fit.
-      const post=s.panel.querySelector('.fc-photo-post');
-      if(post && scroller){
-        const end=post.querySelector('.fc-result-caption').getBoundingClientRect().bottom+2, room=bottom-top;
-        const tabTop=view.querySelector('.fc-result-tabs').getBoundingClientRect().top;
-        const start=[heading.top,tabTop,box.top].find(y=>end-y<=room);
-        if(start!==undefined){
-          const delta=end>bottom?end-bottom:Math.min(0,start-top);
-          if(Math.abs(delta)>1)scroller.scrollBy({top:delta,behavior:'instant'});
-          return;
-        }
-      }
-      if(heading.top<top || heading.bottom>bottom || visible<Math.min(box.height,(bottom-top)*.55))
-        view.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
-    };
-    if(style && !style.sheet)style.addEventListener('load',()=>requestAnimationFrame(place),{once:true});
-    else requestAnimationFrame(place);
+  // Only an explicit first open may bring the heading into view. Loading media or changing tabs must never reposition the reader.
+  function revealHeading(view) {
+    const scroller=document.querySelector('#content');if(!scroller)return;
+    const bounds=scroller.getBoundingClientRect();
+    const top=Math.max(0,bounds.top,document.querySelector('.site-header')?.getBoundingClientRect().bottom||0)+8;
+    const bottom=Math.min(innerHeight,bounds.bottom)-8;
+    const heading=view.querySelector('.fc-result-head').getBoundingClientRect();
+    if(heading.top<top || view.querySelector('.fc-result-tabs').getBoundingClientRect().bottom>bottom)
+      scroller.scrollBy({top:heading.top-top,behavior:'instant'});
   }
   function activate(s, key, focus) {
-    if (s.active !== key) { s.active=key; paintPanel(s); revealIfNeeded(s); }
+    if (s.active !== key) { s.active=key; paintPanel(s); }
     if (focus) s.buttons.get(key)?.focus({preventScroll:true});
   }
   function draw(s, keys) {
@@ -171,7 +152,7 @@ window.FCPromotionPreview = (() => {
     host.classList.toggle('fc-show-results', !s.root.querySelector('.rollout-map [data-native-method]:checked'));
     if(s.sig!==sig || !s.view?.isConnected) {s.sig=sig;draw(s,keys);}
   }
-  function open(root,context) {
+  function open(root,context,{reveal=true}={}) {
     if(!context().active) return;
     if(live && (live.root!==root || live.key!==context().key)) release();
     if(!root.querySelector('link[data-fc-preview-style]')){
@@ -184,9 +165,9 @@ window.FCPromotionPreview = (() => {
       root.addEventListener('change',queue,true); live.observer.observe(root,{childList:true,subtree:true});
     }
     sync();
-    if(live && firstOpen){
+    if(live && firstOpen && reveal){
       live.buttons.get(live.active)?.focus({preventScroll:true});
-      revealIfNeeded(live);
+      revealHeading(live.view);
     }
   }
   document.addEventListener('integration-route-change',()=>{if(live && !live.context().active) release();else queue()});

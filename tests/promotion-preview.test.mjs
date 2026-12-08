@@ -65,10 +65,10 @@ test('all selected formats point at finished, product-specific local media and o
 
 test('the single-product result action consumes the click, uses the checked product, and leaves configuration and saving separate',async()=>{
   const listeners=new Map(),calls=[];
-  const p=products[0],root={},doc={addEventListener:(type,fn)=>listeners.set(type,fn)};
+  const p=products[0],root={},scroller={scrollTop:670},doc={addEventListener:(type,fn)=>listeners.set(type,fn),querySelector:s=>s==='#content'?scroller:null};
   const integration={route:'work',engine:'trial',roots:{'trial-host':root},
     bridge:{a:{current:()=>({id:'trial-1',market:'US'})}},catalog:()=>[{trialId:'trial-1',flowId:p.id}]};
-  const w={Integration:integration,FCproducts:products,FCPromotionExamples:examples,FCPromotionGallery:()=>{},FCPromotionPreview:{open:(r,read)=>calls.push([r,read()])}};
+  const w={Integration:integration,FCproducts:products,FCPromotionExamples:examples,FCPromotionGallery:()=>{},FCPromotionPreview:{open:(r,read,opts)=>calls.push([r,read(),opts])}};
   root.querySelector=()=>null;
   vm.runInNewContext(await read('studio/tree.js'),{window:w,document:doc,Promise,console});
   function fire(scope,work){
@@ -78,7 +78,9 @@ test('the single-product result action consumes the click, uses the checked prod
     return [prevented,stopped];
   }
   assert.deepEqual(fire(root,'generate'),[true,true]);await new Promise(r=>setImmediate(r));
-  assert.equal(calls.length,1);assert.equal(calls[0][1].product.id,p.id);
+  assert.equal(calls.length,1);assert.equal(calls[0][1].product.id,p.id);assert.equal(calls[0][2].reveal,true);
+  fire(root,'generate');scroller.scrollTop-=100;await new Promise(r=>setImmediate(r));
+  assert.equal(calls[1][2].reveal,false,'a pending open must respect scrolling that started before the viewer was ready');
   assert.deepEqual(fire({},'generate'),[false,false]);assert.deepEqual(fire(root,'saveRollout'),[false,false]);
   integration.engine='flow';assert.deepEqual(fire(root,'generate'),[false,false]);
 });

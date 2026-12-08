@@ -89,6 +89,7 @@ window.FCTree=(()=>{
  }
  async function preview(button){
   const root=button.getRootNode(),context=previewContext(),ticket=++previewRequest;
+  const scroller=document.querySelector('#content'),startTop=scroller?.scrollTop;
   const status=()=>root.querySelector('#batch-status');
   const label=(zh,en)=>window.UII18n?.locale==='en'?en:window.UII18n?.translate(zh)||zh;
   const note=status();if(note)note.textContent=label('正在打开已有成品…','Opening saved results…');
@@ -99,7 +100,7 @@ window.FCTree=(()=>{
    await previewLoad;
    if(ticket!==previewRequest||!previewContext().active||previewContext().key!==context.key)return;
    if(status())status().textContent='';
-   window.FCPromotionPreview.open(root,previewContext);
+   window.FCPromotionPreview.open(root,previewContext,{reveal:!scroller||Math.abs(scroller.scrollTop-startTop)<1});
   }catch(error){if(ticket===previewRequest&&status())status().textContent=label('未能读取本地成品，请检查示例资源是否齐全。','The saved examples could not be opened. Check the local preview files.')}
  }
  function clicks(e){
