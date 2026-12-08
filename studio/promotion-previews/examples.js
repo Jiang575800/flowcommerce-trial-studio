@@ -1,4 +1,4 @@
-/* Listing Studio v1.4.1 · archived promotion examples */
+/* Listing Studio v1.4.1 · archived promotion examples with local photo labels */
 window.FCPromotionExamples = {
  "demo-B0BQHV84H6": {
   "aplus": [
@@ -80,6 +80,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Move the photo frames and little plants off your desk and onto the wall.",
+  "post": {
+   "fullTitle": "YGEOMER 4-Piece Rustic Wood Floating Shelf Set with Black Brackets",
+   "shortTitle": "YGEOMER Floating Shelves, Set of 4",
+   "tags": [
+    "#FloatingShelves",
+    "#DeskSetup",
+    "#WallDecor"
+   ]
+  },
   "n": 1,
   "original": "B08NSFV92Z",
   "name": "木质壁挂悬浮置物架",
@@ -181,6 +190,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "The same pane can look softly textured in shade and scatter color in direct sun.",
+  "post": {
+   "fullTitle": "rabbitgoo Rainbow Window Film, Glue-Free Static Cling, 17.5 x 78.7 in",
+   "shortTitle": "rabbitgoo Rainbow Window Film",
+   "tags": [
+    "#WindowFilm",
+    "#StaticCling",
+    "#RainbowLight"
+   ]
+  },
   "n": 2,
   "original": "B01N20YR6B",
   "name": "无胶静电玻璃隐私贴膜",
@@ -282,6 +300,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Plan a three-by-three photo wall with one set of nine matching frames.",
+  "post": {
+   "fullTitle": "Wiscet Set of 9 Black 8x10 Photo Frames with 5x7 Mats",
+   "shortTitle": "Wiscet 8x10 Frames, Set of 9",
+   "tags": [
+    "#PictureFrames",
+    "#GalleryWall",
+    "#PhotoDisplay"
+   ]
+  },
   "n": 3,
   "original": "B0BHN38BHX",
   "name": "8×10 英寸相框",
@@ -383,6 +410,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Two covers for your own inserts. Add a pair of teal accents to a light sofa.",
+  "post": {
+   "fullTitle": "CaliTime Teal Chenille Pillow Covers, 18 x 18 in, 2-Pack",
+   "shortTitle": "CaliTime Teal Pillow Covers, 2-Pack",
+   "tags": [
+    "#PillowCovers",
+    "#Chenille",
+    "#SofaDecor"
+   ]
+  },
   "n": 4,
   "original": "B07569ZT5K",
   "name": "18×18 英寸装饰抱枕套",
@@ -484,6 +520,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Planning a little cupboard curtain? Measure the clear width from side to side first.",
+  "post": {
+   "fullTitle": "AIJIEGUANG White Spring Tension Rods, 28–43 in, Set of 2",
+   "shortTitle": "AIJIEGUANG Tension Rods, 2-Pack",
+   "tags": [
+    "#TensionRods",
+    "#CafeCurtains",
+    "#SmallWindows"
+   ]
+  },
   "n": 5,
   "original": "B08RCNKQ7W",
   "name": "可伸缩窗帘杆",
@@ -585,6 +630,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Make a green backdrop or frame a window with the same pack of faux ivy.",
+  "post": {
+   "fullTitle": "DearHouse Artificial Ivy Vines, 12 Strands, About 7 ft Each",
+   "shortTitle": "DearHouse Faux Ivy, 12 Strands",
+   "tags": [
+    "#FauxIvy",
+    "#HangingGreenery",
+    "#RoomDecor"
+   ]
+  },
   "n": 6,
   "original": "B071LDMFSS",
   "name": "仿真常春藤装饰藤条",
@@ -686,6 +740,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Some cats go straight to the stream. Others drink from the tray below.",
+  "post": {
+   "fullTitle": "Rellaty Stainless Steel Cat Fountain, 108 oz / 3.2 L with 4 Spare Filters",
+   "shortTitle": "Rellaty 3.2 L Cat Fountain",
+   "tags": [
+    "#CatFountain",
+    "#CatCare",
+    "#PetSupplies"
+   ]
+  },
   "n": 7,
   "original": "B0B6GK5LKY",
   "name": "不锈钢循环猫饮水机",
@@ -787,6 +850,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "One cardboard box, five scratch pads and a spot for a nap.",
+  "post": {
+   "fullTitle": "FUKUMARU Cat Scratcher Box with 5 Corrugated Cardboard Pads",
+   "shortTitle": "FUKUMARU Cat Scratcher Box",
+   "tags": [
+    "#CatScratcher",
+    "#IndoorCats",
+    "#CatEnrichment"
+   ]
+  },
   "n": 8,
   "original": "B07W6F43CW",
   "name": "纸板猫抓板",
@@ -888,6 +960,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Ready to close the curtains? Fold the empty perch up against the window.",
+  "post": {
+   "fullTitle": "AMOSIJOY Large Folding Cat Window Hammock with 4 Suction Cups, Gray",
+   "shortTitle": "AMOSIJOY Folding Cat Window Hammock",
+   "tags": [
+    "#CatHammock",
+    "#WindowPerch",
+    "#CatFurniture"
+   ]
+  },
   "n": 9,
   "original": "B09WDDGP2V",
   "name": "窗挂猫吊床",
@@ -989,6 +1070,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Food on one side and water on the other, with both bowls on a single raised stand.",
+  "post": {
+   "fullTitle": "COMESOON Raised Cat Feeder with 2 Ceramic Bowls and Bamboo Stand",
+   "shortTitle": "COMESOON Raised Ceramic Cat Bowls",
+   "tags": [
+    "#RaisedCatBowls",
+    "#CatFeeding",
+    "#BambooStand"
+   ]
+  },
   "n": 10,
   "original": "B0BWFGX6GF",
   "name": "抬高式陶瓷猫碗",
@@ -1090,6 +1180,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Lay the mat along the path your cat takes out of the litter box.",
+  "post": {
+   "fullTitle": "Motsamla Gray Cat Litter Mat with Looped PVC Surface",
+   "shortTitle": "Motsamla Cat Litter Mat",
+   "tags": [
+    "#LitterMat",
+    "#LitterBoxSetup",
+    "#CatSupplies"
+   ]
+  },
   "n": 11,
   "original": "B0BCR2YTCL",
   "name": "猫砂防带出垫",
@@ -1191,6 +1290,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Give the shaver its own space and keep small bottles where you can see them.",
+  "post": {
+   "fullTitle": "Vorspack Medium Black Travel Toiletry Bag with Mesh Pockets",
+   "shortTitle": "Vorspack Travel Toiletry Bag",
+   "tags": [
+    "#ToiletryBag",
+    "#TravelPacking",
+    "#TravelOrganizer"
+   ]
+  },
   "n": 12,
   "original": "B08NC27SNG",
   "name": "可挂式旅行洗漱包",
@@ -1292,6 +1400,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Four squeeze bottles for wash-day favorites, plus jars, sprays and packing tools.",
+  "post": {
+   "fullTitle": "Gemice 16-Piece Travel Set with 4 Silicone Squeeze Bottles and Clear Bag",
+   "shortTitle": "Gemice 16-Piece Travel Toiletry Set",
+   "tags": [
+    "#TravelBottles",
+    "#RefillableBottles",
+    "#PackingTips"
+   ]
+  },
   "n": 13,
   "original": "B0BR15BWFM",
   "name": "硅胶旅行分装瓶套装",
@@ -1393,6 +1510,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Lay out a jacket, zip up the sides and carry the same bag as a weekender.",
+  "post": {
+   "fullTitle": "Modoker 2-in-1 Garment Bag and 45L Travel Duffel, Gray",
+   "shortTitle": "Modoker 45L Garment Duffel",
+   "tags": [
+    "#GarmentBag",
+    "#WeekenderBag",
+    "#BusinessTravel"
+   ]
+  },
   "n": 14,
   "original": "B07FD5MLVB",
   "name": "旅行西装收纳袋",
@@ -1494,6 +1620,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Give cards a pocket inside and keep a small bottle at your side.",
+  "post": {
+   "fullTitle": "MHCNLL Black Nylon Crossbody Bag with RFID Pocket and Adjustable Strap",
+   "shortTitle": "MHCNLL Crossbody Bag with RFID Pocket",
+   "tags": [
+    "#CrossbodyBag",
+    "#RFIDPocket",
+    "#TravelAccessories"
+   ]
+  },
   "n": 15,
   "original": "B07L9QG8JT",
   "name": "RFID 屏蔽斜挎包",
@@ -1595,6 +1730,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "The lower number is coarser. Start with the side that suits the edge you’re working on.",
+  "post": {
+   "fullTitle": "TsMADDTs 100/180 Grit Nail Kit, 6 Files and 6 Buffer Blocks",
+   "shortTitle": "TsMADDTs Nail Files & Buffer Blocks",
+   "tags": [
+    "#NailFiles",
+    "#NailBuffer",
+    "#ManicureKit"
+   ]
+  },
   "n": 16,
   "original": "B07FQMXB55",
   "name": "双面手动指甲锉",
@@ -1696,6 +1840,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Check pressure with a handheld gauge. Inflation requires a separate pump.",
+  "post": {
+   "fullTitle": "AstroAI Silver Digital Tire Pressure Gauge, 150 PSI, Backlit Display",
+   "shortTitle": "AstroAI Digital Tire Pressure Gauge",
+   "tags": [
+    "#TirePressure",
+    "#PressureGauge",
+    "#CarMaintenance"
+   ]
+  },
   "n": 17,
   "original": "B01J8DLGU2",
   "name": "数显胎压计",
@@ -1797,6 +1950,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "This model plugs into a compatible 12V vehicle outlet. Keep the cord and hose in the trunk with it.",
+  "post": {
+   "fullTitle": "AstroAI Corded 12V DC Tire Inflator with Digital Preset and LED",
+   "shortTitle": "AstroAI 12V Corded Tire Inflator",
+   "tags": [
+    "#TireInflator",
+    "#AirCompressor",
+    "#CarEssentials"
+   ]
+  },
   "n": 18,
   "original": "B07QR4Q42L",
   "name": "12V 车载便携轮胎充气泵",
@@ -1898,6 +2060,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Four nylon levers for trim edges and a separate forked tool for fasteners.",
+  "post": {
+   "fullTitle": "Tresalto Blue 5-Piece Car Trim Kit with Nylon Levers and Clip Puller",
+   "shortTitle": "Tresalto 5-Piece Trim Removal Kit",
+   "tags": [
+    "#TrimRemoval",
+    "#CarInterior",
+    "#CarTools"
+   ]
+  },
   "n": 19,
   "original": "B01L8GHB7O",
   "name": "汽车内饰拆卸工具套装",
@@ -1999,6 +2170,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Keep the small stuff near the tailgate instead of chasing it across the bed.",
+  "post": {
+   "fullTitle": "Chortly Gear 50 × 18 in Truck Bed Storage Net with 4 Metal Clips",
+   "shortTitle": "Chortly Gear Truck Bed Storage Net",
+   "tags": [
+    "#TruckBedNet",
+    "#PickupTruck",
+    "#CargoStorage"
+   ]
+  },
   "n": 20,
   "original": "B09X6CSZRW",
   "name": "皮卡货斗弹力固定网",
@@ -2100,6 +2280,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "An 8.5 x 11 inch page fits inside the larger 9 x 11.5 inch pouch.",
+  "post": {
+   "fullTitle": "Nuova 3 mil Thermal Laminating Pouches for Letter Paper, 200 Pack",
+   "shortTitle": "Nuova Letter Laminating Pouches",
+   "tags": [
+    "#LaminatingPouches",
+    "#ClassroomSupplies",
+    "#OfficeSupplies"
+   ]
+  },
   "n": 21,
   "original": "B01ETS3HGC",
   "name": "Letter 纸用热封塑封膜袋",
@@ -2201,6 +2390,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Name the jars and file folders you reach for every day. No ink cartridge to replace.",
+  "post": {
+   "fullTitle": "JADENS D110 Mini Bluetooth Thermal Label Maker with Roll, White",
+   "shortTitle": "JADENS D110 Bluetooth Label Maker",
+   "tags": [
+    "#LabelMaker",
+    "#ThermalPrinting",
+    "#HomeOrganization"
+   ]
+  },
   "n": 22,
   "original": "B09ZXG1VPJ",
   "name": "手持便携标签打印机",
@@ -2302,6 +2500,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "One box for the school bag and one for the desk at home.",
+  "post": {
+   "fullTitle": "Crayola Colored Pencils, 2 Boxes of 24, 48 Pencils Total",
+   "shortTitle": "Crayola Colored Pencils, Two 24-Packs",
+   "tags": [
+    "#ColoredPencils",
+    "#DrawingSupplies",
+    "#SchoolSupplies"
+   ]
+  },
   "n": 23,
   "original": "B00WX4737Y",
   "name": "彩色铅笔套装",
@@ -2403,6 +2610,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Choose a pattern and crochet your own animal with the included yarn and hook. Finished toys are not included.",
+  "post": {
+   "fullTitle": "PIPAPI Beginner DIY Crochet Kit, Frog, Penguin and Owl Patterns",
+   "shortTitle": "PIPAPI Beginner Crochet Kit",
+   "tags": [
+    "#CrochetKit",
+    "#Amigurumi",
+    "#BeginnerCrochet"
+   ]
+  },
   "n": 24,
   "original": "B0BZP4FRMR",
   "name": "入门玩偶钩针材料包",
@@ -2504,6 +2720,15 @@ window.FCPromotionExamples = {
    }
   ],
   "caption": "Check the diameter first. This spool is for printers that use 1.75 mm PLA.",
+  "post": {
+   "fullTitle": "Silk Purple PLA Filament, 1.75 mm, 1 kg Spool for FDM Printing",
+   "shortTitle": "Silk Purple PLA Filament, 1.75 mm",
+   "tags": [
+    "#PLAFilament",
+    "#3DPrinting",
+    "#SilkPLA"
+   ]
+  },
   "n": 25,
   "original": "B07QRXCF6K",
   "name": "1.75 mm 丝绸紫 PLA 3D 打印线材",

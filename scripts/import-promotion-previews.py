@@ -48,6 +48,9 @@ def import_exports(folder):
     samples = [p for p in products if 1 <= p["n"] <= 25]
     if {p["n"] for p in samples} != set(range(1, 26)) or len(samples) != 25:
         raise ValueError("Expected the 25 promotion examples")
+    labels = json.loads((ROOT / "data/tiktok-photo-labels.json").read_text(encoding="utf-8"))
+    if set(labels) != {p["original"] for p in samples}:
+        raise ValueError("Photo labels must match the original ASINs of the 25 examples")
     films = json.loads((ROOT / "成片与分镜/media-manifest.json").read_bytes())
     records = {}
     with ZipFile(folder / "25款商品 - 两平台上架图文.zip") as art, ZipFile(folder / "25款商品 - 两平台推广方案.zip") as plans:
@@ -74,7 +77,9 @@ def import_exports(folder):
                     width, height = jpeg_dimensions(data)
                     frames[key].append({"src": path.relative_to(ROOT).as_posix(), "width": width, "height": height, "copy": [[r["t"], r["b"]] for r in captions]})
                 if key == "cards":
+                    label = labels[p["original"]]
                     frames["caption"] = spec["copy"]["desc"]
+                    frames["post"] = {"fullTitle": spec["copy"]["title"], "shortTitle": label["shortTitle"], "tags": label["tags"]}
             film, = [f for f in films if f["product"] == p["n"] and f["platform"] == "TikTok"]
             poster = "成片与分镜/posters/" + Path(film["file"]).stem + ".jpg"
             video = "成片与分镜/media/" + film["file"]
@@ -84,7 +89,7 @@ def import_exports(folder):
                 "film": {"src": video, "poster": poster, "seconds": film["seconds"], "width": film["width"], "height": film["height"]},
                 "Amazon": read_plan(plans, p, "Amazon"), "TikTok": read_plan(plans, p, "TikTok Shop")}
     # A classic script also works when the delivered homepage is opened via file://.
-    (DEST / "examples.js").write_text("/* Listing Studio v1.4.1 · archived promotion examples */\n"
+    (DEST / "examples.js").write_text("/* Listing Studio v1.4.1 · archived promotion examples with local photo labels */\n"
         + "window.FCPromotionExamples = " + json.dumps(records, ensure_ascii=False, indent=1) + ";\n", encoding="utf-8")
 
 

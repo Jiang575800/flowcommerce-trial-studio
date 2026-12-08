@@ -23,6 +23,21 @@ test('25 curated examples bind to both the catalogue ID and original ASIN; no ba
   assert.equal(examples[products.find(p=>p.n===26).id],undefined);
 });
 
+test('each of the 25 US photo posts keeps the archived copy and carries its own English display title and hashtags',async()=>{
+  const labels=JSON.parse(await read('data/tiktok-photo-labels.json')), samples=products.filter(p=>p.n<=25);
+  assert.deepEqual(new Set(Object.keys(labels)),new Set(samples.map(p=>p.original)));
+  for(const p of samples){
+    const {post,caption}=examples[p.id], original=ctx.window.FCbrief[p.id].tiktok, label=labels[p.original];
+    assert.equal(caption,original.desc);assert.equal(post.fullTitle,original.title);assert.equal(post.shortTitle,label.shortTitle);
+    assert.match(post.shortTitle,/[A-Za-z]/);assert.doesNotMatch(post.shortTitle,/[\u3400-\u9fff]/);assert(post.shortTitle.length<=original.title.length);
+    if(p.brand)assert(post.shortTitle.startsWith(p.brand+' '));
+    assert.deepEqual(Array.from(post.tags),label.tags);assert(post.tags.length>0);
+    assert.equal(new Set(post.tags.map(t=>t.toLowerCase())).size,post.tags.length);
+    for(const tag of post.tags)assert.match(tag,/^#(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]+$/);
+  }
+  assert.deepEqual(labels.B08NSFV92Z,{shortTitle:'YGEOMER Floating Shelves, Set of 4',tags:['#FloatingShelves','#DeskSetup','#WallDecor']});
+});
+
 test('all selected formats point at finished, product-specific local media and original plan sections',async()=>{
   const sources=new Set();
   for(const p of products.filter(p=>p.n<=25)){

@@ -20,7 +20,7 @@
 .fc-result-film video{display:block;width:auto;max-width:100%;height:min(58vh,560px);min-height:200px;background:#151515;object-fit:contain}
 /* The stable portrait window and its controls stay mounted throughout a swipe. */
 .fc-result-deck{container-type:inline-size}
-.fc-card-layout{display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,min(460px,50vh)) minmax(44px,1fr);grid-template-areas:"prev picture next" ". meta .";align-items:center;gap:4px 12px;padding:12px 12px 4px;border-radius:12px;background:#f5f5f3}
+.fc-card-layout{display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,min(460px,50vh)) minmax(44px,1fr);grid-template-areas:"prev picture next" ". meta ." ". post .";align-items:center;gap:4px 12px;padding:12px 12px 4px;border-radius:12px;background:#f5f5f3}
 @supports (height:1svh){.fc-card-layout{grid-template-columns:minmax(44px,1fr) minmax(0,min(460px,50svh)) minmax(44px,1fr)}}
 .fc-card-window{grid-area:picture;position:relative;min-width:0;width:100%;aspect-ratio:1000/1130;overflow:hidden;overflow:clip;background:#fff;touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab}
 .fc-card-window:active{cursor:grabbing}
@@ -40,8 +40,19 @@
 .fc-card-dot::before{content:"";width:6px;height:6px;border-radius:6px;background:#8b8b86;transition:width .19s ease,background-color .19s ease}
 .fc-card-dot[aria-current=true]::before{width:18px;background:var(--ink,#191919)}
 .fc-card-count{position:absolute;inset-inline-end:0;color:var(--muted,#656565);font-size:12px;font-variant-numeric:tabular-nums}
-.fc-result-caption{max-width:72ch;margin:12px auto 0;text-align:center;line-height:1.55}
-@container(max-width:510px){.fc-card-layout{grid-template-columns:44px minmax(0,1fr) 44px;grid-template-areas:"picture picture picture" "prev meta next";padding:8px;gap:4px 8px}.fc-card-window{justify-self:center;max-width:min(460px,60vh)}.fc-card-prev,.fc-card-next{justify-self:center}.fc-card-layout button.fc-card-arrow{width:36px;height:36px}}
+/* The Shop strip and the post copy stay aligned with the photo, outside its moving track. */
+.fc-photo-post{grid-area:post;box-sizing:border-box;min-width:0;width:100%;padding:0 0 12px;margin:0;display:grid;justify-items:start;gap:6px;color:var(--ink,#191919);text-align:start;overflow-wrap:anywhere}
+.fc-post-shop{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;max-width:100%;padding:4px 8px 4px 5px;border-radius:6px;background:#282826;color:#fff;font-size:13px;line-height:1.35;font-weight:600}
+.fc-post-shop-icon{flex:0 0 18px;width:18px;height:18px;border-radius:4px;background:#e97129 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='1.4' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M1.5 2.5h2l1.8 7.4h7.1l1.7-5.1H4.1'/%3E%3Ccircle cx='6' cy='12.8' r='.8' fill='white'/%3E%3Ccircle cx='11.8' cy='12.8' r='.8' fill='white'/%3E%3C/svg%3E") center/15px 15px no-repeat}
+.fc-post-shop-name{min-width:0}
+.fc-photo-post .fc-post-byline{display:flex;align-items:center;gap:7px;margin:2px 0 0;color:var(--ink,#191919);line-height:1.25}
+.fc-post-publisher{font-size:15px;font-weight:700}
+.fc-post-type{display:inline-flex;align-items:center;gap:5px;padding:2px 6px;border-radius:4px;background:#e5e5e1;color:#464642;font-size:11px;font-weight:600}
+.fc-post-type::before{content:"";width:7px;height:7px;margin-inline-start:2px;border:1px solid currentColor;border-radius:2px;box-shadow:-2px 2px 0 -1px #e5e5e1,-2px 2px 0 0 currentColor}
+.fc-photo-post .fc-result-caption{margin:0;color:var(--ink,#191919);font-size:14px;line-height:1.5;text-align:start}
+.fc-post-tags{display:inline-block;max-width:100%}
+.fc-post-tag{display:inline-block;font-weight:650}
+@container(max-width:510px){.fc-card-layout{grid-template-columns:44px minmax(0,1fr) 44px;grid-template-areas:"picture picture picture" "prev meta next" "post post post";padding:8px;gap:4px 8px}.fc-card-window,.fc-photo-post{justify-self:center;max-width:min(460px,60vh)}.fc-card-prev,.fc-card-next{justify-self:center}.fc-card-layout button.fc-card-arrow{width:36px;height:36px}}
 @media(prefers-reduced-motion:reduce){.fc-card-track,.fc-card-dot::before{transition:none}}
 /* Each button fills one slice of the unbroken A+ detail page. */
 .fc-aplus-hint{margin:-4px 0 10px;color:var(--muted,#656565);font-size:13px}

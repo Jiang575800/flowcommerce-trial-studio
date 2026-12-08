@@ -93,12 +93,24 @@ window.FCPromotionPreview = (() => {
     const view=s.view, key=s.active, style=s.root.querySelector('link[data-fc-preview-style]');
     const place=()=>{
       if(s!==live || s.view!==view || s.active!==key || !view.isConnected)return;
-      const bounds=document.querySelector('#content')?.getBoundingClientRect();
+      const scroller=document.querySelector('#content'), bounds=scroller?.getBoundingClientRect();
       const top=Math.max(0,bounds?.top||0,document.querySelector('.site-header')?.getBoundingClientRect().bottom||0)+8;
       const bottom=Math.min(innerHeight,bounds?.bottom??innerHeight)-8;
       const heading=view.querySelector('.fc-result-head').getBoundingClientRect();
       const asset=s.panel.querySelector('.fc-card-window,.fc-result-aplus,.fc-result-film') || s.panel;
       const box=asset.getBoundingClientRect(), visible=Math.min(bottom,box.bottom)-Math.max(top,box.top);
+      // A photo post has copy below its image. On entry reveal both together if they fit.
+      const post=s.panel.querySelector('.fc-photo-post');
+      if(post && scroller){
+        const end=post.querySelector('.fc-result-caption').getBoundingClientRect().bottom+2, room=bottom-top;
+        const tabTop=view.querySelector('.fc-result-tabs').getBoundingClientRect().top;
+        const start=[heading.top,tabTop,box.top].find(y=>end-y<=room);
+        if(start!==undefined){
+          const delta=end>bottom?end-bottom:Math.min(0,start-top);
+          if(Math.abs(delta)>1)scroller.scrollBy({top:delta,behavior:'instant'});
+          return;
+        }
+      }
       if(heading.top<top || heading.bottom>bottom || visible<Math.min(box.height,(bottom-top)*.55))
         view.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
     };

@@ -15,6 +15,30 @@ window.FCPromotionGallery = ({el, button, t, readError}) => {
   function iconControl(label,cls) {
     const b=control('',cls); b.setAttribute('aria-label',label); return b;
   }
+  function photoPost(data) {
+    const post=el('div','fc-photo-post');
+    // The workbench can be translated; this is the US shopper's view.
+    post.lang='en-US'; post.dir='ltr';
+    if(data.post) {
+      const shop=el('div','fc-post-shop'), icon=el('span','fc-post-shop-icon');
+      icon.setAttribute('aria-hidden','true'); shop.title=data.post.fullTitle;
+      shop.append(icon,el('span','fc-post-shop-name','Shop · '+data.post.shortTitle)); post.append(shop);
+    }
+    const byline=el('p','fc-post-byline'), publisher=el('strong','fc-post-publisher','FlowCommerce Demo');
+    byline.append(publisher,el('span','fc-post-type','Photo'));
+    const copy=el('p','fc-result-caption');
+    copy.append(el('span','fc-post-copy',data.caption));
+    if(data.post?.tags?.length) {
+      const tags=el('span','fc-post-tags');
+      data.post.tags.forEach((tag,i)=>{
+        if(i)tags.append(document.createTextNode(' '));
+        tags.append(el('span','fc-post-tag',tag));
+      });
+      copy.append(document.createTextNode(' '),tags);
+    }
+    post.append(byline,copy);
+    return post;
+  }
   function cards(panel,data,state) {
     const items=data.cards, last=items.length-1;
     const deck=el('div','fc-result-deck'), layout=el('div','fc-card-layout');
@@ -34,8 +58,8 @@ window.FCPromotionGallery = ({el, button, t, readError}) => {
       const d=iconControl(t('查看第 '+(i+1)+' 张','Show image '+(i+1)),'fc-card-dot'); steps.push(d);dots.append(d);
       d.onclick=()=>show(i);
     });
-    viewport.append(track); meta.append(dots,count); layout.append(viewport,prev,meta,next); deck.append(layout); panel.append(deck);
-    const cap=el('p','fc-result-caption',data.caption); cap.lang='en'; panel.append(cap);
+    viewport.append(track); meta.append(dots,count);
+    layout.append(viewport,prev,meta,next,photoPost(data)); deck.append(layout); panel.append(deck);
     // All slides keep their own space. A turn only translates this strip.
     function show(i) {
       state.slide=Math.max(0,Math.min(last,i));
