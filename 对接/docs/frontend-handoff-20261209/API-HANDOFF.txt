@@ -1,0 +1,27 @@
+﻿API 交接 — 本次前端展示修改
+基準提交：4fa5537f66d22d0487d1b37a98211877b81c9489
+唯一程式變更：根目錄 index.html。server/ 與 frontend/ 的 API 模組保持基準原件。
+
+傳輸：同源 /api/，JSON；寫入請求由既有 client 保留 Idempotency-Key。
+錯誤：保留 code、message、requestId、missing 等原回應，不把失敗或未知值轉成成功/零。
+連接檔：frontend/v0.5.0/api-client.mjs、connection-entry.mjs、native-backend.mjs、connection-ui.mjs，以及 frontend/native-backend.mjs。
+
+GET /api/health — 能力及連接狀態。
+GET /api/v1/catalog/metadata — datasetVersions 與 coverage。
+POST /api/v1/selection/recommendations — 五維權重與既有分頁/目的地參數；沿用 scoreRevision。
+POST /api/v1/research/us-market — query/page/pageSize；回傳歷史商品與 snapshot；保留 selectionRef。
+POST /api/v1/research/contexts — 建立研究；保留 contextId/status，不以商品名稱代替 ID。
+GET /api/v1/research/contexts/:id — 回讀 context/workflow 與當前版本。
+POST /api/v1/research/contexts/:id/community — 社區研究。
+POST /api/v1/research/contexts/:id/suppliers — 貨源及 candidates。
+POST /api/v1/research/contexts/:id/supplier-selection — 按 snapshotId/candidateId 與既有單位確認流程選貨。
+POST /api/v1/research/contexts/:id/plan — 使用 selectionId；保留 handoff 及成本狀態。
+POST /api/suppliers — 舊式單品貨源查詢；不可取代研究快照及選貨鏈。
+POST /api/monitor/report、/api/monitor/diagnose — 沿用原報表及異常檢測介面。
+
+這份清單只說明現有路徑，不代表所有即時來源已授權。以 server/ 實作及原測試為最終契約。
+26 件保留商品來自 studio/catalog.js，屬演示素材商品；demo-ASIN 不代表已取得有效歷史 selectionRef。
+contextId → snapshotId/candidateId → selectionId → handoffId 不可改名或按名稱猜測。
+來源市場、目的地市場、平台代碼及 historical/simulation/live 模式保持原語意。
+採購量、銷售量與單位保持分開；缺少費用、匯率或價格仍為 null/待補。
+前後端同源啟動；GitHub Pages 僅提供靜態內容，不能執行本專案 Node 後端。

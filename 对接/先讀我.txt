@@ -1,0 +1,21 @@
+﻿前端增量交接 — 2026-12-09
+
+這是一份疊加到現有 GitHub 專案的前端更新，不是可獨立啟動的完整網站。
+基準：Jiang575800/flowcommerce-trial-studio，main 提交 4fa5537f66d22d0487d1b37a98211877b81c9489。
+
+內容
+index.html：修改後首頁。
+docs/frontend-handoff-20261209/API-HANDOFF.txt：現有 API 路徑、傳輸方式、商品及研究引用交接說明。
+docs/frontend-handoff-20261209/initial-display-only.patch：只修改首頁的差異補丁，可供同一基準版本套用。
+docs/frontend-handoff-20261209/修改說明.txt：修改範圍及已完成驗證。
+
+如何上傳
+1. 解壓本包。
+2. 開啟現有 flowcommerce-trial-studio 的本機專案資料夾。
+3. 將本包 index.html 覆蓋到專案根目錄；將 docs 依相同相對路徑合併。
+4. 在 GitHub Desktop 檢查差異，應只涉及 index.html 和本次 docs 文件，提交後 Push origin。
+5. 不需要重新上傳 server/、data/、studio/、影片或資料庫；不需要把 ZIP 加進 Git。
+
+保留原專案的 studio/、frontend/ 及後端部署方式。index.html 依賴原有素材，單獨雙擊或放進空資料夾可能無法正常使用。
+若你的 main 已比基準更新，先比較 index.html 差異再合併，避免蓋掉其他人的修改。
+GitHub Pages 不會執行 Node 後端；正式 API 仍沿用原專案的同源服務配置。

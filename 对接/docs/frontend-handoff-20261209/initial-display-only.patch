@@ -1,0 +1,49 @@
+--- a/index.html
++++ b/index.html
+@@ -3479,7 +3479,7 @@
+ const originalSignal=signal;
+ signal=function(id){return products[id]._shared ? (S.imports[[S.market,S.platform,id].join('.') ]?.signals||[0,0,0,0,0]) : originalSignal(id)};
+ const originalRank=rank;
+-rank=function(){return originalRank().filter(x=>!products[x.id]._shared)};
++rank=function(){return originalRank().filter(x=>!products[x.id]._shared&&!demoIds.has(x.id))};
+ const originalTopics=topics;
+ topics=function(){const list=originalTopics();return list.length?list:[{title:'商品資料待補充',tip:'請補充規格與買家評論，確認後再製作內容。',items:[]}]};
+ const originalReviewTag=reviewTag;
+@@ -3621,10 +3621,14 @@
+ ];
+ function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
+ function persist(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch{toast('浏览器存储不可用，请导出方案备份。');return false}}
+-let products=read('flow.products.v1',baseProducts); products=[...window.FCproducts,...products.filter(p=>!window.FCproducts.some(q=>q.id===p.id))];
++// Hide only the eight unchanged initial storefront samples. Keep backend,
++// imported and user-edited products, including the separate 26-item studio library.
++function initialStorefrontSample(p){return p.demo===true&&!p.backendOrigin&&baseProducts.some(x=>x.id===p.id&&x.sku===p.sku&&x.name===p.name&&x.store===p.store)}
++let products=read('flow.products.v1',baseProducts);
++products=[...window.FCproducts,...products.filter(p=>!initialStorefrontSample(p)&&!window.FCproducts.some(q=>q.id===p.id))];
+ let plans=read('flow.plans.v1',[]);
+ let savedDraft=read('flow.draft.v1',null);
+-const defaultDraft={productIds:['p1'],channels:['tiktok','amazon'],methods:['tt-video','tt-creator','tt-ads','am-aplus','am-ads'],name:'',budget:150,from:'2026-11-25',to:'2026-12-01',goal:'sales',note:''};
++const defaultDraft={productIds:window.FCproducts[0]?[window.FCproducts[0].id]:[],channels:['tiktok','amazon'],methods:['tt-video','tt-creator','tt-ads','am-aplus','am-ads'],name:'',budget:150,from:'2026-11-25',to:'2026-12-01',goal:'sales',note:''};
+ let draft={...defaultDraft,...(savedDraft||{})};
+ draft.productIds=draft.productIds.filter(id=>products.some(p=>p.id===id));
+ let state={page:'workbench',search:'',store:'all',category:'all',monitorProduct:products[0]?.id||'',period:30,chart:'sales',catalogSearch:'',catalogStore:'all',zoom:100};
+@@ -3896,7 +3900,10 @@
+ }
+ let catalog=[];
+ function refreshCatalog(){if(!bridge.a||!bridge.b)return;
+- const trial=bridge.a.products().map(p=>({id:'trial:'+p.id,source:'trial',sourceId:p.id,trialId:p.id,flowId:'trial-'+p.id,name:p.name,sku:'TRIAL-'+p.id.toUpperCase(),store:'試銷演示商品',category:p.category,price:p.retail.US,currency:'USD',markets:['US','GB','SG'],variant:'原始樣例規格',platformProductIds:{},demo:true,image:p.image,facts:db.facts[p.id]||{}}));
++ // The four original trial fixtures remain in the engine for legacy references,
++ // but are not offered in the shared product library or initial chooser.
++ const initialTrialIds=new Set(['pouch','stand','cube','shirt']);
++ const trial=bridge.a.products().filter(p=>!initialTrialIds.has(p.id)).map(p=>({id:'trial:'+p.id,source:'trial',sourceId:p.id,trialId:p.id,flowId:'trial-'+p.id,name:p.name,sku:'TRIAL-'+p.id.toUpperCase(),store:'試銷演示商品',category:p.category,price:p.retail.US,currency:'USD',markets:['US','GB','SG'],variant:'原始樣例規格',platformProductIds:{},demo:true,image:p.image,facts:db.facts[p.id]||{}}));
+  const flow=bridge.b.products().filter(p=>!p.integrated).map(p=>({id:'flow:'+p.id,source:'flow',sourceId:p.id,trialId:'flow-'+p.id,flowId:p.id,name:p.name,sku:p.sku,store:p.store,category:p.category,price:p.price,currency:p.backendOrigin?.kind==='catalog'?(p.currency??null):p.currency||'USD',markets:p.markets||['US','GB','SG'],variant:p.variant||'',platformProductIds:p.platformProductIds||{},demo:!!p.demo,image:p.demo?bridge.b.image(p):null,facts:{...p.facts,...db.facts['flow-'+p.id]}}));
+  catalog=[...trial,...flow];bridge.a.sync(catalog);bridge.b.sync(catalog);
+ }
+@@ -3919,6 +3926,8 @@
+ window.mount_trial(scopedDocument($('#trial-host'),window.markup_trial,'trial'),virtualStorage,bridge);
+ window.mount_flow(scopedDocument($('#flow-host'),window.markup_flow,'flow'),virtualStorage,bridge);
+ refreshCatalog();if(db.context&&!catalog.some(p=>p.id===db.context.id))db.context=null;
++// A saved selection of a hidden fixture must not leave a stale current item.
++if(!db.context&&catalog.length)db.context={id:catalog[0].id,market:'US'};
+ if(db.context)select(db.context.id,db.context.market);ready=true;
+ function renderContext(){const p=current();$('#context').innerHTML=`<div><span class="context-label">目前商品</span><strong>${p?esc(p.name):'尚未選擇商品'}</strong>${p?`<span class="badge">${p.demo?'演示商品':'手動資料'}</span>`:''}</div><div class="context-actions"><button data-pick>搜尋／切換商品</button><select id="shared-product" aria-label="目前共用商品"><option value="">選擇商品</option>${catalog.map(x=>`<option value="${esc(x.id)}" ${p?.id===x.id?'selected':''}>${esc(x.name)} · ${x.demo?'演示':esc(x.store)}</option>`).join('')}</select><select id="shared-market" aria-label="目標市場">${[['US','美國'],['GB','英國'],['SG','新加坡']].filter(([id])=>id==='US'||!['fc-listing','fc-promotion','fc-materials'].includes(route)).map(([v,n])=>`<option value="${v}" ${db.context?.market===v?'selected':''}>${n}</option>`).join('')}</select></div>`}
+ const primary=[['home','首頁介紹'],['work','推流工作台'],['research','选品研究'],['cost','货源与成本'],['service','客服反馈'],['monitor','销量与流量监控']];
