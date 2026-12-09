@@ -1,6 +1,71 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateCost, hasVerifiedTiers } from './logic.mjs';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { runInNewContext } from 'node:vm';
+import { calculateCost, calculateSnapshotCost, hasVerifiedTiers, rankSamples } from './logic.mjs';
+
+const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+const evidence = JSON.parse(read('./evidence.json'));
+const {FCproducts: samples} = runInNewContext(read('../studio/catalog.js') + '\nwindow', {window: {}});
+const {items: scoreRows} = JSON.parse(read('../data/selection-recommendation-scores.json'));
+const referenceScores = new Map(scoreRows.map(row => [row.asin, Object.values(row.scores)]));
+
+test('目录中的每一款都有选品理由、核对事项和可追溯的数据口径', () => {
+  assert.equal(Object.keys(evidence.products).length, samples.length);
+  const database = new DatabaseSync(new URL('../data/us-market-complete-36285.sqlite', import.meta.url), {readOnly:true});
+  try {
+    const lookup = database.prepare('SELECT price_cents, stars, reviews, purchase_signal FROM market_products WHERE asin = ?');
+    function checkSnapshot(fact, asin) {
+      const row = lookup.get(asin);
+      assert.ok(row, asin);
+      assert.equal(fact.asin, asin);
+      assert.equal(fact.source, 'https://www.amazon.com/dp/' + asin);
+      assert.deepEqual([fact.priceUsd, fact.stars, fact.reviews, fact.purchaseSignal],
+        [row.price_cents / 100, row.stars, row.reviews, row.purchase_signal]);
+    }
+    for (const product of samples) {
+      const entry = evidence.products[product.n];
+      assert.ok(entry?.sourceSpec && entry.reason && entry.risk, product.sku);
+      if (!product.original) {
+        assert.equal(entry.relation, 'catalog_only');
+        assert.equal(entry.factors, null);
+        assert.equal(entry.asin, undefined);
+        continue;
+      }
+      const comparison = product.asin !== product.original;
+      assert.equal(entry.relation, comparison ? 'comparison' : 'same');
+      assert.deepEqual(entry.factors, referenceScores.get(product.asin));
+      checkSnapshot(entry, product.asin);
+      if (comparison) checkSnapshot(entry.sampleHistory, product.original);
+    }
+  } finally {
+    database.close();
+  }
+});
+
+test('快捷方案和单因素自定义权重都可重排，缺分样品仍可查看', () => {
+  const rank = weights => rankSamples(samples, evidence.products, weights);
+  const initial = rank([30, 20, 25, 15, 10]);
+  const supplyFirst = rank([20, 10, 20, 40, 10]);
+  const contentOnly = rank([0, 0, 0, 0, 100]);
+  assert.equal(initial[0].product.n, 13);
+  assert.equal(initial[0].score.toFixed(2), '95.51');
+  assert.deepEqual(supplyFirst.slice(0, 5).map(item => item.product.n), [13, 21, 8, 16, 1]);
+  assert.equal(contentOnly[0].product.n, 18);
+  assert.equal(contentOnly[0].score, 99);
+  assert.equal(initial.length, 26);
+  assert.equal(initial.at(-1).product.n, 26);
+  assert.equal(initial.at(-1).score, null);
+});
+
+test('名次按未舍入分数排序，同分按样品编号排序', () => {
+  const products = [{n: 3}, {n: 2}, {n: 1}];
+  const scores = {1:{factors:[94, 93]}, 2:{factors:[94, 93]}, 3:{factors:[94, 93.01]}};
+  const result = rankSamples(products, scores, [99.99, 0.01]);
+  assert.deepEqual(result.map(item => item.product.n), [3, 1, 2]);
+  assert.deepEqual(result.map(item => item.score.toFixed(2)), ['94.00', '94.00', '94.00']);
+});
 
 const listing = {
   status: 'verified', supplier: '测试供应商', unit: '套', checkedAt: '2026-12-09',
@@ -28,8 +93,7 @@ test('拒绝异常价格、重复起订数量、非官方链接及非法采购�
   assert.equal(calculateCost(listing, 100.5, ''), null);
 });
 
-test('指定 SKU 的挂牌参考价仅用于已查采购量的估算', async () => {
-  const { calculateSnapshotCost } = await import('./logic.mjs');
+test('指定 SKU 的挂牌参考价仅用于已查采购量的估算', () => {
   const snapshot = { ...listing, status:'lead', skuId:'765', listedPrice:19.4,
     referenceQuantity:100, minimum:2, snapshotUnit:'包（100 张）' };
   assert.deepEqual(calculateSnapshotCost(snapshot,100,''),{unitPrice:19.4,subtotal:1940,landed:null});

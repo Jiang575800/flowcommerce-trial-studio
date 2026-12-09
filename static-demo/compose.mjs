@@ -28,6 +28,7 @@ export async function composeStaticDemo() {
     .replace('</head>', '<script>window.FCStaticDemo=true</script></head>')
     .replace('function usesSelectionRecommendations(){return !!window.NativeBackend}',
       'function usesSelectionRecommendations(){return !!(window.NativeBackend||window.FCStaticDemo)}')
+    .replace('选择市场和平台，初筛后按权重查看候选商品。', '查看样品的选品依据，按当前权重比较候选商品。')
     .replace("window.NativeBackend&&['research','cost'].includes(next)",
       "(window.NativeBackend||window.FCStaticDemo)&&['research','cost'].includes(next)")
     .replace('if(!prod()._shared)return originalSelection();',

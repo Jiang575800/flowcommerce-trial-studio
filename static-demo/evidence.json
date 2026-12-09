@@ -1,39 +1,42 @@
 {
-  "featured": [13, 21, 2, 1, 8],
   "snapshot": "2023-09",
   "dataset": "Amazon 美国站历史商品快照 · Kaggle v17",
   "datasetUrl": "https://www.kaggle.com/datasets/asaniczka/amazon-products-dataset-2023-1-4m-products",
-  "method": "五维分数沿用 Amazon 推荐池第 2 版人工演示评分，加权总分用于演示候选排序。价格、星级、评价数和购买信号来自 2023 年 9 月的历史快照。",
-  "weightLabels": ["市场需求", "竞争机会", "利润空间", "供应可行性", "内容潜力"],
-  "weights": [30, 20, 25, 15, 10],
+  "method": "五维基础分取自 Amazon 推荐池第 2 版人工演示评分，按页面当前权重加权。历史展示价、星级、评论数和购买信号来自 2023 年 9 月美国 Amazon 历史快照。",
+  "weightLabels": [
+    "市场需求",
+    "竞争机会",
+    "利润空间",
+    "供应可行性",
+    "内容潜力"
+  ],
   "products": {
-    "13": {
-      "asin": "B0BR15BWFM",
-      "relation": "same",
-      "sourceSpec": "Gemice 16 件旅行分装套装，含 2 oz 与 3 oz 硅胶挤压瓶",
-      "priceUsd": 11.99,
-      "stars": 4.5,
-      "reviews": 1479,
-      "purchaseSignal": 2000,
-      "score": 95.51,
-      "factors": [94, 97.25, 96.75, 96, 92.75],
-      "reason": "原款历史快照有 1,479 条评价。首轮可围绕两种容量和整套收纳效果，演示旅行分装的使用场景。",
-      "risk": "比较 16 件套与单瓶、四瓶组的实际配件和计价单位，拿样时核对盖口密封和瓶身容量。",
-      "source": "https://www.amazon.com/dp/B0BR15BWFM"
-    },
-    "21": {
-      "asin": "B01ETS3HGC",
-      "relation": "same",
-      "sourceSpec": "Nuova Letter 热封塑封膜袋，9 × 11.5 英寸、3 mil、200 张",
-      "priceUsd": 19.97,
-      "stars": 4.8,
-      "reviews": 14148,
+    "1": {
+      "asin": "B0BQHV84H6",
+      "relation": "comparison",
+      "sourceSpec": "同类 BAYKA 黑色 16 英寸三件套。演示样品是 YGEOMER 碳化黑四件套。",
+      "priceUsd": 29.98,
+      "stars": 4.2,
+      "reviews": 353,
       "purchaseSignal": 5000,
-      "score": 94.45,
-      "factors": [95.75, 92.25, 96, 97, 87.25],
-      "reason": "原款历史快照有 14,148 条评价。规格明确，适合围绕 Letter 纸适配和 200 张装的单张成本做比价。",
-      "risk": "报价前核对外尺寸、厚度是单面还是总厚、每包张数和热封温度。A4 或不同厚度的货源需分别比较。",
-      "source": "https://www.amazon.com/dp/B01ETS3HGC"
+      "source": "https://www.amazon.com/dp/B0BQHV84H6",
+      "factors": [
+        94.5,
+        96,
+        87.75,
+        96.25,
+        97.5
+      ],
+      "reason": "四件套样品的历史快照有 8,831 条评价。错落安装和不同房间的陈列方式适合用图卡展示。",
+      "risk": "三件套和四件套需核对单板尺寸、木材、配件和整箱体积后再比较。承重需按实物与墙体条件验证。",
+      "sampleHistory": {
+        "asin": "B08NSFV92Z",
+        "priceUsd": 22.99,
+        "stars": 4.5,
+        "reviews": 8831,
+        "purchaseSignal": 7000,
+        "source": "https://www.amazon.com/dp/B08NSFV92Z"
+      }
     },
     "2": {
       "asin": "B083TBNCT6",
@@ -43,11 +46,16 @@
       "stars": 4.3,
       "reviews": 5204,
       "purchaseSignal": 2000,
-      "score": 94.06,
-      "factors": [93.75, 94.25, 97, 91.75, 90.75],
+      "source": "https://www.amazon.com/dp/B083TBNCT6",
+      "factors": [
+        93.75,
+        94.25,
+        97,
+        91.75,
+        90.75
+      ],
       "reason": "演示彩虹款的历史快照有 70,470 条评价。首轮可展示无胶贴装和不同光线下的透光效果，再对照同尺寸磨砂款。",
       "risk": "彩虹与银丝磨砂的花纹和隐私效果不同。拿样时确认卷宽、卷长、静电吸附方式和夜间可见度。",
-      "source": "https://www.amazon.com/dp/B083TBNCT6",
       "sampleHistory": {
         "asin": "B01N20YR6B",
         "priceUsd": 9.98,
@@ -57,26 +65,115 @@
         "source": "https://www.amazon.com/dp/B01N20YR6B"
       }
     },
-    "1": {
-      "asin": "B0BQHV84H6",
+    "3": {
+      "asin": "B0BHN38BHX",
+      "relation": "same",
+      "sourceSpec": "Wiscet 黑色九件套，可直接放 8×10 英寸照片，加卡纸后适配 5×7 英寸。",
+      "priceUsd": 21.99,
+      "stars": 4.6,
+      "reviews": 667,
+      "purchaseSignal": 2000,
+      "source": "https://www.amazon.com/dp/B0BHN38BHX",
+      "factors": [
+        93,
+        92.25,
+        89.25,
+        91.5,
+        92.5
+      ],
+      "reason": "套装适合试拍照片装框、桌摆转壁挂，再比较九件装的陈列效果。",
+      "risk": "核对背板固定方式、透明面板用料、实际内框尺寸和多件装防碎包装。"
+    },
+    "4": {
+      "asin": "B07569ZT5K",
+      "relation": "same",
+      "sourceSpec": "CaliTime 青绿色雪尼尔抱枕套，两件装，18×18 英寸。",
+      "priceUsd": 13.89,
+      "stars": 4.7,
+      "reviews": 22078,
+      "purchaseSignal": 400,
+      "source": "https://www.amazon.com/dp/B07569ZT5K",
+      "factors": [
+        88.25,
+        88.5,
+        88.25,
+        93.25,
+        92
+      ],
+      "reason": "同尺寸成对销售，适合用不同沙发场景展示织物和颜色。",
+      "risk": "确认报价按单只还是两件套计，样品核对色差、拉链、洗后缩水及是否含枕芯。"
+    },
+    "5": {
+      "asin": "B0C3VY1LJT",
       "relation": "comparison",
-      "sourceSpec": "同类 BAYKA 黑色 16 英寸三件套。演示样品是 YGEOMER 碳化黑四件套。",
-      "priceUsd": 29.98,
-      "stars": 4.2,
-      "reviews": 353,
-      "purchaseSignal": 5000,
-      "score": 93.68,
-      "factors": [94.5, 96, 87.75, 96.25, 97.5],
-      "reason": "四件套样品的历史快照有 8,831 条评价。错落安装和不同房间的陈列方式适合用图卡展示。",
-      "risk": "三件套和四件套需核对单板尺寸、木材、配件和整箱体积后再比较。承重需按实物与墙体条件验证。",
-      "source": "https://www.amazon.com/dp/B0BQHV84H6",
+      "sourceSpec": "原款为 AIJIEGUANG 白色弹簧顶撑杆，两支装，28–43 英寸。同类对照为 TONIAL 镍色装饰伸缩杆，32–58 英寸。",
+      "priceUsd": 18.99,
+      "stars": 4.5,
+      "reviews": 376,
+      "purchaseSignal": 500,
+      "source": "https://www.amazon.com/dp/B0C3VY1LJT",
+      "factors": [
+        92.5,
+        96,
+        91.5,
+        95.25,
+        91.5
+      ],
+      "reason": "原款适合实拍无需钻孔的安装和拆卸，再验证伸缩范围对窗宽的适配。",
+      "risk": "顶撑杆与装饰杆的固定方式不同，分开核对承重、杆径、配件和两支装计价。",
       "sampleHistory": {
-        "asin": "B08NSFV92Z",
-        "priceUsd": 22.99,
-        "stars": 4.5,
-        "reviews": 8831,
-        "purchaseSignal": 7000,
-        "source": "https://www.amazon.com/dp/B08NSFV92Z"
+        "asin": "B08RCNKQ7W",
+        "priceUsd": 12.99,
+        "stars": 4.2,
+        "reviews": 9969,
+        "purchaseSignal": 4000,
+        "source": "https://www.amazon.com/dp/B08RCNKQ7W"
+      }
+    },
+    "6": {
+      "asin": "B071LDMFSS",
+      "relation": "same",
+      "sourceSpec": "DearHouse 仿真常春藤，12 条，总长约 84 英尺。",
+      "priceUsd": 11.99,
+      "stars": 4.5,
+      "reviews": 41908,
+      "purchaseSignal": 4000,
+      "source": "https://www.amazon.com/dp/B071LDMFSS",
+      "factors": [
+        94.5,
+        90.5,
+        91.25,
+        91.5,
+        96
+      ],
+      "reason": "适合实拍单条长度和整组铺开后的覆盖效果，让用途和套装规格直接可见。",
+      "risk": "逐条量长度，查叶片密度、掉叶和开包气味，确认报价单位为单条还是整组。"
+    },
+    "7": {
+      "asin": "B0BYD7KFFQ",
+      "relation": "comparison",
+      "sourceSpec": "原款为 Rellaty 3.2 L 不锈钢饮水机，附四个替换滤芯。同类对照为 AOOGITF 约 2.2 L（74 fl oz）款。",
+      "priceUsd": 29.99,
+      "stars": 4.3,
+      "reviews": 1082,
+      "purchaseSignal": 4000,
+      "source": "https://www.amazon.com/dp/B0BYD7KFFQ",
+      "factors": [
+        90.5,
+        87,
+        89,
+        88.5,
+        98.75
+      ],
+      "reason": "可拍水流、拆洗、滤芯更换，并用容量和配件做对照。",
+      "risk": "确认两款容量和滤芯不同，拿样验证噪声、供电规格、漏水和滤芯后续供应。",
+      "sampleHistory": {
+        "asin": "B0B6GK5LKY",
+        "priceUsd": 36.99,
+        "stars": 4.6,
+        "reviews": 3961,
+        "purchaseSignal": 5000,
+        "source": "https://www.amazon.com/dp/B0B6GK5LKY"
       }
     },
     "8": {
@@ -87,11 +184,16 @@
       "stars": 4.5,
       "reviews": 126,
       "purchaseSignal": 900,
-      "score": 93.64,
-      "factors": [94.5, 94.25, 89.75, 98.5, 92.25],
+      "source": "https://www.amazon.com/dp/B0C2Y97NXH",
+      "factors": [
+        94.5,
+        94.25,
+        89.75,
+        98.5,
+        92.25
+      ],
       "reason": "演示样品的历史快照有 4,040 条评价。五块替换芯与外盒的组合适合展示更换步骤和试销包内容。",
       "risk": "逐项确认外盒尺寸、板芯数量、曲面和平板组合。区分单板和整套计价，并按包装尺寸试算运费。",
-      "source": "https://www.amazon.com/dp/B0C2Y97NXH",
       "sampleHistory": {
         "asin": "B07W6F43CW",
         "priceUsd": 23.79,
@@ -100,6 +202,376 @@
         "purchaseSignal": 1000,
         "source": "https://www.amazon.com/dp/B07W6F43CW"
       }
+    },
+    "9": {
+      "asin": "B09WDDGP2V",
+      "relation": "same",
+      "sourceSpec": "AMOSIJOY 大号折叠猫吊床，金属框架、四个吸盘，附两款床面。",
+      "priceUsd": 23.99,
+      "stars": 4.7,
+      "reviews": 3300,
+      "purchaseSignal": 3000,
+      "source": "https://www.amazon.com/dp/B09WDDGP2V",
+      "factors": [
+        88.5,
+        97.25,
+        95.75,
+        86,
+        95.25
+      ],
+      "reason": "窗挂和折叠收起是可直接演示的卖点，可比较安装方式和占用空间。",
+      "risk": "核对玻璃安装条件、吸盘附着和长期载荷，确认两款床面及螺丝是否都随箱。"
+    },
+    "10": {
+      "asin": "B0BWFGX6GF",
+      "relation": "same",
+      "sourceSpec": "COMESOON 陶瓷猫碗，15° 倾斜，配竹架和防滑脚。",
+      "priceUsd": 19.99,
+      "stars": 4.8,
+      "reviews": 435,
+      "purchaseSignal": 2000,
+      "source": "https://www.amazon.com/dp/B0BWFGX6GF",
+      "factors": [
+        92.5,
+        92,
+        92.5,
+        89.25,
+        90.5
+      ],
+      "reason": "可拍桌面摆放、倾斜角度及拆洗过程，首轮验证尺寸与包装。",
+      "risk": "实测容量、支架稳定性和陶瓷防碎包装。涉及健康效果的宣传需另有证据。"
+    },
+    "11": {
+      "asin": "B0BCR2YTCL",
+      "relation": "same",
+      "sourceSpec": "Motsamla 防带出猫砂垫，35×24 英寸。",
+      "priceUsd": 13.99,
+      "stars": 4.6,
+      "reviews": 534,
+      "purchaseSignal": 1000,
+      "source": "https://www.amazon.com/dp/B0BCR2YTCL",
+      "factors": [
+        86.75,
+        94.75,
+        93.75,
+        97.25,
+        89.5
+      ],
+      "reason": "用同一粒径猫砂拍摄落砂、收集和清洗过程，便于比较使用效果。",
+      "risk": "确认有效铺设面积、垫子厚度、卷装体积，以及潮湿时的防滑与渗漏表现。"
+    },
+    "12": {
+      "asin": "B08JTPNQP1",
+      "relation": "comparison",
+      "sourceSpec": "原款为 Vorspack 黑色帆布悬挂洗漱包。同类对照为 NISHEL 粉色悬挂化妆收纳包。",
+      "priceUsd": 18.69,
+      "stars": 4.8,
+      "reviews": 11248,
+      "purchaseSignal": 1000,
+      "source": "https://www.amazon.com/dp/B08JTPNQP1",
+      "factors": [
+        90,
+        92.5,
+        93,
+        90,
+        92
+      ],
+      "reason": "可用常见瓶罐实装并拍悬挂状态，验证分区和取用动线。",
+      "risk": "对照款人群和内部结构不同。报价前核对面料、开口、挂钩负载和闭合后的尺寸。",
+      "sampleHistory": {
+        "asin": "B08NC27SNG",
+        "priceUsd": 15.99,
+        "stars": 4.7,
+        "reviews": 7948,
+        "purchaseSignal": 3000,
+        "source": "https://www.amazon.com/dp/B08NC27SNG"
+      }
+    },
+    "13": {
+      "asin": "B0BR15BWFM",
+      "relation": "same",
+      "sourceSpec": "Gemice 16 件旅行分装套装，含 2 oz 与 3 oz 硅胶挤压瓶",
+      "priceUsd": 11.99,
+      "stars": 4.5,
+      "reviews": 1479,
+      "purchaseSignal": 2000,
+      "source": "https://www.amazon.com/dp/B0BR15BWFM",
+      "factors": [
+        94,
+        97.25,
+        96.75,
+        96,
+        92.75
+      ],
+      "reason": "原款历史快照有 1,479 条评价。首轮可围绕两种容量和整套收纳效果，演示旅行分装的使用场景。",
+      "risk": "比较 16 件套与单瓶、四瓶组的实际配件和计价单位，拿样时核对盖口密封和瓶身容量。"
+    },
+    "14": {
+      "asin": "B07K6DKPTS",
+      "relation": "comparison",
+      "sourceSpec": "原款为 Modoker 可转换提包式西装袋。同类对照为 MATEIN 悬挂式西装旅行袋。",
+      "priceUsd": 45.99,
+      "stars": 4.5,
+      "reviews": 2662,
+      "purchaseSignal": 2000,
+      "source": "https://www.amazon.com/dp/B07K6DKPTS",
+      "factors": [
+        94.75,
+        94.75,
+        89,
+        93.5,
+        91.25
+      ],
+      "reason": "重点实拍装进一套西装后的折叠、肩背和展开过程。",
+      "risk": "量悬挂内长及装满后的外尺寸，验证拉链、肩带和衣物起皱情况。登机适用尺寸按航司另核。",
+      "sampleHistory": {
+        "asin": "B07FD5MLVB",
+        "priceUsd": 43.99,
+        "stars": 4.5,
+        "reviews": 9224,
+        "purchaseSignal": 2000,
+        "source": "https://www.amazon.com/dp/B07FD5MLVB"
+      }
+    },
+    "15": {
+      "asin": "B07L9QG8JT",
+      "relation": "same",
+      "sourceSpec": "MHCNLL 轻量斜挎包，标称含 RFID 屏蔽口袋。",
+      "priceUsd": 25.99,
+      "stars": 4.5,
+      "reviews": 4494,
+      "purchaseSignal": 600,
+      "source": "https://www.amazon.com/dp/B07L9QG8JT",
+      "factors": [
+        87.25,
+        92.75,
+        90.25,
+        92.75,
+        88.25
+      ],
+      "reason": "可演示通勤物品实装、背带调整和不同口袋取用。",
+      "risk": "确认标称屏蔽口袋范围，RFID 效果需实测。另核面料防泼水、拉链和肩带强度。"
+    },
+    "16": {
+      "asin": "B01MRTO9BB",
+      "relation": "comparison",
+      "sourceSpec": "原款为 TsMADDTs 100/180 目修甲套装。同类对照为 Cliganic 180/240 目 12 件套。",
+      "priceUsd": 6.99,
+      "stars": 4.6,
+      "reviews": 4733,
+      "purchaseSignal": 1000,
+      "source": "https://www.amazon.com/dp/B01MRTO9BB",
+      "factors": [
+        89.75,
+        93.25,
+        96,
+        97.5,
+        93.5
+      ],
+      "reason": "可拍同一甲片的分步修磨，用目数和包装数量说明使用场景。",
+      "risk": "两款目数与形状不同。核对各片磨面标识、磨耗、掉砂及每包数量。",
+      "sampleHistory": {
+        "asin": "B07FQMXB55",
+        "priceUsd": 5.59,
+        "stars": 4.6,
+        "reviews": 61957,
+        "purchaseSignal": 10000,
+        "source": "https://www.amazon.com/dp/B07FQMXB55"
+      }
+    },
+    "17": {
+      "asin": "B01J8DLGU2",
+      "relation": "same",
+      "sourceSpec": "AstroAI 150 PSI 数显胎压计，四种单位设置，带背光。",
+      "priceUsd": 11.99,
+      "stars": 4.4,
+      "reviews": 64170,
+      "purchaseSignal": 8000,
+      "source": "https://www.amazon.com/dp/B01J8DLGU2",
+      "factors": [
+        93,
+        86,
+        88.5,
+        96.75,
+        90.25
+      ],
+      "reason": "可实拍接气嘴、读数和夜间显示，验证操作是否省时。",
+      "risk": "用已校验压力表做精度与重复性对照，核对气嘴适配和随附电池。"
+    },
+    "18": {
+      "asin": "B07QR4Q42L",
+      "relation": "same",
+      "sourceSpec": "AstroAI 12 V 车载便携充气泵，带数显压力表及应急灯，标称最高 100 PSI。",
+      "priceUsd": 31.99,
+      "stars": 4.5,
+      "reviews": 73714,
+      "purchaseSignal": 20000,
+      "source": "https://www.amazon.com/dp/B07QR4Q42L",
+      "factors": [
+        93.75,
+        92.75,
+        90,
+        90.25,
+        99
+      ],
+      "reason": "可按固定起始压力拍补气用时、显示读数和夜间操作。",
+      "risk": "核对电源接口、功率、持续工作时长和停机保护，实测常见轮胎的补气用时。"
+    },
+    "19": {
+      "asin": "B01L8GHB7O",
+      "relation": "same",
+      "sourceSpec": "Tresalto 塑料汽车内饰撬拆工具套装，用于面板和卡扣等部位。",
+      "priceUsd": 13.99,
+      "stars": 4.7,
+      "reviews": 25605,
+      "purchaseSignal": 4000,
+      "source": "https://www.amazon.com/dp/B01L8GHB7O",
+      "factors": [
+        98,
+        93,
+        87.5,
+        95.5,
+        91.75
+      ],
+      "reason": "可在同一块样件上演示各工具的适用位置与拆卸过程。",
+      "risk": "核对套件工具清单、撬头厚度和韧性，用样件验证划痕和卡扣损伤风险。"
+    },
+    "20": {
+      "asin": "B09T2WTXBX",
+      "relation": "comparison",
+      "sourceSpec": "原款为 Chortly Gear 50×18 英寸袋式固定网，配四个金属扣。同类对照为 Cakubor 平铺式货斗网，配 24 个挂钩。",
+      "priceUsd": 23.99,
+      "stars": 4.7,
+      "reviews": 1021,
+      "purchaseSignal": 200,
+      "source": "https://www.amazon.com/dp/B09T2WTXBX",
+      "factors": [
+        91.5,
+        98.25,
+        88,
+        97.5,
+        90.5
+      ],
+      "reason": "适合实拍货斗安装和物品归置，对照袋式与平铺式使用场景。",
+      "risk": "两款结构不同。核对静态及拉伸尺寸、挂点、扣件强度与适配货斗，负载宣传需另有测试。",
+      "sampleHistory": {
+        "asin": "B09X6CSZRW",
+        "priceUsd": 24.98,
+        "stars": 4.5,
+        "reviews": 268,
+        "purchaseSignal": 400,
+        "source": "https://www.amazon.com/dp/B09X6CSZRW"
+      }
+    },
+    "21": {
+      "asin": "B01ETS3HGC",
+      "relation": "same",
+      "sourceSpec": "Nuova Letter 热封塑封膜袋，9 × 11.5 英寸、3 mil、200 张",
+      "priceUsd": 19.97,
+      "stars": 4.8,
+      "reviews": 14148,
+      "purchaseSignal": 5000,
+      "source": "https://www.amazon.com/dp/B01ETS3HGC",
+      "factors": [
+        95.75,
+        92.25,
+        96,
+        97,
+        87.25
+      ],
+      "reason": "原款历史快照有 14,148 条评价。规格明确，适合围绕 Letter 纸适配和 200 张装的单张成本做比价。",
+      "risk": "报价前核对外尺寸、厚度是单面还是总厚、每包张数和热封温度。A4 或不同厚度的货源需分别比较。"
+    },
+    "22": {
+      "asin": "B09ZXG1VPJ",
+      "relation": "same",
+      "sourceSpec": "JADENS D110 便携蓝牙标签打印机，随样品带标签耗材。",
+      "priceUsd": 29.99,
+      "stars": 4.4,
+      "reviews": 5346,
+      "purchaseSignal": 5000,
+      "source": "https://www.amazon.com/dp/B09ZXG1VPJ",
+      "factors": [
+        89.5,
+        97.25,
+        95,
+        91.75,
+        91.5
+      ],
+      "reason": "可演示手机配对、首次打印和标签粘贴，验证补充耗材的便利性。",
+      "risk": "核对机型、支持的标签宽度、App 地区兼容性、充电规格和耗材价格。"
+    },
+    "23": {
+      "asin": "B00WX4737Y",
+      "relation": "same",
+      "sourceSpec": "Crayola 彩色铅笔，两盒装，每盒 24 支。",
+      "priceUsd": 9.43,
+      "stars": 4.8,
+      "reviews": 876,
+      "purchaseSignal": 2000,
+      "source": "https://www.amazon.com/dp/B00WX4737Y",
+      "factors": [
+        93.5,
+        86.5,
+        89,
+        89,
+        95
+      ],
+      "reason": "可拍色卡、叠色和拆箱，验证两盒装的价格与包装价值。",
+      "risk": "核对每盒颜色、断芯率和外包装。品牌授权及目标人群适用要求需另行确认。"
+    },
+    "24": {
+      "asin": "B0BZP4FRMR",
+      "relation": "same",
+      "sourceSpec": "PIPAPI 入门钩针包，包含猫头鹰、企鹅和青蛙三种图案相关材料。",
+      "priceUsd": 16.59,
+      "stars": 4.4,
+      "reviews": 97,
+      "purchaseSignal": 1000,
+      "source": "https://www.amazon.com/dp/B0BZP4FRMR",
+      "factors": [
+        88,
+        93,
+        96.25,
+        89,
+        91.25
+      ],
+      "reason": "可展示开包清点和首个玩偶的制作过程，验证初学者能否跟上教程。",
+      "risk": "核对每套图案和材料数量、教程访问方式及翻译，小配件要核对标注与适用人群。"
+    },
+    "25": {
+      "asin": "B099JXQN6K",
+      "relation": "comparison",
+      "sourceSpec": "原款为 HZST3D 丝绸紫 PLA，1.75 mm、1 kg。同类对照为 Polymaker 黑色 PLA，1.75 mm、1 kg。",
+      "priceUsd": 21.99,
+      "stars": 4.5,
+      "reviews": 936,
+      "purchaseSignal": 200,
+      "source": "https://www.amazon.com/dp/B099JXQN6K",
+      "factors": [
+        91.25,
+        88.25,
+        91.75,
+        87.5,
+        97
+      ],
+      "reason": "可用同一模型实拍打印和表面效果，验证丝绸紫的视觉卖点。",
+      "risk": "两款颜色和表面效果不同。核对线径公差、净重、打印温度及密封防潮。",
+      "sampleHistory": {
+        "asin": "B07QRXCF6K",
+        "priceUsd": 19.99,
+        "stars": 4.5,
+        "reviews": 3014,
+        "purchaseSignal": 200,
+        "source": "https://www.amazon.com/dp/B07QRXCF6K"
+      }
+    },
+    "26": {
+      "relation": "catalog_only",
+      "sourceSpec": "Listing Studio 的 Fieldwork 自有演示样品，目录编号 FC-26。",
+      "factors": null,
+      "reason": "可先用首轮样品验证日常通勤装载、夹层取用和背负体验。",
+      "risk": "补齐原款外链、容量、面料、重量、计价单位和采购报价，再建立五维评分。"
     }
   }
 }

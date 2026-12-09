@@ -1,4 +1,4 @@
-import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers } from './logic.mjs';
+import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, rankSamples } from './logic.mjs';
 
 const format = new Intl.NumberFormat('zh-CN');
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
@@ -42,10 +42,14 @@ const quoteState = product => {
   return drafts.get(product.n);
 };
 
-function selectionEvidence(entry) {
+function selectionEvidence(entry, score) {
   if (!entry) return '<p class="hint">选品依据待补。</p>';
+  if (entry.relation === 'catalog_only') {
+    return `<p>${esc(entry.reason)}</p><p class="hint">${esc(entry.sourceSpec)} · 历史商品记录及五维分待补。</p>
+      <p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
+  }
   const fact = (row, label) => `<div class="item"><strong>${label} · ${esc(row.asin)}</strong>
-    <p>历史展示价 ${dollars.format(row.priceUsd)} · ${number(row.stars)} / 5 · ${number(row.reviews)} 条评论 · 历史购买信号 ${number(row.purchaseSignal)}</p>
+    <p>历史展示价 ${Number.isFinite(row.priceUsd) ? dollars.format(row.priceUsd) : '待核'} · ${number(row.stars)} / 5 · ${number(row.reviews)} 条评论 · 历史购买信号 ${number(row.purchaseSignal)}</p>
     ${link(row.source, 'Amazon 商品页')}</div>`;
   const factors = evidence.weightLabels.map((label, index) =>
     `<li><span>${esc(label)}</span><meter min="0" max="100" value="${entry.factors[index]}"></meter><span>${entry.factors[index]} / 100</span></li>`).join('');
@@ -53,7 +57,7 @@ function selectionEvidence(entry) {
     ${entry.sampleHistory ? fact(entry.sampleHistory, '样品原款') : ''}
     ${fact(entry, entry.relation === 'comparison' ? '同类对照' : '样品原款')}
     <p class="hint">${esc(entry.sourceSpec)}</p>
-    <details><summary>${entry.relation === 'comparison' ? '同类对照评分' : '五维评分'} · ${entry.score.toFixed(2)} / 100</summary>
+    <details><summary>${entry.relation === 'comparison' ? '同类对照评分' : '五维评分'} · ${score.toFixed(2)} / 100</summary>
       <ul class="static-facts">${factors}</ul><p class="hint">${esc(evidence.method)} ${link(evidence.datasetUrl, '数据来源')}</p></details>
     <p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
 }
@@ -71,6 +75,9 @@ function filterCards(region) {
 function renderSelection() {
   const panel = root.querySelector('[data-recommendation-content]');
   if (!panel) return;
+  const weights = app.bridge.a.selectionWeights();
+  const ranked = rankSamples(samples, evidence.products, weights);
+  const weightKey = weights.join(',');
   if (panel.dataset.staticReady !== 'true') {
     const search = root.querySelector('[data-native-keyword-research]');
     search?.remove();
@@ -79,22 +86,26 @@ function renderSelection() {
     panel.innerHTML = `<div data-static-demo>
       <label class="static-actions">搜索商品 <input type="search" data-static-query value="${esc(query)}" placeholder="商品名、类目或 SKU"></label>
       <p class="hint" data-static-count></p>
+      <p class="hint">按当前权重排列演示分。历史依据来自 ${esc(evidence.snapshot)} 美国 Amazon 快照，同类对照分在卡片上单独标明。</p>
       <div data-static-evidence hidden></div>
-      <div class="productGrid static-results">
-        ${[...samples].sort((a,b) => featuredRank(a.n) - featuredRank(b.n)).map(product => {
-          const entry = evidence.products[product.n];
-          return `<article class="panel" data-static-search="${esc([product.name, product.sku, product.category, product.brand].join(' ').toLocaleLowerCase())}">
-            <img data-static-image src="${esc(rootAsset(product.image))}" alt="${esc(product.name)}" width="320" height="160" loading="lazy" decoding="async">
-            <h3>${esc(product.name)}</h3><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p>
-            ${entry ? `<p class="hint">${evidence.snapshot} 美国 Amazon 历史样本 · ${entry.relation === 'comparison' ? '同类对照' : '样品原款'}</p>` : ''}
-            <div class="static-actions">
-              <button type="button" data-static-view="${product.n}">查看选品依据</button>
-              <label class="compact-card-pick"><input type="checkbox" data-compact-pick="flow:${esc(product.id)}"><span>加入试销清单</span></label>
-            </div>
-          </article>`;
-        }).join('')}
-      </div>
+      <div class="productGrid static-results"></div>
     </div>`;
+  }
+  if (panel.dataset.staticWeights !== weightKey) {
+    panel.dataset.staticWeights = weightKey;
+    panel.querySelector('.static-results').innerHTML = ranked.map(({product, score}, index) => {
+      const entry = evidence.products[product.n];
+      const scoreText = entry?.relation === 'comparison' ? '同类对照分' : '原款演示分';
+      return `<article class="panel" data-static-search="${esc([product.name, product.sku, product.category, product.brand].join(' ').toLocaleLowerCase())}">
+        <img data-static-image src="${esc(rootAsset(product.image))}" alt="${esc(product.name)}" width="320" height="160" loading="lazy" decoding="async">
+        <h3>${esc(product.name)}</h3><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p>
+        <p class="hint" data-static-score>${score === null ? '演示样品 · 待评分' : `第 ${index + 1} 名 · ${scoreText} ${score.toFixed(2)} / 100`}</p>
+        <div class="static-actions">
+          <button type="button" data-static-view="${product.n}">查看选品依据</button>
+          <label class="compact-card-pick"><input type="checkbox" data-compact-pick="flow:${esc(product.id)}"><span>加入试销清单</span></label>
+        </div>
+      </article>`;
+    }).join('');
     filterCards(panel);
   }
   const picked = window.Operations.activeBatch()?.productIds || [];
@@ -102,25 +113,21 @@ function renderSelection() {
     if (!input.dataset.pickPending) input.checked = picked.includes(input.dataset.compactPick);
   }
   const detail = panel.querySelector('[data-static-evidence]');
-  const product = samples.find(item => item.n === focused);
-  detail.hidden = !product;
-  if (product && detail.dataset.product !== product.id) {
-    detail.dataset.product = product.id;
+  const selected = ranked.find(({product}) => product.n === focused);
+  detail.hidden = !selected;
+  if (selected && detail.dataset.result !== `${focused}:${weightKey}`) {
+    const {product, score} = selected;
+    detail.dataset.result = `${focused}:${weightKey}`;
     detail.innerHTML = `<section class="panel" aria-label="选品依据" tabindex="-1">
       <div class="static-actions">
         <img class="static-summary-image" src="${esc(rootAsset(product.image))}" width="112" height="112" alt="${esc(product.name)}">
         <div><h2>${esc(product.name)} · 选品依据</h2><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p></div>
       </div>
-      ${selectionEvidence(evidence.products[product.n])}
+      ${selectionEvidence(evidence.products[product.n], score)}
       <div class="static-actions"><button class="primary" type="button" data-static-confirm="${product.n}">确认选品并查看报价</button>
         <button type="button" data-static-close>收起选品依据</button></div>
     </section>`;
   }
-}
-
-function featuredRank(n) {
-  const rank = evidence.featured.indexOf(n);
-  return rank < 0 ? evidence.featured.length + n : rank;
 }
 
 function quoteMarkup(record, index) {

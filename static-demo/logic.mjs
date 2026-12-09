@@ -1,6 +1,21 @@
 const cents = value => Math.round(value * 100);
 const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
 
+export function rankSamples(samples, evidence, weights) {
+  const weightUnits = weights.map(cents);
+  return Array.from(samples, product => {
+    const factors = evidence[product.n]?.factors;
+    const weighted = factors?.length === weights.length
+      ? factors.reduce((total, factor, i) => total + cents(factor) * weightUnits[i], 0)
+      : null;
+    return {product, weighted};
+  }).sort((a, b) => (b.weighted ?? -1) - (a.weighted ?? -1) || a.product.n - b.product.n)
+    .map(({product, weighted}) => ({
+      product,
+      score: weighted === null ? null : Math.round(weighted / 10000) / 100,
+    }));
+}
+
 function officialLink(value, detail) {
   try {
     const url = new URL(value);
