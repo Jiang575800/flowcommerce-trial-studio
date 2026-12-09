@@ -29,6 +29,9 @@ export async function composeStaticDemo() {
     .replace('function usesSelectionRecommendations(){return !!window.NativeBackend}',
       'function usesSelectionRecommendations(){return !!(window.NativeBackend||window.FCStaticDemo)}')
     .replace('选择市场和平台，初筛后按权重查看候选商品。', '查看样品的选品依据，按当前权重比较候选商品。')
+    .replace('compact-pick-list">${I.catalog().map(p=>', 'compact-pick-list">${I.catalog().filter(p=>ids.includes(p.id)||!window.FCStaticHold?.(p.id)).map(p=>')
+    .replace("case 'to-cost':if(!O.activeBatch()?.productIds.length)throw Error('selectProducts');",
+      "case 'to-cost':if(!O.activeBatch()?.productIds.length)throw Error('selectProducts');if(I.route==='research'&&O.activeBatch().productIds.some(id=>window.FCStaticHold?.(id))){I.notify('试销清单中有当前市场暂缓的商品，请先在管理清单中取消勾选。');break;}")
     .replaceAll('money(p.price,2)', "(p.price == null ? '售价待填写' : money(p.price,2))")
     .replaceAll("p.price===null&&p.backendOrigin?.kind==='catalog'&&p.backendOrigin.productId&&p.backendOrigin.datasetVersion",
       "p.price===null&&(p.backendOrigin?.kind==='catalog'&&p.backendOrigin.productId&&p.backendOrigin.datasetVersion||window.FCproducts.some(sample=>sample.id===p.id&&sample.original))")

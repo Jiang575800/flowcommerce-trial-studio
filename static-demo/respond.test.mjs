@@ -19,11 +19,13 @@ test('展示证据只提供样品依据、演示分和已有来源', async () =>
   const data = await response.json();
   assert.equal(Object.keys(data.products).length, 26);
   assert.equal(data.products[13].factors[0], 94);
-  assert.ok(data.products[13].buyerFeedback.length);
-  assert.ok(data.products[13].zhihu.length);
   assert.ok(data.exportSupport.length);
+  assert.deepEqual(Object.keys(data.destinationMarkets), ['US', 'GB', 'SG']);
+  assert.deepEqual(data.products[22].importTraits, ['bluetooth']);
   assert.equal(data.snapshot, undefined);
   for (const item of Object.values(data.products)) {
+    assert.ok(item.buyerFeedback.length >= 2);
+    assert.ok(item.zhihu.length >= 2);
     for (const field of ['priceUsd', 'stars', 'reviews', 'purchaseSignal', 'sampleHistory']) {
       assert.equal(item[field], undefined);
     }
@@ -46,6 +48,12 @@ test('共享目录与上架、投流资料都能读取，旧售价和历史指�
   const head = await request('/studio/data.js', 'HEAD');
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
+});
+
+test('静态入口的补选与批量确认复用当前市场的暂缓检查', async () => {
+  const html = await (await request('/')).text();
+  assert.match(html, /ids\.includes\(p\.id\)\|\|!window\.FCStaticHold\?\.\(p\.id\)/);
+  assert.match(html, /I\.route==='research'&&O\.activeBatch\(\)\.productIds\.some\(id=>window\.FCStaticHold\?\.\(id\)\)/);
 });
 
 test('展示模式在历史查询、排名与初筛进入业务后端前返回提示', async () => {
