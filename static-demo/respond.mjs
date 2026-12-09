@@ -1,27 +1,58 @@
 import {readFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
 import {composeStaticDemo} from './compose.mjs';
+import {displayCatalog, displayEvidence, displayStudio} from './display-data.mjs';
 
 const files = new Map([
   ['/static-demo/styles.css', ['styles.css', 'text/css']],
   ['/static-demo/app.mjs', ['app.mjs', 'text/javascript']],
   ['/static-demo/logic.mjs', ['logic.mjs', 'text/javascript']],
-  ['/static-demo/evidence.json', ['evidence.json', 'application/json']],
+  ['/static-demo/evidence.json', ['evidence.json', 'application/json', displayEvidence]],
   ['/static-demo/supplier-quotes.json', ['supplier-quotes.json', 'application/json']],
+  ['/studio/catalog.js', ['../studio/catalog.js', 'text/javascript', displayCatalog]],
+  ['/studio/data.js', ['../studio/data.js', 'text/javascript', displayStudio]],
   ['/成片与分镜/media-manifest.json', ['../成片与分镜/media-manifest.json', 'application/json']],
   ['/frontend/monitor/original-data.js', ['../frontend/monitor/original-data.js', 'text/javascript']],
   ['/frontend/monitor/monitor-data.mjs', ['../frontend/monitor/monitor-data.mjs', 'text/javascript']],
   ['/frontend/monitor/public-snapshot.json', ['../frontend/monitor/public-snapshot.json', 'application/json']],
 ]);
 
+const historyRoutes = new Set([
+  '/api/collect',
+  '/api/v1/research/us-market',
+  '/api/v1/research/simulated-market',
+  '/api/v1/research/product-plan',
+  '/api/v1/compliance/import-bans/screen',
+  '/api/v1/selection/score-metadata',
+  '/api/v1/selection/rank',
+  '/api/v1/selection/recommendations',
+  '/api/v1/selection/scores/read',
+  '/api/v1/selection/scores',
+]);
+
+function readDisplayAsset(file, transform) {
+  return readFile(new URL(file, import.meta.url)).then(raw => {
+    const contents = Buffer.from(transform(raw.toString('utf8')));
+    return {contents, compressed:gzipSync(contents)};
+  });
+}
+
 export async function createStaticDemoResponse() {
   const html = Buffer.from(await composeStaticDemo());
   const compressed = gzipSync(html);
   const headers = {'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache'};
+  const projections = new Map();
 
   return async function respond(request) {
-    if (!['GET', 'HEAD'].includes(request.method)) return null;
     const path = new URL(request.url).pathname;
+    const route = path.replace(/\/+$/, '');
+    if (historyRoutes.has(route) || /^\/api\/v1\/research\/contexts(?:\/|$)/.test(route)) {
+      return Response.json({
+        code:'PRESENTATION_HISTORY_DISABLED',
+        message:'展示版使用样品资料，历史市场分析请从联调入口访问。',
+      }, {status:410, headers});
+    }
+    if (!['GET', 'HEAD'].includes(request.method)) return null;
     if (['/static-demo', '/static-demo/', '/static-demo/index.html'].includes(path)) {
       return new Response(null, {status: 302, headers: {...headers, Location: '/'}});
     }
@@ -41,10 +72,21 @@ export async function createStaticDemoResponse() {
       return null;
     }
     if (!entry) return null;
-    const [file, type] = entry;
-    const contents = await readFile(new URL(file, import.meta.url));
+    const [file, type, transform] = entry;
+    if (transform && !projections.has(file)) {
+      projections.set(file, readDisplayAsset(file, transform).catch(error => {
+        projections.delete(file);
+        throw error;
+      }));
+    }
+    const projection = transform ? await projections.get(file) : null;
+    const useGzip = projection && /(?:^|,|\s)gzip\b(?!\s*;q=0(?:\.0+)?(?:,|$))/.test(request.headers.get('accept-encoding') || '');
+    const contents = projection
+      ? (useGzip ? projection.compressed : projection.contents)
+      : await readFile(new URL(file, import.meta.url));
     return new Response(isHead ? null : contents, {headers: {
       ...headers, 'Content-Type': type + '; charset=utf-8', 'Content-Length': String(contents.length),
+      ...(projection ? {Vary:'Accept-Encoding'} : {}), ...(useGzip ? {'Content-Encoding':'gzip'} : {}),
     }});
   };
 }

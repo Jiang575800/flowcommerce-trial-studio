@@ -1,0 +1,37 @@
+export function displayEvidence(source) {
+  const {weightLabels, exportSupport, products} = JSON.parse(source);
+  const items = Object.entries(products).map(([id, item]) => {
+    const {relation, factors, buyerFeedback, zhihu, risk, reason, displayReason} = item;
+    return [id, {relation, factors, buyerFeedback, zhihu, risk, reason:displayReason ?? reason}];
+  });
+  return JSON.stringify({weightLabels, exportSupport, products:Object.fromEntries(items)});
+}
+
+export function displayCatalog(source) {
+  const assignment = 'window.FCproducts=';
+  const [catalog, ...rest] = source.split('\n');
+  if (!catalog.startsWith(assignment) || !catalog.endsWith(';')) throw Error('无法读取展示样品目录。');
+  const products = JSON.parse(catalog.slice(assignment.length, -1));
+  for (const product of products) {
+    if (product.original) product.price = null;
+  }
+  return [assignment + JSON.stringify(products) + ';', ...rest].join('\n');
+}
+
+export function displayStudio(source) {
+  const assignment = 'window.FCsampleData=';
+  const script = source.trimEnd();
+  if (!script.startsWith(assignment) || !script.endsWith(';')) throw Error('无法读取展示上架资料。');
+  const studio = JSON.parse(script.slice(assignment.length, -1), (key, value) =>
+    key.startsWith('2023-09 ') ? undefined : value);
+  for (const item of studio.cat.items) {
+    const {workingTitle141, live, name} = item;
+    item.original = workingTitle141 || live?.title || name;
+    item.price = '';
+    delete item.tier;
+    delete item.rating;
+    delete item.reviews;
+  }
+  for (const item of studio.art.items) item.price = '';
+  return assignment + JSON.stringify(studio) + ';\n';
+}

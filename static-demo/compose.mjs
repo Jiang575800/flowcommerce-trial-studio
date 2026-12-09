@@ -29,6 +29,21 @@ export async function composeStaticDemo() {
     .replace('function usesSelectionRecommendations(){return !!window.NativeBackend}',
       'function usesSelectionRecommendations(){return !!(window.NativeBackend||window.FCStaticDemo)}')
     .replace('选择市场和平台，初筛后按权重查看候选商品。', '查看样品的选品依据，按当前权重比较候选商品。')
+    .replaceAll('money(p.price,2)', "(p.price == null ? '售价待填写' : money(p.price,2))")
+    .replaceAll("p.price===null&&p.backendOrigin?.kind==='catalog'&&p.backendOrigin.productId&&p.backendOrigin.datasetVersion",
+      "p.price===null&&(p.backendOrigin?.kind==='catalog'&&p.backendOrigin.productId&&p.backendOrigin.datasetVersion||window.FCproducts.some(sample=>sample.id===p.id&&sample.original))")
+    .replace('price=+(p.price*(promotion>1?.92:1)).toFixed(2);', 'price=p.price==null?null:+(p.price*(promotion>1?.92:1)).toFixed(2);')
+    .replace('storeRevenue:+(orders*price).toFixed(2),attributedRevenue:+(adOrders*price).toFixed(2)',
+      'storeRevenue:price===null?null:+(orders*price).toFixed(2),attributedRevenue:price===null?null:+(adOrders*price).toFixed(2)')
+    .replace("totals?money(totals.orders*p.price):'—'", "totals&&p.price!=null?money(totals.orders*p.price):'—'")
+    .replace("totals?(totals.attributedOrders*p.price/totals.cost).toFixed(2):'—'",
+      "totals&&p.price!=null?(totals.attributedOrders*p.price/totals.cost).toFixed(2):'—'")
+    .replace('${(x.attributedOrders*p.price/x.cost).toFixed(2)}x',
+      "${p.price==null?'—':(x.attributedOrders*p.price/x.cost).toFixed(2)+'x'}")
+    .replace('(x.orders*p.price).toFixed(2),(x.attributedOrders*p.price).toFixed(2),(x.attributedOrders*p.price/x.cost).toFixed(2)',
+      "...(p.price==null?['','','']:[(x.orders*p.price).toFixed(2),(x.attributedOrders*p.price).toFixed(2),(x.attributedOrders*p.price/x.cost).toFixed(2)])")
+    .replace('price:A.number(j.retail),retailCurrency:scope.currency',
+      'price:O.product(scope.productId)?.demo&&O.product(scope.productId).price==null?null:A.number(j.retail),retailCurrency:scope.currency')
     .replace("window.NativeBackend&&['research','cost'].includes(next)",
       "(window.NativeBackend||window.FCStaticDemo)&&['research','cost'].includes(next)")
     .replace('if(!prod()._shared)return originalSelection();',

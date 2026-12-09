@@ -2,7 +2,6 @@ import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTie
 
 const format = new Intl.NumberFormat('zh-CN');
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
-const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
 })[char]);
@@ -134,21 +133,12 @@ function selectionResearch(entry) {
 function selectionEvidence(entry, score) {
   if (!entry) return '<p class="hint">选品依据待补。</p>';
   const nextSteps = `${selectionResearch(entry)}<p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
-  if (entry.relation === 'catalog_only') {
-    return `<p>${esc(entry.reason)}</p><p class="hint">${esc(entry.sourceSpec)} · 历史商品记录及五维分待补。</p>
-      ${nextSteps}`;
-  }
-  const fact = (row, label) => `<div class="item"><strong>${label} · ${esc(row.asin)}</strong>
-    <p>历史展示价 ${Number.isFinite(row.priceUsd) ? dollars.format(row.priceUsd) : '待核'} · ${number(row.stars)} / 5 · ${number(row.reviews)} 条评论 · 历史购买信号 ${number(row.purchaseSignal)}</p>
-    ${link(row.source, 'Amazon 商品页')}</div>`;
+  if (score === null) return `<p>${esc(entry.reason)}</p><p class="hint">演示样品 · 待评分</p>${nextSteps}`;
   const factors = evidence.weightLabels.map((label, index) =>
     `<li><span>${esc(label)}</span><meter min="0" max="100" value="${entry.factors[index]}"></meter><span>${entry.factors[index]} / 100</span></li>`).join('');
   return `<p>${esc(entry.reason)}</p>
-    ${entry.sampleHistory ? fact(entry.sampleHistory, '样品原款') : ''}
-    ${fact(entry, entry.relation === 'comparison' ? '同类对照' : '样品原款')}
-    <p class="hint">${esc(entry.sourceSpec)}</p>
-    <details><summary>${entry.relation === 'comparison' ? '同类对照评分' : '五维评分'} · ${score.toFixed(2)} / 100</summary>
-      <ul class="static-facts">${factors}</ul><p class="hint">${esc(evidence.method)} ${link(evidence.datasetUrl, '数据来源')}</p></details>
+    <details><summary>${entry.relation === 'comparison' ? '同类对照演示分' : '五维演示分'} · ${score.toFixed(2)} / 100</summary>
+      <ul class="static-facts">${factors}</ul><p class="hint">采用人工预填的基础分，按当前权重计算。</p></details>
     ${nextSteps}`;
 }
 
@@ -176,7 +166,7 @@ function renderSelection() {
     panel.innerHTML = `<div data-static-demo>
       <label class="static-actions">搜索商品 <input type="search" data-static-query value="${esc(query)}" placeholder="商品名、类目或 SKU"></label>
       <p class="hint" data-static-count></p>
-      <p class="hint">按当前权重排列演示分。历史依据来自 ${esc(evidence.snapshot)} 美国 Amazon 快照，同类对照分在卡片上单独标明。</p>
+      <p class="hint">按当前权重排列演示分。打开商品卡可查看公开反馈、改进建议和拿样核对项。</p>
       <div data-static-evidence hidden></div>
       <div class="productGrid static-results"></div>
     </div>`;

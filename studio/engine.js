@@ -212,7 +212,7 @@ function chooseChannel(channel){
  D().stage=stage;
  if(inPromotion())setPromoTab(task);
  if(isTikTok()&&sameProduct()&&!ttValues().seeded){
-  fillMissingOffer('tiktok/US',S.offers.US);
+  fillMissingOffer(offerKey('tiktok','US'),S.offers[offerKey('amazon','US')]);
   ttSeedExample();ttValues().seeded=true;
  }
  ttPreviewTab='product';flash='';viewMedia='';showAll=false;save();render();focusWorkspace();
@@ -412,7 +412,11 @@ const h=esc;
 const option=(value,label,selected)=>`<option value="${h(value)}" ${value===selected?'selected':''}>${h(label)}</option>`;
 const keyOf=()=>isTikTok()?'tiktok/'+S.site+'/'+(ttLeafId()||'-')+'/'+S.lang:S.site+'/'+S.lang;
 const D=()=>S.drafts[keyOf()]||(S.drafts[keyOf()]=newDraft());
-const offer=()=>{const key=isTikTok()?'tiktok/'+S.site:S.site;return S.offers[key]||(S.offers[key]={price:'',stock:''})};
+function offerKey(channel,site){
+ const key=channel==='tiktok'?'tiktok/'+site:site;
+ return window.FCStaticDemo&&S.catalog25?'presentation/'+key:key;
+}
+const offer=()=>{const key=offerKey(S.channel,S.site);return S.offers[key]||(S.offers[key]={price:'',stock:''})};
 const STORE='flowcommerce.studio.local.v1';
 let persistence=true,db,stored={},busy=false,mode='sample',serverToken='',videoURLs={},cueURLs={},viewMedia='',showAll=false,toastTime,dirtySave=0,flash='';
 function freshProduct(){return {f:Object.fromEntries(FIELDS.filter(([k])=>!['price','stock','condition','fulfillment'].includes(k)).map(([k])=>[k,''])),attrs:{},tiktok:{leaf:'',groups:{}},features:[],photos:[],sample:false,offers:{},drafts:{},exampleFields:[]}}
@@ -1465,9 +1469,11 @@ function promoLabel(){return [S.f.brand,S.f.name].filter(Boolean).join(' · ')}
 function promoClipPhoto(){return [...D().gallery,...(sameProduct()?['p02']:[]),...S.photos].find(id=>src(id))||''}
 function promoLinkDoc(key,label){return link(promoDocs[key],label)}
 function setPromoWorkspace(on){fcPromoting=!!on}
-function activePromoTab(){return D().promotion?.tab||D().promotionTab||'home'}
+const promotionSlot=()=>window.FCStaticDemo&&S.catalog25?'presentationPromotion':'promotion';
+const currentPromotion=()=>D()[promotionSlot()];
+function activePromoTab(){return currentPromotion()?.tab||D().promotionTab||'home'}
 function setPromoTab(tab){
- if(promoReady()||D().promotion)promotionState().tab=tab;
+ if(promoReady()||currentPromotion())promotionState().tab=tab;
  else D().promotionTab=tab;
 }
 function promoRender(top=false){
@@ -2807,6 +2813,7 @@ function evidence25(x){
  return block;
 }
 function original25(x){
+ if(window.FCStaticDemo)return '';
  return '<details class="form-fold c25-original"><summary>原始标题、历史价格与来源</summary><p lang="en">'+h(x.original)+'</p>'+info25({'原始编号':x.asin,'来源月份':'2023 年 9 月','历史刊登价':'$'+x.price,'购买档位':x.tier,'评分与评价数':x.rating+' / '+x.reviews,'本次访问':x.status})+'<p>'+link(x.url,'Amazon 原商品页 ↗')+'</p><p class="field-note">保留 2023 年选品表中的商品标题和原图。现售规格和历史版本可能不同。所有图片仅作内部选品参考，正式发布前请替换为有权使用的商品素材。</p></details>';
 }
 let focus122='';
@@ -2880,7 +2887,8 @@ function facts25(x){
  const extra=record()?.fields.filter(k=>!sourceFacts[k]&&!['Bullet Point','Product Description','Product Type','Item Type Name'].includes(k))||[];
  const more=isTikTok()?'<p class="field-note">类目属性按本次商品资料模拟，未接入卖家后台。</p>':section25('查看 Amazon 原表字段（'+extra.length+'）','<p class="field-note">美国站 2023 年 12 月属性变更表，已移出重复项与后续文案字段。当前要求以卖家后台为准。 '+link(catalog.source.workbookURL,'查看原表 ↗')+'</p><div class="inputgrid category-fields">'+extra.map(recordedControl).join('')+'</div>');
  const spec=formSection('商品规格','<div class="inputgrid">'+specs+'</div>'+more+section25('更多资料与商品编码','<div class="inputgrid">'+['manufacturer','style','weight','capacity','idType','gtin','brief'].map(commonControl).join('')+'</div>'));
- const pricing=formSection('报价与库存','<div class="inputgrid">'+['price','stock',...(isTikTok()?[]:['condition','fulfillment'])].map(commonControl).join('')+'</div><p class="field-note">初始价格取自 2023 年 9 月的 Amazon 刊登价，仅为演示。库存未预设。</p>');
+ const priceNote=window.FCStaticDemo?'售价与库存按已核实的试销计划填写。':'初始价格取自 2023 年 9 月的 Amazon 刊登价，仅为演示。库存未预设。';
+ const pricing=formSection('报价与库存','<div class="inputgrid">'+['price','stock',...(isTikTok()?[]:['condition','fulfillment'])].map(commonControl).join('')+'</div><p class="field-note">'+priceNote+'</p>');
  return tag+(x.warn?'<p class=c25-conflict><strong>待核对</strong>　'+h(x.warn)+'</p>':'')+'<div class="intake-layout c25-intake"><div class="intake-main">'+basics+spec+pricing+'</div><div class="intake-aside">'+mainPhotos25(x)+'</div></div>';
 }
 function catalogNote25(){
@@ -3596,18 +3604,22 @@ const docs=(key,lbl)=>promoLinkDoc(key,lbl+' ↗');
 const asins=()=>{const seen=new Set([item().asin,api.product().asin]),output=[];for(let r of [...pickedRefs(),...item().ref.amazon]){let id=pmAsin(r.url)||(/^[A-Z0-9]{10}$/.test(r.id)?r.id:'');if(id&&!seen.has(id)){seen.add(id);output.push({id,name:r.short||r.indexTitle||r.title||id,url:'https://www.amazon.com/dp/'+id})}}return output};
 const profiles=['Erin','Jamie','Noel','Sage','Robin','Alex','Sky','Cameron','Finley','Casey','Morgan','Sam','Jordan','Avery','Riley','Terry','Taylor','Drew','Shannon','Jules','Emery','Sidney','Chris','Parker','Ash'];
 const profile=(i)=>profiles[(item().n-1+i*9+(tt()?6:0))%profiles.length];
-const name=i=>(D().promotion?.people?.[i]?.handle?.trim()||profile(i))+' · '+plan().ideas[i].niche;
+const name=i=>(currentPromotion()?.people?.[i]?.handle?.trim()||profile(i))+' · '+plan().ideas[i].niche;
 const isCC=()=>!tt()&&state().route==='cc';
 function state(){
- const d=D();if(d.promotion?.edition===140)return d.promotion;
- const q=plan(),n=item().n,am=!tt(),s=price()||Number(item().price);
- const cost=Number(q.cost),margin=rd(s*.1),share=am?0:50;
- const roi=Math.ceil(s/Math.max(.1,s-cost-margin-s*Number(q.rate)*share/10000)*10)/10;
+ const d=D(),slot=promotionSlot();
+ if(d[slot]?.edition===140)return d[slot];
+ if(slot==='presentationPromotion'&&d.promotion?.edition===140){
+  return d[slot]={...structuredClone(d.promotion),profit:'',roi:'',fee:''};
+ }
+ const q=plan(),n=item().n,am=!tt(),s=window.FCStaticDemo?price():price()||Number(item().price);
+ const cost=Number(q.cost),margin=s?rd(s*.1):null,share=am?0:50;
+ const roi=s?Math.ceil(s/Math.max(.1,s-cost-margin-s*Number(q.rate)*share/10000)*10)/10:null;
  const rows=q.ideas.map((r,i)=>({date:when([0,2,5][i]),topic:r.topic,hook:am?r.am:r.tt,shot:am?r.amazonShot:r.shoot,body:r.brief,end:r.end,format:kinds()[i],published:false,link:''}));
- d.promotion={edition:140,tab:d.promotion?.tab||d.promotionTab||'home',audience:q.audience,goal:q.request,position:q.position,productId:am?api.product().asin:'',landing:'',cost:q.cost,profit:margin.toFixed(2),share:String(share),
-   ccStart:when(),start:when(),days:'7',daily:String(+q.daily+(am?0:8)),bid:q.bid,roi:String(roi),cvr:'8',mode:'keyword',match:'精准匹配',terms:q.kw.replaceAll(';',br),neg:q.neg.replaceAll(';',br),targets:[asins()[0]?.id].filter(Boolean),custom:'',adName:(am?'SP':'GMV')+' · '+(S.f.sku||'Demo')+' · '+product(),objective:q.test[+tt()],media:[0,1],post:'',
-   route:am?'fee':'target',rate:q.rate,fee:String(25+5*Math.ceil(s/5)),cap:'5000',period:'30',sample:'1',due:when(14),rights:'仅限约定账号自然发布。广告、剪辑和跨平台复用需另外确认。',people:q.ideas.map((r,i)=>({chosen:i===0,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false})),ccDraft:null,ccSign:'',calendar:{entries:rows,start:when(),focus:'',next:[]},reports:{kind:'ads',sets:{}},note:'',adsNotes:'',calendarNotes:'',creatorNotes:''};
- return d.promotion;
+ d[slot]={edition:140,tab:d.promotion?.tab||d.promotionTab||'home',audience:q.audience,goal:q.request,position:q.position,productId:am?api.product().asin:'',landing:'',cost:q.cost,profit:margin?.toFixed(2)??'',share:String(share),
+   ccStart:when(),start:when(),days:'7',daily:String(+q.daily+(am?0:8)),bid:q.bid,roi:roi===null?'':String(roi),cvr:'8',mode:'keyword',match:'精准匹配',terms:q.kw.replaceAll(';',br),neg:q.neg.replaceAll(';',br),targets:[asins()[0]?.id].filter(Boolean),custom:'',adName:(am?'SP':'GMV')+' · '+(S.f.sku||'Demo')+' · '+product(),objective:q.test[+tt()],media:[0,1],post:'',
+   route:am?'fee':'target',rate:q.rate,fee:s?String(25+5*Math.ceil(s/5)):'',cap:'5000',period:'30',sample:'1',due:when(14),rights:'仅限约定账号自然发布。广告、剪辑和跨平台复用需另外确认。',people:q.ideas.map((r,i)=>({chosen:i===0,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false})),ccDraft:null,ccSign:'',calendar:{entries:rows,start:when(),focus:'',next:[]},reports:{kind:'ads',sets:{}},note:'',adsNotes:'',calendarNotes:'',creatorNotes:''};
+ return d[slot];
 }
 function get(path){if(path==='price')return offer().price;return path.split('.').reduce((a,k)=>a[k],state())}
 function put(path,v){if(path==='price'){offer().price=v;return}let a=path.split('.'),k=a.pop(),obj=a.reduce((o,part)=>o[part],state());obj[k]=v}
@@ -3760,22 +3772,24 @@ const reportLabel=k=>k==='ads'?(tt()?'GMV Max 活动':state().mode==='product'?'
 function sample(k){
  const p=state(),q=plan(),n=item().n,s=price()||0,unit=num(p.cost)||0,amt=num(p.daily)||0,flag=tt(),rate=(num(p.rate)||0)/100;
  let rows=[];
- const periodSpend=rd(amt*(3.55+(n%6)*.47)),shopOrders=s?Math.max(0,Math.round(periodSpend*(2.5+n%7*.36)/s)):0;
+ const periodSpend=rd(amt*(3.55+(n%6)*.47)),shopOrders=s?Math.max(0,Math.round(periodSpend*(2.5+n%7*.36)/s)):window.FCStaticDemo?null:0;
+ const salesFor=orders=>s||!window.FCStaticDemo?rd(s*orders):null;
  if(k==='content'||k==='creators'){
   let cr=k==='creators',indexes=cr&&!isCC()?chosen():[0,1,2];
   rows=indexes.map(i=>{
    const views=(cr?2410:760)+((n*(cr?327:157)+i*(cr?1579:881)+(flag?617:313))%(cr?5770:3120))+(flag?1120:0);
    const clicks=Math.round(views*((cr?.017:.012)+((i+n+(cr?2:0))%4)*.004));
    const fraction=(cr?[.19,.12,.075]:[.155,.095,.047])[(i+n)%3];
-   const orders=flag?Math.min(Math.floor(clicks*.25),Math.round(shopOrders*fraction)):Math.round(clicks*((cr?.04:.025)+((n+2*i+(cr?1:0))%5)*.014)),sales=rd(s*orders);
-   return {label:cr?name(i):p.calendar.entries[i].topic,views,clicks,orders,sales,spend:cr?rd((flag||isCC()?sales*rate:+p.fee)+(isCC()?0:unit*+p.sample)):null}
+   const orders=flag?(shopOrders===null?null:Math.min(Math.floor(clicks*.25),Math.round(shopOrders*fraction))):Math.round(clicks*((cr?.04:.025)+((n+2*i+(cr?1:0))%5)*.014)),sales=salesFor(orders);
+   const variableFee=flag||isCC(),paidFee=variableFee?(sales===null?null:sales*rate):num(p.fee);
+   return {label:cr?name(i):p.calendar.entries[i].topic,views,clicks,orders,sales,spend:cr&&paidFee!==null?rd(paidFee+(isCC()?0:unit*+p.sample)):null}
   });
  }else if(flag){
   const spend=periodSpend,orders=shopOrders;
-  rows=[{label:product(),views:null,clicks:null,orders,spend,sales:rd(orders*s)}];
+  rows=[{label:product(),views:null,clicks:null,orders,spend,sales:salesFor(orders)}];
  }else{
   const labels=p.mode==='product'?list(goalList().split(' / ').join(br)):p.mode==='auto'?list(q.kw):list(p.terms);
-  rows=labels.slice(0,8).map((label,i)=>{const clicks=11+(17*n+23*i)%47,orders=i%3===2?0:Math.round(clicks*(.07+((n+i)%4)*.03));return {label,views:clicks*(22+(n+i)%31),clicks,spend:rd((+p.bid||0)*clicks*(.57+(n+2*i)%4*.1)),orders,sales:rd(s*orders)}});
+  rows=labels.slice(0,8).map((label,i)=>{const clicks=11+(17*n+23*i)%47,orders=i%3===2?0:Math.round(clicks*(.07+((n+i)%4)*.03));return {label,views:clicks*(22+(n+i)%31),clicks,spend:rd((+p.bid||0)*clicks*(.57+(n+2*i)%4*.1)),orders,sales:salesFor(orders)}});
  }
  const set={rows,source:'首周模拟数据',demo:true};
  if(k==='ads'){const totals=sum(rows);set.ledger={receipts:(totals.sales||0).toFixed(2),refunds:totals.orders>7?s.toFixed(2):'0',commission:rd((totals.sales||0)*(+p.share||0)*rate/100).toFixed(2),fixed:'0',costs:rd((totals.orders||0)*unit).toFixed(2)}}
@@ -4091,7 +4105,7 @@ function summary(){
   return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,title:d.copy?.title||p.name,price:offer().price,qty:d.gallery?.length||0,
    promoted:inPromotion()||!!ad.ads?.result,budget:ad.ads?.daily||'',shots:d.story?.length||0,include:d.video==='use'};
  }
- const d=W130.data(),p=api.product(),ad=D().promotion;
+ const d=W130.data(),p=api.product(),ad=currentPromotion();
  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,title:d.copy.title,bullets:d.copy.bullets,desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().film31?.rows?.length||0,include:D().film31?.include!==false,video:F31.film()?.file};
 }
 closeNavigation();refreshProducts();
