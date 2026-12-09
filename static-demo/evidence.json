@@ -10,6 +10,14 @@
     "供应可行性",
     "内容潜力"
   ],
+  "exportSupport": [
+    {
+      "text": "试销滞销或退货时，符合条件的跨境电商出口商品退回中国，可免征进口关税及进口环节增值税、消费税。",
+      "conditions": "适用于 2026 至 2027 年间按 1210、9610、9710 或 9810 申报出口的非食品商品，须在出口后 6 个月内原状退运，并按公告提交证明。1210 自出区离境起算，须退至境内区外。已办理出口退税的，须按规定补缴。",
+      "sourceLabel": "财政部、海关总署、税务总局公告 2026 年第 16 号",
+      "url": "https://shanxi.chinatax.gov.cn/zdgk/detail/yq-11403210000-545-1817985"
+    }
+  ],
   "products": {
     "1": {
       "asin": "B0BQHV84H6",
@@ -36,7 +44,21 @@
         "reviews": 8831,
         "purchaseSignal": 7000,
         "source": "https://www.amazon.com/dp/B08NSFV92Z"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "买家反馈，两块层板的挂件都要调整，才能让安装螺钉卡入，随附钻孔模板也不准。",
+          "sourceLabel": "Walmart · Mainstays 同类 18 英寸层板 · 1 星",
+          "url": "https://www.walmart.com/reviews/product/5463217326"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考隐形层板支架的安装对比，按墙体类型标注固定件和安装步骤，并在说明里提醒打孔前检查墙内管线。",
+          "sourceLabel": "知乎 · 新住《悬浮搁架》",
+          "url": "https://www.zhihu.com/question/2044839943604851908/answer/2044843681811797983"
+        }
+      ]
     },
     "2": {
       "asin": "B083TBNCT6",
@@ -63,7 +85,21 @@
         "reviews": 70470,
         "purchaseSignal": 7000,
         "source": "https://www.amazon.com/dp/B01N20YR6B"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "Betsy 按说明贴装后，窗膜第二天就从玻璃上翘起。",
+          "sourceLabel": "Walmart · rabbitgoo 同品牌同尺寸全遮光郁金香款 · 1 星",
+          "url": "https://www.walmart.com/reviews/product/227618596?page=2"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "贴膜从业者建议大尺寸无胶膜采用湿贴，干贴容易夹入浮灰。可把清洁玻璃、喷水和刮水拍成安装步骤。",
+          "sourceLabel": "知乎 · 舒特安膜业冯工《防透膜干湿贴》",
+          "url": "https://www.zhihu.com/question/14424796393/answer/2053397046116275297"
+        }
+      ]
     },
     "3": {
       "asin": "B0BHN38BHX",
@@ -82,7 +118,21 @@
         92.5
       ],
       "reason": "套装适合试拍照片装框、桌摆转壁挂，再比较九件装的陈列效果。",
-      "risk": "核对背板固定方式、透明面板用料、实际内框尺寸和多件装防碎包装。"
+      "risk": "核对背板固定方式、透明面板用料、实际内框尺寸和多件装防碎包装。",
+      "buyerFeedback": [
+        {
+          "text": "买家收到的相框和第二次寄来的换货都有破损，并反馈相框散开。",
+          "sourceLabel": "Walmart · Mainstays 同类 8×10 相框 · 1 星",
+          "url": "https://www.walmart.com/reviews/product/36561409"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考装裱案例，用开窗卡纸将照片与前挡隔开，标明卡纸开口尺寸和透明面板材质。",
+          "sourceLabel": "知乎 · 保护性装裱工作室《照片如何装裱》",
+          "url": "https://zhuanlan.zhihu.com/p/107203971"
+        }
+      ]
     },
     "4": {
       "asin": "B07569ZT5K",
@@ -101,7 +151,21 @@
         92
       ],
       "reason": "同尺寸成对销售，适合用不同沙发场景展示织物和颜色。",
-      "risk": "确认报价按单只还是两件套计，样品核对色差、拉链、洗后缩水及是否含枕芯。"
+      "risk": "确认报价按单只还是两件套计，样品核对色差、拉链、洗后缩水及是否含枕芯。",
+      "buyerFeedback": [
+        {
+          "text": "买家反馈拉链靠近枕套中间，装枕芯费力，也影响翻面使用。",
+          "sourceLabel": "Walmart · decorUhome 同类 20×20 英寸雪尼尔枕套 · 2 星",
+          "url": "https://business.walmart.com/ip/decorUhome-Chenille-Throw-Pillow-Covers-20x20-Set-of-2-Soft-Farmhouse-Decorative-Pillow-Covers-Rust-Pillow-Cover-Only-No-Inserts-Included/16228818099"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考纺织从业者的雪尼尔验样建议，在同一光线下拍摄布样，核对纹理、手感和批次色差。",
+          "sourceLabel": "知乎 · 金色彩龙纺织《雪尼尔面料》",
+          "url": "https://zhuanlan.zhihu.com/p/2066188396708489117"
+        }
+      ]
     },
     "5": {
       "asin": "B0C3VY1LJT",
@@ -128,7 +192,21 @@
         "reviews": 9969,
         "purchaseSignal": 4000,
         "source": "https://www.amazon.com/dp/B08RCNKQ7W"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "买家反馈顶撑杆难装，装好后也固定不住。",
+          "sourceLabel": "Walmart · Mainstays 同类顶撑杆 · 1 星",
+          "url": "https://www.walmart.com/reviews/product/689963352"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "答主提醒跨度大的伸缩杆不宜挂重帘。可展示净窗宽测量方式，分别按不同跨度验证适用帘重。",
+          "sourceLabel": "知乎 · 橘子《不打孔装窗帘》",
+          "url": "https://www.zhihu.com/question/342641138/answer/1206554495"
+        }
+      ]
     },
     "6": {
       "asin": "B071LDMFSS",
@@ -147,7 +225,21 @@
         96
       ],
       "reason": "适合实拍单条长度和整组铺开后的覆盖效果，让用途和套装规格直接可见。",
-      "risk": "逐条量长度，查叶片密度、掉叶和开包气味，确认报价单位为单条还是整组。"
+      "risk": "逐条量长度，查叶片密度、掉叶和开包气味，确认报价单位为单条还是整组。",
+      "buyerFeedback": [
+        {
+          "text": "买家反馈同类 12 条装仿真藤开包气味重，沾水后在接触面留下浅黄色痕迹。",
+          "sourceLabel": "Walmart · RECUTMS 同类 12 条仿真藤 · 3 星（激励评论）",
+          "url": "https://www.walmart.com/reviews/product/210924431"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "作者建议用软刷、掸子或吹风机冷风清洁仿真叶片。可将除尘方法和适用摆放环境写进养护卡。",
+          "sourceLabel": "知乎专栏《仿真植物如何打理才合理》",
+          "url": "https://zhuanlan.zhihu.com/p/512667675"
+        }
+      ]
     },
     "7": {
       "asin": "B0BYD7KFFQ",
@@ -174,7 +266,21 @@
         "reviews": 3961,
         "purchaseSignal": 5000,
         "source": "https://www.amazon.com/dp/B0B6GK5LKY"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "买家的猫喜欢使用，但买家反馈内部塑料件和电机缝隙多，清洗费力。",
+          "sourceLabel": "Chewy · PEKTACO 同类 3.2 L 不锈钢饮水机 · 1 星",
+          "url": "https://www.chewy.com/pektaco-stainless-steel-cat-water/dp/2185390"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "作者提醒拆洗水泵、管路和内壁，并按说明更换滤芯。可拍摄拆洗顺序，标明适配滤芯型号。",
+          "sourceLabel": "知乎 · 汪喵灵灵《猫咪饮水机真的好用吗》",
+          "url": "https://www.zhihu.com/question/2078492351706686264/answer/2078854400194491568"
+        }
+      ]
     },
     "8": {
       "asin": "B0C2Y97NXH",
@@ -201,7 +307,21 @@
         "reviews": 4040,
         "purchaseSignal": 1000,
         "source": "https://www.amazon.com/dp/B07W6F43CW"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "买家反馈抓板过小，四片装没有固定外盒，需要自己用胶带固定。",
+          "sourceLabel": "Chewy · PatiencET 同类可翻面瓦楞抓板 · 1 星",
+          "url": "https://www.chewy.com/patiencet-173-in-reversible-cardboard/dp/3919782"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "作者指出瓦楞纸抓挠后会掉屑。可拍摄外盒如何收集纸屑，并示范翻面和更换。",
+          "sourceLabel": "知乎 · 一只大白猫《瓦楞猫抓板养护》",
+          "url": "https://www.zhihu.com/question/659850247/answer/27262837777"
+        }
+      ]
     },
     "9": {
       "asin": "B09WDDGP2V",
@@ -220,7 +340,21 @@
         95.25
       ],
       "reason": "窗挂和折叠收起是可直接演示的卖点，可比较安装方式和占用空间。",
-      "risk": "核对玻璃安装条件、吸盘附着和长期载荷，确认两款床面及螺丝是否都随箱。"
+      "risk": "核对玻璃安装条件、吸盘附着和长期载荷，确认两款床面及螺丝是否都随箱。",
+      "buyerFeedback": [
+        {
+          "text": "买家说窗挂猫窝一受力就沿玻璃下滑。",
+          "sourceLabel": "Chewy · K&H Bubble Pod 同类款 · 1 星",
+          "url": "https://www.chewy.com/kh-pet-products-ez-mount-bubble-pod/product-reviews/148470#:~:text=Does%20not%20suction%20to%20window"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考吸盘及床面材质的比较，检查吸盘与窗面适配、床面能否拆洗，并在安装说明里加入使用前复查吸附的步骤。",
+          "sourceLabel": "知乎《猫吊床怎么选》",
+          "url": "https://www.zhihu.com/tardis/zm/art/503365864"
+        }
+      ]
     },
     "10": {
       "asin": "B0BWFGX6GF",
@@ -239,7 +373,21 @@
         90.5
       ],
       "reason": "可拍桌面摆放、倾斜角度及拆洗过程，首轮验证尺寸与包装。",
-      "risk": "实测容量、支架稳定性和陶瓷防碎包装。涉及健康效果的宣传需另有证据。"
+      "risk": "实测容量、支架稳定性和陶瓷防碎包装。涉及健康效果的宣传需另有证据。",
+      "buyerFeedback": [
+        {
+          "text": "买家反馈猫碗高度合适，但碗口窄、内腔深，猫要探头才能吃到。",
+          "sourceLabel": "Chewy · Necoichi 15° 同类陶瓷猫碗 · 1 星",
+          "url": "https://www.chewy.com/necoichi-tilted-stress-free-raised/product-reviews/1605446#:~:text=Too%20deep%20and%20not%20wide%20enough%20for%20whiskers"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考宽浅碗口和可拆洗结构，拿样时核对碗口、内深和底座防滑，在详情图上标明尺寸。",
+          "sourceLabel": "知乎 · MUWWW《高脚陶瓷碗实测对比指南》（品牌文章）",
+          "url": "https://zhuanlan.zhihu.com/p/2055436831148319206"
+        }
+      ]
     },
     "11": {
       "asin": "B0BCR2YTCL",
@@ -258,7 +406,21 @@
         89.5
       ],
       "reason": "用同一粒径猫砂拍摄落砂、收集和清洗过程，便于比较使用效果。",
-      "risk": "确认有效铺设面积、垫子厚度、卷装体积，以及潮湿时的防滑与渗漏表现。"
+      "risk": "确认有效铺设面积、垫子厚度、卷装体积，以及潮湿时的防滑与渗漏表现。",
+      "buyerFeedback": [
+        {
+          "text": "买家说抖动、吸尘后仍有猫砂卡在垫面下，猫也会把砂带到垫外。",
+          "sourceLabel": "Chewy · Easyology 同类转角猫砂垫 · 1 星",
+          "url": "https://www.chewy.com/easyology-corner-cat-litter-mat/product-reviews/152389#:~:text=The%20litter%20mat%20is%20extremely%20difficult%20to%20clean"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考开箱文章对出盆落砂的观察，用不同颗粒猫砂对比铺垫前后的散落范围，拍清楚倒砂和冲洗过程。",
+          "sourceLabel": "知乎《CATLINK 高配版开箱测试》",
+          "url": "https://www.zhihu.com/tardis/bd/art/522069183"
+        }
+      ]
     },
     "12": {
       "asin": "B08JTPNQP1",
@@ -285,7 +447,21 @@
         "reviews": 7948,
         "purchaseSignal": 3000,
         "source": "https://www.amazon.com/dp/B08NC27SNG"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "买家装入部分洗漱用品后，提手从包身撕脱。",
+          "sourceLabel": "Thirty-One Gifts · 同类挂式洗漱包 · 1 星",
+          "url": "https://www.thirtyonegiftshop.com/us/en/product/8161/hanging-traveler-case-stepping-stones#:~:text=Unhappy%20traveler"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "答主分享了把洗漱包挂在酒店、直接从分格取用的经历。可实拍装满后挂起展开、透明口袋取用和挂钩适配。",
+          "sourceLabel": "知乎 · 似兰斯馨《有哪些出差好物》",
+          "url": "https://www.zhihu.com/question/616416759/answer/3238964959"
+        }
+      ]
     },
     "13": {
       "asin": "B0BR15BWFM",
@@ -304,7 +480,21 @@
         92.75
       ],
       "reason": "原款历史快照有 1,479 条评价。首轮可围绕两种容量和整套收纳效果，演示旅行分装的使用场景。",
-      "risk": "比较 16 件套与单瓶、四瓶组的实际配件和计价单位，拿样时核对盖口密封和瓶身容量。"
+      "risk": "比较 16 件套与单瓶、四瓶组的实际配件和计价单位，拿样时核对盖口密封和瓶身容量。",
+      "buyerFeedback": [
+        {
+          "text": "买家说装过含油卸妆液后，瓶身明显膨胀，瓶中液量也变少。",
+          "sourceLabel": "REI · humangear GoToob+ 同类硅胶瓶 · 2 星",
+          "url": "https://www.rei.com/product/131775/humangear-gotoob-large-squeeze-bottle-34-fl-oz-package-of-3#:~:text=Growing%20and%20drinking%20oil"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "作者出差时用分装瓶携带洗护液并反复清洗。可展示瓶口灌装和清洗，验证不同黏度液体的取用与密封。",
+          "sourceLabel": "知乎《商务出差必备好物清单》",
+          "url": "https://www.zhihu.com/tardis/zm/art/546761228"
+        }
+      ]
     },
     "14": {
       "asin": "B07K6DKPTS",
@@ -331,7 +521,21 @@
         "reviews": 9224,
         "purchaseSignal": 2000,
         "source": "https://www.amazon.com/dp/B07FD5MLVB"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "买家在整体正面的评价中提到，第三次旅行后拉链出问题，品牌随后换货。",
+          "sourceLabel": "Modoker 官网 · 同品牌带洗漱包款 · 评价中的负面反馈",
+          "url": "https://www.modoker.com/products/large-garment-bags-for-travel#:~:text=Zipper%20Did%20Not%20Hold%20Up%20after%20three%20trips"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "文章指出商务旅行抵达后的衣服褶皱问题。可用同一套西装实拍装包前后的肩线、驳领和裤线。",
+          "sourceLabel": "知乎 · SATCHI《男士商旅出差，如何保持形象》（品牌文章）",
+          "url": "https://zhuanlan.zhihu.com/p/566285608"
+        }
+      ]
     },
     "15": {
       "asin": "B07L9QG8JT",
@@ -350,7 +554,21 @@
         88.25
       ],
       "reason": "可演示通勤物品实装、背带调整和不同口袋取用。",
-      "risk": "确认标称屏蔽口袋范围，RFID 效果需实测。另核面料防泼水、拉链和肩带强度。"
+      "risk": "确认标称屏蔽口袋范围，RFID 效果需实测。另核面料防泼水、拉链和肩带强度。",
+      "buyerFeedback": [
+        {
+          "text": "买家肯定分区，但反馈肩垫容易沿背带滑动，内衬也会晃动。",
+          "sourceLabel": "Abunda 转载 Amazon · MHCNLL 棕色款 · 未标明星级",
+          "url": "https://www.shopabunda.com/products/mhcnll-crossbody-bag-with-anti-theft-rfid-pocket-women-lightweight-water-resistant-purse-fa442452-f221-4417-bc84-411d016868e0#:~:text=the%20strap%20pad%20slides%20all%20over%20the%20strap"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "答主提到拉链兜里的卡位可收纳证件和卡片。可实拍放取卡片，标出卡位和经验证的 RFID 屏蔽区域。",
+          "sourceLabel": "知乎《有没有好的斜挎包推荐》",
+          "url": "https://www.zhihu.com/tardis/bd/ans/3150254677"
+        }
+      ]
     },
     "16": {
       "asin": "B01MRTO9BB",
@@ -370,6 +588,25 @@
       ],
       "reason": "可拍同一甲片的分步修磨，用目数和包装数量说明使用场景。",
       "risk": "两款目数与形状不同。核对各片磨面标识、磨耗、掉砂及每包数量。",
+      "buyerFeedback": [
+        {
+          "text": "有买家反馈，同类 100/180 目双面锉在修指甲时散开。",
+          "sourceLabel": "Walmart · HODESunPure 同类款 · 1 星",
+          "url": "https://www.walmart.com/ip/17053760363#:~:text=Poorly%20made%20when%20using%20on%20your%20nails"
+        },
+        {
+          "text": "有买家觉得同类锉条对真甲过粗，锉条的形状也不顺手。",
+          "sourceLabel": "Walmart · FILORA 同类款 · 1 星",
+          "url": "https://www.walmart.com/ip/19226458967#:~:text=much%20too%20abrasive%20for%20natural%20nails"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考知乎的分步修磨经验，考虑为天然甲提供 180/240 目组合，在锉面印上目数，附上塑形和精修示意。拿样时对照两面的磨痕并检查砂层是否脱落。",
+          "sourceLabel": "知乎 · 浩浩荡荡学物理《手动磨甲最速指南》",
+          "url": "https://zhuanlan.zhihu.com/p/2076597681342919120"
+        }
+      ],
       "sampleHistory": {
         "asin": "B07FQMXB55",
         "priceUsd": 5.59,
@@ -396,7 +633,21 @@
         90.25
       ],
       "reason": "可实拍接气嘴、读数和夜间显示，验证操作是否省时。",
-      "risk": "用已校验压力表做精度与重复性对照，核对气嘴适配和随附电池。"
+      "risk": "用已校验压力表做精度与重复性对照，核对气嘴适配和随附电池。",
+      "buyerFeedback": [
+        {
+          "text": "买家反馈同系列胎压表读数比手边几个仪表高至少 20 PSI，随后申请退款。",
+          "sourceLabel": "Walmart · AstroAI 150 PSI 胎压表同系列 · 1 星",
+          "url": "https://www.walmart.com/reviews/product/814680275#:~:text=constantly%20measured%20at%20least%2020psi"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考数显胎压计设计方案，拿样时在不同压力点比对校准表，并检查温差、低电和重复测量时读数是否稳定。",
+          "sourceLabel": "知乎 · 西城微科《数显胎压计设计》",
+          "url": "https://zhuanlan.zhihu.com/p/2077083340725867302"
+        }
+      ]
     },
     "18": {
       "asin": "B07QR4Q42L",
@@ -415,7 +666,21 @@
         99
       ],
       "reason": "可按固定起始压力拍补气用时、显示读数和夜间操作。",
-      "risk": "核对电源接口、功率、持续工作时长和停机保护，实测常见轮胎的补气用时。"
+      "risk": "核对电源接口、功率、持续工作时长和停机保护，实测常见轮胎的补气用时。",
+      "buyerFeedback": [
+        {
+          "text": "买家反馈给 RAV4 轮胎从约 32 PSI 补到 35 PSI 时，充气泵运行约两分钟后停机，随后发现车辆保险丝熔断。",
+          "sourceLabel": "Walmart · AstroAI 160 PSI 同品牌机型 · 1 星",
+          "url": "https://business.walmart.com/ip/AstroAI-Tire-Inflator-PortableAir-Compressor-160PSI-12V-DC-NO-AC-10Ft-Cord-Integrated-Metal-Structure-LED-Light-Air-Pump-Car-Tires-Bicycles-Motorcycl/1676809283#:~:text=Blew%20my%20car%27s%20fuse"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考便携泵使用体验，记录补气时间、连续运行时长和冷却间隔，核对电源线与气管能否够到后轮。",
+          "sourceLabel": "知乎 · 逸科技《骑记 A1 使用体验》",
+          "url": "https://zhuanlan.zhihu.com/p/672317837"
+        }
+      ]
     },
     "19": {
       "asin": "B01L8GHB7O",
@@ -434,7 +699,21 @@
         91.75
       ],
       "reason": "可在同一块样件上演示各工具的适用位置与拆卸过程。",
-      "risk": "核对套件工具清单、撬头厚度和韧性，用样件验证划痕和卡扣损伤风险。"
+      "risk": "核对套件工具清单、撬头厚度和韧性，用样件验证划痕和卡扣损伤风险。",
+      "buyerFeedback": [
+        {
+          "text": "买家说宽头塑料门板撬棒第一次使用就折断，后来改用套装里的金属工具完成拆卸。",
+          "sourceLabel": "Walmart · GOOACC 同类五件套 · 3 星",
+          "url": "https://www.walmart.com/reviews/product/8657772621#:~:text=The%20big%20plastic%20door%20panel%20tool%20broke"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "车主用撬棒将记录仪线材塞进车顶棚缝隙。可实拍窄缝走线，对照撬头厚度和使用前后的内饰表面。",
+          "sourceLabel": "知乎《佑途 C2L 行车记录仪安装体验》",
+          "url": "https://www.zhihu.com/tardis/zm/art/573213187"
+        }
+      ]
     },
     "20": {
       "asin": "B09T2WTXBX",
@@ -461,7 +740,21 @@
         "reviews": 268,
         "purchaseSignal": 400,
         "source": "https://www.amazon.com/dp/B09X6CSZRW"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "买家起初肯定收纳用途，一年后追评说货斗网已经开始破损。",
+          "sourceLabel": "etrailer · Erickson EM01012 同类款 · 一年负面追评",
+          "url": "https://www.etrailer.com/Cargo-Nets/Honda/CR-V/0/EM01012.html#:~:text=Net%20is%20not%20heavy%20enough%20to%20last"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "文章提到货斗内物品易滑动，网状隔栏取物不便。可用不同挂点实拍平铺网覆盖货物、固定及解开取物的过程。",
+          "sourceLabel": "知乎《北美皮卡货斗收纳观察》",
+          "url": "https://zhuanlan.zhihu.com/p/2054253870780616793"
+        }
+      ]
     },
     "21": {
       "asin": "B01ETS3HGC",
@@ -480,7 +773,21 @@
         87.25
       ],
       "reason": "原款历史快照有 14,148 条评价。规格明确，适合围绕 Letter 纸适配和 200 张装的单张成本做比价。",
-      "risk": "报价前核对外尺寸、厚度是单面还是总厚、每包张数和热封温度。A4 或不同厚度的货源需分别比较。"
+      "risk": "报价前核对外尺寸、厚度是单面还是总厚、每包张数和热封温度。A4 或不同厚度的货源需分别比较。",
+      "buyerFeedback": [
+        {
+          "text": "买家说塑封袋的两层很难分开，装纸前要花很长时间打开袋口。",
+          "sourceLabel": "Walmart · Nuova Letter 3 mil 200 张同规格 · 1 星",
+          "url": "https://www.walmart.com/reviews/product/52073791#:~:text=Not%20so%20happy%20with%20the%20ease%20of%20use"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考塑封机选购指南，在商品页写清 Letter 内页尺寸、膜袋外尺寸和厚度，按机器支持档位实测并标清进膜方向。",
+          "sourceLabel": "知乎《家用与办公塑封机选购指南》",
+          "url": "https://www.zhihu.com/tardis/bd/art/505777589"
+        }
+      ]
     },
     "22": {
       "asin": "B09ZXG1VPJ",
@@ -499,7 +806,21 @@
         91.5
       ],
       "reason": "可演示手机配对、首次打印和标签粘贴，验证补充耗材的便利性。",
-      "risk": "核对机型、支持的标签宽度、App 地区兼容性、充电规格和耗材价格。"
+      "risk": "核对机型、支持的标签宽度、App 地区兼容性、充电规格和耗材价格。",
+      "buyerFeedback": [
+        {
+          "text": "买家称 App 未识别随附的标签卷，并称买到的是仅限中国使用的版本。实际地区版本待核。",
+          "sourceLabel": "Desertcart · JADENS D110 同系列 · 未标明星级",
+          "url": "https://www.desertcart.in/products/447487987-jadens-label-maker-machine-with-tape-d110-portable-bluetooth-label#:~:text=No%20lo%20puedo%20utilizar"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "作者用普通热敏标签遇到字迹褪色、背胶老化。可按使用场景测试清晰度和附着力，写明兼容的耗材宽度。",
+          "sourceLabel": "知乎 · 梦想是个猪《标签打印机使用体验》",
+          "url": "https://zhuanlan.zhihu.com/p/2100915304079667547"
+        }
+      ]
     },
     "23": {
       "asin": "B00WX4737Y",
@@ -518,7 +839,21 @@
         95
       ],
       "reason": "可拍色卡、叠色和拆箱，验证两盒装的价格与包装价值。",
-      "risk": "核对每盒颜色、断芯率和外包装。品牌授权及目标人群适用要求需另行确认。"
+      "risk": "核对每盒颜色、断芯率和外包装。品牌授权及目标人群适用要求需另行确认。",
+      "buyerFeedback": [
+        {
+          "text": "买家称笔芯在木杆内部已经断裂，削笔时不停掉芯。",
+          "sourceLabel": "Walmart · Crayola 同品牌其他包装 · 1 星",
+          "url": "https://www.walmart.com/reviews/product/2667535735#:~:text=The%20lead%20on%20the%20inside%20is%20broken"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "作者指出笔杆显色与实际颜色可能不同，叠色也受材料影响。可用同一张纸制作真实色卡，并补拍两轮叠色。",
+          "sourceLabel": "知乎《常见彩铅品牌选购指南》",
+          "url": "https://www.zhihu.com/tardis/bd/art/500208009"
+        }
+      ]
     },
     "24": {
       "asin": "B0BZP4FRMR",
@@ -537,7 +872,21 @@
         91.25
       ],
       "reason": "可展示开包清点和首个玩偶的制作过程，验证初学者能否跟上教程。",
-      "risk": "核对每套图案和材料数量、教程访问方式及翻译，小配件要核对标注与适用人群。"
+      "risk": "核对每套图案和材料数量、教程访问方式及翻译，小配件要核对标注与适用人群。",
+      "buyerFeedback": [
+        {
+          "text": "买家称套装的钩针偏小、线偏细，说明也难跟。",
+          "sourceLabel": "Walmart · UzecPK 同类企鹅钩针包 · 1 星",
+          "url": "https://www.walmart.com/reviews/product/2901831509#:~:text=The%20hook%20is%20too%20small"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "参考编织课程整理，把基础针法视频、图解、缩写表和玩偶步骤放到同一页面，让零基础试用者用随包工具完成起针和第一圈。",
+          "sourceLabel": "知乎《免费编织教学网站大盘点》",
+          "url": "https://zhuanlan.zhihu.com/p/550657794"
+        }
+      ]
     },
     "25": {
       "asin": "B099JXQN6K",
@@ -564,14 +913,42 @@
         "reviews": 3014,
         "purchaseSignal": 200,
         "source": "https://www.amazon.com/dp/B07QRXCF6K"
-      }
+      },
+      "buyerFeedback": [
+        {
+          "text": "用户用紫色丝绸 PLA 打印收纳盒时，发现薄壁层间结合弱，轻压即断。",
+          "sourceLabel": "Bambu Lab 社区 · 同类丝绸 PLA 负面实测 · 无星级",
+          "url": "https://forum.bambulab.com/t/layer-adhesion-issues-with-silk-pla-on-x1c-via-ams/117101"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "厂商指南提到丝绸 PLA 的外壁打印偏快会降低光泽，悬垂区也要关注冷却。可用同一模型对比外壁速度，随货附上经样测的起始参数。",
+          "sourceLabel": "知乎 · eSUN 易生《PLA 打印指南》（厂商文章）",
+          "url": "https://zhuanlan.zhihu.com/p/1933930900833435959"
+        }
+      ]
     },
     "26": {
       "relation": "catalog_only",
       "sourceSpec": "Listing Studio 的 Fieldwork 自有演示样品，目录编号 FC-26。",
       "factors": null,
       "reason": "可先用首轮样品验证日常通勤装载、夹层取用和背负体验。",
-      "risk": "补齐原款外链、容量、面料、重量、计价单位和采购报价，再建立五维评分。"
+      "risk": "补齐原款外链、容量、面料、重量、计价单位和采购报价，再建立五维评分。",
+      "buyerFeedback": [
+        {
+          "text": "买家反馈用约 15 磅的通勤负载背了一周后，包顶提手开始撕裂并脱离包体。",
+          "sourceLabel": "REI · Co-op Commuter Pack 同类款 · 2 星",
+          "url": "https://www.rei.com/product/167619/rei-co-op-commuter-pack?redirect-pup=false#:~:text=Handle%20becomes%20easily%20damaged"
+        }
+      ],
+      "zhihu": [
+        {
+          "text": "作者关注装入电脑后的肩部压力和通勤快取。可用日常负载测试肩带、提手和电脑隔层，再实拍装包取用。",
+          "sourceLabel": "知乎 · SeanIXz《一只适合职场人的通勤包》",
+          "url": "https://zhuanlan.zhihu.com/p/2053491844886091692"
+        }
+      ]
     }
   }
 }

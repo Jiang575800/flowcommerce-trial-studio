@@ -107,11 +107,36 @@ const quoteState = product => {
   return drafts.get(product.n);
 };
 
+function evidenceItems(items) {
+  return `<ul class="static-evidence-items">${items.map(({text, sourceLabel, url, conditions}) => `
+    <li><p>${esc(text)}</p>${conditions ? `<p class="hint">${esc(conditions)}</p>` : ''}
+      ${link(url, sourceLabel, 'static-evidence-source')}</li>`).join('')}</ul>`;
+}
+
+function selectionResearch(entry) {
+  return `<div class="static-selection-research">
+    <div class="static-evidence-columns">
+      <section class="static-evidence-reviews">
+        <h3>差评与负面反馈</h3>
+        ${entry.buyerFeedback?.length ? evidenceItems(entry.buyerFeedback) : '<p class="hint">暂未核实可引用的公开买家反馈。</p>'}
+      </section>
+      <section class="static-evidence-community">
+        <h3>知乎改进建议</h3>
+        ${entry.zhihu?.length ? evidenceItems(entry.zhihu) : '<p class="hint">暂未核实与这款商品相关的知乎建议。</p>'}
+      </section>
+    </div>
+    ${evidence.exportSupport?.length ? `<details class="static-evidence-policy">
+      <summary>政策支持 · 中国出口端条件适用</summary>${evidenceItems(evidence.exportSupport)}
+    </details>` : ''}
+  </div>`;
+}
+
 function selectionEvidence(entry, score) {
   if (!entry) return '<p class="hint">选品依据待补。</p>';
+  const nextSteps = `${selectionResearch(entry)}<p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
   if (entry.relation === 'catalog_only') {
     return `<p>${esc(entry.reason)}</p><p class="hint">${esc(entry.sourceSpec)} · 历史商品记录及五维分待补。</p>
-      <p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
+      ${nextSteps}`;
   }
   const fact = (row, label) => `<div class="item"><strong>${label} · ${esc(row.asin)}</strong>
     <p>历史展示价 ${Number.isFinite(row.priceUsd) ? dollars.format(row.priceUsd) : '待核'} · ${number(row.stars)} / 5 · ${number(row.reviews)} 条评论 · 历史购买信号 ${number(row.purchaseSignal)}</p>
@@ -124,7 +149,7 @@ function selectionEvidence(entry, score) {
     <p class="hint">${esc(entry.sourceSpec)}</p>
     <details><summary>${entry.relation === 'comparison' ? '同类对照评分' : '五维评分'} · ${score.toFixed(2)} / 100</summary>
       <ul class="static-facts">${factors}</ul><p class="hint">${esc(evidence.method)} ${link(evidence.datasetUrl, '数据来源')}</p></details>
-    <p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
+    ${nextSteps}`;
 }
 
 function filterCards(region) {
@@ -373,11 +398,13 @@ root.addEventListener('click', event => {
     renderSelection();
     const detail = root.querySelector('[data-static-evidence] section');
     detail.focus({preventScroll: true});
+    if (!root.host.hasAttribute('data-static-selection-docked') || !dockFilters) {
+      detail.querySelector('h2').scrollIntoView({block: 'nearest', behavior: 'instant'});
+      updateDockState();
+    }
     if (root.host.hasAttribute('data-static-selection-docked') && dockFilters) {
       const top = detail.getBoundingClientRect().top - dockFilters.getBoundingClientRect().bottom - 12;
       content.scrollBy({top, behavior: 'instant'});
-    } else {
-      detail.scrollIntoView({block: 'center', behavior: 'instant'});
     }
   } else if (button.hasAttribute('data-static-close')) {
     const opener = root.querySelector(`[data-static-view="${focused}"]`);

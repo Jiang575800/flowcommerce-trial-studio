@@ -44,6 +44,33 @@ test('目录中的每一款都有选品理由、核对事项和可追溯的数�
   }
 });
 
+test('买家反馈、知乎建议和试销政策都有可追溯的来源', () => {
+  const nailFile = evidence.products[16];
+  assert.ok(nailFile.buyerFeedback?.length > 0);
+  assert.ok(nailFile.zhihu?.length > 0);
+  assert.ok(evidence.exportSupport?.length > 0);
+
+  function verifySources(items) {
+    for (const { text, sourceLabel, url } of items ?? []) {
+      assert.ok(text?.trim());
+      assert.ok(sourceLabel?.trim());
+      const source = new URL(url);
+      assert.equal(source.protocol, 'https:');
+      assert.equal(source.username + source.password, '');
+    }
+  }
+
+  for (const entry of Object.values(evidence.products)) {
+    verifySources(entry.buyerFeedback);
+    verifySources(entry.zhihu);
+    for (const item of entry.zhihu ?? []) {
+      assert.match(new URL(item.url).hostname, /(?:^|\.)zhihu\.com$/);
+    }
+  }
+  verifySources(evidence.exportSupport);
+  for (const policy of evidence.exportSupport) assert.ok(policy.conditions?.trim());
+});
+
 test('快捷方案和单因素自定义权重都可重排，缺分样品仍可查看', () => {
   const rank = weights => rankSamples(samples, evidence.products, weights);
   const initial = rank([30, 20, 25, 15, 10]);
