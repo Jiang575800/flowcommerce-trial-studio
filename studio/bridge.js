@@ -238,3 +238,17 @@ function focusEditor(library=false){
 }
 window.FCHub={open,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return platform},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
 })();
+
+// Load the optional guide in dependency order, including on file:// previews.
+;(() => {
+  const css = document.createElement('link')
+  css.rel = 'stylesheet'
+  css.href = 'studio/guided/layout.css'
+  document.head.append(css)
+  for (const name of ['icons', 'commands', 'monitor', 'monitor-steps', 'trial-steps', 'more-steps', 'spotlight', 'dock']) {
+    const script = document.createElement('script')
+    script.async = false
+    script.src = 'studio/guided/' + name + '.js'
+    document.head.append(script)
+  }
+})()

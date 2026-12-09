@@ -1,0 +1,12 @@
+[data-static-demo] .static-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+[data-static-demo] .static-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+[data-static-demo] .static-summary dd { margin: 4px 0 0; font-weight: 650; }
+[data-static-demo] .static-facts { display: grid; gap: 8px; }
+[data-static-demo] .static-facts li { display: grid; grid-template-columns: 6em minmax(0, 1fr) 6em; align-items: center; gap: 8px; }
+[data-static-demo] .static-facts meter { width: 100%; }
+[data-static-demo] .static-summary-image { width: 112px; height: 112px; object-fit: contain; border-radius: 8px; }
+[data-static-demo] img[data-static-image] { display: block; width: 100%; object-fit: contain; }
+[data-static-demo] .static-actions input[type="search"] { flex: 1 1 12rem; }
+[data-static-demo] .static-results > article { min-width: 0; overflow-wrap: anywhere; }
+[data-static-demo] .static-results [hidden] { display: none; }
+[data-static-demo] .static-link { margin-inline-end: 8px; }

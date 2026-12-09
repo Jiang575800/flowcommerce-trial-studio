@@ -19,7 +19,10 @@ webcrypto.subtle.digest = async function (algorithm, bytes) {
   return originalDigest(algorithm, bytes);
 };
 
-const html = (await composeMonitor(await readFile(new URL('index.html', import.meta.url), 'utf8')))
+const staticDemo = process.env.FLOW_PUBLIC_STATIC_DEMO === '1'
+  ? await (await import('./static-demo/respond.mjs')).createStaticDemoResponse()
+  : null;
+const html = staticDemo ? '' : (await composeMonitor(await readFile(new URL('index.html', import.meta.url), 'utf8')))
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
 const site = createSite(html);
 const studioAsset = createStudioAssets();
@@ -70,7 +73,7 @@ const server = http.createServer(async (req, res) => {
       headers: req.headers,
       body: bodyInput, signal:controller.signal,
     });
-    const asset = await studioAsset(request);
+    const asset = (await staticDemo?.(request)) ?? await studioAsset(request);
     if(asset){
       res.writeHead(asset.status,Object.fromEntries(asset.headers));
       if(asset.body)await pipeline(Readable.fromWeb(asset.body),res);

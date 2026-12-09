@@ -1,0 +1,332 @@
+import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers } from './logic.mjs';
+
+const format = new Intl.NumberFormat('zh-CN');
+const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
+})[char]);
+const rootAsset = path => new URL('../' + path, import.meta.url).href;
+const number = value => Number.isFinite(value) ? format.format(value) : '待核';
+
+function link(url, label, className = '') {
+  try {
+    const safe = new URL(url);
+    if (safe.protocol === 'https:' && !safe.username && !safe.password) {
+      return `<a class="${className}" href="${esc(safe.href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+    }
+  } catch {}
+  return '';
+}
+
+async function json(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw Error('资料加载失败，请重试。');
+  return response.json();
+}
+
+const app = window.Integration;
+const root = app.roots['trial-host'];
+const samples = window.FCproducts;
+const styles = document.createElement('link');
+styles.rel = 'stylesheet';
+styles.href = new URL('styles.css', import.meta.url).href;
+root.append(styles);
+
+const drafts = new Map();
+let focused, evidence, quotes, monitor;
+let query = '', scheduled = false;
+const sample = () => samples.find(product => product.id === app.current()?.flowId);
+const quoteState = product => {
+  if (!drafts.has(product.n)) drafts.set(product.n, {fees: '', manualPrice: '', manualUnit: '', index: -1});
+  return drafts.get(product.n);
+};
+
+function selectionEvidence(entry) {
+  if (!entry) return '<p class="hint">选品依据待补。</p>';
+  const fact = (row, label) => `<div class="item"><strong>${label} · ${esc(row.asin)}</strong>
+    <p>历史展示价 ${dollars.format(row.priceUsd)} · ${number(row.stars)} / 5 · ${number(row.reviews)} 条评论 · 历史购买信号 ${number(row.purchaseSignal)}</p>
+    ${link(row.source, 'Amazon 商品页')}</div>`;
+  const factors = evidence.weightLabels.map((label, index) =>
+    `<li><span>${esc(label)}</span><meter min="0" max="100" value="${entry.factors[index]}"></meter><span>${entry.factors[index]} / 100</span></li>`).join('');
+  return `<p>${esc(entry.reason)}</p>
+    ${entry.sampleHistory ? fact(entry.sampleHistory, '样品原款') : ''}
+    ${fact(entry, entry.relation === 'comparison' ? '同类对照' : '样品原款')}
+    <p class="hint">${esc(entry.sourceSpec)}</p>
+    <details><summary>${entry.relation === 'comparison' ? '同类对照评分' : '五维评分'} · ${entry.score.toFixed(2)} / 100</summary>
+      <ul class="static-facts">${factors}</ul><p class="hint">${esc(evidence.method)} ${link(evidence.datasetUrl, '数据来源')}</p></details>
+    <p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
+}
+
+function filterCards(region) {
+  const needle = query.trim().toLocaleLowerCase();
+  let count = 0;
+  for (const card of region.querySelectorAll('[data-static-search]')) {
+    card.hidden = !card.dataset.staticSearch.includes(needle);
+    if (!card.hidden) count++;
+  }
+  region.querySelector('[data-static-count]').textContent = `样品库 · ${count} / ${samples.length} 款`;
+}
+
+function renderSelection() {
+  const panel = root.querySelector('[data-recommendation-content]');
+  if (!panel) return;
+  if (panel.dataset.staticReady !== 'true') {
+    const search = root.querySelector('[data-native-keyword-research]');
+    search?.remove();
+    panel.dataset.staticReady = 'true';
+    panel.removeAttribute('aria-busy');
+    panel.innerHTML = `<div data-static-demo>
+      <label class="static-actions">搜索商品 <input type="search" data-static-query value="${esc(query)}" placeholder="商品名、类目或 SKU"></label>
+      <p class="hint" data-static-count></p>
+      <div data-static-evidence hidden></div>
+      <div class="productGrid static-results">
+        ${[...samples].sort((a,b) => featuredRank(a.n) - featuredRank(b.n)).map(product => {
+          const entry = evidence.products[product.n];
+          return `<article class="panel" data-static-search="${esc([product.name, product.sku, product.category, product.brand].join(' ').toLocaleLowerCase())}">
+            <img data-static-image src="${esc(rootAsset(product.image))}" alt="${esc(product.name)}" width="320" height="160" loading="lazy" decoding="async">
+            <h3>${esc(product.name)}</h3><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p>
+            ${entry ? `<p class="hint">${evidence.snapshot} 美国 Amazon 历史样本 · ${entry.relation === 'comparison' ? '同类对照' : '样品原款'}</p>` : ''}
+            <div class="static-actions">
+              <button type="button" data-static-view="${product.n}">查看选品依据</button>
+              <label class="compact-card-pick"><input type="checkbox" data-compact-pick="flow:${esc(product.id)}"><span>加入试销清单</span></label>
+            </div>
+          </article>`;
+        }).join('')}
+      </div>
+    </div>`;
+    filterCards(panel);
+  }
+  const picked = window.Operations.activeBatch()?.productIds || [];
+  for (const input of panel.querySelectorAll('[data-compact-pick]')) {
+    if (!input.dataset.pickPending) input.checked = picked.includes(input.dataset.compactPick);
+  }
+  const detail = panel.querySelector('[data-static-evidence]');
+  const product = samples.find(item => item.n === focused);
+  detail.hidden = !product;
+  if (product && detail.dataset.product !== product.id) {
+    detail.dataset.product = product.id;
+    detail.innerHTML = `<section class="panel" aria-label="选品依据" tabindex="-1">
+      <div class="static-actions">
+        <img class="static-summary-image" src="${esc(rootAsset(product.image))}" width="112" height="112" alt="${esc(product.name)}">
+        <div><h2>${esc(product.name)} · 选品依据</h2><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p></div>
+      </div>
+      ${selectionEvidence(evidence.products[product.n])}
+      <div class="static-actions"><button class="primary" type="button" data-static-confirm="${product.n}">确认选品并查看报价</button>
+        <button type="button" data-static-close>收起选品依据</button></div>
+    </section>`;
+  }
+}
+
+function featuredRank(n) {
+  const rank = evidence.featured.indexOf(n);
+  return rank < 0 ? evidence.featured.length + n : rank;
+}
+
+function quoteMarkup(record, index) {
+  const verified = hasVerifiedTiers(record);
+  const snapshot = calculateSnapshotCost(record, record.referenceQuantity);
+  const price = verified
+    ? record.tiers.map(tier => `<li>≥ ${number(tier.minQty)} ${esc(record.unit)}　${money.format(tier.price)} / ${esc(record.unit)}</li>`).join('')
+    : `<li>${Number.isFinite(record.listedPrice) ? money.format(record.listedPrice) : '待核'} · ${esc(record.priceLabel || '挂牌价')}
+       ${record.snapshotUnit ? ' / ' + esc(record.snapshotUnit) : ''} · 起订数 ${number(record.minimum)} · 阶梯价待核</li>`;
+  return `<article class="item">
+    <h3>${esc(record.supplier)}</h3>
+    <p>${esc(record.title)}</p><p class="hint">${esc(record.variantNote)}</p>
+    ${record.officialSku ? `<p>官方规格　${esc(record.officialSku)}</p>` : ''}
+    <ul>${price}</ul>
+    ${record.detailListedPrice !== undefined && record.detailListedPrice !== record.listedPrice
+      ? `<p class="hint">官方商详商品级价格 ${money.format(record.detailListedPrice)}，规格与阶梯对应关系待核。</p>` : ''}
+    <p class="hint">${esc(record.checkedAt)} · ${esc(record.sourceNote)}</p>
+    <div class="static-actions">
+      ${link(record.productUrl, record.productLabel || '1688 商品页')}
+      ${link(record.shopUrl, record.shopLabel || '1688 店铺') || '<span class="hint">店铺链接待核</span>'}
+      ${link(record.priceSourceUrl, '价格出处')}
+      ${verified || snapshot ? `<button type="button" data-static-quote="${index}" aria-pressed="false">${verified ? '采用此报价' : '按此规格参考价试算'}</button>` : ''}
+    </div>
+  </article>`;
+}
+
+function renderCost() {
+  const active = sample();
+  const qty = root.querySelector('#qty');
+  const original = qty?.closest('.grid');
+  if (!active || !original) return;
+  let view = original.querySelector('[data-static-cost]');
+  if (!view) {
+    // Preserve the original, assistant-compatible quantity control and its change handler.
+    const field = qty.closest('label') || qty.parentElement;
+    original.replaceChildren();
+    original.setAttribute('data-static-demo', '');
+    view = document.createElement('section');
+    view.className = 'panel';
+    view.dataset.staticCost = active.n;
+    view.setAttribute('data-no-i18n', '');
+    const suppliers = document.createElement('section');
+    suppliers.className = 'panel';
+    suppliers.setAttribute('data-no-i18n', '');
+    suppliers.innerHTML = `<h2>供应商报价</h2><div data-static-supplier-list><p role="status">正在读取静态报价…</p></div>`;
+    const state = quoteState(active);
+    view.innerHTML = `<h2>首批试销测算</h2>
+      <div class="fields" data-static-fields><label>已核运费与税费合计（元）
+        <input type="number" min="0" step="0.01" data-static-field="fees" value="${esc(state.fees)}" placeholder="待核">
+      </label></div>
+      <details ${state.manualPrice || state.manualUnit ? 'open' : ''}><summary>人工核价试算</summary><div class="fields">
+        <label>核实单价（元）<input type="number" min="0.01" step="0.01" data-static-field="manualPrice" value="${esc(state.manualPrice)}"></label>
+        <label>计价单位<input maxlength="16" data-static-field="manualUnit" value="${esc(state.manualUnit)}" placeholder="如：套、包、米"></label>
+      </div></details>
+      <div data-static-cost-result aria-live="polite"></div>
+      <button class="primary" type="button" data-static-promotion>前往投流配置</button>`;
+    view.querySelector('[data-static-fields]').prepend(field);
+    if (field.firstChild?.nodeType === Node.TEXT_NODE) field.firstChild.nodeValue = '采购数量';
+    original.append(suppliers, view);
+    const full = root.host.closest('#compact-native-cost');
+    if (full) full.open = true;
+  }
+  const lists = original.querySelector('[data-static-supplier-list]');
+  if (quotes && !lists.dataset.loaded) {
+    lists.dataset.loaded = 'true';
+    lists.innerHTML = (quotes[active.n] || []).map(quoteMarkup).join('') ||
+      '<p class="hint">这款商品暂无已收录的报价，可录入已核实的规格单价试算。</p>';
+  }
+  updateEstimate();
+}
+
+function updateEstimate() {
+  const active = sample();
+  const output = root.querySelector('[data-static-cost-result]');
+  if (!active || !output) return;
+  const state = quoteState(active);
+  const quantity = root.querySelector('#qty').valueAsNumber;
+  const record = quotes?.[active.n]?.[state.index];
+  const snapshot = record?.status === 'lead';
+  const unit = record ? (snapshot ? record.snapshotUnit : record.unit) : state.manualUnit.trim();
+  const result = record
+    ? (snapshot ? calculateSnapshotCost(record, quantity, state.fees) : calculateCost(record, quantity, state.fees))
+    : unit ? costFromUnitPrice(Number(state.manualPrice), quantity, state.fees) : null;
+  const note = snapshot
+    ? (result ? record.snapshotNote : `此挂牌回执对应 ${record.referenceQuantity} ${unit}，当前数量需重新核价。`)
+    : record && !result ? '请核对采购数量及起订量。'
+    : result && record ? `已匹配 ≥ ${result.tierStart} ${unit} 的阶梯。`
+    : result ? '按录入的规格单价和费用试算。' : '选择可试算的规格，或录入已核实的单价和计价单位。';
+  const value = `<dl class="static-summary">
+    <div><dt>适用单价</dt><dd>${result ? money.format(result.unitPrice) + ' / ' + esc(unit) : '待核'}</dd></div>
+    <div><dt>参考货款</dt><dd>${result ? money.format(result.subtotal) : '待核'}</dd></div>
+    <div><dt>参考到货成本</dt><dd>${result?.landed != null ? money.format(result.landed) : '待核'}</dd></div></dl>
+    <p class="hint">${esc(note)}</p>`;
+  if (output.markup !== value) {
+    output.markup = value;
+    output.innerHTML = value;
+  }
+  for (const button of root.querySelectorAll('[data-static-quote]')) {
+    button.setAttribute('aria-pressed', String(+button.dataset.staticQuote === state.index));
+  }
+}
+
+function loadMonitor() {
+  if (monitor) return;
+  const script = document.createElement('script');
+  script.src = '/frontend/monitor/original-data.js';
+  const original = new Promise((resolve, reject) => {
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  monitor = Promise.all([
+    original, json('/frontend/monitor/public-snapshot.json'), import('/frontend/monitor/monitor-data.mjs'),
+  ]).then(([, snapshot, {createMonitorData}]) => {
+    window.FlowPublicSnapshot = snapshot;
+    window.FlowMonitorData = createMonitorData(window);
+    window.FlowMonitorData.init();
+    window.FlowMonitorSurface.refresh();
+  }).catch(() => {
+    monitor = null;
+    script.remove();
+    app.notify('监控样例加载失败，重新打开监控页可重试。');
+  });
+}
+
+function schedule() {
+  if (scheduled) return;
+  scheduled = true;
+  requestAnimationFrame(() => {
+    scheduled = false;
+    if (app.route === 'research' && evidence) renderSelection();
+    if (app.route === 'cost' && app.engine === 'trial' && sample()) renderCost();
+  });
+}
+
+function refreshRoute() {
+  schedule();
+  if (app.route === 'research' && !evidence) {
+    evidenceRequest ||= json(new URL('evidence.json', import.meta.url)).then(data => {
+      evidence = data;
+      schedule();
+    }).catch(() => {
+      evidenceRequest = null;
+      const panel = root.querySelector('[data-recommendation-content]');
+      if (panel) panel.textContent = '选品依据加载失败，重新打开选品研究可重试。';
+    });
+  }
+  if (app.route === 'cost' && sample() && !quotes) {
+    quotesRequest ||= json(new URL('supplier-quotes.json', import.meta.url)).then(data => {
+      quotes = data;
+      schedule();
+    }).catch(() => {
+      quotesRequest = null;
+      const panel = root.querySelector('[data-static-supplier-list]');
+      if (panel) panel.textContent = '静态报价加载失败，重新打开货源与成本可重试。';
+    });
+  }
+  if (app.route === 'monitor') loadMonitor();
+}
+let evidenceRequest, quotesRequest;
+
+root.addEventListener('click', event => {
+  const button = event.target.closest('button[data-static-view], button[data-static-confirm], button[data-static-close], button[data-static-quote], button[data-static-promotion]');
+  if (!button) return;
+  if (button.hasAttribute('data-static-view')) {
+    focused = +button.dataset.staticView;
+    renderSelection();
+    const detail = root.querySelector('[data-static-evidence] section');
+    detail.focus({preventScroll: true});
+    detail.scrollIntoView({block: 'center', behavior: 'instant'});
+  } else if (button.hasAttribute('data-static-close')) {
+    const opener = root.querySelector(`[data-static-view="${focused}"]`);
+    focused = undefined;
+    renderSelection();
+    opener?.focus();
+  } else if (button.hasAttribute('data-static-confirm')) {
+    const product = samples.find(item => item.n === +button.dataset.staticConfirm);
+    if (product && app.select('flow:' + product.id)) app.show('cost', 'trial');
+  } else if (button.hasAttribute('data-static-quote')) {
+    quoteState(sample()).index = +button.dataset.staticQuote;
+    updateEstimate();
+  } else {
+    app.show('work', 'trial');
+  }
+});
+
+root.addEventListener('input', event => {
+  const field = event.target;
+  if (field.hasAttribute('data-static-query')) {
+    query = field.value;
+    filterCards(field.closest('[data-recommendation-content]'));
+  }
+  if (field.dataset.staticField && sample()) {
+    const state = quoteState(sample());
+    state[field.dataset.staticField] = field.value;
+    if (field.dataset.staticField !== 'fees') state.index = -1;
+    updateEstimate();
+  }
+  if (field.id === 'qty' && field.closest('[data-static-cost]')) updateEstimate();
+});
+root.addEventListener('change', event => {
+  if (event.target.id === 'qty') schedule();
+});
+new MutationObserver(records => {
+  if (records.some(record => record.target.id === 'app' || [...record.addedNodes].some(node => node.id === 'app'))) schedule();
+}).observe(root, {childList: true, subtree: true});
+document.addEventListener('integration-route-change', refreshRoute);
+document.addEventListener('operations-updated', schedule);
+refreshRoute();

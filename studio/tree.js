@@ -1,5 +1,5 @@
-/* Only the seven original configuration buttons are adapted. Native checkboxes,
-   official help links, the plan summary and the multi-product view keep their handlers. */
+/* The single-product tree opens configuration editors or its read-only sample results.
+   Native checkboxes, plan confirmation and the multi-product view keep their handlers. */
 window.FCTree=(()=>{
  'use strict';
  const rules=Object.freeze({
@@ -78,10 +78,36 @@ window.FCTree=(()=>{
   const cur=FCHub.status,step=cur&&(cur.area==='promotion'?cur.tab:cur.stage);
   return enter(p.n,l.platform,l.module,step,false)
  }
+ function previewContext(){
+  const s=I()?.bridge?.a.current();
+  return {active:onTree()&&!window.FlowPromotionBranch?.active,key:JSON.stringify([s?.market,s?.id]),product:actual()}
+ }
+ let previewLoad,previewRequest=0;
+ function script(path){
+  return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='studio/'+path;
+   el.onload=resolve;el.onerror=()=>{el.remove();reject(new Error(path))};document.head.append(el)})
+ }
+ async function preview(button){
+  const root=button.getRootNode(),context=previewContext(),ticket=++previewRequest;
+  const scroller=document.querySelector('#content'),startTop=scroller?.scrollTop;
+  const status=()=>root.querySelector('#batch-status');
+  const label=(zh,en)=>window.UII18n?.locale==='en'?en:window.UII18n?.translate(zh)||zh;
+  const note=status();if(note)note.textContent=label('正在打开已有成品…','Opening saved results…');
+  try{
+   previewLoad??=Promise.all([window.FCPromotionPreview||script('promotion-preview.js'),
+     window.FCPromotionGallery||script('promotion-gallery.js'),window.FCPromotionExamples||script('promotion-previews/examples.js')])
+     .catch(error=>{previewLoad=null;throw error});
+   await previewLoad;
+   if(ticket!==previewRequest||!previewContext().active||previewContext().key!==context.key)return;
+   if(status())status().textContent='';
+   window.FCPromotionPreview.open(root,previewContext,{reveal:!scroller||Math.abs(scroller.scrollTop-startTop)<1});
+  }catch(error){if(ticket===previewRequest&&status())status().textContent=label('未能读取本地成品，请检查示例资源是否齐全。','The saved examples could not be opened. Check the local preview files.')}
+ }
  function clicks(e){
   if(!onTree())return;
-  const b=e.composedPath().find(v=>v?.matches?.('button[data-config][data-start-module],button[data-store-product]'));
+  const b=e.composedPath().find(v=>v?.matches?.('button[data-config][data-start-module],button[data-store-product],.rollout-summary button[data-work="generate"]'));
   if(!b||b.getRootNode()!==I().roots['trial-host'])return;
+  if(b.dataset.work==='generate'){if(b.disabled)return;e.preventDefault();e.stopImmediatePropagation();void preview(b);return}
   if(b.hasAttribute('data-store-product')){requestAnimationFrame(()=>{if(onTree())replace(rootURL())});return}
   if(!b.closest('.rollout-map .tree-tactic'))return;
   const p=actual(),r=rules[b.dataset.config]?.[b.dataset.startModule];if(!p||!r||b.disabled)return;

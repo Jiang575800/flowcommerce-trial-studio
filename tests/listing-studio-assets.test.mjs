@@ -30,3 +30,18 @@ test('asset server serves final bytes and rejects invalid ranges and private pat
  assert.equal((await serve(req(n,{method:'POST'}))).status,405);
  for(const n of ['.git/config','server/demo-api/db.mjs','studio/%2e%2e/.env','studio/%2e%2e%2fserver/db.js','/api/suppliers'])assert.equal(await serve(req(n)),null);
 });
+
+test('the regular Studio asset route serves assistant scripts and styles', async () => {
+  const assets = [
+    ...['icons', 'commands', 'monitor', 'monitor-steps', 'trial-steps', 'more-steps', 'spotlight', 'dock']
+      .map(name => [name + '.js', 'text/javascript; charset=utf-8']),
+    ['layout.css', 'text/css; charset=utf-8'],
+    ['dock.css', 'text/css; charset=utf-8'],
+  ];
+  for (const [file, contentType] of assets) {
+    const response = await serve(req('studio/guided/' + file, { method: 'HEAD' }));
+    assert.equal(response?.status, 200, file);
+    assert.equal(response.headers.get('content-type'), contentType, file);
+    assert.ok(Number(response.headers.get('content-length')) > 0, file);
+  }
+});

@@ -1,0 +1,8 @@
+@media(min-width:971px){
+ body.guide-open{width:calc(100% - clamp(346px,27vw,402px))!important}
+}
+@media(max-width:970px){
+ body.guide-open{--guide-height:clamp(290px,43dvh,405px);height:calc(100dvh - var(--guide-height))!important}
+ body.guide-open:not([data-scene=workspace]){padding-bottom:var(--guide-height)}
+}
+@media(max-height:630px) and (max-width:970px){body.guide-open{--guide-height:51dvh}}
