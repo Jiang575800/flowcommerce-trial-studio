@@ -234,8 +234,10 @@ function loadMonitor() {
   });
   monitor = Promise.all([
     original, json('/frontend/monitor/public-snapshot.json'), import('/frontend/monitor/monitor-data.mjs'),
-  ]).then(([, snapshot, {createMonitorData}]) => {
+    json(new URL('retail-names-zh.json', import.meta.url)),
+  ]).then(([, snapshot, {createMonitorData}, labels]) => {
     window.FlowPublicSnapshot = snapshot;
+    window.FlowPublicRetailLabels = labels;
     window.FlowMonitorData = createMonitorData(window);
     window.FlowMonitorData.init();
     window.FlowMonitorSurface.refresh();

@@ -12,6 +12,10 @@ export function createMonitorData(window) {
   const publicMoneySum=(rows,key)=>rows.length&&rows.every(row=>known(row[key]))?rows.reduce((n,row)=>n+Math.round(Number(row[key])*100),0)/100:null;
   const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
   const publicSnapshot=()=>window.FlowPublicSnapshot||{meta:{},dates:[],products:[],globalDaily:[],productDaily:{}};
+  function displayPublicProduct(product) {
+    const name = window.FlowPublicRetailLabels?.[product.sku];
+    return name ? {...product, name, originalName: product.name} : product;
+  }
   function publicMeta(){
     const raw=publicSnapshot(),m=raw.meta||{},period={start:raw.dates[0]||'2010-12-01',end:raw.dates.at(-1)||'2011-12-09'};
     return {...m,id:'public',label:'公开零售数据',kind:'public-historical',period,defaultPeriod:{start:'2011-11-01',end:'2011-11-30'},defaultProductId:'all',currency:'GBP',sourceName:'UCI Online Retail',author:'Daqing Chen',sourceUrl:'https://archive.ics.uci.edu/dataset/352/online%2Bretail',license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',description:'英国零售商公开历史交易；按原始交易日期展示。取消及冲销金额不代表已结算退款。',capabilities:{sales:true,visits:false,variants:false,inventory:false,activities:false,risks:false}};
@@ -105,7 +109,7 @@ export function createMonitorData(window) {
   }
   function catalog(){
     init();if(selected==='original')return window.FlowOriginalData?.products()||[];
-    if(selected==='public')return [{id:'all',name:'全部商品',sku:''},...publicSnapshot().products];
+    if(selected==='public')return [{id:'all',name:'全部商品',sku:''},...publicSnapshot().products.map(displayPublicProduct)];
     const knownIds=new Set([...liveRecords('sales'),...liveRecords('metrics')].map(r=>r.productId));
     return (I()?.catalog()||[]).filter(p=>!p.demo||knownIds.has(p.id));
   }
@@ -179,7 +183,7 @@ export function createMonitorData(window) {
     if(selected!=='public')return [];
     const v=state();if(!publicFiltersSupported(v))return [];
     const key=v.start+'|'+v.end;if(rankingCache.has(key))return rankingCache.get(key);
-    const rows=publicSnapshot().products.map(p=>{const list=publicDaily(p.id,v.start,v.end);return {...p,units:sum(list,'units'),orders:sum(list,'orders'),revenue:publicMoneySum(list,'revenue'),currency:'GBP'};});
+    const rows=publicSnapshot().products.map(p=>{const list=publicDaily(p.id,v.start,v.end);return {...displayPublicProduct(p),units:sum(list,'units'),orders:sum(list,'orders'),revenue:publicMoneySum(list,'revenue'),currency:'GBP'};});
     rankingCache.set(key,rows);if(rankingCache.size>6)rankingCache.delete(rankingCache.keys().next().value);return rows;
   }
   function status(){return selected==='live'?(C()?.status?.()||{}):{busy:false,error:'',initialized:true,connector:{status:'historical'}};}

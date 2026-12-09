@@ -35,7 +35,7 @@
     const money = metric === 'revenue';
     const titleId = `fc-public-products-title-${++sequence}`;
     const normalized = (Array.isArray(products) ? products : []).filter(row => row && typeof row === 'object').map((row, index) => ({
-      id:String(row.id == null ? '' : row.id), name:String(row.name || row.id || '未命名商品'), units:numeric(row.units), revenue:numeric(row.revenue), orders:numeric(row.orders), currency:currencyOf(row.currency), index
+      id:String(row.id == null ? '' : row.id), name:String(row.name || row.id || '未命名商品'), originalName: row.originalName || '', units:numeric(row.units), revenue:numeric(row.revenue), orders:numeric(row.orders), currency:currencyOf(row.currency), index
     }));
     // Identical repeated aggregate rows are a transport duplicate, not extra sales.
     const seen = new Set();
@@ -62,13 +62,13 @@
       const maximum = Math.max(0, ...ranking.map(row => row[metric]));
       const span = maximum - minimum || 1;
       const zero = (0 - minimum) / span * 100;
-      const caption = money ? `${currency} · 销售额` : '销量 · 件';
+      const caption = money ? `${currency==='GBP' ? '英镑（GBP）' : currency} · 销售额` : '销量 · 件';
       const itemMarkup = ranking.map((row, index) => {
         const amount = row[metric];
         const left = amount < 0 ? (amount - minimum) / span * 100 : zero;
         const width = Math.abs(amount) / span * 100;
         const revenueLabel = row.revenue !== null && row.currency ? `${format(row.revenue,true)} ${row.currency}` : '—';
-        const detail = `${row.name}${row.id ? ' · 商品 '+row.id : ''}；销量 ${format(row.units)} 件；销售额 ${revenueLabel}；订单 ${format(row.orders)}`;
+        const detail = `${row.name}${row.originalName ? ' · 英文原名 '+row.originalName : ''}${row.id ? ' · 商品 '+row.id : ''}；销量 ${format(row.units)} 件；销售额 ${revenueLabel}；订单 ${format(row.orders)}`;
         return `<li class="fc-public-product-row" tabindex="0" aria-label="第 ${index+1} 名，${escape(detail)}" title="${escape(detail)}"${row.id ? ` data-public-product-id="${escape(row.id)}"` : ''}><span class="fc-public-product-rank" aria-hidden="true">${index+1}</span><div class="fc-public-product-name"><strong>${escape(row.name)}</strong>${row.id ? `<small>${escape(row.id)}</small>` : ''}</div><div class="fc-public-product-track" style="--fc-zero:${zero.toFixed(4)}%" aria-hidden="true"><i class="fc-public-product-bar${amount<0?' fc-negative':''}" style="left:${left.toFixed(4)}%;width:${width.toFixed(4)}%"></i></div><strong class="fc-public-product-value">${format(amount,money)}</strong></li>`;
       }).join('');
       return `<section class="fc-public-product-group" aria-label="${escape(caption)}前十商品"><p class="fc-public-unit">${escape(caption)}</p><ol class="fc-public-product-list">${itemMarkup}</ol></section>`;

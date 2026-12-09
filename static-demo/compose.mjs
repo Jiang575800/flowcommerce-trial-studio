@@ -17,7 +17,8 @@ export async function composeStaticDemo() {
   const fontEnd = source.indexOf('}', fontStart);
   if (fontStart < 0 || fontEnd < 0) throw Error('未找到内嵌演示字体');
   let shell = source.slice(0, fontStart) + source.slice(fontEnd + 1);
-  for (const marker of ['root.FlowOriginalData=', 'window.FlowPublicSnapshot=', 'window.FlowMonitorData = (() => {']) {
+  for (const marker of ['root.FlowOriginalData=', 'window.FlowPublicSnapshot=', 'window.FlowMonitorData = (() => {',
+    'window.FlowMonitorSurface = (() => {', 'window.FlowPublicProductChart = Object.freeze({render})']) {
     shell = withoutScript(shell, marker);
   }
   let html = await composeStudio(shell);
