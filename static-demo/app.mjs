@@ -28,10 +28,75 @@ async function json(path) {
 const app = window.Integration;
 const root = app.roots['trial-host'];
 const samples = window.FCproducts;
+const content = document.getElementById('content');
+const context = document.getElementById('context');
+const navigation = document.getElementById('subnav');
+const selectionTools = document.getElementById('ops-panel');
 const styles = document.createElement('link');
 styles.rel = 'stylesheet';
 styles.href = new URL('styles.css', import.meta.url).href;
 root.append(styles);
+document.head.append(styles.cloneNode());
+
+let dockFilters, heldSelection, expandedFilters = false;
+function updateDockInsets() {
+  if (app.route !== 'research') return;
+  content.style.setProperty('--static-nav-height', navigation.getBoundingClientRect().height + 'px');
+  content.style.setProperty('--static-actions-height', selectionTools.getBoundingClientRect().height + 'px');
+}
+
+const dockObserver = new ResizeObserver(updateDockInsets);
+dockObserver.observe(navigation);
+dockObserver.observe(selectionTools);
+
+function updateDockState() {
+  const active = app.route === 'research';
+  const docked = active && context.getBoundingClientRect().bottom <= content.getBoundingClientRect().top + 1;
+  const changed = content.hasAttribute('data-static-selection-docked') !== docked;
+  content.toggleAttribute('data-static-selection', active);
+  content.toggleAttribute('data-static-selection-docked', docked);
+  root.host.toggleAttribute('data-static-selection-docked', docked);
+  if (changed) updateDockInsets();
+}
+
+function mountDockFilters() {
+  updateDockState();
+  const filters = app.route === 'research' ? root.querySelector('.selection-filters') : null;
+  if (filters === dockFilters) return;
+  dockFilters = filters;
+  if (!filters) {
+    expandedFilters = false;
+    return;
+  }
+  filters.id = 'static-selection-filters';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.dataset.staticExpandFilters = '';
+  toggle.setAttribute('aria-controls', filters.id);
+  const syncToggle = () => {
+    filters.toggleAttribute('data-static-filters-expanded', expandedFilters);
+    toggle.setAttribute('aria-expanded', String(expandedFilters));
+    toggle.textContent = expandedFilters ? '收起详细筛选' : '展开详细筛选';
+  };
+  syncToggle();
+  toggle.addEventListener('click', () => {
+    expandedFilters = !expandedFilters;
+    syncToggle();
+  });
+  filters.querySelector('.quick-line').after(toggle);
+  updateDockInsets();
+}
+
+content.addEventListener('scroll', updateDockState, {passive:true});
+function holdSelectionHeight(event) {
+  if (heldSelection || !root.host.hasAttribute('data-static-selection-docked') || !dockFilters?.contains(event.target)) return;
+  // Weight controls rebuild the work area before the static cards are mounted again.
+  const area = root.querySelector('#app');
+  heldSelection = {area, top:content.scrollTop, quickScroll:dockFilters.querySelector('.quick-line .chip-track').scrollLeft};
+  area.style.minBlockSize = area.offsetHeight + 'px';
+  schedule();
+}
+for (const event of ['click', 'change', 'submit']) root.addEventListener(event, holdSelectionHeight, true);
 
 const drafts = new Map();
 let focused, evidence, quotes, monitor;
@@ -258,7 +323,18 @@ function schedule() {
   scheduled = true;
   requestAnimationFrame(() => {
     scheduled = false;
+    mountDockFilters();
     if (app.route === 'research' && evidence) renderSelection();
+    if (heldSelection) {
+      const {area, top, quickScroll} = heldSelection;
+      area.style.removeProperty('min-block-size');
+      const quickTrack = dockFilters?.querySelector('.quick-line .chip-track');
+      if (quickTrack) {
+        quickTrack.scrollLeft = quickScroll;
+        content.scrollTop = top;
+      }
+      heldSelection = null;
+    }
     if (app.route === 'cost' && app.engine === 'trial' && sample()) renderCost();
   });
 }
@@ -297,7 +373,12 @@ root.addEventListener('click', event => {
     renderSelection();
     const detail = root.querySelector('[data-static-evidence] section');
     detail.focus({preventScroll: true});
-    detail.scrollIntoView({block: 'center', behavior: 'instant'});
+    if (root.host.hasAttribute('data-static-selection-docked') && dockFilters) {
+      const top = detail.getBoundingClientRect().top - dockFilters.getBoundingClientRect().bottom - 12;
+      content.scrollBy({top, behavior: 'instant'});
+    } else {
+      detail.scrollIntoView({block: 'center', behavior: 'instant'});
+    }
   } else if (button.hasAttribute('data-static-close')) {
     const opener = root.querySelector(`[data-static-view="${focused}"]`);
     focused = undefined;
