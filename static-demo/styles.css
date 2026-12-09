@@ -70,6 +70,23 @@
   padding: 0;
   border: 0;
 }
+:host([data-static-selection-docked]) .selection-filters :is(#label-country, #label-channel, #label-quick) {
+  padding: 3px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+:host([data-static-selection-docked]) .selection-filters #label-country {
+  color: #40546a;
+  background-color: #e8eef4;
+}
+:host([data-static-selection-docked]) .selection-filters #label-channel {
+  color: #40594b;
+  background-color: #e9f0ea;
+}
+:host([data-static-selection-docked]) .selection-filters #label-quick {
+  color: #5a4866;
+  background-color: #efeaf3;
+}
 :host([data-static-selection-docked]) .selection-filters .chip-track { gap: 4px; }
 :host([data-static-selection-docked]) .selection-filters :is(.filter-chip, [data-static-expand-filters]) {
   min-height: 36px;
