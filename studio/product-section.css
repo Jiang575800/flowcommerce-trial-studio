@@ -1,0 +1,81 @@
+/* A shared product navigation uses the existing site typography and ink colours. */
+body[data-product-area] #basic-journey,
+body[data-product-area] #subnav .context-shortcuts { display:none!important }
+body[data-product-area] #subnav .area-navigation {
+  display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+  padding:14px 0; margin:0; border-bottom:1px solid var(--color-divider,#e0e0e0);
+}
+body[data-product-area] #subnav .area-heading {
+  display:flex; align-items:center; gap:9px; width:auto; flex:none;
+  color:var(--color-primary,#111); font-size:15px; font-weight:650;
+}
+body[data-product-area] #subnav .area-heading svg { color:#303030; width:20px; height:20px }
+body[data-product-area] #subnav .area-tabs {
+  display:flex; flex-wrap:wrap; gap:4px; padding:4px; min-width:0;
+  background:#ededed; border:1px solid #e0e0e0; border-radius:14px;
+}
+body[data-product-area] #subnav .area-tabs button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  border:0; border-radius:10px; min-height:42px; padding:8px 13px;
+  color:#555; background:transparent; font:inherit; font-size:14px; font-weight:550;
+}
+body[data-product-area] #subnav .area-tabs button:hover { background:#e2e2e2; color:#111 }
+body[data-product-area] #subnav .area-tabs button[aria-selected=true] { background:#191919; color:white }
+body[data-product-area] #subnav .area-tabs button:focus-visible { outline:2px solid #171717; outline-offset:2px }
+.pm-route-icon,.pm-route-icon svg {display:block; flex:none; width:16px; height:16px}
+body[data-product-area] #context:not([hidden]) { background:white; border-color:#dedede }
+@media(max-width:750px){
+  body[data-product-area] #subnav .area-navigation { gap:8px; padding:9px 0 }
+  body[data-product-area] #subnav .area-heading { display:none }
+  body[data-product-area] #subnav .area-tabs { width:100%; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr)) }
+  body[data-product-area] #subnav .area-tabs button { padding:7px 4px; gap:4px; font-size:13px }
+}
+
+/* Existing records and native filter controls remain the source of research results. */
+body[data-product-area=research] #ops-panel .compact-selection {
+  background:white; border:1px solid #ddd; border-radius:16px; padding:16px 20px;
+}
+body[data-product-area=research] #ops-panel .compact-selection .ops-actions { gap:8px }
+body[data-product-area=research] #ops-panel .compact-selection .ops-actions strong { margin-inline-end:auto; font-size:18px }
+body[data-product-area=research] #ops-panel .compact-selected>span {background:#e9e3ff;border-color:#d8cee9;color:#25212b}
+body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#191919;color:white;border-color:#191919 }
+:host([data-product-research]) #app { --pm-paper:#fff; --pm-line:#dedede; color:#181818 }
+:host([data-product-research]) #app .head h1 { color:#171717; font-size:clamp(24px,3vw,34px); line-height:1.18; letter-spacing:-.035em }
+:host([data-product-research]) #app .head .sub { color:#666 }
+:host([data-product-research]) #app .selection-filters,
+:host([data-product-research]) #app .grid.spaced>.panel,
+:host([data-product-research]) #app [data-selection-recommendations] {
+  background:var(--pm-paper); border:1px solid var(--pm-line); border-radius:18px;
+  padding:clamp(16px,2vw,26px); box-shadow:none;
+}
+:host([data-product-research]) .selection-filters .filter-line { align-items:baseline; border-color:#ececec }
+:host([data-product-research]) .filter-line>strong { color:#575757 }
+:host([data-product-research]) #app .filter-chip { border:1px solid #d9d9d9; color:#333; background:#fff; border-radius:10px }
+:host([data-product-research]) #app .filter-chip[aria-pressed=true] { color:white; background:#202020; border-color:#202020 }
+:host([data-product-research]) .productGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,218px),1fr)); gap:14px }
+:host([data-product-research]) #app .productGrid :is(.product,[data-recommended-asin]) { border:1px solid #dedede; border-radius:16px; background:#fff; overflow:hidden; box-shadow:none; min-width:0 }
+:host([data-product-research]) #app .productGrid .chosen { border-color:#2e2e2e; box-shadow:inset 0 0 0 1px #2e2e2e }
+:host([data-product-research]) #app .productGrid .product>img { width:100%; height:160px; object-fit:contain; background:#f6f6f6 }
+:host([data-product-research]) #app .prodBody { padding:15px }
+:host([data-product-research]) #app .prodBody .score { border:0; border-radius:8px; color:#254459; background:#d0f1fc; font-variant-numeric:tabular-nums }
+:host([data-product-research]) #app .prodBody .meter { height:5px; border-radius:9px; background:#eaeaea }
+:host([data-product-research]) #app .prodBody .meter i { background:#74a4bb }
+:host([data-product-research]) #app .productGrid .compact-card-pick { background:#f4f4f4; border:1px solid #e4e4e4; border-radius:8px }
+:host([data-product-research]) #app .productGrid .compact-card-pick:has(:checked) { background:#f0eafa; border-color:#c7b9dc }
+:host([data-product-research]) #app .productGrid input { accent-color:#222 }
+:host([data-product-research]) .grid.spaced .panel.hero { background:#faf7f2 }
+:host([data-product-research]) .pm-weight-figure {
+  margin:14px 0; padding:16px; border:1px solid #e4e4e4; border-radius:12px; background:#fafafa;
+}
+:host([data-product-research]) .pm-weight-figure figcaption { color:#242424; font-size:14px; font-weight:650 }
+:host([data-product-research]) .pm-weight-bar {display:flex;gap:2px;height:14px;overflow:hidden;border-radius:5px;margin:12px 0}
+:host([data-product-research]) .pm-weight-figure [data-shade="0"] {--swatch:#95bfd5}
+:host([data-product-research]) .pm-weight-figure [data-shade="1"] {--swatch:#edb779}
+:host([data-product-research]) .pm-weight-figure [data-shade="2"] {--swatch:#b5a6cb}
+:host([data-product-research]) .pm-weight-figure [data-shade="3"] {--swatch:#d99886}
+:host([data-product-research]) .pm-weight-figure [data-shade="4"] {--swatch:#a8bbaf}
+:host([data-product-research]) .pm-weight-bar span {flex-basis:0; background:var(--swatch)}
+:host([data-product-research]) .pm-weight-figure ul {display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;list-style:none}
+:host([data-product-research]) .pm-weight-figure li {display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#454545}
+:host([data-product-research]) .pm-weight-figure li::before {content:"";width:8px;height:8px;background:var(--swatch);border-radius:2px}
+:host([data-product-research]) .pm-weight-figure b {color:#202020;font-variant-numeric:tabular-nums}

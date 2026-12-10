@@ -32,8 +32,9 @@ function platformUI(){
 }
 function chooseUI(){
  const promo=I().route==='fc-promotion';
+ const listing=I().route==='fc-listing';
  const prev=match(I().current());
- hero.innerHTML=`<div class="fc-bank-top"><div><h1>选择商品</h1><p>选择一款样品，${promo?'查看达人、广告和账号运营方案':materials()?'编辑文案和图文，查看分镜与成片':'整理上架资料，制作图文并预览商品页'}。</p></div>${platformUI()}</div>
+ hero.innerHTML=`<div class="fc-bank-top"><div><h1>${listing?'选择上架商品':'选择商品'}</h1>${listing?'':'<p>选择一款样品，'+(promo?'查看达人、广告和账号运营方案':'编辑文案和图文，查看分镜与成片')+'。</p>'}</div>${platformUI()}</div>
  <div class="fc-bar"><div class="fc-filters">${['',...new Set(list.map(p=>p.category))].map(c=>`<button data-category="${c}" aria-pressed="${category===c}">${c||'全部'} <small>${list.filter(p=>!c||p.category===c).length}</small></button>`).join('')}</div><div class="fc-search"><button type="button" data-fc-query="fc-search" aria-label="搜索商品" style="border:0;background:none;min-width:26px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.6"/><path d="m12 12 5 5"/></svg></button><input id="fc-search" type="search" aria-label="搜索商品" placeholder="商品、品牌或 ASIN" value="${esc(search)}"></div></div>
  <div class="fc-grid" id="fc-grid"></div>`;
  renderCards(prev)
@@ -80,7 +81,7 @@ function sync(st){
   panel.dataset.leafStep=String(sel);
   if(leaf.steps.includes(sel))saveUrl(FCTree.leafURL(leaf,sel));updateLeafFooter();saveSummary();return
  }
- const toolbar=`<div class="fc-productrow">
+ const toolbar=(!promo&&!asset&&window.FCProductWorkspace) ? window.FCProductWorkspace.toolbar(product,platform,st,platformUI()) : `<div class="fc-productrow">
  <button class="fc-product" data-library title="查看演示商品库"><img src="${product.image}" alt=""><span><strong>${esc(title)}<i>演示商品库 ⌄</i></strong><small>${product.brand?esc(product.brand)+"　/　":""}${product.sku}　/　美国站 · 英文</small></span></button>
  <div class="fc-control">${platformUI()}<button class="fc-handoff" data-switch>${promo?'返回上架':asset?'返回推广':'商品推广'} <span>${promo?'↖':'↗'}</span></button>
  <button class="fc-reset" data-restart>从头演示</button></div></div>
@@ -131,6 +132,7 @@ function open(n,m='amazon',step=0,area,fromTree=false){
 function navigate(){
  if(!ready)return;
  document.body.classList.toggle('fc-edit',inStudio());host.hidden=!inStudio();
+ host.toggleAttribute('data-product-listing', I().route==='fc-listing');
  FCTree.onRoute();
  if(inStudio())requestAnimationFrame(()=>{const active=$('#subnav .area-tabs [aria-selected=true]');if(active){const el=active.parentElement;if(el.scrollWidth>el.clientWidth)el.scrollLeft=active.offsetLeft-el.offsetLeft-60}});
  if(!inStudio()){
@@ -165,7 +167,7 @@ function deepLink(hash){
 function attach(){
  if(ready||!I())return;
  ready=true;host=document.createElement('section');host.id='fc-content';host.hidden=true;host.dataset.noI18n='';$('#content').append(host);
- shadow=host.attachShadow({mode:'open'});const styles=Promise.all([css('base.css'),css('theme.css')]);hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
+ shadow=host.attachShadow({mode:'open'});const styles=Promise.all([css('base.css'),css('theme.css'),css('product-workspace.css'),script('product-workspace.js')]);hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
  shadow.append(hero,panel);shadow.addEventListener('input',e=>{if(e.target.id==='fc-search'){search=e.target.value;renderCards()}});
  shadow.addEventListener('click',handle,true);
  styles.then(()=>{
@@ -195,7 +197,7 @@ function handle(e){
   return engine.promoGo(materials()?recentTab.get(key())||'home':'home')
  }
  if('restart'in d){
-  const modal=document.createElement('dialog');modal.className='fc-confirm';modal.innerHTML=`<form method="dialog"><h2>从头演示这件商品？</h2><p>将还原「${esc(product.name)}」两个平台的资料、文案和推广草稿，其他商品保持原样。</p><div><button value="no">取消</button><button class="primary" value="yes">从头演示</button></div></form>`;
+  const modal=document.createElement('dialog');modal.className='fc-confirm';const resetTitle=I().route==='fc-listing'?'重置商品草稿':'从头演示';modal.innerHTML=`<form method="dialog"><h2>${resetTitle}？</h2><p>将还原「${esc(product.name)}」两个平台的资料、文案和推广草稿，其他商品保持原样。</p><div><button value="no">取消</button><button class="primary" value="yes">${resetTitle}</button></div></form>`;
   shadow.append(modal);modal.onclose=async()=>{modal.remove();if(modal.returnValue==='yes'){
   for(const m of ['amazon','tiktok']){summaries.delete(product.id+'-'+m);try{localStorage.removeItem('fc-handoff.'+product.id+'-'+m)}catch{}
   returnTo.delete(key(product,m));recentTab.delete(key(product,m));recentMaterial.delete(key(product,m))
@@ -237,6 +239,9 @@ function focusEditor(library=false){
  }
 }
 window.FCHub={open,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return platform},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
+for(const module of ['product-section.js','product-operations.js']){
+ script(module).catch(error=>console.warn(module,error.message));
+}
 // The native product catalogue shares its existing data and actions with this surface.
 script('catalog-model.js').then(()=>script('catalog-surface.js')).catch(error=>console.warn('Catalogue surface unavailable:',error.message));
 })();

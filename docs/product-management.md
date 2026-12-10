@@ -1,32 +1,19 @@
-# 商品管理视觉改版
+# 商品管理
 
-入口仍为 `index.html#flow/catalog`。下载完整仓库并解压后，可打开 `index.html`，从「商品管理 → 商品中心」进入；启动原有后端时，地址为 `http://127.0.0.1:43220/#flow/catalog`。
+商品管理保留五个原生入口。地址片段与原项目一致，访问 `index.html#flow/catalog` 可进入商品中心。使用 `node local.mjs` 启动项目时也可从相同片段进入。
 
-## 页面
+| 页面 | 地址片段 | 主要操作 |
+| --- | --- | --- |
+| 选品研究 | `#flow/research` | 查看候选商品、比较评分权重、管理试销清单 |
+| 货源与成本 | `#flow/cost` | 比较供应商、选择报价、查看每件商品的到货成本 |
+| 商品中心 | `#flow/catalog` | 筛选商品、查看颜色与尺码、编辑或导入 SKU |
+| 商品上架 | `#flow/fc-listing` | 选择商品和平台，编辑资料、文案、图片与详情页 |
+| 仓储管理 | `#flow/warehouse` | 查看核实库存、到发货预测、单据和流水 |
 
-- 商品图片卡片与选中商品详情并排显示；窄屏使用上下布局。
-- 保留店铺、类目、关键词、价格排序，增加「待补资料」筛选。
-- 商品数量、SKU 数量、基础资料完整度来自当前共享商品目录。
-- 颜色和尺码均已填写时显示规格矩阵；没有记录时显示基础 SKU。
-- 新增及商品 CSV 导入使用原表单；上架资料、投流及监控使用原入口。
-- SKU 使用独立编辑弹窗，保存和导入继续经过 `Operations.tx` 的校验与并发控制。
+五个入口使用同一套原生导航和键盘操作。界面以原项目的黑白灰为主色，图表和分区沿用天蓝、杏色、淡紫、珊瑚等辅助色。商品中心在桌面并排显示目录和详情，在窄屏切换视图。商品上架使用原有编辑流程和各平台各自的草稿。
 
-## 数据与兼容
+`studio/bridge.js` 负责加载。导航和选品在 `product-section.*`，成本、仓储及原生商品表单在 `product-operations.*`，上架在 `product-workspace.*`，商品中心在 `catalog-surface.*`。图表读取当前筛选、报价与库存记录。
 
-`studio/catalog-model.js` 提供只读数据视图，`studio/catalog-surface.js` 将新界面挂载到原生 flow ShadowRoot。`studio/bridge.js` 按依赖顺序加载二者，原始 `index.html` 不作重写。
+`studio/catalog-model.js` 通过 `Integration.catalog()` 关联商品与图片，保留样品和自有商品的来源。规格保存经过原有 `Operations.tx` 校验。未指定颜色和尺码的基础 SKU 会保留，缺失价格显示为空，不同币种分别排序。
 
-商品 ID 使用 `Integration.catalog()` 的 canonical ID，通过 `flowId` 关联原始图片、品牌和平台。样品与自有商品的规格按来源隔离；未指定规格的基础 SKU 保留，避免改变历史订单含义。SKU 数量包含基础 SKU，不表示已经填写颜色或尺码。
-
-缺失价格显示空值；不同币种排序先按币种分组，不进行隐式换算。内部规格「可用／停用」与平台发布状态分开。不会生成销量、库存、店铺同步或发布状态。
-
-新增文件位于已有 `studio/` 资源目录，原 `build.mjs` 和资源路由会自动包含它们。样式局限于新页面与弹窗；保留原生新增、导入弹窗及其他页面。
-
-## 验证
-
-```sh
-node --test tests/catalog-surface.test.mjs
-node --check studio/catalog-model.js
-node --check studio/catalog-surface.js
-```
-
-另已验证原生 HTML 组合与新增 JS、CSS、商品图片的资源路由。当前执行环境的浏览器预览通道不可用，桌面／手机实际渲染及真实浏览器文件下载、持久化交互仍需人工验收。
+商品数据与交互的回归检查可运行 `node --test tests/catalog-surface.test.mjs tests/operations-table-scroll.test.mjs`。
