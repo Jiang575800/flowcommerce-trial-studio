@@ -74,3 +74,38 @@ export function costFromUnitPrice(unitPrice, quantity, fees = '') {
   const filledFees = String(fees).trim() !== '' && Number.isFinite(Number(fees)) && Number(fees) >= 0;
   return { unitPrice, subtotal: subtotal / 100, landed: filledFees ? (subtotal + cents(Number(fees))) / 100 : null };
 }
+
+const costNumber = (value, min = 0, max = Infinity) => {
+  if (value == null || String(value).trim() === '') return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= min && amount <= max ? amount : null;
+};
+
+export function quickCost(unitPrice, assumptions) {
+  const qty = Number(assumptions.qty);
+  if (!costFromUnitPrice(unitPrice, qty)) return null;
+  const fx = costNumber(assumptions.fx, 0.01);
+  const retail = costNumber(assumptions.retail, 0.01);
+  const fee = costNumber(assumptions.fee, 0, 100);
+  const freight = costNumber(assumptions.freight);
+  const pack = costNumber(assumptions.pack);
+  const tax = costNumber(assumptions.customs);
+  const rebate = costNumber(assumptions.rebate);
+  const loss = costNumber(assumptions.loss);
+  const fixed = costNumber(assumptions.fixed);
+  const revenue = retail !== null && fx !== null ? retail * fx : null;
+  const platform = fee !== null && revenue !== null ? revenue * fee / 100 : null;
+  const landed = [freight, pack, tax, rebate].includes(null) ? null : unitPrice + pack + tax - rebate + freight;
+  const capital = landed !== null && fixed !== null ? landed * qty + fixed : null;
+  const overhead = fixed !== null ? fixed / qty : null;
+  const base = landed !== null && loss !== null && overhead !== null ? landed + loss + overhead : null;
+  const margin = base !== null && platform !== null ? revenue - platform - base : null;
+  const breakEven = base !== null && fx !== null && fee !== null && fee < 100
+    ? Math.max(0, base) / (fx * (1 - fee / 100)) : null;
+  const parts = [
+    ['purchase', '采购', unitPrice], ['pack', '包装', pack], ['tax', '税费', tax],
+    ['rebate', '退税抵扣', rebate ? -rebate : rebate], ['freight', '头程履约', freight],
+    ['platform', '平台费', platform], ['loss', '售后预留', loss], ['fixed', '固定支出分摊', overhead],
+  ].map(([key, label, amount]) => ({key, label, amount}));
+  return {unitPrice, landed, capital, revenue, margin, breakEven, parts};
+}

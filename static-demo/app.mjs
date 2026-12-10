@@ -1,4 +1,5 @@
-import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
+import { calculateCost, calculateSnapshotCost, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
+import {createCostDraft, mountQuickCost} from './quick-cost.mjs';
 import { createAutomaticZhihuResearch } from '../studio/zhihu-auto.js';
 
 const format = new Intl.NumberFormat('zh-CN');
@@ -100,12 +101,13 @@ function holdSelectionHeight(event) {
 }
 for (const event of ['click', 'change', 'submit']) root.addEventListener(event, holdSelectionHeight, true);
 
-const drafts = new Map();
+const costDrafts = new Map();
 const zhihuResearch = createAutomaticZhihuResearch({
   storage: {getItem:key => localStorage.getItem(key), setItem:(key, value) => localStorage.setItem(key, value)},
   onChange:schedule,
 });
-let focused, evidence, quotes, monitor;
+let focused, researchFocus, evidence, quotes, monitor;
+let scrollResearch = false;
 let query = '', scheduled = false;
 zhihuResearch.observe(app.catalog());
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
@@ -116,10 +118,6 @@ function heldPolicy(product) {
 window.FCStaticHold = id => {
   const product = samples.find(item => 'flow:' + item.id === id);
   return product && heldPolicy(product)?.demoHold;
-};
-const quoteState = product => {
-  if (!drafts.has(product.n)) drafts.set(product.n, {fees: '', manualPrice: '', manualUnit: '', index: -1});
-  return drafts.get(product.n);
 };
 
 function evidenceItems(items) {
@@ -172,21 +170,36 @@ function renderAutomaticZhihu(catalog) {
     if (!workArea) return;
     mountZhihuConnection(workArea);
     const panel = workArea.querySelector('[data-zhihu-manual]');
-    if (!product || product.demo || !zhihuResearch.get(product)) {
+    const researched = catalog.filter(item => !item.demo && zhihuResearch.get(item));
+    if (!researched.length) {
       panel?.remove();
       return;
     }
-    const html = `<h2>知乎改进建议 · ${esc(product.name)}</h2>${zhihuEvidence(product)}`;
+    const selected = researched.find(item => item.id === (researchFocus || product?.id)) || researched[0];
+    const html = `<h2 id="static-merchant-research">自有商品研究</h2>
+      <label class="static-actions">查看商品 <select data-zhihu-product>${researched.map(item =>
+        `<option value="${esc(item.id)}"${item.id === selected.id ? ' selected' : ''}>${esc(item.name)}</option>`).join('')}
+      </select></label>
+      <h3>知乎改进建议</h3>${zhihuEvidence(selected)}`;
     const view = panel ?? document.createElement('section');
     if (!panel) {
       view.className = 'panel static-zhihu-manual';
+      view.setAttribute('aria-labelledby', 'static-merchant-research');
+      view.tabIndex = -1;
       view.dataset.zhihuManual = '';
       view.dataset.staticDemo = '';
-      workArea.append(view);
+      workArea.querySelector('[data-zhihu-connection]').after(view);
     }
     if (view.markup !== html) {
+      const focused = root.activeElement?.hasAttribute('data-zhihu-product');
       view.innerHTML = html;
       view.markup = html;
+      if (focused) view.querySelector('[data-zhihu-product]').focus({preventScroll:true});
+    }
+    if (scrollResearch) {
+      scrollResearch = false;
+      view.focus({preventScroll:true});
+      view.scrollIntoView({block:'center', behavior:'instant'});
     }
   }
   if (app.route !== 'catalog') return;
@@ -211,7 +224,8 @@ function renderAutomaticZhihu(catalog) {
     const count = state.suggestions?.length ?? 0;
     const progress = {running:'正在整理', waiting:'等待检索'};
     const status = count ? `${count} 条建议` : progress[state.status] ?? (state.sources?.length ? '查看来源' : '暂无建议');
-    const html = `<summary>知乎改进建议 · ${status}</summary>${zhihuEvidence(item)}`;
+    const html = `<summary>知乎改进建议 · ${status}</summary>${zhihuEvidence(item)}
+      <button type="button" data-zhihu-open="${esc(item.id)}">在选品研究查看</button>`;
     if (details.markup !== html) {
       details.innerHTML = html;
       details.markup = html;
@@ -225,11 +239,11 @@ function selectionResearch(entry, destination) {
   return `<div class="static-selection-research">
     <div class="static-evidence-columns">
       <section class="static-evidence-reviews">
-        <h3>差评与负面反馈</h3>
+        <h3>差评与负面反馈${entry.buyerFeedback?.length ? ` · ${entry.buyerFeedback.length} 条` : ''}</h3>
         ${entry.buyerFeedback?.length ? evidenceItems(entry.buyerFeedback) : '<p class="hint">暂未核实可引用的公开买家反馈。</p>'}
       </section>
       <section class="static-evidence-community">
-        <h3>知乎改进建议</h3>
+        <h3>知乎改进建议${entry.zhihu?.length ? ` · ${entry.zhihu.length} 条` : ''}</h3>
         ${entry.zhihu?.length ? evidenceItems(entry.zhihu) : '<p class="hint">暂未核实与这款商品相关的知乎建议。</p>'}
       </section>
     </div>
@@ -345,104 +359,126 @@ function renderSelection() {
   }
 }
 
-function quoteMarkup(record, index) {
-  const verified = hasVerifiedTiers(record);
-  const snapshot = calculateSnapshotCost(record, record.referenceQuantity);
-  const price = verified
-    ? record.tiers.map(tier => `<li>≥ ${number(tier.minQty)} ${esc(record.unit)}　${money.format(tier.price)} / ${esc(record.unit)}</li>`).join('')
-    : `<li>${Number.isFinite(record.listedPrice) ? money.format(record.listedPrice) : '待核'} · ${esc(record.priceLabel || '挂牌价')}
-       ${record.snapshotUnit ? ' / ' + esc(record.snapshotUnit) : ''} · 起订数 ${number(record.minimum)} · 阶梯价待核</li>`;
-  return `<article class="item">
-    <h3>${esc(record.supplier)}</h3>
-    <p>${esc(record.title)}</p><p class="hint">${esc(record.variantNote)}</p>
-    ${record.officialSku ? `<p>官方规格　${esc(record.officialSku)}</p>` : ''}
-    <ul>${price}</ul>
-    ${record.detailListedPrice !== undefined && record.detailListedPrice !== record.listedPrice
-      ? `<p class="hint">官方商详商品级价格 ${money.format(record.detailListedPrice)}，规格与阶梯对应关系待核。</p>` : ''}
-    <p class="hint">${esc(record.checkedAt)} · ${esc(record.sourceNote)}</p>
-    <div class="static-actions">
-      ${link(record.productUrl, record.productLabel || '1688 商品页')}
-      ${link(record.shopUrl, record.shopLabel || '1688 店铺') || '<span class="hint">店铺链接待核</span>'}
-      ${link(record.priceSourceUrl, '价格出处')}
-      ${verified || snapshot ? `<button type="button" data-static-quote="${index}" aria-pressed="false">${verified ? '采用此报价' : '按此规格参考价试算'}</button>` : ''}
-    </div>
+function staticOffers(records) {
+  return records.map((record, index) => {
+    const verified = hasVerifiedTiers(record);
+    const reference = calculateSnapshotCost(record, record.referenceQuantity);
+    const unit = (verified ? record.unit : record.snapshotUnit) || '件';
+    const tiers = verified
+      ? record.tiers.map(tier => `${number(tier.minQty)} ${unit}起 ${money.format(tier.price)}`).join(' · ')
+      : Number.isFinite(record.listedPrice) ? `${money.format(record.listedPrice)} · ${record.priceLabel || '挂牌价'}` : '价格待核';
+    const itemPrice = Number.isFinite(record.detailListedPrice) && record.detailListedPrice !== record.listedPrice
+      ? `官方商详商品级价格 ${money.format(record.detailListedPrice)}，规格与阶梯对应关系待核。` : '';
+    return {
+      id:`reference-${index}`, supplier:record.supplier, note:[record.officialSku || record.title, record.checkedAt].filter(Boolean).join(' · '),
+      terms:verified ? tiers : `${tiers}${reference ? ` · 仅限 ${number(record.referenceQuantity)} ${unit}` : ' · 待核规格或计价单位'}`,
+      detail:[record.variantNote, itemPrice, record.sourceNote, reference && record.snapshotNote].filter(Boolean).join(' '),
+      minimum:verified ? record.tiers[0].minQty : record.minimum,
+      quantityLimit:verified ? record.tiers.at(-1).minQty : record.referenceQuantity,
+      exactQuantity:reference ? record.referenceQuantity : null, unit, selectable:verified || Boolean(reference),
+      sources:link(record.productUrl, record.productLabel || '1688 商品页') +
+        link(record.shopUrl, record.shopLabel || '1688 店铺') + link(record.priceSourceUrl, '价格出处'),
+      priceAt:qty => (verified ? calculateCost(record, qty) : calculateSnapshotCost(record, qty))?.unitPrice ?? null,
+      describe:(_, price) => price == null ? (reference
+        ? `该挂牌回执仅适用于 ${number(record.referenceQuantity)} ${unit}，当前数量需重新核价。`
+        : `当前数量未达到起订量 ${number(record.tiers[0].minQty)} ${unit}。`)
+        : reference ? '按已记录的挂牌规格和查询数量试算，实际下单前请核价。' : '已按首批数量匹配阶梯报价。',
+    };
+  });
+}
+
+function nativeOffers(product, project) {
+  const demo = (product.offers || []).map(([moq, low, bulk, high], index) => ({
+    name:`样例供应商 ${index ? '乙' : '甲'}`, moq, low, bulk, high, source:'模拟阶梯价',
+  }));
+  return [...demo, ...(project.quotes || [])].map((offer, index) => ({
+    id:`native-${index}`, supplier:offer.name, note:offer.source, sources:link(offer.url, '原始报价'),
+    terms:`${number(offer.onlyQty || offer.moq)} 件${offer.onlyQty ? '查询价' : '起'} ${money.format(offer.low)}` +
+      (offer.bulk ? ` · ${number(offer.bulk)} 件起 ${money.format(offer.high)}` : ''),
+    unit:'件', minimum:offer.moq, quantityLimit:offer.onlyQty || offer.bulk || offer.moq,
+    exactQuantity:offer.onlyQty, selectable:true,
+    priceAt:qty => !Number.isSafeInteger(qty) || qty < offer.moq || (offer.onlyQty && qty !== offer.onlyQty)
+      ? null : offer.bulk && qty >= offer.bulk ? offer.high : offer.low,
+    describe:(_, price) => price == null ? (offer.onlyQty
+      ? `该回执仅适用于 ${number(offer.onlyQty)} 件，当前数量需重新核价。`
+      : `当前数量未达到起订量 ${number(offer.moq)} 件。`)
+      : `${offer.source || '已录入的供应商报价'} · 已按首批数量匹配采购单价。`,
+  }));
+}
+
+function offerCard(offer) {
+  const info = `<strong>${esc(offer.supplier)}</strong><small>${esc(offer.note)}</small><span>${esc(offer.terms)}</span>`;
+  return `<article class="quick-quote">
+    ${offer.selectable ? `<button type="button" data-cost-offer="${offer.id}" aria-pressed="false">${info}</button>`
+      : `<div class="quick-quote-pending">${info}</div>`}
+    ${offer.sources || offer.detail ? `<details><summary>报价来源与规格</summary>
+      ${offer.detail ? `<p class="hint">${esc(offer.detail)}</p>` : ''}
+      <div class="static-actions">${offer.sources}</div></details>` : ''}
   </article>`;
 }
 
 function renderCost() {
-  const active = sample();
-  const qty = root.querySelector('#qty');
-  const original = qty?.closest('.grid');
-  if (!active || !original) return;
-  let view = original.querySelector('[data-static-cost]');
-  if (!view) {
-    // Preserve the original, assistant-compatible quantity control and its change handler.
-    const field = qty.closest('label') || qty.parentElement;
-    original.replaceChildren();
-    original.setAttribute('data-static-demo', '');
+  const selected = app.current();
+  const area = root.querySelector('#app');
+  const original = area?.querySelector('#qty')?.closest('.grid');
+  if (!selected || !original) return;
+  const {market, platform} = app.bridge.a.current();
+  const {project, product} = app.bridge.a.summary();
+  const currency = {US:'USD', GB:'GBP', SG:'SGD'}[market] || 'USD';
+  const scope = JSON.stringify([selected.id, market, platform]);
+  const key = 'flowcommerce.quick-cost.v1/' + scope;
+  let draft = costDrafts.get(scope);
+  if (!draft) {
+    let stored;
+    try { stored = JSON.parse(localStorage.getItem(key)); } catch {}
+    draft = createCostDraft(project, stored);
+    costDrafts.set(scope, draft);
+  }
+  let view = area.querySelector('[data-quick-cost]');
+  if (view?.dataset.quickCost !== scope) {
+    view?.remove();
     view = document.createElement('section');
-    view.className = 'panel';
-    view.dataset.staticCost = active.n;
+    view.dataset.quickCost = scope;
+    view.className = 'panel quick-cost';
+    view.setAttribute('aria-labelledby', 'quick-cost-heading');
     view.setAttribute('data-no-i18n', '');
-    const suppliers = document.createElement('section');
-    suppliers.className = 'panel';
-    suppliers.setAttribute('data-no-i18n', '');
-    suppliers.innerHTML = `<h2>供应商报价</h2><div data-static-supplier-list><p role="status">正在读取静态报价…</p></div>`;
-    const state = quoteState(active);
-    view.innerHTML = `<h2>首批试销测算</h2>
-      <div class="fields" data-static-fields><label>已核运费与税费合计（元）
-        <input type="number" min="0" step="0.01" data-static-field="fees" value="${esc(state.fees)}" placeholder="待核">
-      </label></div>
-      <details ${state.manualPrice || state.manualUnit ? 'open' : ''}><summary>人工核价试算</summary><div class="fields">
-        <label>核实单价（元）<input type="number" min="0.01" step="0.01" data-static-field="manualPrice" value="${esc(state.manualPrice)}"></label>
-        <label>计价单位<input maxlength="16" data-static-field="manualUnit" value="${esc(state.manualUnit)}" placeholder="如：套、包、米"></label>
-      </div></details>
-      <div data-static-cost-result aria-live="polite"></div>
-      <button class="primary" type="button" data-static-promotion>前往投流配置</button>`;
-    view.querySelector('[data-static-fields]').prepend(field);
-    if (field.firstChild?.nodeType === Node.TEXT_NODE) field.firstChild.nodeValue = '采购数量';
-    original.append(suppliers, view);
+    let raw = original.closest('.quick-raw');
+    if (!raw) {
+      raw = document.createElement('details');
+      raw.className = 'quick-raw';
+      raw.innerHTML = '<summary>原始报价、1688 与人工录价</summary>';
+      original.before(raw);
+      raw.append(original);
+    }
+    raw.before(view);
+    view.render = mountQuickCost(view, {
+      currency, draft,
+      save:values => {
+        try { localStorage.setItem(key, JSON.stringify(values)); return true; }
+        catch { return false; }
+      },
+      next:() => app.show('work', 'trial'),
+    });
     const full = root.host.closest('#compact-native-cost');
     if (full) full.open = true;
   }
-  const lists = original.querySelector('[data-static-supplier-list]');
-  if (quotes && !lists.dataset.loaded) {
-    lists.dataset.loaded = 'true';
-    lists.innerHTML = (quotes[active.n] || []).map(quoteMarkup).join('') ||
-      '<p class="hint">这款商品暂无已收录的报价，可录入已核实的规格单价试算。</p>';
-  }
-  updateEstimate();
-}
-
-function updateEstimate() {
+  const native = nativeOffers(product, project);
   const active = sample();
-  const output = root.querySelector('[data-static-cost-result]');
-  if (!active || !output) return;
-  const state = quoteState(active);
-  const quantity = root.querySelector('#qty').valueAsNumber;
-  const record = quotes?.[active.n]?.[state.index];
-  const snapshot = record?.status === 'lead';
-  const unit = record ? (snapshot ? record.snapshotUnit : record.unit) : state.manualUnit.trim();
-  const result = record
-    ? (snapshot ? calculateSnapshotCost(record, quantity, state.fees) : calculateCost(record, quantity, state.fees))
-    : unit ? costFromUnitPrice(Number(state.manualPrice), quantity, state.fees) : null;
-  const note = snapshot
-    ? (result ? record.snapshotNote : `此挂牌回执对应 ${record.referenceQuantity} ${unit}，当前数量需重新核价。`)
-    : record && !result ? '请核对采购数量及起订量。'
-    : result && record ? `已匹配 ≥ ${result.tierStart} ${unit} 的阶梯。`
-    : result ? '按录入的规格单价和费用试算。' : '选择可试算的规格，或录入已核实的单价和计价单位。';
-  const value = `<dl class="static-summary">
-    <div><dt>适用单价</dt><dd>${result ? money.format(result.unitPrice) + ' / ' + esc(unit) : '待核'}</dd></div>
-    <div><dt>参考货款</dt><dd>${result ? money.format(result.subtotal) : '待核'}</dd></div>
-    <div><dt>参考到货成本</dt><dd>${result?.landed != null ? money.format(result.landed) : '待核'}</dd></div></dl>
-    <p class="hint">${esc(note)}</p>`;
-  if (output.markup !== value) {
-    output.markup = value;
-    output.innerHTML = value;
+  const offers = [...staticOffers(quotes?.[active?.n] || []), ...native];
+  const usable = offers.filter(offer => offer.selectable);
+  const currentNative = native[project.offer];
+  if (currentNative && draft.lastNative !== undefined && draft.lastNative !== currentNative.id) {
+    draft.selected = currentNative.id;
   }
-  for (const button of root.querySelectorAll('[data-static-quote]')) {
-    button.setAttribute('aria-pressed', String(+button.dataset.staticQuote === state.index));
+  draft.lastNative = currentNative?.id ?? '';
+  if (draft.selected !== 'manual' && !usable.some(offer => offer.id === draft.selected)) {
+    const applicable = usable.find(offer => offer.priceAt(Number(draft.qty)) !== null);
+    const selectedOffer = currentNative || applicable || usable[0];
+    draft.selected = selectedOffer?.id ?? '';
   }
+  const placeholder = !active || quotes ? '暂无已收录的供应商报价。可填写已核采购单价试算。'
+    : quotesFailed ? '静态报价加载失败，重新打开货源与成本可重试。' : '正在读取供应商报价…';
+  view.render(offers, offers.length ? offers.map(offerCard).join('') : `<p class="hint" role="status">${placeholder}</p>`);
 }
 
 function loadMonitor() {
@@ -488,7 +524,7 @@ function schedule() {
       }
       heldSelection = null;
     }
-    if (app.route === 'cost' && app.engine === 'trial' && sample()) renderCost();
+    if (app.route === 'cost' && app.engine === 'trial') renderCost();
   });
 }
 
@@ -505,18 +541,19 @@ function refreshRoute() {
     });
   }
   if (app.route === 'cost' && sample() && !quotes) {
+    quotesFailed = false;
     quotesRequest ||= json(new URL('supplier-quotes.json', import.meta.url)).then(data => {
       quotes = data;
       schedule();
     }).catch(() => {
       quotesRequest = null;
-      const panel = root.querySelector('[data-static-supplier-list]');
-      if (panel) panel.textContent = '静态报价加载失败，重新打开货源与成本可重试。';
+      quotesFailed = true;
+      schedule();
     });
   }
   if (app.route === 'monitor') loadMonitor();
 }
-let evidenceRequest, quotesRequest;
+let evidenceRequest, quotesRequest, quotesFailed = false;
 
 for (const surface of [root, flowRoot]) {
   surface.addEventListener('submit', event => {
@@ -532,11 +569,24 @@ for (const surface of [root, flowRoot]) {
   surface.addEventListener('click', event => {
     if (event.target.closest('[data-zhihu-disconnect]')) zhihuResearch.connect('');
     if (event.target.closest('[data-zhihu-resume]')) zhihuResearch.resume();
+    const opener = event.target.closest('[data-zhihu-open]');
+    if (opener) {
+      researchFocus = opener.dataset.zhihuOpen;
+      scrollResearch = true;
+      app.show('research', 'trial');
+    }
   });
 }
 
+root.addEventListener('change', event => {
+  const field = event.target;
+  if (!field.hasAttribute('data-zhihu-product')) return;
+  researchFocus = field.value;
+  schedule();
+});
+
 root.addEventListener('click', event => {
-  const button = event.target.closest('button[data-static-view], button[data-static-confirm], button[data-static-close], button[data-static-quote], button[data-static-promotion]');
+  const button = event.target.closest('button[data-static-view], button[data-static-confirm], button[data-static-close]');
   if (!button) return;
   if (button.hasAttribute('data-static-view')) {
     focused = +button.dataset.staticView;
@@ -562,11 +612,6 @@ root.addEventListener('click', event => {
     if (!product) return;
     const {market} = app.bridge.a.current();
     if (!heldPolicy(product) && app.select('flow:' + product.id, market)) app.show('cost', 'trial');
-  } else if (button.hasAttribute('data-static-quote')) {
-    quoteState(sample()).index = +button.dataset.staticQuote;
-    updateEstimate();
-  } else {
-    app.show('work', 'trial');
   }
 });
 
@@ -576,16 +621,6 @@ root.addEventListener('input', event => {
     query = field.value;
     filterCards(field.closest('[data-recommendation-content]'));
   }
-  if (field.dataset.staticField && sample()) {
-    const state = quoteState(sample());
-    state[field.dataset.staticField] = field.value;
-    if (field.dataset.staticField !== 'fees') state.index = -1;
-    updateEstimate();
-  }
-  if (field.id === 'qty' && field.closest('[data-static-cost]')) updateEstimate();
-});
-root.addEventListener('change', event => {
-  if (event.target.id === 'qty') schedule();
 });
 const viewObserver = new MutationObserver(records => {
   if (records.some(record => ['app', 'catalog-grid'].includes(record.target.id) ||
