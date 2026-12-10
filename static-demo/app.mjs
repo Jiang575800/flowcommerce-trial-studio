@@ -1,5 +1,5 @@
 import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
-import { searchZhihu, suggestFromZhihu } from '../studio/zhihu-mcp.js';
+import { createAutomaticZhihuResearch } from '../studio/zhihu-auto.js';
 
 const format = new Intl.NumberFormat('zh-CN');
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
@@ -27,6 +27,7 @@ async function json(path) {
 
 const app = window.Integration;
 const root = app.roots['trial-host'];
+const flowRoot = app.roots['flow-host'];
 const samples = window.FCproducts;
 const content = document.getElementById('content');
 const context = document.getElementById('context');
@@ -36,6 +37,7 @@ const styles = document.createElement('link');
 styles.rel = 'stylesheet';
 styles.href = new URL('styles.css', import.meta.url).href;
 root.append(styles);
+flowRoot.append(styles.cloneNode());
 document.head.append(styles.cloneNode());
 
 let dockFilters, heldSelection, expandedFilters = false;
@@ -99,10 +101,13 @@ function holdSelectionHeight(event) {
 for (const event of ['click', 'change', 'submit']) root.addEventListener(event, holdSelectionHeight, true);
 
 const drafts = new Map();
-const zhihuResearch = new Map();
-let zhihuSecret = '', zhihuController = new AbortController();
+const zhihuResearch = createAutomaticZhihuResearch({
+  storage: {getItem:key => localStorage.getItem(key), setItem:(key, value) => localStorage.setItem(key, value)},
+  onChange:schedule,
+});
 let focused, evidence, quotes, monitor;
 let query = '', scheduled = false;
+zhihuResearch.observe(app.catalog());
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
 const selectedDestination = () => evidence?.destinationMarkets?.[app.bridge.a.current().market];
 function heldPolicy(product) {
@@ -123,89 +128,98 @@ function evidenceItems(items) {
       ${link(url, sourceLabel, 'static-evidence-source')}</li>`).join('')}</ul>`;
 }
 
-function zhihuToolBody(product) {
-  const state = zhihuResearch.get(product.n);
-  const sources = state?.sources ?? [];
-  const busy = state?.busy ? ' disabled' : '';
-  return `<form data-static-zhihu-search>
-    ${!zhihuSecret ? `<label>知乎 Access Secret<input type="password" data-zhihu-secret autocomplete="off" required></label>
-      <p class="hint">密钥仅保留在当前页面会话，直接发往知乎。 ${link('https://developer.zhihu.com/profile', '获取 Access Secret')}</p>` : ''}
-    <label>搜索关键词<input type="search" data-zhihu-query required minlength="2" maxlength="100"
-      value="${esc(state?.query ?? `${product.name} 规格 使用 选购`)}"${busy}></label>
-    <div class="static-actions">
-      <button type="submit"${busy}>搜索知乎</button>
-      ${sources.length ? `<button type="button" data-static-zhihu-suggest${busy}>生成改进建议</button>` : ''}
-      ${zhihuSecret ? '<button type="button" data-static-zhihu-forget>清除密钥</button>' : ''}
-    </div>
-  </form>
-  ${state?.suggestions?.length ? `<h4>知乎直答整理的建议</h4>
-    ${evidenceItems(state.suggestions.map(({source, action}) => ({text:action, url:sources[source - 1].url,
-      sourceLabel:`来源 ${source} · ${sources[source - 1].title}`})))}` : ''}
-  ${sources.length ? `<h4>知乎搜索摘要</h4>
-    <p class="hint">搜索词 ${esc(state.sourceQuery)}</p>
-    ${evidenceItems(sources.map(({title, author, url, summary}, index) => ({text:summary, url,
-      sourceLabel:`${index + 1}. ${title}${author ? ' · ' + author : ''}`})))}` : ''}
-  `;
+function zhihuEvidence(product) {
+  const state = zhihuResearch.get(product);
+  const sources = Array.isArray(state?.sources) ? state.sources : [];
+  const suggestions = Array.isArray(state?.suggestions) ? state.suggestions.flatMap(({source, action}) => {
+    const item = sources[source - 1];
+    return item ? [{text:action, url:item.url, sourceLabel:item.title}] : [];
+  }) : [];
+  const note = state?.note || (state?.status === 'waiting' ? '新商品已加入自动检索队列。' : '');
+  return `${note ? `<p class="hint" role="status">${esc(note)}</p>` : ''}
+    ${suggestions.length ? evidenceItems(suggestions) : ''}
+    ${sources.length ? `<details><summary>知乎原文与摘要</summary>
+      ${evidenceItems(sources.map(({title, url, summary}) => ({text:summary, url, sourceLabel:title})))}</details>` : ''}`;
 }
 
-function refreshZhihuTool(product) {
-  const tool = root.querySelector(`[data-static-zhihu="${product.n}"]`);
-  if (!tool) return;
-  const status = tool.querySelector('[data-zhihu-status]');
-  const target = tool.querySelector('[data-zhihu-body]');
-  const restoreFocus = target.contains(root.activeElement) || root.activeElement === status;
-  const state = zhihuResearch.get(product.n);
-  target.innerHTML = zhihuToolBody(product);
-  status.textContent = state?.status ?? '';
-  if (restoreFocus) {
-    const replacement = state?.busy ? status : target.querySelector('[data-zhihu-secret]') ?? target.querySelector('button[type="submit"]');
-    replacement?.focus({preventScroll:true});
+function mountZhihuConnection(host) {
+  let settings = host.querySelector('[data-zhihu-connection]');
+  if (!settings) {
+    settings = document.createElement('details');
+    settings.dataset.zhihuConnection = '';
+    settings.dataset.staticDemo = '';
+    settings.className = 'static-zhihu-connection';
+    host.prepend(settings);
   }
+  const {connected, paused} = zhihuResearch;
+  const key = String(connected) + String(paused);
+  if (settings.dataset.connectionState === key) return;
+  settings.dataset.connectionState = key;
+  settings.innerHTML = `<summary>${connected ? (paused ? '知乎自动检索已暂停' : '知乎自动检索已开启') : '连接知乎 · 自动研究新商品'}</summary>
+    <p class="hint">新增或导入自有商品后，浏览器用商品名称和类目自动检索知乎，再整理带来源的建议。搜索和整理各使用对应的知乎额度，密钥只在当前页面会话使用。</p>
+    ${connected ? `<div class="static-actions">${paused ? '<button type="button" data-zhihu-resume>恢复自动检索</button>' : ''}
+      <button type="button" data-zhihu-disconnect>断开知乎连接</button></div>`
+    : `<form class="static-actions" data-zhihu-connect>
+      <label>知乎 Access Secret <input type="password" data-zhihu-secret autocomplete="off" required></label>
+      <button type="submit">连接并开启自动检索</button>
+      ${link('https://developer.zhihu.com/profile', '获取 Access Secret')}</form>`}`;
 }
 
-function setZhihuSecret(value) {
-  if (value === zhihuSecret) return;
-  zhihuController.abort();
-  zhihuController = new AbortController();
-  zhihuSecret = value;
-}
-
-async function runZhihuTool(product, state, action) {
-  if (state.busy) return;
-  const {signal} = zhihuController;
-  state.busy = true;
-  if (action === 'search') {
-    state.sources = [];
-    state.suggestions = [];
-  }
-  state.status = action === 'search' ? '正在搜索知乎…' : '正在依据本次搜索结果整理建议…';
-  refreshZhihuTool(product);
-  try {
-    if (action === 'search') {
-      const sources = await searchZhihu(zhihuSecret, state.query, fetch, signal);
-      signal.throwIfAborted();
-      state.sources = sources;
-      state.sourceQuery = state.query;
-      state.status = state.sources.length ? `找到 ${state.sources.length} 条可打开的原文。` : '暂无可引用的结果，可更换关键词。';
-    } else {
-      const suggestions = await suggestFromZhihu(zhihuSecret, product.name, state.sources, fetch, signal);
-      signal.throwIfAborted();
-      state.suggestions = suggestions;
-      state.status = state.suggestions.length ? `整理了 ${state.suggestions.length} 条建议。` : '暂无可按来源核对的建议。';
+function renderAutomaticZhihu(catalog) {
+  const product = app.current();
+  if (app.route === 'research') {
+    const workArea = root.querySelector('#app');
+    if (!workArea) return;
+    mountZhihuConnection(workArea);
+    const panel = workArea.querySelector('[data-zhihu-manual]');
+    if (!product || product.demo || !zhihuResearch.get(product)) {
+      panel?.remove();
+      return;
     }
-  } catch (error) {
-    if (signal.aborted) state.status = '知乎连接已重置，可重新搜索。';
-    else {
-      if (error.code === 'authorization') setZhihuSecret('');
-      state.status = error.message;
+    const html = `<h2>知乎改进建议 · ${esc(product.name)}</h2>${zhihuEvidence(product)}`;
+    const view = panel ?? document.createElement('section');
+    if (!panel) {
+      view.className = 'panel static-zhihu-manual';
+      view.dataset.zhihuManual = '';
+      view.dataset.staticDemo = '';
+      workArea.append(view);
     }
-  } finally {
-    state.busy = false;
-    if (zhihuResearch.get(product.n) === state) refreshZhihuTool(product);
+    if (view.markup !== html) {
+      view.innerHTML = html;
+      view.markup = html;
+    }
+  }
+  if (app.route !== 'catalog') return;
+  const grid = flowRoot.querySelector('#catalog-grid');
+  if (!grid) return;
+  mountZhihuConnection(grid.parentElement);
+  const productsByFlowId = new Map(catalog.map(item => [item.flowId, item]));
+  for (const button of grid.querySelectorAll('[data-catalog-select]')) {
+    const item = productsByFlowId.get(button.dataset.catalogSelect);
+    const state = item && !item.demo ? zhihuResearch.get(item) : null;
+    if (!state) continue;
+    const card = button.closest('.catalog-info');
+    if (!card) continue;
+    let details = card.querySelector('[data-zhihu-catalog]');
+    if (!details) {
+      details = document.createElement('details');
+      details.dataset.zhihuCatalog = '';
+      details.dataset.staticDemo = '';
+      details.className = 'static-zhihu-catalog';
+      card.append(details);
+    }
+    const count = state.suggestions?.length ?? 0;
+    const progress = {running:'正在整理', waiting:'等待检索'};
+    const status = count ? `${count} 条建议` : progress[state.status] ?? (state.sources?.length ? '查看来源' : '暂无建议');
+    const html = `<summary>知乎改进建议 · ${status}</summary>${zhihuEvidence(item)}`;
+    if (details.markup !== html) {
+      details.innerHTML = html;
+      details.markup = html;
+    }
   }
 }
 
-function selectionResearch(product, entry, destination) {
+function selectionResearch(entry, destination) {
   const outgoing = evidence.exportSupport ?? [];
   const incoming = importPolicies(destination, entry);
   return `<div class="static-selection-research">
@@ -217,11 +231,6 @@ function selectionResearch(product, entry, destination) {
       <section class="static-evidence-community">
         <h3>知乎改进建议</h3>
         ${entry.zhihu?.length ? evidenceItems(entry.zhihu) : '<p class="hint">暂未核实与这款商品相关的知乎建议。</p>'}
-        <details class="static-zhihu-tool" data-static-zhihu="${product.n}">
-          <summary>实时搜知乎</summary>
-          <p class="hint" role="status" tabindex="-1" data-zhihu-status>${esc(zhihuResearch.get(product.n)?.status)}</p>
-          <div data-zhihu-body>${zhihuToolBody(product)}</div>
-        </details>
       </section>
     </div>
     ${incoming.length || outgoing.length ? `<details class="static-evidence-policy">
@@ -232,9 +241,9 @@ function selectionResearch(product, entry, destination) {
   </div>`;
 }
 
-function selectionEvidence(product, entry, score, destination) {
+function selectionEvidence(entry, score, destination) {
   if (!entry) return '<p class="hint">选品依据待补。</p>';
-  const nextSteps = `${selectionResearch(product, entry, destination)}<p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
+  const nextSteps = `${selectionResearch(entry, destination)}<p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
   if (score === null) return `<p>${esc(entry.reason)}</p><p class="hint">演示样品 · 待评分</p>${nextSteps}`;
   const factors = evidence.weightLabels.map((label, index) =>
     `<li><span>${esc(label)}</span><meter min="0" max="100" value="${entry.factors[index]}"></meter><span>${entry.factors[index]} / 100</span></li>`).join('');
@@ -329,7 +338,7 @@ function renderSelection() {
         <img class="static-summary-image" src="${esc(rootAsset(product.image))}" width="112" height="112" alt="${esc(product.name)}">
         <div><h2>${esc(product.name)} · 选品依据</h2><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p></div>
       </div>
-      ${selectionEvidence(product, evidence.products[product.n], score, destination)}
+      ${selectionEvidence(evidence.products[product.n], score, destination)}
       <div class="static-actions"><button class="primary" type="button" data-static-confirm="${product.n}">确认选品并查看报价</button>
         <button type="button" data-static-close>收起选品依据</button></div>
     </section>`;
@@ -466,6 +475,9 @@ function schedule() {
     scheduled = false;
     mountDockFilters();
     if (app.route === 'research' && evidence) renderSelection();
+    const catalog = app.catalog();
+    zhihuResearch.observe(catalog);
+    renderAutomaticZhihu(catalog);
     if (heldSelection) {
       const {area, top, quickScroll} = heldSelection;
       area.style.removeProperty('min-block-size');
@@ -506,50 +518,22 @@ function refreshRoute() {
 }
 let evidenceRequest, quotesRequest;
 
-root.addEventListener('submit', event => {
-  const form = event.target.closest('[data-static-zhihu-search]');
-  if (!form) return;
-  event.preventDefault();
-  const product = samples.find(item => item.n === Number(form.closest('[data-static-zhihu]').dataset.staticZhihu));
-  if (!product) return;
-  const query = form.querySelector('[data-zhihu-query]').value.trim();
-  const secret = form.querySelector('[data-zhihu-secret]');
-  if (secret) {
-    setZhihuSecret(secret.value.trim().replace(/^Bearer\s+/i, ''));
-    secret.value = '';
-  }
-  const state = zhihuResearch.get(product.n) ?? {};
-  if (state.busy) return;
-  state.query = query;
-  zhihuResearch.set(product.n, state);
-  if (!zhihuSecret || query.length < 2) {
-    state.status = !zhihuSecret ? '请填写知乎 Access Secret。' : '搜索关键词至少需要两个字符。';
-    refreshZhihuTool(product);
-    return;
-  }
-  runZhihuTool(product, state, 'search');
-});
-
-root.addEventListener('click', event => {
-  const action = event.target.closest('[data-static-zhihu-suggest], [data-static-zhihu-forget]');
-  if (!action) return;
-  const product = samples.find(item => item.n === Number(action.closest('[data-static-zhihu]').dataset.staticZhihu));
-  if (!product) return;
-  if (action.hasAttribute('data-static-zhihu-forget')) {
-    setZhihuSecret('');
-    zhihuResearch.clear();
-    refreshZhihuTool(product);
-    return;
-  }
-  const state = zhihuResearch.get(product.n);
-  if (!zhihuSecret || !state?.sources?.length) return;
-  const form = action.closest('form');
-  if (form.querySelector('[data-zhihu-query]').value.trim() !== state.sourceQuery) {
-    action.closest('[data-static-zhihu]').querySelector('[data-zhihu-status]').textContent = '关键词已修改，请先搜索知乎。';
-    return;
-  }
-  runZhihuTool(product, state, 'suggest');
-});
+for (const surface of [root, flowRoot]) {
+  surface.addEventListener('submit', event => {
+    const form = event.target.closest('[data-zhihu-connect]');
+    if (!form) return;
+    event.preventDefault();
+    const field = form.querySelector('[data-zhihu-secret]');
+    const secret = field.value.trim().replace(/^Bearer\s+/i, '');
+    if (!secret) return;
+    field.value = '';
+    zhihuResearch.connect(secret);
+  });
+  surface.addEventListener('click', event => {
+    if (event.target.closest('[data-zhihu-disconnect]')) zhihuResearch.connect('');
+    if (event.target.closest('[data-zhihu-resume]')) zhihuResearch.resume();
+  });
+}
 
 root.addEventListener('click', event => {
   const button = event.target.closest('button[data-static-view], button[data-static-confirm], button[data-static-close], button[data-static-quote], button[data-static-promotion]');
@@ -603,9 +587,11 @@ root.addEventListener('input', event => {
 root.addEventListener('change', event => {
   if (event.target.id === 'qty') schedule();
 });
-new MutationObserver(records => {
-  if (records.some(record => record.target.id === 'app' || [...record.addedNodes].some(node => node.id === 'app'))) schedule();
-}).observe(root, {childList: true, subtree: true});
+const viewObserver = new MutationObserver(records => {
+  if (records.some(record => ['app', 'catalog-grid'].includes(record.target.id) ||
+    Array.from(record.addedNodes).some(node => node.id === 'app'))) schedule();
+});
+for (const surface of [root, flowRoot]) viewObserver.observe(surface, {childList:true, subtree:true});
 document.addEventListener('integration-route-change', refreshRoute);
 document.addEventListener('operations-updated', schedule);
 refreshRoute();
