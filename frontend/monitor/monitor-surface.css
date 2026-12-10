@@ -99,14 +99,56 @@ body.fc-monitor-route #monitor-inapp-alert,body.fc-monitor-route .analytics-sour
 }
 @media(max-width:359px){.fc-monitor .fc-kpis{grid-template-columns:1fr}.fc-monitor .fc-kpi{min-height:144px}.fc-activity-prices{grid-template-columns:1fr}}
 
-.fc-monitor .fc-public-activity { padding: 20px; margin: 16px 0; }
+/* The workspace shell provides the page gutters for its embedded monitor. */
+#ops-panel .fc-monitor {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+.fc-monitor .fc-page-heading,
+.fc-monitor .fc-header-actions,
+.fc-monitor .fc-context-filters,
+.fc-monitor .fc-date-controls { flex-wrap: wrap; }
+.fc-monitor .fc-context-filters,
+.fc-monitor .fc-context-filters > label,
+.fc-monitor .fc-date-controls,
+.fc-monitor .fc-date-range { min-width: 0; max-width: 100%; }
+.fc-monitor .fc-filters,
+.fc-monitor .fc-context-filters { align-items: flex-end; }
+.fc-monitor .fc-context-filters > label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.fc-monitor .fc-context-filters > label > .fc-source-small { margin: 0; }
+.fc-monitor .fc-context-filters :is(select, .unified-select) { max-width: min(260px, 100%); }
+
+.fc-monitor .fc-public-activity {
+  padding: clamp(14px, 2vw, 20px);
+  margin: 0 0 20px;
+}
+.fc-monitor .fc-public-activity > .fc-card-heading {
+  padding: 0;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.fc-monitor .fc-public-activity > .fc-card-heading h2 { margin: 0; }
 .fc-monitor .fc-public-activity-band { fill: #f8e5c5; opacity: .85; }
 .fc-monitor .fc-public-activity-legend { margin: 6px 0 0; color: #755419; font-size: 13px; }
-.fc-monitor .fc-public-activity dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.fc-monitor .fc-public-activity dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 0 0 14px; }
 .fc-monitor .fc-public-activity dl div { background: #f5f6f2; border-radius: 8px; padding: 12px; }
 .fc-monitor .fc-public-activity dl div:nth-child(2) { background: #fbefdc; }
 .fc-monitor .fc-public-activity dt small { display: block; margin-top: 3px; color: #56604f; }
 .fc-monitor .fc-public-activity dd { margin: 7px 0 0; font-weight: 650; }
+@media (max-width: 760px) {
+  .fc-monitor .fc-date-controls { justify-content: flex-start; }
+  .fc-monitor .fc-date-range { margin-inline: 0; }
+  .fc-monitor .fc-date-range input { min-width: 0; max-width: 100%; }
+}
 @media (max-width: 490px) {
   .fc-monitor .fc-public-activity dl { grid-template-columns: 1fr; }
 }

@@ -10,12 +10,43 @@
 #home .v2-hero-copy:has(.fc-home-film) h1 {grid-area:headline;align-self:end;font-size:clamp(35px,5.3vw,80px)}
 #home .v2-hero-copy:has(.fc-home-film) .hero-aside {grid-area:actions;align-self:start;min-width:0}
 #home .fc-home-film {
-  grid-area:film; box-sizing:border-box; width:100%; min-width:0;
+  grid-area:film; container-type:inline-size; box-sizing:border-box; width:100%; min-width:0;
   margin:0; padding:clamp(10px,1.5vw,19px); background:#fff; border:1px solid #dcdcdc; border-radius:18px;
 }
 #home .fc-home-film figcaption {display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px}
 #home .fc-home-film h2 {margin:0;color:#191919;font-size:clamp(17px,1.8vw,25px);font-weight:600;line-height:1.35}
-#home .fc-film-duration {flex:none;color:#595959;font-size:13px;font-variant-numeric:tabular-nums}
+#home .fc-film-controls {
+  display:grid; grid-template-columns:40px minmax(40px,1fr) auto auto auto; gap:5px;
+  align-items:center; padding-top:3px;
+}
+#home .fc-film-controls [hidden],#home .fc-film-controls[hidden] {display:none}
+#home .fc-film-controls button {
+  display:grid; place-items:center; width:40px; height:44px; min-height:0; margin:0; padding:0;
+  border:0; border-radius:8px; background:transparent; color:#292929;
+}
+#home .fc-film-controls button:hover {background:#f1f1ef}
+#home .fc-film-controls svg {width:19px;height:19px;fill:currentColor;pointer-events:none}
+#home .fc-film-play .pause-shape,#home .fc-film-play[data-playing=true] .play-shape {display:none}
+#home .fc-film-play[data-playing=true] .pause-shape {display:block}
+#home .fc-film-captions {font-size:13px;font-weight:700;letter-spacing:.02em}
+#home .fc-film-controls .fc-film-captions[aria-pressed=true] {background:#e7e7e3}
+#home .fc-film-duration {color:#414140;font-size:12px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr}
+#home .fc-film-controls input.fc-film-progress {
+  box-sizing:border-box; width:100%; min-width:0; height:44px; margin:0; padding:0; border:0;
+  appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; touch-action:pan-y;
+}
+#home .fc-film-progress::-webkit-slider-runnable-track {height:5px;border-radius:3px;background:linear-gradient(to right,#242424 var(--played),#d7d7d3 var(--played))}
+#home .fc-film-progress::-webkit-slider-thumb {-webkit-appearance:none;width:15px;height:15px;margin-top:-5px;border:0;border-radius:50%;background:#242424}
+#home .fc-film-progress::-moz-range-track {height:5px;border-radius:3px;background:#d7d7d3}
+#home .fc-film-progress::-moz-range-progress {height:5px;border-radius:3px;background:#242424}
+#home .fc-film-progress::-moz-range-thumb {width:15px;height:15px;border:0;border-radius:50%;background:#242424}
+#home .fc-film-progress:focus-visible {outline:2px solid #242424;outline-offset:-2px;border-radius:4px}
+#home .fc-film-view:fullscreen {display:flex;flex-direction:column;justify-content:center;background:#171717}
+#home .fc-film-view:fullscreen video {flex:1;min-height:0;border:0;border-radius:0}
+#home .fc-film-view:fullscreen .fc-film-controls {background:#fff;padding:2px max(12px,env(safe-area-inset-right)) max(2px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+@media(forced-colors:active) {
+  #home .fc-film-controls input.fc-film-progress {appearance:auto}
+}
 #home .fc-home-film video {display:block;width:100%;height:auto;max-width:100%;aspect-ratio:16/9;background:#202020;object-fit:contain;border:1px solid #e5e5e5;border-radius:10px}
 #home .fc-film-chapters {display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 0}
 #home .fc-film-chapters button {flex:1 1 auto;min-height:40px;padding:5px 7px;border:0;border-radius:7px;background:#f2f2f1;color:#353535;font-size:14px;line-height:1.25}
@@ -25,6 +56,12 @@
 #home .fc-film-error[hidden] {display:none}
 #home .fc-film-error button {min-height:40px;padding:5px 10px}
 #home .fc-home-film button:focus-visible,#home .fc-home-film video:focus-visible {outline:2px solid #222;outline-offset:2px}
+@container (max-width:390px) {
+  #home .fc-film-controls {grid-template-columns:44px 1fr auto auto;gap:0}
+  #home .fc-film-controls .fc-film-progress {grid-column:1/-1;grid-row:1}
+  #home .fc-film-controls .fc-film-duration {justify-self:start}
+  #home .fc-film-controls button {width:44px}
+}
 @media(max-width:790px) {
   #home .v2-hero-copy:has(.fc-home-film) {grid-template-columns:minmax(0,1fr);grid-template-areas:"headline" "actions" "film";gap:16px;margin:22px 0}
   #home .v2-hero-copy:has(.fc-home-film) h1 {font-size:clamp(32px,7vw,48px)}

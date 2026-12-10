@@ -177,12 +177,12 @@ test('公网监控资料就绪后才允许切换数据来源', async () => {
   assert.match(page.html(), /<option value="public"[^>]*>公开零售数据<\/option>/);
 });
 
-test('公开商品按原编号显示译名，演示活动仅随公开源展示', async () => {
+test('公开商品按原编号显示译名，活动复盘在筛选后展示三周真实交易', async () => {
   const {context,model,page} = await dashboard();
   context.FCStaticDemo = true;
   context.FlowPublicRetailLabels = JSON.parse(await readFile(
     new URL('../../static-demo/retail-names-zh.json', import.meta.url), 'utf8'));
-  assert.doesNotMatch(page.html(), /活動復盤示例|活动复盘示例/);
+  assert.doesNotMatch(page.html(), /fc-activity-review-title|原文件内置样例/);
   model.chooseSource('public');
   assert.equal(model.catalog().length, 3915);
   const rabbit = model.rankings().find(item => item.sku === '23084');
@@ -190,14 +190,30 @@ test('公开商品按原编号显示译名，演示活动仅随公开源展示',
   assert.equal(rabbit.originalName, 'RABBIT NIGHT LIGHT');
   assert.equal(context.FlowPublicSnapshot.products.find(item => item.sku === '23084').name, rabbit.originalName);
   const html = page.html();
+  const filters = html.indexOf('class="fc-filters"');
+  const review = html.indexOf('class="fc-card fc-public-activity"');
+  const kpis = html.indexOf('class="fc-kpis"');
+  assert.ok(filters >= 0 && filters < review && review < kpis);
+  const card = html.slice(review, kpis);
+  assert.match(card, /<h2 id="fc-activity-review-title">活动复盘<\/h2>/);
+  assert.match(card, /UCI Online Retail/);
+  assert.match(card, /观察周较前 7 天增长 6\.3%/);
+  for (const date of ['2011-11-03','2011-11-09','2011-11-10','2011-11-16','2011-11-17','2011-11-23']) {
+    assert.ok(card.includes('datetime="' + date + '"'), date);
+  }
   assert.match(html, /fc-public-activity-band/);
-  assert.match(html, /活动期间较前 7 天增长 6.3%/);
-  assert.match(html, /演示标记/);
+  assert.doesNotMatch(html, /演示标记|预设演示|演示活动|活动复盘示例|节前组合优惠/);
   assert.equal(model.records('activities').length, 0);
   await model.setView({start:'2011-11-10', end:'2011-11-16'});
-  assert.match(page.html(), /前期或活动期数据不足/);
-  model.chooseSource('original');
-  assert.doesNotMatch(page.html(), /活动复盘示例/);
+  assert.match(page.html(), /对比数据不足/);
+  assert.doesNotMatch(page.html(), /观察周较前 7 天增长/);
+  for (const source of ['original','live']) {
+    model.chooseSource(source);
+    assert.doesNotMatch(page.html(), /fc-activity-review-title|fc-public-activity-band/);
+  }
+  context.FCStaticDemo = false;
+  model.chooseSource('public');
+  assert.match(page.html(), /fc-activity-review-title/);
 });
 
 test('竞品随工作台商品和平台隔离，公开历史交易不会变成商家竞品销量', async () => {
