@@ -165,6 +165,17 @@ test('both connection paths mount without a store, preserving archived state and
   }
 });
 
+test('公网监控资料就绪后才允许切换数据来源', async () => {
+  const {context,model,page} = await dashboard();
+  context.FCStaticDemo = true;
+  context.FlowMonitorData = undefined;
+  assert.match(page.html(), /<select data-fc-source[^>]* disabled><option>监控数据尚未就绪<\/option>/);
+
+  context.FlowMonitorData = model;
+  assert.match(page.html(), /<select data-fc-source aria-label="数据来源">/);
+  assert.match(page.html(), /<option value="public"[^>]*>公开零售数据<\/option>/);
+});
+
 test('公开商品按原编号显示译名，演示活动仅随公开源展示', async () => {
   const {context,model,page} = await dashboard();
   context.FCStaticDemo = true;

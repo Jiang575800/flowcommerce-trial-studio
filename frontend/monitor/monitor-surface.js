@@ -191,7 +191,11 @@ window.FlowMonitorSurface = (() => {
     if(isPublic&&ui.metric==='visits')ui.metric='units';
     if(!isPublic&&ui.metric==='cancelledValue')ui.metric='units';
     const activities=productRows('activities').filter(a=>(!ui.activityType||a.type===ui.activityType)&&(state.platform==='all'||a.platform===state.platform)&&(!a.start||a.start.slice(0,10)<=state.end)&&(!a.end||a.end.slice(0,10)>=state.start)).sort((a,b)=>String(a.start||a.checkedAt||'').localeCompare(String(b.start||b.checkedAt||''))).map(a=>source()==='original'?{...a,competitor:(a.competitor||'').replace(/^Demo competitor\s*/i,'竞品 ')}:a);
-    const sourcePicker=`<label class="fc-source-picker"><span class="fc-sr-only">数据来源</span><select data-fc-source aria-label="数据来源">${[['original','原页面数据'],['public','公开零售数据'],['live','我的店铺']].map(([id,name])=>`<option value="${id}" ${source()===id?'selected':''}>${name}</option>`).join('')}</select></label>`;
+    const waitingForSources = window.FCStaticDemo && !D();
+    const sourceOptions = waitingForSources ? '<option>监控数据尚未就绪</option>' :
+      [['original','原页面数据'],['public','公开零售数据'],['live','我的店铺']]
+        .map(([id,name])=>`<option value="${id}" ${source()===id?'selected':''}>${name}</option>`).join('');
+    const sourcePicker = `<label class="fc-source-picker"><span class="fc-sr-only">数据来源</span><select data-fc-source aria-label="数据来源"${waitingForSources ? ' disabled' : ''}>${sourceOptions}</select></label>`;
     const productPicker=`<label><span class="fc-sr-only">商品</span><select data-analytics="product" aria-label="监控商品">${!current?'<option value="">选择商品</option>':''}${available.map(p=>`<option value="${E(p.id)}" ${p.originalName ? 'title="'+E(p.originalName)+'"' : ''} ${p.id===pid()?'selected':''}>${E(isPublic?p.name:(window.UII18n?.productName(p.id,p.name)||p.name))}</option>`).join('')}</select></label>`;
     const platformPicker=isPublic||!platforms.length?'':`<label><span class="fc-sr-only">平台</span><select data-analytics="platform" aria-label="平台"><option value="all" ${state.platform==='all'?'selected':''}>全部平台</option>${platforms.map(p=>`<option value="${E(p)}" ${p===state.platform?'selected':''}>${E(p)}</option>`).join('')}</select></label>`;
     const activity = isPublic && window.FCStaticDemo ? exampleActivity : null;
