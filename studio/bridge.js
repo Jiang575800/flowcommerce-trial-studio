@@ -8,7 +8,7 @@ const loading=new Map(),loaded=new Set(),summaries=new Map();
 let attaching=false;
 let host,shadow,engine,panel,hero,product=null,platform='amazon',locationState,entering=false,ready=false,lock=false,visible=false,seq=0,category='',search='',pending,originalHash=location.hash;
 const $s=s=>shadow.querySelector(s),materials=()=>I()?.route==='fc-materials';
-let libraryStep=0, libraryKind='', pickerRecords=[], listingObserver;
+let libraryStep=0, libraryKind='', pickerRecords=[], listingObserver, buyerVideoObserver;
 const returnTo=new Map(),recentTab=new Map(),recentMaterial=new Map();
 const key=(p=product,m=platform)=>p.n+'-'+m;
 
@@ -95,6 +95,32 @@ function sync(st){
  const items=promo?promos:asset?[2,3,4,5,6,7]:[0,1,2,3,4,5,6,7];
  const title=product.name;
  const leaf=FCTree.active;
+ buyerVideoObserver?.disconnect();
+ if(!promo && window.FCVideoIteration && st.stage>=5){
+  const ctx=FCVideoIterationModel.sampleContext(product,platform,(leaf||asset)?'promotion':'listing',engine.videoContext());
+  const body=$s('#body');
+  if(st.stage===7){
+   const useVersion=el=>{
+    if(el.matches?.('video'))FCVideoIteration.preview(el,ctx);
+    else el.querySelectorAll?.('video').forEach(v=>FCVideoIteration.preview(v,ctx));
+   };
+   useVersion(body);
+   buyerVideoObserver=new MutationObserver(changes=>changes.forEach(change=>change.addedNodes.forEach(useVersion)));
+   for(const area of [body,$s('#dialogBody')])if(area)buyerVideoObserver.observe(area,{childList:true,subtree:true});
+  }else{
+   const mode=st.stage===5?'story':'film', native=body.querySelector(':scope > :not(.vi-panel)');
+   body.dataset.viStage=mode;
+   FCVideoIteration.mount(body,ctx,mode,native);
+   if(st.stage===5){
+    for(const field of native?.querySelectorAll('[data-shot], [data-act="shotUp"], [data-act="shotDown"]')||[])field.disabled=true;
+    $s('#primary').textContent='下一步 · 视频成片';
+    $s('#intro').textContent='查看原片分镜，或按商品卖点与制作要求修改下一版。';
+   }else{
+    $s('#intro').textContent='查看成片、反馈或采纳当前版本。';
+   }
+  }
+ }
+ if(promo || ![5,6].includes(st.stage))delete $s('#body').dataset.viStage;
  panel.classList.toggle('fc-tree-editor',!!leaf);
  if(leaf){
   const tag=leaf.platform==='Amazon'?'Amazon':'TikTok Shop';
@@ -231,6 +257,14 @@ function attach(){
 function handle(e){
  const a=e.target.closest('button');if(!a)return;
  const d=a.dataset;
+ if(window.FCVideoIteration && visible && locationState?.area==='listing' && locationState.stage===5){
+  if(a.id==='primary'){e.preventDefault();e.stopImmediatePropagation();return engine.go(6);}
+  if(a.matches('[data-f31="generate"],[data-f31="preset"],[data-act="resetStory"],[data-lc-settings]')){
+   e.preventDefault();e.stopImmediatePropagation();
+   const editor=$s('#body .vi-panel');editor?.querySelector('[data-vi-act="open"]')?.click();
+   editor?.querySelector('[data-vi-field="feedback"],[data-vi-field="requirements"]')?.focus();return;
+  }
+ }
  if('treeBack'in d){e.preventDefault();e.stopImmediatePropagation();if(visible)saveSummary();return FCTree.back()}
  if(FCTree.active){
   if('treeDone'in d){e.preventDefault();e.stopImmediatePropagation();return FCTree.back()}

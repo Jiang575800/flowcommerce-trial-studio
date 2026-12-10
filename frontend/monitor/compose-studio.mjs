@@ -12,6 +12,10 @@ export function connectHomeEntry(html) {
 // Direct file opening continues to use the unchanged offline selection screen.
 const replacements = [
   [
+    '<script src="studio/bridge.js"></script>',
+    '<script src="studio/video-iteration-model.js"></script><script src="studio/video-iteration.js"></script><script src="studio/bridge.js"></script>'
+  ],
+  [
     "bridge.a={\n sync(items)",
     "bridge.a={\n selectionWeights:()=>[...scoringWeights()],\n sync(items)"
   ],

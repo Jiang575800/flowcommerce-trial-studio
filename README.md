@@ -19,6 +19,18 @@
 
 ## 本机启动
 
+### 商品上架和推广中的视频
+
+在服务版工作台打开任一入口，现有商品会先显示随仓库附带的分镜与成片。选定商品、平台和入口后，可填写制作要求，选择参考图，设置 3–30 整秒的视频时长，再请 DeepSeek 撰写或修改分镜。Amazon 默认横屏 16:9，TikTok Shop 默认竖屏 9:16。确认逐镜内容后，点击生成，由拟光 NG-H3-DTO 制作成片。可以回来续查、播放、下载、提出修改或采纳版本。上架和推广分别保存修改记录。
+
+`npm start` 会读取本机 `.env` 中的 `NIGUANG_API_KEY`。云托管运行 `FLOW_PUBLIC_STATIC_DEMO=1 npm start` 时，在服务运行环境中注入同名 Secret，将 `FLOW_VIDEO_PUBLIC_ORIGIN` 设为可供拟光访问的 HTTPS 站点根地址，供其读取上传的图片和站内商品图。容器直接接收平台流量时，设置 `FLOW_LISTEN_HOST=0.0.0.0` 和平台分配的 `PORT`。GitHub Actions 部署作业可从仓库 Secret `NIGUANG_API_KEY` 读取密钥并配置到运行环境。
+
+视频工作区按浏览器会话、入口、平台和商品保存。单实例 Node 服务将 SQLite、上传的参考图和成片保存于 `FLOW_VIDEO_DATA_DIR`（默认 `.demo-data/video-generation`）。云端需要给该目录挂载支持 SQLite 文件锁的持久卷，才能在容器重建后恢复草稿、任务和可下载的成片。同一工作区的所有请求应由同一存储实例处理。
+
+迁移到自己的服务器时，先检出本仓库并安装依赖，再从已配好密钥的本地工作副本执行 `scp .env 用户@新服务器:/部署目录/.env`。在服务器上执行 `chmod 600 /部署目录/.env`，填入新站点的 `FLOW_VIDEO_PUBLIC_ORIGIN` 后，从部署目录运行 `npm start`。Docker 部署可通过 `--env-file /部署目录/.env` 注入同一份配置。需要带走历史任务和成片时，先停旧实例，再复制完整的 `FLOW_VIDEO_DATA_DIR`，并保留原站域名，以便原浏览器继续携带工作区会话。
+
+### 启动开发服务
+
 需要 Node.js 23.11 或更新的兼容版本和 Python 3。在仓库根目录运行：
 
 ```sh

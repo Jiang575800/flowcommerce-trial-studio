@@ -3,6 +3,7 @@ import http from 'node:http';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {createStudioAssets} from './server/studio-assets.mjs';
+import {createVideoHttpHandler} from './server/video-http.mjs';
 import {createHash, webcrypto} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createSite} from './routes.js';
@@ -26,8 +27,9 @@ const html = staticDemo ? '' : (await composeMonitor(await readFile(new URL('ind
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
 const site = createSite(html);
 const studioAsset = createStudioAssets();
+const serveVideo = createVideoHttpHandler();
 const port = Number(process.env.PORT || 43220);
-const host = '127.0.0.1';
+const host = process.env.FLOW_LISTEN_HOST || '127.0.0.1';
 
 function receiveBody(req, signal, limit) {
   return new Promise((resolve,reject)=>{
@@ -47,6 +49,7 @@ function receiveBody(req, signal, limit) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (await serveVideo(req, res)) return;
   let requestPath;
   try {requestPath=new URL(req.url, 'http://127.0.0.1').pathname;}
   catch {res.writeHead(400, {'Content-Type':'application/json'});res.end(JSON.stringify({error:'请求路径无效。'}));return;}

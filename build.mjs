@@ -1,5 +1,5 @@
 import {composeStudio as composeMonitor} from './frontend/monitor/compose-studio.mjs';
-import {cp, copyFile, mkdir, readFile, writeFile} from 'node:fs/promises';
+import {cp, copyFile, mkdir, readdir, readFile, writeFile} from 'node:fs/promises';
 
 const project = new URL('./', import.meta.url);
 const [html, routes] = await Promise.all([
@@ -22,14 +22,22 @@ await Promise.all([
   ...['00-START-HERE.html','商品视频索引.html','studio','商品视频','成片与分镜'].map(name =>
     cp(new URL(name,project),new URL(name,publicDir),{recursive:true,filter:p=>!p.endsWith('/offline')&&!p.endsWith('/.DS_Store')})),
   copyFile(new URL('server/studio-assets.mjs',project),new URL('server/studio-assets.mjs',server)),
+  ...(await readdir(new URL('server/', project)))
+    .filter(name => name.startsWith('video-generation') || name.startsWith('video-storyboard'))
+    .map(name => cp(new URL('server/' + name, project), new URL('server/' + name, server), {recursive:true})),
   writeFile(new URL('index.js', server), [
     'const SITE_HTML = ' + JSON.stringify(html) + ';',
     routes,
     'const site = createSite(SITE_HTML);',
     "const isStudioPath = p => ['/00-START-HERE.html','/商品视频索引.html','/static-demo/supplier-quotes.json'].includes(p) || ['/studio/','/成片与分镜/','/商品视频/相册封面/'].some(x => p.startsWith(x));",
-    "let serveStudio = null;",
+    "let serveStudio = null, serveVideo = null;",
     "export default { async fetch(request, env = {}) {",
     " let p;try {p = decodeURIComponent(new URL(request.url).pathname)} catch {return new Response(null,{status:400})}",
+    " if(p.startsWith('/api/video-generation/')){",
+    "   if(typeof process==='undefined' || !process.versions?.node) return Response.json({error:'视频生成需要 Node 服务。'},{status:503});",
+    "   serveVideo ??= (await import('./server/video-generation.mjs')).createVideoGenerationHandler();",
+    "   return (await serveVideo(request,{...process.env,...env})) ?? new Response(null,{status:404});",
+    " }",
     " if(isStudioPath(p)){",
     "   if(env.ASSETS?.fetch)return env.ASSETS.fetch(request);",
     "   if(typeof process!=='undefined' && process.versions?.node){serveStudio ??= (await import('./server/studio-assets.mjs')).createStudioAssets(new URL('../public/',import.meta.url));const res=await serveStudio(request);if(res)return res}",

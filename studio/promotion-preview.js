@@ -78,6 +78,15 @@ window.FCPromotionPreview = (() => {
     const currentButton = s.buttons.get(s.active);
     for (const [key, b] of s.buttons) { b.setAttribute('aria-selected', String(s.active===key)); b.tabIndex=s.active===key?0:-1; }
     s.panel.setAttribute('aria-labelledby',currentButton.id); s.panel.replaceChildren();
+    if(m==='video' && window.FCVideoIteration){
+      const product=s.context().product;
+      if(data){
+        film(s.panel,data.film,data.name);
+        FCVideoIteration.preview(s.panel.querySelector('video'),FCVideoIterationModel.sampleContext(product,'tiktok','promotion'));
+      }
+      const edit=button(t('查看分镜与视频版本','Edit storyboard and video versions'));
+      edit.onclick=()=>window.FCTree.openVideo(s.root,'tiktok');s.panel.append(edit);return;
+    }
     if (!data) {
       s.panel.append(el('p','fc-result-empty',t('当前商品不在这 25 个示例中，暂无对应成品。','No saved results for this product in the 25 examples.'))); return;
     }

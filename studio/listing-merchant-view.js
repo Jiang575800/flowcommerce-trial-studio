@@ -253,6 +253,11 @@
     shortButton(panel,'preview','买家预览','Buyer preview');shortButton(panel,'export','导出','Export');
     shortButton(panel,'confirm','确认版本','Confirm version');
     painters[active](body,d);
+    if(window.FCVideoIteration && (active==='video'||active==='promotion')){
+      const ctx=FCVideoIterationModel.merchantContext(p,d,active==='video'?'listing':'promotion',imageFor);
+      if(active==='video')shortNote(body.querySelector(':scope>.listing-note'),'可上传已有成片，或根据商品资料生成新版。','Upload an existing film or create a new one from your product information.');
+      FCVideoIteration.mount(body,ctx,'standalone');
+    }
   }
   function watch(){
     const panel=document.getElementById('listing-panel');
@@ -270,7 +275,7 @@
     await window.FlowListing.open('facts');
     watch();
   }
-  window.FCListingMerchantView=Object.freeze({isMerchant,open});
+  window.FCListingMerchantView=Object.freeze({isMerchant,open,imageFor});
   for(const event of ['DOMContentLoaded','flow-basic-ready','integration-route-change','ui-language-change'])document.addEventListener(event,watch);
   watch();
 })();

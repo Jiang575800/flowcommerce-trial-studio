@@ -4,7 +4,7 @@ window.FCTree=(()=>{
  'use strict';
  const rules=Object.freeze({
   TikTok:Object.freeze({video:['视频生产',5,6],images:['图文生成',4],incubation:['自有 KOL 账号孵化','calendar'],partners:['达人投放','creators'],traffic:['流量投放','ads']}),
-  Amazon:Object.freeze({detail:['A+ 页面生产',4],ads:['广告投放','ads']})
+  Amazon:Object.freeze({video:['视频生产',5,6],detail:['A+ 页面生产',4],ads:['广告投放','ads']})
  });
  let active=null,returnMark=null,turn=0;
  const I=()=>window.Integration;
@@ -16,6 +16,45 @@ window.FCTree=(()=>{
   const canonical=I().catalog().find(p=>p.trialId===selection.id);
   return canonical&&window.FCproducts.find(p=>p.id===canonical.flowId)
  };
+ function merchantVideo(root, platform){
+  const selected=I().bridge?.a.current(), current=I().current();
+  const product=I().catalog().find(p=>p.trialId===selected?.id) || current;
+  if(!product || !window.FCVideoIteration)return;
+  const editor=window.FlowListing;
+  const draft=editor?.scope?.productId===product.id && editor?.scope?.platform===platform ? editor.getDraft() : {};
+  const resolveImage=window.FCListingMerchantView?.imageFor || (()=>'');
+  const ctx=FCVideoIterationModel.merchantContext(product,{...draft,platform},'promotion',resolveImage);
+  let container=root.querySelector('[data-vi-merchant-promotion]');
+  if(!container){
+   container=document.createElement('section');container.dataset.viMerchantPromotion='';
+   (root.querySelector('.rollout-map')||root.querySelector('.rollout-summary')).after(container);
+  }
+  FCVideoIteration.mount(container,ctx,'standalone');
+  container.scrollIntoView({block:'start'});
+ }
+ function openVideo(root,platform){
+  const p=actual();
+  if(p){enter(p.n,platform==='amazon'?'Amazon':'TikTok','video',5,true);return;}
+  merchantVideo(root,platform);
+ }
+ let watchedTree,observer;
+ function decorateVideoTree(){
+  if(!window.FCVideoIteration || !onTree())return;
+  const root=I().roots['trial-host'];
+  if(!root)return;
+  if(watchedTree!==root){
+   observer?.disconnect();observer=new MutationObserver(decorateVideoTree);
+   observer.observe(root,{childList:true,subtree:true});watchedTree=root;
+  }
+  const group=root.querySelector('.rollout-map .branch-amazon .tree-tactics');
+  if(!group || group.querySelector('[data-vi-promo]'))return;
+  const row=document.createElement('div');row.className='tree-tactic';
+  const label=document.createElement('span');label.textContent='推广视频';
+  const button=document.createElement('button');button.type='button';button.className='tree-config';
+  button.dataset.viPromo='amazon';button.textContent='配置';button.setAttribute('aria-label','配置 Amazon 推广视频');
+  button.addEventListener('click',()=>openVideo(root,'amazon'));
+  row.append(label,button);group.append(row);
+ }
  const id=x=>x==='Amazon'?'amazon':'tiktok';
  const platform=x=>x==='amazon'?'Amazon':x==='tiktok'?'TikTok':null;
  const rootURL=()=>{const p=actual();return p?'#tree/'+p.n:'#flow/work'};
@@ -43,7 +82,7 @@ window.FCTree=(()=>{
   I().show('work','trial')
  }
  function onRoute(){
-  if(onTree()){const mark=returnMark||active;active=null;returnMark=null;
+  if(onTree()){requestAnimationFrame(decorateVideoTree);const mark=returnMark||active;active=null;returnMark=null;
    replace(rootURL());focusTree(mark&&actual()?.n===mark.n?mark:null);return}
   if(!['fc-promotion','fc-materials'].includes(I()?.route)){active=null;returnMark=null}
  }
@@ -110,10 +149,13 @@ window.FCTree=(()=>{
   if(b.dataset.work==='generate'){if(b.disabled)return;e.preventDefault();e.stopImmediatePropagation();void preview(b);return}
   if(b.hasAttribute('data-store-product')){requestAnimationFrame(()=>{if(onTree())replace(rootURL())});return}
   if(!b.closest('.rollout-map .tree-tactic'))return;
+  if(window.FCVideoIteration && b.dataset.startModule==='video' && !b.disabled){
+   e.preventDefault();e.stopImmediatePropagation();return openVideo(b.getRootNode(),id(b.dataset.config));
+  }
   const p=actual(),r=rules[b.dataset.config]?.[b.dataset.startModule];if(!p||!r||b.disabled)return;
   e.preventDefault();e.stopImmediatePropagation();enter(p.n,b.dataset.config,b.dataset.startModule,r[1],true)
  }
  document.addEventListener('click',clicks,true);
  document.addEventListener('change',()=>{if(onTree())requestAnimationFrame(()=>{if(onTree())replace(rootURL())})},true);
- return {get active(){return active},onTree,openRoot,onRoute,followSelection,routeHash,leafURL,back,clear(){active=null;returnMark=null;turn++}}
+ return {get active(){return active},onTree,openRoot,onRoute,followSelection,routeHash,leafURL,back,openVideo,clear(){active=null;returnMark=null;turn++}}
 })();
