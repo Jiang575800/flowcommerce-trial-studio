@@ -108,7 +108,7 @@ const zhihuResearch = createAutomaticZhihuResearch({
 });
 let focused, researchFocus, evidence, quotes, supplierExamples, monitor;
 let scrollResearch = false;
-let batchComparisonOpen = false;
+let batchComparison;
 let query = '', scheduled = false;
 zhihuResearch.observe(app.catalog());
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
@@ -443,19 +443,22 @@ function offerCard(offer) {
 
 function mountBatchComparison() {
   const sourcing = selectionTools.querySelector('.compact-sourcing');
-  const matrix = sourcing?.querySelector(':scope > .compact-source-product');
+  if (!sourcing) {
+    batchComparison?.remove();
+    return;
+  }
+  const matrix = sourcing.querySelector(':scope > .compact-source-product');
   if (!matrix) return;
-  const comparison = document.createElement('details');
-  comparison.className = 'quick-batch-comparison';
-  comparison.innerHTML = '<summary>批次货源比较与录入</summary>';
-  comparison.open = batchComparisonOpen;
-  comparison.addEventListener('toggle', () => {
-    if (comparison.isConnected) batchComparisonOpen = comparison.open;
-  });
-  matrix.before(comparison);
+  if (!batchComparison) {
+    batchComparison = document.createElement('details');
+    batchComparison.className = 'ops sourcing-v6 quick-batch-comparison';
+    batchComparison.setAttribute('data-no-i18n', '');
+    batchComparison.innerHTML = '<summary>批次货源比较与录入</summary><div data-batch-comparison-content></div>';
+  }
   const status = sourcing.querySelector(':scope > .compact-capital');
-  if (status) comparison.append(status);
-  comparison.append(matrix);
+  const details = batchComparison.querySelector('[data-batch-comparison-content]');
+  details.replaceChildren(...[status, matrix].filter(Boolean));
+  if (!batchComparison.isConnected) root.host.after(batchComparison);
 }
 
 function renderCost() {
@@ -573,6 +576,7 @@ function schedule() {
       heldSelection = null;
     }
     if (app.route === 'cost' && app.engine === 'trial') renderCost();
+    else batchComparison?.remove();
   });
 }
 
