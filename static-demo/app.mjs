@@ -108,6 +108,7 @@ const zhihuResearch = createAutomaticZhihuResearch({
 });
 let focused, researchFocus, evidence, quotes, supplierExamples, monitor;
 let scrollResearch = false;
+let batchComparisonOpen = false;
 let query = '', scheduled = false;
 zhihuResearch.observe(app.catalog());
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
@@ -440,11 +441,29 @@ function offerCard(offer) {
   </article>`;
 }
 
+function mountBatchComparison() {
+  const sourcing = selectionTools.querySelector('.compact-sourcing');
+  const matrix = sourcing?.querySelector(':scope > .compact-source-product');
+  if (!matrix) return;
+  const comparison = document.createElement('details');
+  comparison.className = 'quick-batch-comparison';
+  comparison.innerHTML = '<summary>批次货源比较与录入</summary>';
+  comparison.open = batchComparisonOpen;
+  comparison.addEventListener('toggle', () => {
+    if (comparison.isConnected) batchComparisonOpen = comparison.open;
+  });
+  matrix.before(comparison);
+  const status = sourcing.querySelector(':scope > .compact-capital');
+  if (status) comparison.append(status);
+  comparison.append(matrix);
+}
+
 function renderCost() {
   const selected = app.current();
   const area = root.querySelector('#app');
   const original = area?.querySelector('#qty')?.closest('.grid');
   if (!selected || !original) return;
+  mountBatchComparison();
   const {market, platform} = app.bridge.a.current();
   const {project, product} = app.bridge.a.summary();
   const currency = {US:'USD', GB:'GBP', SG:'SGD'}[market] || 'USD';
@@ -482,8 +501,6 @@ function renderCost() {
       },
       next:() => app.show('work', 'trial'),
     });
-    const full = root.host.closest('#compact-native-cost');
-    if (full) full.open = true;
   }
   const native = nativeOffers(product, project);
   const active = sample();
@@ -668,6 +685,10 @@ const viewObserver = new MutationObserver(records => {
     Array.from(record.addedNodes).some(node => node.id === 'app'))) schedule();
 });
 for (const surface of [root, flowRoot]) viewObserver.observe(surface, {childList:true, subtree:true});
+const batchObserver = new MutationObserver(() => {
+  if (app.route === 'cost') schedule();
+});
+batchObserver.observe(selectionTools, {childList:true});
 document.addEventListener('integration-route-change', refreshRoute);
 document.addEventListener('operations-updated', schedule);
 refreshRoute();
