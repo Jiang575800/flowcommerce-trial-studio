@@ -320,6 +320,7 @@
 .quick-metrics dd { margin: 0; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .quick-cost .static-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .quick-raw { margin-block: 12px; }
+.quick-batch-comparison > summary { cursor: pointer; font-size: .9rem; padding-block: 8px; }
 @media (max-width: 900px) {
   .quick-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

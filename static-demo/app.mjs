@@ -100,6 +100,7 @@ for (const event of ['click', 'change', 'submit']) root.addEventListener(event, 
 
 const costDrafts = new Map();
 let focused, evidence, quotes, supplierExamples, monitor;
+let batchComparisonOpen = false;
 let query = '', scheduled = false;
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
 const selectedDestination = () => evidence?.destinationMarkets?.[app.bridge.a.current().market];
@@ -324,11 +325,29 @@ function offerCard(offer) {
   </article>`;
 }
 
+function mountBatchComparison() {
+  const sourcing = selectionTools.querySelector('.compact-sourcing');
+  const matrix = sourcing?.querySelector(':scope > .compact-source-product');
+  if (!matrix) return;
+  const comparison = document.createElement('details');
+  comparison.className = 'quick-batch-comparison';
+  comparison.innerHTML = '<summary>批次货源比较与录入</summary>';
+  comparison.open = batchComparisonOpen;
+  comparison.addEventListener('toggle', () => {
+    if (comparison.isConnected) batchComparisonOpen = comparison.open;
+  });
+  matrix.before(comparison);
+  const status = sourcing.querySelector(':scope > .compact-capital');
+  if (status) comparison.append(status);
+  comparison.append(matrix);
+}
+
 function renderCost() {
   const selected = app.current();
   const area = root.querySelector('#app');
   const original = area?.querySelector('#qty')?.closest('.grid');
   if (!selected || !original) return;
+  mountBatchComparison();
   const {market, platform} = app.bridge.a.current();
   const {project, product} = app.bridge.a.summary();
   const currency = {US:'USD', GB:'GBP', SG:'SGD'}[market] || 'USD';
@@ -366,8 +385,6 @@ function renderCost() {
       },
       next:() => app.show('work', 'trial'),
     });
-    const full = root.host.closest('#compact-native-cost');
-    if (full) full.open = true;
   }
   const native = nativeOffers(product, project);
   const active = sample();
@@ -519,6 +536,10 @@ root.addEventListener('input', event => {
 new MutationObserver(records => {
   if (records.some(record => record.target.id === 'app' || [...record.addedNodes].some(node => node.id === 'app'))) schedule();
 }).observe(root, {childList: true, subtree: true});
+const batchObserver = new MutationObserver(() => {
+  if (app.route === 'cost') schedule();
+});
+batchObserver.observe(selectionTools, {childList:true});
 document.addEventListener('integration-route-change', refreshRoute);
 document.addEventListener('operations-updated', schedule);
 refreshRoute();
