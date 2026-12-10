@@ -3949,7 +3949,7 @@ function display(){
  nav();$('.actions').hidden=true;
  $('#pageTools').innerHTML=action25('open','切换演示商品','quiet')+btn('download','下载推广方案','primary');
  $('#notice').innerHTML=flash?'<div class="notice warn" role="alert">'+h(flash)+'</div>':'';
- $('#body').innerHTML='<div class="p14" data-tab="'+h(tab)+'">'+({home,creators,ads,calendar,reports}[tab]||home)()+'<footer class="p14-footer">离线演示　·　达人、费用和初始报表为模拟数据。所有修改仅保存在当前浏览器。</footer></div>';
+ $('#body').innerHTML='<div class="p14" data-tab="'+h(tab)+'">'+({home,creators,ads,calendar,reports}[tab]||home)()+'</div>';
  const cv=$('#body [data-hero140]');if(cv)V130.paint(cv,item(),tt(),'g',0,W130.data()).catch(()=>{if(cv.isConnected)cv.outerHTML=pic(case25().thumb,'p14-fallback',product())})
 }
 function replaceIf(id,fn){const el=$(id);if(el)el.innerHTML=fn()}
