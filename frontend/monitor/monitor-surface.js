@@ -57,7 +57,7 @@ window.FlowMonitorSurface = (() => {
     const cards = [
       ['units', '销量', summary.units, '件'],
       ['orders', '订单', summary.orders, '单'],
-      ['revenue', '销售额', currency ? summary.revenue : null, currency],
+      ['revenue', '销售额', currency ? summary.revenue : null, source()==='public' && currency==='GBP' ? '英镑' : currency],
       source()==='public'?['cancelledUnits','冲销件数',summary.cancelledUnits,'件']:['visits', '访问量', totals.visits, '次']
     ];
     return `<div class="fc-kpis">${cards.map(([key, label, n, unit]) => `<article class="fc-kpi"><div class="fc-kpi-label">${label}<span>${E(unit)}</span></div><div class="fc-kpi-value">${number(n, key === 'revenue' ? 2 : 0)}</div>${sparkline(r?.daily || [], key)}</article>`).join('')}</div>`;
@@ -71,7 +71,35 @@ window.FlowMonitorSurface = (() => {
     }
     return [...byDate].sort(([a],[b]) => a.localeCompare(b)).map(([date, rows]) => ({date,value:M().sum(rows).visits}));
   }
-  function trend(r) {
+  const exampleActivity = {
+    title: '节前组合优惠',
+    start: '2011-11-10',
+    end: '2011-11-16',
+    before: {start:'2011-11-03', end:'2011-11-09'},
+    after: {start:'2011-11-17', end:'2011-11-23'},
+  };
+  function activityComparison(r) {
+    const a = exampleActivity;
+    const totals = [a.before, a, a.after].map(({start,end}) => {
+      const days = (r?.daily || []).filter(row => start<=row.date && row.date<=end);
+      return days.length===7 && days.every(row=>Number.isSafeInteger(row.units)) ?
+        days.reduce((sum,row)=>sum+row.units,0) : null;
+    });
+    const change = totals[0]>0 && totals[1]!==null ? (totals[1]/totals[0]-1)*100 : null;
+    const comparison = change===null ? '前期或活动期数据不足，暂不计算涨跌' :
+      '活动期间较前 7 天' + (change>=0 ? '增长 ' : '下降 ') + number(Math.abs(change),1) + '%';
+    const cards = [a.before, a, a.after].map(({start,end},i)=>
+      `<div><dt>${['前 7 天','活动期间','后 7 天'][i]}<small>${start.slice(5)} 至 ${end.slice(5)}</small></dt>
+        <dd>${totals[i]===null ? '数据不足' : number(totals[i])+' 件'}</dd></div>`).join('');
+    return `<section class="fc-card fc-public-activity" aria-label="活动复盘示例">
+      <div class="fc-card-heading"><h2>活动复盘示例</h2>
+        <button type="button" class="fc-button" data-fc-activity-range>查看活动前后</button></div>
+      <p><strong>${a.title}</strong> · ${a.start} 至 ${a.end} · 演示标记</p>
+      <dl>${cards}</dl><p><strong>${comparison}</strong></p>
+      <p class="fc-source-small">活动名称和日期为预设示例。销量来自 UCI 开票记录，前后变化仅供对照。</p>
+    </section>`;
+  }
+  function trend(r, activity) {
     const rows = dailyValues(r), numbers = rows.filter(p => value(p.value));
     const width = 800, height = 260, left = 52, right = 18, top = 16, bottom = 36, plotHeight = height - top - bottom;
     const grid = [0,1,2,3,4].map(i => `<line x1="${left}" x2="${width-right}" y1="${top+plotHeight*i/4}" y2="${top+plotHeight*i/4}" stroke="#edf0ee"/>`).join('');
@@ -82,8 +110,13 @@ window.FlowMonitorSurface = (() => {
     let path='', active=false, prior=null;
     rows.forEach(row => {if(!value(row.value)){active=false;prior=null;return;}if(prior && Date.parse(row.date)-Date.parse(prior)>86400000)active=false;path+=`${active?'L':'M'}${x(row.date).toFixed(2)},${y(row.value).toFixed(2)} `;active=true;prior=row.date;});
     const ticks=[rows[0],rows[Math.floor((rows.length-1)/2)],rows.at(-1)].filter((r,i,a)=>a.findIndex(x=>x.date===r.date)===i);
+    const start = activity && rows.find(row=>row.date>=activity.start && row.date<=activity.end);
+    const end = start && rows.findLast(row=>row.date>=activity.start && row.date<=activity.end);
+    const band = start && end ? `<rect class="fc-public-activity-band" x="${Math.max(left,x(start.date)-5)}" y="${top}"
+      width="${Math.min(width-right,x(end.date)+5)-Math.max(left,x(start.date)-5)}" height="${plotHeight}">
+      <title>演示活动：${E(activity.title)}，${activity.start} 至 ${activity.end}</title></rect>` : '';
     const name={units:'销量',revenue:'销售额',visits:'访问量',cancelledValue:'冲销金额'}[ui.metric];
-    return `<div class="fc-trend-plot"><svg viewBox="0 0 800 260" role="img" aria-label="${name}趋势，${E(rows[0].date)}至${E(rows.at(-1).date)}">${grid}${[0,1,2,3,4].map(i=>`<text x="${left-10}" y="${top+plotHeight*i/4+4}" text-anchor="end">${number(max*(1-i/4))}</text>`).join('')}${ticks.map(p=>`<text x="${x(p.date)}" y="249" text-anchor="middle">${E(p.date.slice(5))}</text>`).join('')}<path d="${path}" fill="none" stroke="#395a3e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${numbers.map(row=>`<circle cx="${x(row.date)}" cy="${y(row.value)}" r="4.5" fill="#c4f041" stroke="#395a3e" tabindex="0" data-fc-point="${E(row.date)} · ${name} ${number(row.value,ui.metric==='revenue'?2:0)}" aria-label="${E(row.date)} ${name} ${number(row.value,2)}"><title>${E(row.date)} · ${number(row.value,2)}</title></circle>`).join('')}</svg><output class="fc-chart-tooltip" aria-live="polite"></output></div>`;
+    return `<div class="fc-trend-plot"><svg viewBox="0 0 800 260" role="img" aria-label="${name}趋势，${E(rows[0].date)}至${E(rows.at(-1).date)}">${band}${grid}${[0,1,2,3,4].map(i=>`<text x="${left-10}" y="${top+plotHeight*i/4+4}" text-anchor="end">${number(max*(1-i/4))}</text>`).join('')}${ticks.map(p=>`<text x="${x(p.date)}" y="249" text-anchor="middle">${E(p.date.slice(5))}</text>`).join('')}<path d="${path}" fill="none" stroke="#395a3e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${numbers.map(row=>`<circle cx="${x(row.date)}" cy="${y(row.value)}" r="4.5" fill="#c4f041" stroke="#395a3e" tabindex="0" data-fc-point="${E(row.date)} · ${name} ${number(row.value,ui.metric==='revenue'?2:0)}" aria-label="${E(row.date)} ${name} ${number(row.value,2)}"><title>${E(row.date)} · ${number(row.value,2)}</title></circle>`).join('')}</svg><output class="fc-chart-tooltip" aria-live="polite"></output>${band?'<p class="fc-public-activity-legend">浅橙色为预设演示活动日期</p>':''}</div>`;
   }
   function risks() {
     const risks = riskRows(), status = D()?.status() || C()?.status?.() || {};
@@ -99,7 +132,7 @@ window.FlowMonitorSurface = (() => {
   }
   function transactionCard(r){
     const s=r?.summary||{},gross=Number(s.revenue)||0,cancel=Number(s.cancelledValue)||0,pct=gross+cancel>0?gross/(gross+cancel)*100:0;
-    return `<section class="fc-card fc-risk-card fc-transaction-card"><div class="fc-card-heading"><h2>交易构成</h2><span class="fc-updated">GBP</span></div><div class="fc-transaction-visual"><div class="fc-transaction-ring" style="background:conic-gradient(#b5d86e 0 ${pct}%,#e9ceaa ${pct}% 100%)" role="img" aria-label="销售额 ${number(gross,2)}，冲销金额 ${number(cancel,2)}"><div>${icon('chart')}</div></div><div><span>净开票额</span><strong>${number(s.netRevenue,2)}</strong></div></div><div class="fc-transaction-values"><div><i></i><span>销售额</span><b>${number(s.revenue,2)}</b></div><div><i></i><span>冲销金额</span><b>${number(s.cancelledValue,2)}</b></div><div><span>冲销件数</span><b>${number(s.cancelledUnits)}</b></div></div></section>`;
+    return `<section class="fc-card fc-risk-card fc-transaction-card"><div class="fc-card-heading"><h2>交易构成</h2><span class="fc-updated">英镑（GBP）</span></div><div class="fc-transaction-visual"><div class="fc-transaction-ring" style="background:conic-gradient(#b5d86e 0 ${pct}%,#e9ceaa ${pct}% 100%)" role="img" aria-label="销售额 ${number(gross,2)}，冲销金额 ${number(cancel,2)}"><div>${icon('chart')}</div></div><div><span>净开票额</span><strong>${number(s.netRevenue,2)}</strong></div></div><div class="fc-transaction-values"><div><i></i><span>销售额</span><b>${number(s.revenue,2)}</b></div><div><i></i><span>冲销金额</span><b>${number(s.cancelledValue,2)}</b></div><div><span>冲销件数</span><b>${number(s.cancelledUnits)}</b></div></div></section>`;
   }
   function modelInput(r) {
     const days=(r?.daily || []).slice(-90);
@@ -159,8 +192,9 @@ window.FlowMonitorSurface = (() => {
     if(!isPublic&&ui.metric==='cancelledValue')ui.metric='units';
     const activities=productRows('activities').filter(a=>(!ui.activityType||a.type===ui.activityType)&&(state.platform==='all'||a.platform===state.platform)&&(!a.start||a.start.slice(0,10)<=state.end)&&(!a.end||a.end.slice(0,10)>=state.start)).sort((a,b)=>String(a.start||a.checkedAt||'').localeCompare(String(b.start||b.checkedAt||''))).map(a=>source()==='original'?{...a,competitor:(a.competitor||'').replace(/^Demo competitor\s*/i,'竞品 ')}:a);
     const sourcePicker=`<label class="fc-source-picker"><span class="fc-sr-only">数据来源</span><select data-fc-source aria-label="数据来源">${[['original','原页面数据'],['public','公开零售数据'],['live','我的店铺']].map(([id,name])=>`<option value="${id}" ${source()===id?'selected':''}>${name}</option>`).join('')}</select></label>`;
-    const productPicker=`<label><span class="fc-sr-only">商品</span><select data-analytics="product" aria-label="监控商品">${!current?'<option value="">选择商品</option>':''}${available.map(p=>`<option value="${E(p.id)}" ${p.id===pid()?'selected':''}>${E(isPublic?p.name:(window.UII18n?.productName(p.id,p.name)||p.name))}</option>`).join('')}</select></label>`;
+    const productPicker=`<label><span class="fc-sr-only">商品</span><select data-analytics="product" aria-label="监控商品">${!current?'<option value="">选择商品</option>':''}${available.map(p=>`<option value="${E(p.id)}" ${p.originalName ? 'title="'+E(p.originalName)+'"' : ''} ${p.id===pid()?'selected':''}>${E(isPublic?p.name:(window.UII18n?.productName(p.id,p.name)||p.name))}</option>`).join('')}</select></label>`;
     const platformPicker=isPublic||!platforms.length?'':`<label><span class="fc-sr-only">平台</span><select data-analytics="platform" aria-label="平台"><option value="all" ${state.platform==='all'?'selected':''}>全部平台</option>${platforms.map(p=>`<option value="${E(p)}" ${p===state.platform?'selected':''}>${E(p)}</option>`).join('')}</select></label>`;
+    const activity = isPublic && window.FCStaticDemo ? exampleActivity : null;
     const currencies=r?.availableCurrencies||r?.currencies||[];
     const currencyPicker=currencies.length>1?`<label><span class="fc-sr-only">币种</span><select data-analytics="currency" aria-label="币种"><option value="auto" ${state.currency==='auto'?'selected':''}>选择币种</option>${currencies.map(c=>`<option value="${E(c)}" ${state.currency===c?'selected':''}>${E(c)}</option>`).join('')}</select></label>`:'';
     const period=meta.period||{};
@@ -170,7 +204,7 @@ window.FlowMonitorSurface = (() => {
     const exportButton=r?`<button class="fc-button fc-icon-button" data-fc-export aria-label="导出当前数据" title="导出当前数据">${icon('download')}</button>`:'';
     const details=isPublic?`<div class="fc-section-title"><h2>商品表现</h2>${exportButton}</div>${window.FlowPublicProductChart?.render(D()?.rankings()||[],{metric:ui.publicMetric})||empty('暂无商品数据')}`:`<div class="fc-section-title"><h2>商品表现</h2>${exportButton}</div>${window.FlowMonitorCharts?.variants(r,{metric:ui.variantMetric})||empty('暂无变体数据')}<div class="fc-section-title"><h2>竞品动态</h2><div class="fc-segmented" role="group" aria-label="竞品活动类型">${[['','全部'],['coupon','优惠券'],['discount','折扣'],['creator','达人']].map(([key,label])=>`<button data-fc-activity-type="${key}" aria-pressed="${ui.activityType===key}">${label}</button>`).join('')}</div></div>${window.FlowMonitorCharts?.activities(activities,{start:state.start,end:state.end})||empty('暂无竞品活动')}`;
     const attribution=isPublic?'<a href="https://archive.ics.uci.edu/dataset/352/online%2Bretail" target="_blank" rel="noopener noreferrer">UCI Online Retail</a><span>· Daqing Chen · 2010–2011</span><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>':source()==='original'?'<span>原文件内置样例</span>':'<span>店铺与本地业务记录</span>';
-    return `<section class="monitor-v3 fc-monitor" data-no-i18n aria-label="经营监控" data-fc-active-source="${E(source())}"><header class="fc-page-heading"><div><span class="fc-eyebrow">经营数据</span><h1>监控概览</h1></div>${toolbar()}</header><div class="fc-filters"><div class="fc-context-filters">${sourcePicker}${productPicker}${platformPicker}${currencyPicker}${scopeSelectors(r)}</div>${dates}</div>${status.error&&hasData?'<div class="fc-retry-bar" role="status">刷新失败，保留上次数据<button data-mon="sync">重试</button></div>':''}${kpis(r)}<div class="fc-overview-grid"><section class="fc-card fc-trend-card"><div class="fc-card-heading"><h2>销售趋势</h2><div class="fc-segmented" role="group" aria-label="趋势指标">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div></div>${trend(r)}</section>${isPublic?transactionCard(r):risks()}</div>${diagnosis(r)}${details}<footer class="fc-source-caption">${attribution}<button data-fc-source-info>数据来源</button></footer></section>`;
+    return `<section class="monitor-v3 fc-monitor" data-no-i18n aria-label="经营监控" data-fc-active-source="${E(source())}"><header class="fc-page-heading"><div><span class="fc-eyebrow">经营数据</span><h1>监控概览</h1></div>${toolbar()}</header><div class="fc-filters"><div class="fc-context-filters">${sourcePicker}${productPicker}${platformPicker}${currencyPicker}${scopeSelectors(r)}</div>${dates}</div>${status.error&&hasData?'<div class="fc-retry-bar" role="status">刷新失败，保留上次数据<button data-mon="sync">重试</button></div>':''}${kpis(r)}<div class="fc-overview-grid"><section class="fc-card fc-trend-card"><div class="fc-card-heading"><h2>销售趋势</h2><div class="fc-segmented" role="group" aria-label="趋势指标">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div></div>${trend(r, activity)}</section>${isPublic?transactionCard(r):risks()}</div>${activity ? activityComparison(r) : ''}${diagnosis(r)}${details}<footer class="fc-source-caption">${attribution}<button data-fc-source-info>数据来源</button></footer></section>`;
   }
   function refresh(){if(I()?.route==='monitor')window.OperationsUI?.mount();}
   let returnFocus=null;
@@ -184,7 +218,7 @@ window.FlowMonitorSurface = (() => {
   }
   function sourceInfo(from){
     const m=D()?.meta()||{},r=report();
-    const rows=source()==='public'?[['来源','UCI Online Retail · Daqing Chen'],['原始记录',number(m.sourceRows)+' 条'],['可用日期',`${m.period.start} — ${m.period.end}`],['计算口径','商品销量与销售额取正向交易；取消记录单列为冲销。全店订单按原发票去重。'],['数据范围','不含访问量、颜色尺码、库存、竞品活动与平台警告。']]:source()==='original'?[['来源','最初页面的商品目录与此前页面保存的监控快照'],['记录性质','原文件内置示例，保留原标记'],['日期',`${m.period?.start||'—'} — ${m.period?.end||'—'}`],['数据范围','销量、订单、颜色尺码、库存、流量、竞品活动及风险记录']]:[['来源','已连接接口与原页面保存的业务记录'],['连接',C()?.status()?.connector?.status==='connected'?'已连接':'查看监控设置'],['数据口径','按平台、商品和日期读取；不同币种不合并。']];
+    const rows=source()==='public'?[['来源','UCI Online Retail · Daqing Chen'],['原始记录',number(m.sourceRows)+' 条'],['可用日期',`${m.period.start} — ${m.period.end}`],['计算口径','商品销量与销售额取正向交易；取消记录单列为冲销。全店订单按原发票去重。'],['数据范围','公开交易不含访问量、颜色尺码、库存、店铺活动与平台警告。']]:source()==='original'?[['来源','最初页面的商品目录与此前页面保存的监控快照'],['记录性质','原文件内置示例，保留原标记'],['日期',`${m.period?.start||'—'} — ${m.period?.end||'—'}`],['数据范围','销量、订单、颜色尺码、库存、流量、竞品活动及风险记录']]:[['来源','已连接接口与原页面保存的业务记录'],['连接',C()?.status()?.connector?.status==='connected'?'已连接':'查看监控设置'],['数据口径','按平台、商品和日期读取；不同币种不合并。']];
     dataModal('数据来源',`<dl class="fc-source-facts">${rows.map(([name,text])=>`<div><dt>${E(name)}</dt><dd>${E(text)}</dd></div>`).join('')}</dl>${source()==='public'?'<p class="fc-source-license"><a href="https://doi.org/10.24432/C5BW33" target="_blank" rel="noopener noreferrer">数据原文与引用</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p><p class="fc-source-small">已按商品、日期汇总并过滤邮费及调整项；金额为 GBP，冲销金额不代表已结算退款。未导出客户标识。</p>':''}`,from);
   }
   function showRisks(from){
@@ -215,6 +249,11 @@ window.FlowMonitorSurface = (() => {
     const analysis=e.target.closest('[data-fc-analysis]');if(analysis){dataModal('变化分析',modelButton(report())+diagnosisDetail(report(),D()?.analyze()),analysis);return;}
     if(e.target.closest('[data-fc-refresh]')){await D()?.refresh();refresh();return;}
     if(e.target.closest('[data-fc-export]')){exportCurrent();return;}
+    if(e.target.closest('[data-fc-activity-range]')){
+      await changeView({start:exampleActivity.before.start,end:exampleActivity.after.end,period:0});
+      document.querySelector('[data-fc-activity-range]')?.focus({preventScroll:true});
+      return;
+    }
     const publicProduct=e.target.closest('[data-public-product-id]');if(publicProduct){await D()?.selectProduct(publicProduct.dataset.publicProductId);refresh();document.querySelector('.fc-monitor')?.scrollIntoView({block:'start',behavior:'smooth'});return;}
     const period=e.target.closest('.fc-monitor [data-analytics-period]');
     if(period){const state=currentState(),days=Number(period.dataset.analyticsPeriod),start=new Date(Date.parse(state.end+'T00:00:00Z')+(1-days)*86400000).toISOString().slice(0,10);await changeView({period:days,start,end:state.end});return;}

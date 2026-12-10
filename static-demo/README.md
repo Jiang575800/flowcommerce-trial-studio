@@ -13,3 +13,5 @@
 - 静态演示的本地服务只提供文件，无需初始化 SQLite。开发版按原有命令启动。
 
 云托管 008 使用 `FLOW_PUBLIC_STATIC_DEMO=1 npm start` 启动演示首页与现有后端。
+
+公开监控的中文译名按原 SKU 存放在 `retail-names-zh.json`，保留原交易值和英文商品名。榜单常见商品已逐项校对，其余译名为离线辅助翻译。公开数据来源为 [UCI Online Retail](https://archive.ics.uci.edu/dataset/352/online%2Bretail)，按 CC BY 4.0 引用。活动的名称、日期为预设示例，比较使用当前选中范围内连续三段各 7 天的实际开票件数。

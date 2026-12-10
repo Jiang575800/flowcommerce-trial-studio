@@ -98,3 +98,15 @@ body.fc-monitor-route #monitor-inapp-alert,body.fc-monitor-route .analytics-sour
   .fc-activity-detail-meta{gap:8px 10px;margin-bottom:16px}.fc-data-dialog-body{padding:18px 16px}
 }
 @media(max-width:359px){.fc-monitor .fc-kpis{grid-template-columns:1fr}.fc-monitor .fc-kpi{min-height:144px}.fc-activity-prices{grid-template-columns:1fr}}
+
+.fc-monitor .fc-public-activity { padding: 20px; margin: 16px 0; }
+.fc-monitor .fc-public-activity-band { fill: #f8e5c5; opacity: .85; }
+.fc-monitor .fc-public-activity-legend { margin: 6px 0 0; color: #755419; font-size: 13px; }
+.fc-monitor .fc-public-activity dl { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.fc-monitor .fc-public-activity dl div { background: #f5f6f2; border-radius: 8px; padding: 12px; }
+.fc-monitor .fc-public-activity dl div:nth-child(2) { background: #fbefdc; }
+.fc-monitor .fc-public-activity dt small { display: block; margin-top: 3px; color: #56604f; }
+.fc-monitor .fc-public-activity dd { margin: 7px 0 0; font-weight: 650; }
+@media (max-width: 490px) {
+  .fc-monitor .fc-public-activity dl { grid-template-columns: 1fr; }
+}

@@ -164,3 +164,26 @@ test('both connection paths mount without a store, preserving archived state and
     assert.match(context.MonitorConnect.html(),/监控概览/);
   }
 });
+
+test('公开商品按原编号显示译名，演示活动仅随公开源展示', async () => {
+  const {context,model,page} = await dashboard();
+  context.FCStaticDemo = true;
+  context.FlowPublicRetailLabels = JSON.parse(await readFile(
+    new URL('../../static-demo/retail-names-zh.json', import.meta.url), 'utf8'));
+  assert.doesNotMatch(page.html(), /活動復盤示例|活动复盘示例/);
+  model.chooseSource('public');
+  assert.equal(model.catalog().length, 3915);
+  const rabbit = model.rankings().find(item => item.sku === '23084');
+  assert.equal(rabbit.name, '兔子小夜灯');
+  assert.equal(rabbit.originalName, 'RABBIT NIGHT LIGHT');
+  assert.equal(context.FlowPublicSnapshot.products.find(item => item.sku === '23084').name, rabbit.originalName);
+  const html = page.html();
+  assert.match(html, /fc-public-activity-band/);
+  assert.match(html, /活动期间较前 7 天增长 6.3%/);
+  assert.match(html, /演示标记/);
+  assert.equal(model.records('activities').length, 0);
+  await model.setView({start:'2011-11-10', end:'2011-11-16'});
+  assert.match(page.html(), /前期或活动期数据不足/);
+  model.chooseSource('original');
+  assert.doesNotMatch(page.html(), /活动复盘示例/);
+});
