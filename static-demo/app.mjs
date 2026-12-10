@@ -195,7 +195,6 @@ function renderSelection() {
       <div data-static-screen></div>
       <label class="static-actions">搜索商品 <input type="search" data-static-query value="${esc(query)}" placeholder="商品名、类目或 SKU"></label>
       <p class="hint" data-static-count></p>
-      <p class="hint">按当前权重排列演示分。打开商品卡可查看公开反馈、改进建议和拿样核对项。</p>
       <div data-static-evidence hidden></div>
       <div class="productGrid static-results"></div>
     </div>`;
