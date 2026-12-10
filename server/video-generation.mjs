@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { bundledNiguangKey } from './video-generation-key.mjs';
+import { bundledDeepseekKey, bundledNiguangKey } from './video-generation-key.mjs';
 import path from 'node:path';
 import { stat } from 'node:fs/promises';
 import { createGenerationStore, digest, fault } from './video-generation-store.mjs';
@@ -11,7 +11,9 @@ import {
 } from './video-storyboard.mjs';
 import {
   referenceUrl,
+  requestReferenceEnv,
   serveReference,
+  storyboardReferenceUrl,
   storeReference,
   videoGenerationBodyLimit,
 } from './video-generation-references.mjs';
@@ -22,7 +24,16 @@ export {
 } from './video-generation-references.mjs';
 
 const prefix = '/api/video-generation/';
-const host = 'https://api.niguang.net';
+const storyboardProvider = {
+  name: 'DeepSeek',
+  endpoint: 'https://api.deepseek.com/chat/completions',
+  configuredKey: (env) => env.DEEPSEEK_API_KEY?.trim() || bundledDeepseekKey.trim(),
+};
+const videoProvider = {
+  name: '拟光',
+  endpoint: 'https://api.niguang.net/v1/video/generations',
+  configuredKey: (env) => env.NIGUANG_API_KEY?.trim() || bundledNiguangKey.trim(),
+};
 const ratios = ['16:9', '9:16'];
 const terminal = new Set(['failed', 'cancelled', 'expired']);
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
@@ -43,12 +54,9 @@ function checkRevision(state, revision) {
   if (!Number.isSafeInteger(revision) || state.revision !== revision)
     throw fault(409, '该工作区已更新，请刷新后再提交。');
 }
-function configuredKey(env) {
-  return (env.NIGUANG_API_KEY ?? bundledNiguangKey).trim();
-}
-function key(env) {
-  const value = configuredKey(env);
-  if (!value) throw fault(503, '服务端尚未配置拟光密钥。');
+function requireKey(provider, env) {
+  const value = provider.configuredKey(env);
+  if (!value) throw fault(503, `服务端尚未配置${provider.name}密钥。`);
   return value;
 }
 function findVersion(state, id) {
@@ -97,12 +105,17 @@ const boardOptions = (draft) => ({
   ratio: draft.ratio,
   referenceCount: draft.images.length,
 });
-function publicState(state, base, env) {
+function publicState(state, base, env, local) {
+  const mediaUrl = (path) => local ? local.mediaUrl(path) : path;
+  const storyboardConfigured = Boolean(storyboardProvider.configuredKey(env));
+  const videoConfigured = Boolean(videoProvider.configuredKey(env));
   return {
     revision: state.revision,
     draft: state.draft,
     adoptedId: state.adoptedId,
-    configured: Boolean(configuredKey(env)),
+    configured: storyboardConfigured && videoConfigured,
+    storyboardConfigured,
+    videoConfigured,
     versions: state.versions.map((v) => ({
       id: v.id,
       createdAt: v.createdAt,
@@ -114,8 +127,8 @@ function publicState(state, base, env) {
       status: v.status,
       progress: v.progress,
       error: v.error || null,
-      mediaUrl: v.status === 'succeeded' ? `${base}/versions/${v.id}/media` : null,
-      downloadUrl: v.status === 'succeeded' ? `${base}/versions/${v.id}/download` : null,
+      mediaUrl: v.status === 'succeeded' ? mediaUrl(`${base}/versions/${v.id}/media`) : null,
+      downloadUrl: v.status === 'succeeded' ? mediaUrl(`${base}/versions/${v.id}/download`) : null,
     })),
   };
 }
@@ -149,30 +162,33 @@ async function parseBody(request, path) {
 async function callProvider(
   fetcher,
   env,
-  route,
-  { method = 'GET', body, idem, chat = false } = {},
+  provider,
+  { method = 'GET', body, idem, taskId } = {},
 ) {
+  const chat = provider === storyboardProvider;
+  const token = requireKey(provider, env);
+  const url = taskId === undefined ? provider.endpoint : provider.endpoint + '/' + encodeURIComponent(taskId);
   let resp;
   try {
-    resp = await fetcher(host + route, {
+    resp = await fetcher(url, {
       method,
       redirect: 'error',
       signal: AbortSignal.timeout(chat ? 480000 : 25000),
       headers: {
         Accept: 'application/json',
-        Authorization: 'Bearer ' + key(env),
+        Authorization: 'Bearer ' + token,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(idem ? { 'Idempotency-Key': idem } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw fault(502, '拟光网络请求未得到确认。');
+    throw fault(502, `${provider.name}网络请求未得到确认。`);
   }
   if (!resp.ok) {
     const err = fault(
       502,
-      `拟光返回 HTTP ${resp.status}。${chat ? '分镜草稿已保留。' : '请检查服务配置及任务状态。'}`,
+      `${provider.name}返回 HTTP ${resp.status}。${chat ? '分镜草稿已保留。' : '请检查服务配置及任务状态。'}`,
     );
     err.rejected =
       resp.status >= 400 && resp.status < 500 && ![408, 409, 425, 429].includes(resp.status);
@@ -196,9 +212,9 @@ async function callProvider(
   try {
     value = await resp.json();
   } catch {
-    throw fault(502, '拟光回复不是有效 JSON。');
+    throw fault(502, `${provider.name}回复不是有效 JSON。`);
   }
-  if (!record(value)) throw fault(502, '拟光回复格式无效。');
+  if (!record(value)) throw fault(502, `${provider.name}回复格式无效。`);
   return record(value.data) ? { ...value, ...value.data } : value;
 }
 
@@ -240,7 +256,7 @@ export function createVideoGenerationHandler({
     return store.get(scope);
   }
   async function makeBoard(scope, platform, body, env) {
-    key(env);
+    requireKey(storyboardProvider, env);
     input(uuid.test(body.requestId), '缺少有效的请求编号。');
     const fingerprint = digest(JSON.stringify(['storyboard', body]));
     const previous = inspectReceipt(scope, body.requestId, fingerprint);
@@ -262,7 +278,10 @@ export function createVideoGenerationHandler({
     const visionMode = env.FLOW_VIDEO_CHAT_VISION || 'auto';
     const visionEnabled = !!draft.images.length && visionMode !== '0';
     const images = visionEnabled
-      ? draft.images.map((img) => ({ ...img, url: referenceUrl(img.url, env, true) }))
+      ? await Promise.all(draft.images.map(async (img) => ({
+          ...img,
+          url: await storyboardReferenceUrl(img.url, env, root),
+        })))
       : draft.images;
     const messagesFor = (enabled) =>
       buildStoryboardMessages({
@@ -283,11 +302,10 @@ export function createVideoGenerationHandler({
     });
     try {
       const chat = (messages) =>
-        callProvider(fetchImpl, env, '/v1/chat/completions', {
+        callProvider(fetchImpl, env, storyboardProvider, {
           method: 'POST',
-          chat: true,
           body: {
-            model: env.NIGUANG_CHAT_MODEL || 'deepseek-v4-flash',
+            model: 'deepseek-flash',
             messages,
             // A complete 30-second shot plan can exceed the default 8K text output.
             max_tokens: 32768,
@@ -307,7 +325,7 @@ export function createVideoGenerationHandler({
       const choice = result.choices?.[0];
       if (choice?.finish_reason === 'length')
         throw fault(502, '分镜超过模型输出长度，原稿已保留。');
-      if (!choice?.message?.content) throw fault(502, '分镜模型没有返回正文。');
+      if (!choice?.message?.content) throw fault(502, 'DeepSeek 没有返回分镜正文。');
       draft.storyboard = parseStoryboardResponse(choice.message.content, {
         ...opts,
         previousStoryboard,
@@ -325,7 +343,7 @@ export function createVideoGenerationHandler({
           ? `生成的分镜未通过校验：${error.message}`
           : error.status
             ? error.message
-            : '创作模型请求失败，原稿已保留。';
+            : 'DeepSeek 分镜请求失败，原稿已保留。';
       store.finishReceipt(scope, body.requestId, 'failed', message);
       throw fault(error.status || 422, message);
     }
@@ -346,7 +364,7 @@ export function createVideoGenerationHandler({
     };
   }
   async function submitVersion(scope, version, env) {
-    const reply = await callProvider(fetchImpl, env, '/v1/video/generations', {
+    const reply = await callProvider(fetchImpl, env, videoProvider, {
       method: 'POST',
       body: version.payload,
       idem: version.id,
@@ -384,7 +402,7 @@ export function createVideoGenerationHandler({
     return promise;
   }
   async function makeVersion(scope, body, env) {
-    key(env);
+    requireKey(videoProvider, env);
     input(uuid.test(body.requestId), '缺少有效的生成请求编号。');
     const fingerprint = digest(JSON.stringify(['version', body.revision]));
     if (inspectReceipt(scope, body.requestId, fingerprint)) return;
@@ -426,17 +444,13 @@ export function createVideoGenerationHandler({
         return;
       } catch {}
     }
-    key(env);
+    requireKey(videoProvider, env);
     await singleFlight(id, async () => {
       if (!v.taskId) {
         await submitOrMark(scope, v, env);
         return;
       }
-      const row = await callProvider(
-        fetchImpl,
-        env,
-        '/v1/video/generations/' + encodeURIComponent(v.taskId),
-      );
+      const row = await callProvider(fetchImpl, env, videoProvider, { taskId: v.taskId });
       if (row.task_id && row.task_id !== v.taskId) throw fault(502, '拟光回执的任务号不匹配。');
       const status = pollState(row.status);
       if (typeof status !== 'string') throw fault(502, '拟光返回了未知任务状态，可稍后续查。');
@@ -466,7 +480,7 @@ export function createVideoGenerationHandler({
       });
     });
   }
-  async function handle(request, env = process.env) {
+  async function handle(request, env = process.env, local = null) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith(prefix)) return null;
     let cookie;
@@ -488,19 +502,20 @@ export function createVideoGenerationHandler({
       )
         throw fault(404, '视频工作区不存在。');
       if (
-        request.method === 'POST' &&
+        !local && request.method === 'POST' &&
         (request.headers.get('sec-fetch-site') === 'cross-site' ||
           (request.headers.has('origin') && request.headers.get('origin') !== url.origin))
       )
         throw fault(403, '来源无效。');
-      const session = store.session(request.headers.get('cookie'));
+      env = requestReferenceEnv(request, url, env);
+      const session = local ? {id: local.sessionId} : store.session(request.headers.get('cookie'));
       if (session.token)
         cookie = `fc_video_session=${session.token}; Path=/api/video-generation/; HttpOnly; SameSite=Strict; Max-Age=31536000${url.protocol === 'https:' ? '; Secure' : ''}`;
       const scope = JSON.stringify([session.id, entry, platform, pid]),
         base = prefix + [entry, platform, encodeURIComponent(pid)].join('/');
       let response;
       if (!action.length && request.method === 'GET')
-        response = json(publicState(await inspectWorkspace(scope), base, env));
+        response = json(publicState(await inspectWorkspace(scope), base, env, local));
       else if (
         action.length === 3 &&
         action[0] === 'versions' &&
@@ -544,7 +559,7 @@ export function createVideoGenerationHandler({
             state.revision++;
           });
         else throw fault(404, '视频接口不存在。');
-        response ??= json(publicState(store.get(scope), base, env));
+        response ??= json(publicState(store.get(scope), base, env, local));
       }
       if (cookie) response.headers.set('Set-Cookie', cookie);
       return response;

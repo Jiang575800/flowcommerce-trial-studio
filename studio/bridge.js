@@ -330,7 +330,11 @@ function focusEditor(library=false){
   if(delta<0)$('#content')?.scrollBy({top:delta,behavior:'instant'})
  }
 }
-window.FCHub={open,listingLibrary,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return platform},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
+async function sampleVideoContext(p,channel,entry){
+ if(!window.FCsampleData)await script('data.js');
+ return window.FCVideoIterationModel.sampleContext(p,channel,entry);
+}
+window.FCHub={open,listingLibrary,sampleVideoContext,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return platform},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
 for(const [base, modules] of [
  ['product-section.js', ['research-workspace.js']],
  ['product-operations.js', ['sourcing-workspace.js','warehouse-workspace.js']]

@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "start": "node --env-file-if-exists=.env local.mjs",
-    "start:flowcommerce": "node --env-file-if-exists=.env local.mjs",
+    "start": "node local.mjs",
+    "start:flowcommerce": "node local.mjs",
     "demo:seed": "node server/demo-api/seed.mjs",
     "demo:seed:us": "python3 scripts/seed-us-market.py",
     "demo:seed:markets": "python3 scripts/seed-simulated-market.py",

@@ -88,3 +88,27 @@ test('使用用户的最后一次编辑确定性编译全部镜头字段和次�
   assert.doesNotMatch(prompt, /关联卖点|highlightIndices/);
   assert.throws(() => compileVideoPrompt(board, {ratio: '9:16'}), /画幅/);
 });
+
+test('生成的完整稿只保留镜头引用的卖点，顺序、证据与每镜身份不变', () => {
+  const original = smallBoard();
+  original.highlights = ['背景材质', '用途', '商品部件', '摆放方向'].map(claim => ({claim, evidence:'商品资料 · '+claim}));
+  original.shots[0].highlightIndices = [4, 2];
+  const received = structuredClone(original);
+  const board = parseStoryboardResponse(received, {duration:3});
+  assert.deepEqual(board.highlights, [original.highlights[1],original.highlights[3]]);
+  assert.deepEqual(board.shots, [{...original.shots[0],highlightIndices:[2,1]}]);
+  assert.deepEqual(received, original);
+  assert.equal(validateStoryboard(board),board);
+  assert.throws(() => validateStoryboard(original),/关联/);
+  for (const [change, error] of [
+    [x=>x.shots[0].highlightIndices.push(5), /超出范围/],
+    [x=>x.shots[0].highlightIndices.push(2), /重复/],
+    [x=>x.highlights[0].evidence='', /依据/],
+    [x=>x.shots[0].startFrame=2, /连续/],
+    [x=>x.shots[0].highlightIndices=[], /没有关联/],
+  ]) {
+    const invalid=structuredClone(original);change(invalid);
+    assert.throws(()=>parseStoryboardResponse(invalid),error);
+  }
+  assert.throws(()=>parseStoryboardResponse({replacements:[{shotNumber:1,shot:{...board.shots[0],highlightIndices:[1]}}]}, {previousStoryboard:board}),/关联/);
+});

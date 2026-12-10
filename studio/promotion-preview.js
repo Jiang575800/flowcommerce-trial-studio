@@ -81,8 +81,12 @@ window.FCPromotionPreview = (() => {
     if(m==='video' && window.FCVideoIteration){
       const product=s.context().product;
       if(data){
-        film(s.panel,data.film,data.name);
-        FCVideoIteration.preview(s.panel.querySelector('video'),FCVideoIterationModel.sampleContext(product,'tiktok','promotion'));
+        const films=el('div');s.panel.append(films);
+        film(films,data.film,data.name);
+        const archived=films.firstElementChild;
+        window.FCHub.sampleVideoContext(product,'tiktok','promotion').then(ctx=>{
+          if(films.isConnected)window.FCVideoIteration.mount(films,ctx,'film',archived);
+        }).catch(()=>{if(films.isConnected)films.append(readError());});
       }
       const edit=button(t('查看分镜与视频版本','Edit storyboard and video versions'));
       edit.onclick=()=>window.FCTree.openVideo(s.root,'tiktok');s.panel.append(edit);return;

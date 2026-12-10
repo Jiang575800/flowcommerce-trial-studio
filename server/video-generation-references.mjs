@@ -46,15 +46,18 @@ export async function storeReference(directory, owner, value) {
   return { url: prefix + token, previewUrl: prefix + token };
 }
 
-export async function serveReference(request, directory, token) {
+async function readReference(directory, token) {
   if (!tokenPattern.test(token)) throw fault(404, '参考图不存在。');
-  if (!['GET', 'HEAD'].includes(request.method)) throw fault(405, '参考图仅支持读取。');
-  let bytes;
   try {
-    bytes = await readFile(path.join(directory, 'references', token));
+    return await readFile(path.join(directory, 'references', token));
   } catch {
     throw fault(404, '参考图不存在。');
   }
+}
+
+export async function serveReference(request, directory, token) {
+  if (!['GET', 'HEAD'].includes(request.method)) throw fault(405, '参考图仅支持读取。');
+  const bytes = await readReference(directory, token);
   return new Response(request.method === 'HEAD' ? null : bytes, {
     headers: {
       'Content-Type': types[token.split('.')[1]],
@@ -66,33 +69,50 @@ export async function serveReference(request, directory, token) {
   });
 }
 
+function publicHttpsDomain(url) {
+  const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
+  return (
+    url.protocol === 'https:' &&
+    !url.username &&
+    !url.password &&
+    hostname.includes('.') &&
+    !isIP(hostname) &&
+    !hostname.includes(':') &&
+    !/(?:^|\.)(?:localhost|local|localdomain|internal|intranet|lan|home|corp)$/.test(hostname) &&
+    !/(?:^|\.)home\.arpa$/.test(hostname)
+  );
+}
+
+// Only the verified browser Origin may become a public base. Host and forwarded
+// headers by themselves are insufficient, particularly on the loopback server.
+export function requestReferenceEnv(request, url, env) {
+  if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return env;
+  const siteOrigin = publicHttpsDomain(url) ? url.origin : undefined;
+  return { ...env, referenceSiteOrigin: siteOrigin };
+}
+
 function publicOrigin(env) {
-  if (!env.FLOW_VIDEO_PUBLIC_ORIGIN)
-    throw fault(422, '本地图片需要配置可公开访问的 FLOW_VIDEO_PUBLIC_ORIGIN，或换成公网商品图。');
-  let u;
+  const configured = env.FLOW_VIDEO_PUBLIC_ORIGIN?.trim();
+  const value = configured || env.referenceSiteOrigin;
+  if (!value) throw fault(422, '请从公开 HTTPS 工作台使用站内图片，或改用公网商品图。');
+  let url;
   try {
-    u = new URL(env.FLOW_VIDEO_PUBLIC_ORIGIN);
+    url = new URL(value);
   } catch {
     throw fault(503, '服务端参考图域名配置无效。');
   }
-  if (
-    u.protocol !== 'https:' ||
-    u.username ||
-    u.password ||
-    !u.hostname.includes('.') ||
-    isIP(u.hostname) ||
-    u.hostname.endsWith('.localhost') ||
-    u.hostname.endsWith('.local')
-  )
-    throw fault(503, '服务端参考图域名需为公开 HTTPS 域名。');
-  return u.origin;
+  if (!publicHttpsDomain(url)) throw fault(503, '服务端参考图域名需为公开 HTTPS 域名。');
+  return url.origin;
+}
+function localImagePath(value) {
+  return (
+    staticImage.test(value) ||
+    (value.startsWith(prefix) && tokenPattern.test(value.slice(prefix.length)))
+  );
 }
 export function referenceUrl(value, env, forProvider = false) {
   if (typeof value !== 'string' || value.length > 8192) throw fault(400, '参考图地址无效。');
-  if (
-    staticImage.test(value) ||
-    (value.startsWith(prefix) && tokenPattern.test(value.slice(prefix.length)))
-  ) {
+  if (localImagePath(value)) {
     const local = '/' + value.replace(/^\//, '');
     return forProvider ? publicOrigin(env) + local : local;
   }
@@ -101,6 +121,15 @@ export function referenceUrl(value, env, forProvider = false) {
     u = new URL(value);
   } catch {
     throw fault(400, '图片须为商品图 HTTPS 地址或已上传的参考图。');
+  }
+  if (
+    u.origin === env.referenceSiteOrigin &&
+    publicHttpsDomain(u) &&
+    !u.search &&
+    !u.hash &&
+    localImagePath(u.pathname)
+  ) {
+    return forProvider ? publicOrigin(env) + u.pathname : u.pathname;
   }
   const extra = String(env.FLOW_VIDEO_REFERENCE_HOSTS || '')
     .split(',')
@@ -114,18 +143,28 @@ export function referenceUrl(value, env, forProvider = false) {
     'p16-oec-general-useast8.ttcdn-us.com',
     ...extra,
   ];
-  if (
-    u.protocol !== 'https:' ||
-    u.username ||
-    u.password ||
-    u.port ||
-    u.hash ||
-    !approved.includes(u.hostname) ||
-    isIP(u.hostname) ||
-    !u.hostname.includes('.') ||
-    u.hostname.endsWith('.local') ||
-    u.hostname.endsWith('.localhost')
-  )
+  if (!publicHttpsDomain(u) || u.port || u.hash || !approved.includes(u.hostname))
     throw fault(400, '商品图来源尚未配置，可上传参考图或选择商品原图。');
   return u.href;
+}
+
+export async function storyboardReferenceUrl(value, env, directory) {
+  const image = referenceUrl(value, env);
+  if (!localImagePath(image)) return image;
+  if (env.FLOW_VIDEO_PUBLIC_ORIGIN || env.referenceSiteOrigin) return referenceUrl(image, env, true);
+
+  let bytes;
+  if (image.startsWith(prefix)) {
+    bytes = await readReference(directory, image.slice(prefix.length));
+  } else {
+    try {
+      bytes = await readFile(new URL('..' + image, import.meta.url));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      try {
+        bytes = await readFile(new URL('../../public' + image, import.meta.url));
+      } catch { throw fault(404, '未找到商品参考图。'); }
+    }
+  }
+  return 'data:' + types[path.extname(image).slice(1).toLowerCase()] + ';base64,' + bytes.toString('base64');
 }

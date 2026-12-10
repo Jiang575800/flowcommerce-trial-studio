@@ -1,15 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
-import { createVideoGenerationHandler } from '../server/video-generation.mjs';
+import { registerHooks } from 'node:module';
 import sample from '../server/video-storyboard/bagsmart-10s.mjs';
 
+// Isolate both credentials at import time, even if this checkout was packaged with one.
+const fixtureModule = 'data:text/javascript,export const bundledDeepseekKey="bundled-chat-fixture",bundledNiguangKey="bundled-video-fixture";';
+const keyHook = registerHooks({
+  resolve(specifier, context, next) {
+    return specifier === './video-generation-key.mjs'
+      ? { url: fixtureModule, shortCircuit: true }
+      : next(specifier, context);
+  },
+});
+let createVideoGenerationHandler;
+try {
+  ({ createVideoGenerationHandler } = await import('../server/video-generation.mjs'));
+} finally {
+  keyHook.deregister();
+}
+const officialChat = 'https://api.deepseek.com/chat/completions';
+const ngVideo = 'https://api.niguang.net/v1/video/generations';
 const base = 'https://shop.example/api/video-generation/listing/amazon/FC-01';
-const env = { NIGUANG_API_KEY: 'fixture-only-no-network' };
+const env = { DEEPSEEK_API_KEY: 'official-chat-test-only', NIGUANG_API_KEY: 'ng-video-test-only' };
 const images = sample.references.map((r, i) => ({
   label: r.role,
   url: `https://m.media-amazon.com/images/I/test${i}.jpg`,
@@ -22,20 +39,20 @@ const input = {
   requirements: 'A side view',
 };
 const mp4 = Buffer.from([0, 0, 0, 20, 102, 116, 121, 112, 105, 115, 111, 109, 0, 0, 0, 0]);
-function session(handle, endpoint = base) {
+function session(handle, endpoint = base, environment = env) {
   let cookie = '';
   return async (route = '', body, options = {}) => {
     const request = new Request(endpoint + route, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Origin: 'https://shop.example',
+        Origin: new URL(endpoint).origin,
         ...(cookie ? { Cookie: cookie } : {}),
         ...options.headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const res = await handle(request, env);
+    const res = await handle(request, environment);
     const fresh = res.headers.get('set-cookie')?.split(';')[0];
     if (fresh) cookie = fresh;
     return {
@@ -45,7 +62,7 @@ function session(handle, endpoint = base) {
     };
   };
 }
-async function fixture(t, overrides = {}) {
+async function fixture(t, { replyToChat = () => sample, ...overrides } = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'fc-video-test-'));
   const calls = [];
   let taskRead = 0;
@@ -54,11 +71,13 @@ async function fixture(t, overrides = {}) {
     fetchImpl: async (url, opts) => {
       const body = opts.body ? JSON.parse(opts.body) : null;
       calls.push({ url, opts, body });
-      if (url.endsWith('/chat/completions'))
+      if (url === officialChat && opts.method === 'POST')
         return Response.json({
-          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(sample) } }],
+          choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(replyToChat(body)) } }],
         });
-      if (opts.method === 'POST') return Response.json({ data: { task_id: 'task_mock' } });
+      if (url === ngVideo && opts.method === 'POST') return Response.json({ data: { task_id: 'task_mock' } });
+      assert.equal(url, ngVideo + '/task_mock');
+      assert.equal(opts.method, 'GET');
       if (taskRead++ === 0)
         return Response.json({ status: 'running', progress: 67, task_id: 'task_mock' });
       return Response.json({
@@ -97,7 +116,9 @@ test('manual edit, paid actions, restart, polling, media range, adoption and sco
   const ds = await s('/storyboard', draftReq);
   assert.equal(ds.res.status, 200, JSON.stringify(ds.data));
   assert.deepEqual(ds.data.draft.storyboard, sample);
-  assert.equal(f.calls[0].body.model, 'deepseek-v4-flash');
+  assert.equal(f.calls[0].body.model, 'deepseek-flash');
+  assert.equal(f.calls[0].url, officialChat);
+  assert.ok(f.calls[0].opts.headers.Authorization === 'Bearer ' + env.DEEPSEEK_API_KEY);
   assert.equal((await s('/storyboard', draftReq)).res.status, 200);
   assert.equal(f.calls.length, 1);
   const edit = structuredClone(sample);
@@ -120,6 +141,8 @@ test('manual edit, paid actions, restart, polling, media range, adoption and sco
     ['content', 'duration', 'generate_audio', 'model', 'prompt', 'ratio', 'resolution'].sort(),
   );
   assert.equal(f.calls[1].body.model, 'ng-h3-dto');
+  assert.equal(f.calls[1].url, ngVideo);
+  assert.ok(f.calls[1].opts.headers.Authorization === 'Bearer ' + env.NIGUANG_API_KEY);
   assert.equal(f.calls[1].body.resolution, '768p');
   f.restart();
   assert.equal((await s('/versions', pay)).data.versions.length, 1);
@@ -145,7 +168,56 @@ test('manual edit, paid actions, restart, polling, media range, adoption and sco
   );
   assert.equal((await promo.json()).adoptedId, null);
   assert.equal(f.calls.length, 4);
+  for (const poll of f.calls.slice(2)) {
+    assert.equal(poll.url, ngVideo + '/task_mock');
+    assert.ok(poll.opts.headers.Authorization === 'Bearer ' + env.NIGUANG_API_KEY);
+  }
 });
+
+for (const entry of ['listing', 'promotion']) {
+  for (const [platform, ratio] of [['amazon', '16:9'], ['tiktok', '9:16']]) {
+    test(`${entry} / ${platform}: create and replace one shot with DeepSeek, then send the edited cut to NG`, async t => {
+      const board = { ...structuredClone(sample), ratio };
+      const revised = { ...board.shots[1], action: '松手后留在同一机位，保持一秒。' };
+      const replies = [board, { replacements: [{ shotNumber: 2, shot: revised }] }];
+      const f = await fixture(t, { replyToChat: () => replies.shift() });
+      const s = session(f.handle, `https://shop.example/api/video-generation/${entry}/${platform}/FC-01`);
+      await s();
+      const common = { ...input, ratio };
+      const first = await s('/storyboard', { ...common, revision: 0, requestId: randomUUID() });
+      assert.equal(first.res.status, 200, JSON.stringify(first.data));
+      assert.deepEqual(first.data.draft.storyboard, board);
+      const next = await s('/storyboard', {
+        ...common, revision: 1, requestId: randomUUID(), storyboard: first.data.draft.storyboard,
+        feedback: '仅修改第二镜的离手动作。', targetShots: [2],
+      });
+      assert.equal(next.res.status, 200, JSON.stringify(next.data));
+      const expected = structuredClone(board);
+      expected.shots[1] = revised;
+      assert.deepEqual(next.data.draft.storyboard, expected);
+      assert.equal(f.calls.length, 2);
+      for (const call of f.calls) {
+        assert.equal(call.url, officialChat);
+        assert.equal(call.opts.method, 'POST');
+        assert.ok(call.opts.headers.Authorization === 'Bearer ' + env.DEEPSEEK_API_KEY);
+        assert.equal(call.body.model, 'deepseek-flash');
+        assert.equal(call.body.stream, false);
+        assert.deepEqual(call.body.response_format, { type: 'json_object' });
+      }
+      assert.match(JSON.stringify(f.calls[1].body.messages), /仅修改第二镜的离手动作/);
+      const movie = await s('/versions', { revision: 2, requestId: randomUUID() });
+      assert.equal(movie.res.status, 200, JSON.stringify(movie.data));
+      assert.equal(f.calls.length, 3);
+      const video = f.calls[2];
+      assert.equal(video.url, ngVideo);
+      assert.equal(video.opts.method, 'POST');
+      assert.ok(video.opts.headers.Authorization === 'Bearer ' + env.NIGUANG_API_KEY);
+      assert.equal(video.body.model, 'ng-h3-dto');
+      assert.equal(video.body.ratio, ratio);
+      assert.ok(video.body.prompt.includes(revised.action));
+    });
+  }
+}
 
 test('lost task receipt resumes with identical upstream idempotency key without resubmitting another version', async (t) => {
   const keys = [];
@@ -198,25 +270,33 @@ test('draft survives malformed or truncated model output and rejects cross-origi
   assert.equal(count, 1);
 });
 
-test('private image upload returns an opaque read-only reference, and local HTTP is not sent as a model input', async (t) => {
+test('local product images reach official DeepSeek as data URIs; NG requires a public URL', async (t) => {
   const f = await fixture(t),
-    s = f.session;
+    s = session(f.handle, base.replace('https://shop.example', 'http://127.0.0.1:43220'));
   await s();
-  const bytes = Buffer.from([255, 216, 255, 224, 99, 100]);
+  const bytes = await readFile(new URL('../studio/thumbs/p01.jpg', import.meta.url));
+  const expectedImage = 'data:image/jpeg;base64,' + bytes.toString('base64');
   const upload = await s('/references', {
-    dataUrl: 'data:image/jpeg;base64,' + bytes.toString('base64'),
+    dataUrl: expectedImage,
   });
   assert.equal(upload.res.status, 200);
   const url = upload.data.url;
   assert.match(url, /references\/[a-f0-9]{64}\.jpg$/);
   const read = await f.handle(new Request('https://shop.example' + url), {});
   assert.deepEqual(Buffer.from(await read.arrayBuffer()), bytes);
-  const refs = [{ url }, ...images.slice(1)];
-  const saved = await s('/draft', { ...input, images: refs, revision: 0, storyboard: sample });
-  assert.equal(saved.res.status, 200);
+  const refs = [{ url }, {url:'/studio/thumbs/p01.jpg'}, ...images.slice(2)];
+  const created = await s('/storyboard', { ...input, images: refs, revision: 0, requestId:randomUUID() });
+  assert.equal(created.res.status, 200, JSON.stringify(created.data));
+  const [chat]=f.calls;
+  assert.equal(chat.url,officialChat);
+  const pictures=chat.body.messages.at(-1).content.filter(block=>block.type==='image_url');
+  assert.ok(pictures[0].image_url.url === expectedImage);
+  assert.ok(pictures[1].image_url.url === expectedImage);
+  assert.equal(pictures[2].image_url.url,images[2].url);
+  assert.equal(created.data.draft.images[0].url,url);
   const blocked = await s('/versions', { revision: 1, requestId: randomUUID() });
   assert.equal(blocked.res.status, 422);
-  assert.equal(f.calls.length, 0);
+  assert.equal(f.calls.length, 1);
 });
 
 test('concurrent generation clicks and polls reuse a single upstream task', async (t) => {
@@ -257,6 +337,8 @@ test('DeepSeek receives real references, and an explicit unsupported-vision reje
   const payloads = [];
   const f = await fixture(t, {
     fetchImpl: async (u, opts) => {
+      assert.equal(u, officialChat);
+      assert.ok(opts.headers.Authorization === 'Bearer ' + env.DEEPSEEK_API_KEY);
       payloads.push(JSON.parse(opts.body));
       if (payloads.length === 1)
         return Response.json(
@@ -275,6 +357,7 @@ test('DeepSeek receives real references, and an explicit unsupported-vision reje
     .content.filter((block) => block.type === 'image_url');
   assert.equal(pictures.length, images.length);
   assert.equal(pictures[0].image_url.url, images[0].url);
+  assert.equal(payloads.length, 2);
   assert.equal(typeof payloads[1].messages.at(-1).content, 'string');
   assert.match(r.data.draft.imageInputNote, /参考图说明/);
 });
@@ -369,4 +452,91 @@ test('missing local cache recovers from the same completed task, and expired pro
   assert.equal((await s(route, {})).data.versions[0].status, 'expired');
   assert.equal((await s(route, {})).data.versions[0].status, 'expired');
   assert.equal(submitted, 1);
+});
+
+test('same-origin HTTPS supplies first-party reference URLs to both models without public-origin configuration', async (t) => {
+  const f = await fixture(t);
+  const s = f.session;
+  await s();
+  const jpeg = Buffer.from([255, 216, 255, 224, 42]);
+  const { data: upload } = await s('/references', {
+    dataUrl: 'data:image/jpeg;base64,' + jpeg.toString('base64'),
+  });
+  const refs = [
+    { url: upload.url },
+    { url: 'https://shop.example/studio/thumbs/p01.jpg' },
+    ...images.slice(2),
+  ];
+  const generated = await s('/storyboard', {
+    ...input,
+    images: refs,
+    revision: 0,
+    requestId: randomUUID(),
+  });
+  assert.equal(generated.res.status, 200);
+  const upstreamImages = f.calls[0].body.messages
+    .at(-1)
+    .content.filter((row) => row.type === 'image_url');
+  assert.equal(upstreamImages[0].image_url.url, 'https://shop.example' + upload.url);
+  assert.equal(upstreamImages[1].image_url.url, 'https://shop.example/studio/thumbs/p01.jpg');
+  const submitted = await s('/versions', { revision: 1, requestId: randomUUID() });
+  assert.equal(submitted.res.status, 200);
+  assert.deepEqual(
+    f.calls[1].body.content.slice(0, 2).map((row) => row.url),
+    upstreamImages.slice(0, 2).map((row) => row.image_url.url),
+  );
+});
+
+test('unverified origins, localhost and private network identifiers cannot supply NG video reference URLs', async (t) => {
+  const f = await fixture(t);
+  const refs = [{ url: '/studio/thumbs/p01.jpg' }, ...images.slice(1)];
+  for (const host of [
+    'http://127.0.0.1:43220',
+    'https://127.0.0.1',
+    'https://192.168.2.5',
+    'https://[::1]',
+    'https://printer.home.arpa',
+    'https://app.internal',
+    'https://shop.local.',
+  ]) {
+    const s = session(f.handle, base.replace('https://shop.example', host));
+    await s();
+    const saved=await s('/draft', {...input, images:refs, revision:0, storyboard:sample});
+    assert.equal(saved.res.status,200);
+    const r = await s('/versions', {revision:1,requestId:randomUUID()});
+    assert.equal(r.res.status, 422, host);
+  }
+  const saved=await f.session('/draft',{...input,images:refs,revision:0,storyboard:sample});
+  assert.equal(saved.res.status,200);
+  const missing = await f.handle(
+    new Request(base + '/versions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json',Cookie:saved.cookie },
+      body: JSON.stringify({ revision: 1, requestId: randomUUID() }),
+    }),
+    env,
+  );
+  assert.equal(missing.status, 422);
+  assert.equal(f.calls.length, 0);
+});
+
+test('official DeepSeek and NG independently select explicit or bundled test credentials', async t => {
+  const f=await fixture(t);
+  for (const [environment,chatKey,videoKey] of [
+    [{}, 'bundled-chat-fixture', 'bundled-video-fixture'],
+    [{DEEPSEEK_API_KEY:' ',NIGUANG_API_KEY:''}, 'bundled-chat-fixture', 'bundled-video-fixture'],
+    [{DEEPSEEK_API_KEY:' official-override '}, 'official-override', 'bundled-video-fixture'],
+    [{NIGUANG_API_KEY:' ng-override '}, 'bundled-chat-fixture', 'ng-override'],
+  ]) {
+    const s=session(f.handle,base,environment);
+    const empty=await s();
+    assert.equal(empty.data.storyboardConfigured,true);
+    assert.equal(empty.data.videoConfigured,true);
+    const first=await s('/storyboard',{...input,revision:0,requestId:randomUUID()});
+    assert.equal(first.res.status,200);
+    assert.ok(f.calls.at(-1).opts.headers.Authorization === 'Bearer '+chatKey);
+    const movie=await s('/versions',{revision:1,requestId:randomUUID()});
+    assert.equal(movie.res.status,200);
+    assert.ok(f.calls.at(-1).opts.headers.Authorization === 'Bearer '+videoKey);
+  }
 });

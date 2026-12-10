@@ -1,2 +1,3 @@
-// Used by the Node service only. Deployments can override this value with NIGUANG_API_KEY.
+// Server-only defaults; each provider also accepts its own API key via the environment.
 export const bundledNiguangKey = '';
+export const bundledDeepseekKey = '';

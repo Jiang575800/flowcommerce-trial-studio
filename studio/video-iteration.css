@@ -54,3 +54,16 @@
  .vi-panel .vi-still img{max-height:140px;max-width:100%}
  .vi-panel .vi-settings,.vi-panel .vi-indices{grid-template-columns:1fr}
 }
+
+.vi-film-review {
+  display:grid;min-width:0;gap:8px;padding:12px 0 0;margin:12px 0 0;
+  border-top:1px solid #d9d9d9;color:#202020;font:400 14px/1.5 var(--font-sans,system-ui,sans-serif);
+}
+.fc-result-film>.vi-film-review{width:100%;margin:0;padding:14px;background:#fff}
+.vi-film-review label{display:grid;gap:6px;color:#272727;font-weight:600}
+.vi-film-review textarea{display:block;width:100%;min-height:62px;min-width:0;box-sizing:border-box;padding:8px 10px;border:1px solid #c9c9c9;border-radius:8px;background:#fff;color:#202020;resize:vertical;font:400 14px/1.45 var(--font-sans,system-ui,sans-serif)}
+.vi-film-review button.primary{justify-self:start;width:auto;min-height:35px;padding:7px 12px;border:1px solid #202020;border-radius:8px;background:#202020;color:white;cursor:pointer;font:550 13px/1.35 var(--font-sans,system-ui,sans-serif)}
+.vi-film-review button:disabled{opacity:.6;cursor:default}
+.vi-film-review p{margin:0;color:#555;font-size:13px}
+.vi-film-review p:empty{display:none}
+.vi-film-review :is(button,textarea):focus-visible{outline:2px solid #314c68;outline-offset:2px}

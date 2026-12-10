@@ -2,17 +2,14 @@ import http from 'node:http';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {createStudioAssets} from '../server/studio-assets.mjs';
-import {createVideoHttpHandler} from '../server/video-http.mjs';
 import {createStaticDemoResponse} from './respond.mjs';
 
 const respond = await createStaticDemoResponse();
 const studioAsset = createStudioAssets();
-const serveVideo = createVideoHttpHandler();
 const port = Number(process.argv[2] || 43233);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('请选择有效的本地端口。');
 
 http.createServer(async (req, res) => {
-  if (await serveVideo(req, res)) return;
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405, {Allow: 'GET, HEAD'}).end();
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
