@@ -44,10 +44,7 @@ test('目录中的每一款都有选品理由、核对事项和可追溯的数�
   }
 });
 
-test('买家反馈、知乎建议和试销政策都有可追溯的来源', () => {
-  const nailFile = evidence.products[16];
-  assert.ok(nailFile.buyerFeedback?.length > 0);
-  assert.ok(nailFile.zhihu?.length > 0);
+test('每款样品至少有两条可追溯的买家反馈和两条知乎建议', () => {
   assert.ok(evidence.exportSupport?.length > 0);
 
   function verifySources(items) {
@@ -60,7 +57,10 @@ test('买家反馈、知乎建议和试销政策都有可追溯的来源', () =>
     }
   }
 
-  for (const entry of Object.values(evidence.products)) {
+  for (const product of samples) {
+    const entry = evidence.products[product.n];
+    assert.ok(entry.buyerFeedback?.length >= 2, `${product.sku} 的买家反馈少于两条`);
+    assert.ok(entry.zhihu?.length >= 2, `${product.sku} 的知乎建议少于两条`);
     verifySources(entry.buyerFeedback);
     verifySources(entry.zhihu);
     for (const item of entry.zhihu ?? []) {
