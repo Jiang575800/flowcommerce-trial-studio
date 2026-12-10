@@ -1387,13 +1387,13 @@ function storyboardReference(){
  return `<section class="panel"><div class="panelhead"><h2>参考商品视频 <span class="small" aria-live="polite" aria-atomic="true">已选 <span id="chosenStoryVideoCount">${included.size}</span> / ${refs.length} 条</span></h2>${choose}</div><p class="field-note">已带入上一步所选款式的视频。可多选，也可以全部取消。</p>${cards}${notice}</section>`;
 }
 function storyPage(){
- const d=D();let t=0;
+ const d=window.FCVideoIteration&&sameProduct()?{...D(),story:isTikTok()?ttStory():makeStory()}:D();let t=0;
  const rows=(d.story||[]).map((s,i)=>{const start=t;t+=Number(s.seconds)||0;const attri=attr('i',i);return `<article class="shot"><div class="shead"><h3>${String(i+1).padStart(2,'0')}　${h(s.name)}</h3><div class="row"><span class="small">${Number(start.toFixed(1))}–${Number(t.toFixed(1))} 秒</span><span class="tag">${h({ai:'AI 动作',photo:'商品照片',existing:'已有视频'}[s.kind])}</span></div></div>
  ${s.reference?`<p class="shot-credit">参考镜头　${link(s.reference.video,s.reference.label+' · '+s.reference.time)}　${h(s.reference.name)}</p>`:''}
  <details><summary>查看或编辑镜头</summary><div class="shotframes"><figure>${(s.firstId||s.frame||s.photo?photoBtn(s.firstId||(s.frame?'frame'+s.frame+'a':s.photo)):'<span class="field-note">待补商品照片</span>')}<figcaption>首帧</figcaption></figure><figure>${(s.lastId||s.frame||s.photo?photoBtn(s.lastId||(s.frame?'frame'+s.frame+'b':s.photo)):'<span class="field-note">待补商品照片</span>')}<figcaption>${s.frame||s.lastId?'尾帧':'尾帧 · 同一原图轻推'}</figcaption></figure></div>
  <div class="shot-row">${field('剪入秒数',input('min="0.1" max="120" step=".1" data-shot="seconds" '+attri,s.seconds,'','number'))}${field('制作方式','<select data-shot="kind" '+attri+'>'+[['photo','商品照片'],['existing','已有视频'],['ai','AI 生成']].map(([k,n])=>option(k,n,s.kind)).join('')+'</select>')}${field('买家字幕',input('data-shot="caption" '+attri,s.caption))}</div>
  ${field('镜头画面（中文）',area('data-shot="action" '+attri,s.action,2))}${s.kind==='ai'?field('AI 动作提示词',area('data-shot="prompt" '+attri,s.prompt,2)):''}<div class="itemtools block-gap">${button('shotUp','上移','',attri+(i===0?' disabled':''))}${button('shotDown','下移','',attri+(i===d.story.length-1?' disabled':''))}</div></details></article>`}).join('');
- return `<div class="stack">${storyboardReference()}${promptBox('story','自己的分镜要求',sameProduct()&&isTikTok()?'按实际竖屏成片加载分镜，可指定开场、镜头数，或直接修改动作和字幕。':sameProduct()?'用已有的 20 秒分镜打底，按所选视频调整拍法。可指定开场、镜头数，也可逐镜修改。':'根据已填商品事实和现有照片制作可编辑分镜。') }${d.story?`<div class="row spread"><h2>分镜稿 <span class="small">${d.story.length} 镜 · ${Number(totalShots().toFixed(1))} 秒</span></h2>${button('resetStory','重新生成分镜','minor')}</div>${rows}`:''}</div>`;
+ return `<div class="stack">${storyboardReference()}${promptBox('story','自己的分镜要求',sameProduct()&&isTikTok()?'按实际竖屏成片加载分镜，可指定开场、镜头数，或直接修改动作和字幕。':sameProduct()?'用已有的 20 秒分镜打底，按所选视频调整拍法。可指定开场、镜头数，也可逐镜修改。':'根据已填商品事实和现有照片制作可编辑分镜。') }${d.story?`<div class="row spread"><h2>分镜稿 <span class="small">${d.story.length} 镜 · ${Number(t.toFixed(1))} 秒</span></h2>${button('resetStory','重新生成分镜','minor')}</div>${rows}`:''}</div>`;
 }
 function videoPage(){
  const d=D(),can=sameProduct(),skip=d.videoIntent==='skip'||d.video==='skip'||!can;
@@ -4085,7 +4085,7 @@ const F31=(()=>{
  }
  let activeShot=0, shotScope='';
  function story() {
-  const w=state(),f=film(),editable=Boolean(w.rows),rows=w.rows||expected();
+  const w=state(),f=film(),editable=!window.FCVideoIteration && Boolean(w.rows),rows=editable?w.rows:expected();
   const scope=S.catalog25+'/'+S.channel;
   if(shotScope!==scope){shotScope=scope;activeShot=0}
   activeShot=Math.min(activeShot,rows.length-1);
@@ -4199,6 +4199,25 @@ function leave(){
  if($('#dialog').open)closeModal();
  for(const el of document.querySelectorAll('video'))el.pause();
 }
+// The production editor consumes the same product, listing copy and archived cut as the visible studio.
+function videoContext(){
+ const p=api.product(),d=D(),item=case25(),copy=(item?W130.data().copy:d.copy)||{};
+ const images=[];
+ for(const id of S.photos){
+  const im=asset(id);
+  if(!im.src||im.simulated||!/^data:image\/(?:png|jpeg|webp);base64,/i.test(im.src))continue;
+  // An archived public product image is already available for this sample; keep additional merchant uploads.
+  if(item?.live?.image && !S.assetMeta[id])continue;
+  images.push({url:im.src,label:im.name||aname(id)||p.name});
+  if(images.length===3)break;
+ }
+ const base={title:copy.title,bullets:copy.bullets,description:copy.description||copy.desc,images,facts:{...S.f}};
+ if(item)return {...base,film:F31.film()};
+ const shots=isTikTok()?ttStory():makeStory();
+ const frames=Math.round(shots.reduce((sum,sh)=>sum+sh.seconds,0)*24);
+ return {...base,film:{file:videoBlob(),poster:p.image,fps:24,frames,
+  shots:shots.map((sh,i)=>({...sh,id:i+1,thumb:src(sh.firstId||sh.photo),type:sh.name}))}};
+}
 function summary(){
  if(!api.product())return null;
  if(!case25()){
@@ -4211,7 +4230,7 @@ function summary(){
  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,title:d.copy.title,bullets:d.copy.bullets,desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().film31?.rows?.length||0,include:D().film31?.include!==false,video:F31.film()?.file};
 }
 closeNavigation();refreshProducts();
-return {supply,enter,leave,refresh:render,sync:fcSync,go,promoGo,summary,chooseChannel,async reset(){
+return {supply,enter,leave,refresh:render,sync:fcSync,go,promoGo,summary,videoContext,chooseChannel,async reset(){
  const p=api.product(),ch=S.channel;
  newDemo();await enter(p,ch,0)
 },isBusy:()=>busy};
