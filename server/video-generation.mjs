@@ -157,7 +157,7 @@ async function callProvider(
     resp = await fetcher(host + route, {
       method,
       redirect: 'error',
-      signal: AbortSignal.timeout(chat ? 120000 : 25000),
+      signal: AbortSignal.timeout(chat ? 480000 : 25000),
       headers: {
         Accept: 'application/json',
         Authorization: 'Bearer ' + key(env),
@@ -289,6 +289,8 @@ export function createVideoGenerationHandler({
           body: {
             model: env.NIGUANG_CHAT_MODEL || 'deepseek-v4-flash',
             messages,
+            // A complete 30-second shot plan can exceed the default 8K text output.
+            max_tokens: 32768,
             stream: false,
             response_format: { type: 'json_object' },
           },
