@@ -22,6 +22,7 @@ test('an out-of-date saved brief settles after one warning update, including aft
   const form={dataset:{product:'shelf'},querySelector:s=>s==='[data-brief-status]'?status:null};
   const root={querySelector:s=>({'[data-listing-style]':{},'[data-work=generate]':{},'[data-listing-brief]':form}[s]||null)};
   const mount=script.runInNewContext({
+    w:{},
     I:{current:()=>({id:'shelf'}),route:'work',engine:'trial',roots:{'trial-host':root}},
     document:{querySelector:()=>anchor},panel:{previousElementSibling:anchor},scope,showListing:false,
     O:{data:()=>({briefs:{shelf:{contexts:{photos:{configuration:{mode:'photos'}}}}}})},

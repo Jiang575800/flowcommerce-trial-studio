@@ -154,7 +154,7 @@ function moreSteps(frame) {
     brief('tone','背景色调','希望背景偏暖还是偏冷？','让主体与背景有足够对比。色调仅影响素材草稿。'),
     brief('layout','排版','内容靠左还是居中？','文字较多时可选靠左，强调单一主体时可选居中。'),
     brief('weight','文字粗细','标题要用多粗的字？','从 400 到 800 之间选整百数。数值越高，文字越粗。',{min:400,max:800,step:100,unit:''}),
-    guide('summary','复核方案','人工确认','平台、方式和设计需求都确认了吗？','核对已选渠道及方式数量。生成、确认、加入监控均由你决定，助手不会自动点击。',trial,'.rollout-summary-heading')
+    guide('summary','复核方案','人工确认','平台和推广方式都确认了吗？','核对已选渠道及方式数量。生成、确认、加入监控均由你决定，助手不会自动点击。',trial,'.rollout-summary-heading')
   ]
   const catalog = [
     guide('search','搜索商品或 SKU','商品目录','查找哪件商品？','输入商品名、SKU 或品牌。',flow,'[data-fc-catalog-search]'),
