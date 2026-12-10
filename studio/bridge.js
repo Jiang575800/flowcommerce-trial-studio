@@ -297,9 +297,13 @@ function focusEditor(library=false){
  }
 }
 window.FCHub={open,listingLibrary,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return platform},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
-for(const module of ['product-section.js','product-operations.js']){
- script(module).catch(error=>console.warn(module,error.message));
+for(const [base, modules] of [
+ ['product-section.js', ['research-workspace.js']],
+ ['product-operations.js', ['sourcing-workspace.js','warehouse-workspace.js']]
+]){
+ script(base).then(()=>Promise.all(modules.map(script))).catch(error=>console.warn(base,error.message));
 }
+script('compact-shell.js').catch(error=>console.warn('Compact navigation:',error.message));
 // The native product catalogue shares its existing data and actions with this surface.
 script('catalog-model.js').then(()=>script('catalog-surface.js')).catch(error=>console.warn('Catalogue surface unavailable:',error.message));
 })();

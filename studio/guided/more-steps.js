@@ -167,8 +167,8 @@ function moreSteps(frame) {
     guide('feedback','反馈回流','人工确认','是否值得带回选品环节？','核对已记录的反馈。只有你亲自决定后才把问题记入选品反馈。',trial,'[data-act=back]')
   ]
   const warehouse = [
-    guide('balances','库存结构','核对库存','在库数量中有多少能马上卖？','先对比实体在库、可售、预留与不可售。未知库存不能按零处理。',doc,'#ops-page .ops-metrics'),
-    guide('forecast','到货与出货','核对库存','未来 7 天和 30 天是否有缺货风险？','结合预计到货、出货和可售余量核对。预计到货未经验收时不能视为现货。',doc,'#ops-page .ops-section table'),
+    guide('balances','库存结构','核对库存','在库数量中有多少能马上卖？','先对比实体在库、可售、预留与不可售。未知库存不能按零处理。',doc,'#ops-page .wh-stock-overview, #ops-page .ops-metrics'),
+    guide('forecast','到货与出货','核对库存','未来 7 天和 30 天是否有缺货风险？','结合预计到货、出货和可售余量核对。预计到货未经验收时不能视为现货。',doc,'#ops-page .wh-forecast, #ops-page .ops-section table'),
     tabs('warehouse',doc,'#ops-page [data-op=warehouse-tab]','data-tab','stockTab','库存视图','库存明细','要查清单、单据还是流水？','只切换查看范围，不会创建单据或变动库存。选择库存清单可以继续筛选。'),
     ...[['warehouse','仓库','要看哪个仓库？'],['store','店铺','要看哪家店铺？'],['category','类目','要筛选哪个类目？'],['variant','商品规格','要核对哪个 SKU？']].map(([k,label,q])=>control('warehouse',doc,'#ops-page .ops-grid select[name='+k+']:not(form *)','stock-'+k,label,'库存明细',q,'选择后查看匹配的库存记录。仅筛选，不会改动库存或单据。'))
   ]

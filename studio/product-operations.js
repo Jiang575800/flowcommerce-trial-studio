@@ -83,6 +83,7 @@
   }
 
   function inventory(page) {
+    if (window.FCWarehouseWorkspace) return;
     const metrics = page.querySelector('.ops-metrics');
     if (!metrics || metrics.dataset.fcoReady) return;
     metrics.dataset.fcoReady = 'true';

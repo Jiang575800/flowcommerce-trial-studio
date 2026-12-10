@@ -1,0 +1,233 @@
+/* Sourcing and landed-cost views share the product workspace's neutral shell and data accents. */
+.sc-batch-summary,.sc-comparison,.sc-single-dashboard,.sc-switch,.sc-offers,.sc-calculator,.sc-single-title {
+  --sc-ink:#202020;--sc-muted:#626260;--sc-line:#dededb;--sc-blue:#9dbdd3;--sc-lilac:#c2b2d5;
+  --sc-sand:#e9c29e;--sc-grey:#bdbebc;--sc-coral:#dba49a; color:var(--sc-ink);
+}
+.sc-icon {display:inline-flex;flex:0 0 auto;width:22px;height:22px;align-items:center;justify-content:center;vertical-align:middle}
+.sc-icon svg {display:block;width:100%;height:100%;max-width:none}
+.sc-heading {display:flex;align-items:center;gap:9px;min-width:0}
+.sc-stat {display:flex;flex-flow:column;gap:3px;align-items:flex-start;justify-content:center;min-width:0}
+.sc-stat>span,.sc-progress>span {font-size:13px;font-weight:550;color:var(--sc-muted);line-height:1.35}
+.sc-stat>strong,.sc-cost-total>strong {font-size:clamp(23px,3vw,36px);font-weight:640;letter-spacing:-.045em;font-variant-numeric:tabular-nums;line-height:1.15;overflow-wrap:anywhere}
+.sc-stat>small,.sc-cost-total>small {color:var(--sc-muted);font-size:12px;line-height:1.35}
+.sc-batch-summary,.sc-comparison,.sc-single-dashboard,.sc-switch {box-sizing:border-box;min-width:0;max-width:100%}
+.sc-batch-summary *,.sc-comparison *,.sc-single-dashboard * {box-sizing:border-box;min-width:0}
+.sc-blue {background:var(--sc-blue)} .sc-lilac {background:var(--sc-lilac)} .sc-sand {background:var(--sc-sand)}
+.sc-grey {background:var(--sc-grey)} .sc-coral {background:var(--sc-coral)}
+.sc-switch {display:inline-flex;align-items:stretch;flex-wrap:wrap;gap:3px;padding:3px;background:#f1f1ef;border:1px solid #e4e4e1;border-radius:10px;align-self:flex-start}
+.sc-switch button,body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-switch button,:host([data-sc-cost]) #app .sc-switch button {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;height:auto;max-width:100%;padding:5px 10px;color:#595957;background:transparent;
+  border:1px solid transparent;border-radius:7px;font:inherit;font-size:13px;line-height:1.3;font-weight:550;box-shadow:none;overflow-wrap:anywhere;
+}
+.sc-switch .sc-icon {width:15px;height:15px}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-switch button[aria-pressed=true],:host([data-sc-cost]) #app .sc-switch button[aria-pressed=true] {
+  background:#fff;color:#191919;border-color:#d4d4d0;box-shadow:0 1px 2px #0000000b;
+}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6 {min-width:0;max-width:100%;container-type:inline-size}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6[data-sc-empty] {display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px clamp(12px,2vw,24px)}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6[data-sc-empty] h2 {display:flex;align-items:center;gap:10px;margin:0;font-size:18px}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6[data-sc-empty] [hidden] {display:none!important}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6[data-sc-empty] button {margin:0}
+:is(#ops-panel,.quick-batch-comparison) .sc-batch-summary {display:flex;flex-wrap:wrap;align-items:center;gap:16px clamp(15px,4vw,50px);padding:18px 20px;margin:16px 0 5px;background:#f6f6f3;border:1px solid #e6e6e1;border-radius:12px}
+:is(#ops-panel,.quick-batch-comparison) .sc-progress {display:flex;align-items:center;gap:12px}
+.sc-ring {flex:none;display:grid;place-items:center;border-radius:100%;width:66px;height:66px;background:conic-gradient(var(--sc-blue) var(--sc-pct),#dfdfdb 0)}
+.sc-ring b {background:#f6f6f3;border-radius:50%;width:51px;height:51px;display:grid;place-items:center;font-variant-numeric:tabular-nums;font-size:14px}
+:is(#ops-panel,.quick-batch-comparison) .sc-stat>strong {font-size:clamp(20px,2.5vw,32px)}
+.sc-stat .sc-over-budget {color:#83392c;font-weight:650}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-batch-summary+.compact-capital {
+  display:block;font-size:0;line-height:0;min-height:0;padding:0;margin:0;border:0;background:none;
+}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-batch-summary+.compact-capital .fco-figure {display:none}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-batch-summary+.compact-capital small:not(:empty) {display:block;font-size:13px;line-height:1.45;color:#555;margin:9px 0}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tools,
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar,
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .source-controls {max-width:100%;min-width:0}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar {gap:10px 14px;align-items:center;border:0;background:#f8f8f7;padding:12px;border-radius:10px}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar label {font-size:13px}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar>span {overflow-wrap:anywhere;font-size:13px}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar :is(input,button,select) {max-width:100%}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tabs {scroll-snap-type:x proximity}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tabs button {scroll-snap-align:start;flex:0 0 auto;max-width:min(224px,86%);overflow-wrap:anywhere}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tabs button span {white-space:normal}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=cards]>.source-controls,
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=cards]>.compact-scroll-tools,
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=cards]>.source-compare-frame,
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=cards]>.source-basis {display:none}
+:is(#ops-panel,.quick-batch-comparison) .sc-comparison {margin:20px 0 10px}
+:is(#ops-panel,.quick-batch-comparison) .sc-compare-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+:is(#ops-panel,.quick-batch-comparison) .sc-heading {margin:0;font-size:18px;line-height:1.4}
+:is(#ops-panel,.quick-batch-comparison) .sc-card-grid {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card {display:flex;flex-flow:column;gap:11px;border:1px solid var(--sc-line);border-radius:14px;padding:16px;max-width:100%;background:#fff;overflow-wrap:anywhere}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card header {display:flex;align-items:center;gap:10px}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card header>.sc-icon {width:39px;height:39px;padding:9px;border-radius:10px;background:#e5edf4}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card:nth-child(3n+2) header>.sc-icon {background:#ece8f2}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card:nth-child(3n) header>.sc-icon {background:#f4eade}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card h4 {margin:0;color:#242424;font-size:15px;line-height:1.4}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card header small,.sc-quote-status {color:#686865;font-size:12px;line-height:1.4}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-pic {width:45px;height:45px;object-fit:contain;background:#fafafa;border-radius:7px}
+.sc-quote-price {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:10px 0 0}
+.sc-quote-price>span {flex:0 0 100%;color:var(--sc-muted);font-size:12px}
+.sc-quote-price>strong {font-size:27px;line-height:1.2;font-weight:650;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.sc-quote-price>small {color:var(--sc-muted);font-size:12px}
+.sc-tiers {display:flex;flex-wrap:wrap;gap:5px;max-width:100%}
+.sc-tier {display:grid;align-content:center;gap:2px;border:1px solid #e5e5e1;border-radius:7px;padding:5px 8px;font-variant-numeric:tabular-nums;background:#fafaf8;color:#494947}
+.sc-tier.sc-current {border-color:#a4b6c3;background:#eef3f6;color:#253a49}
+.sc-tier small {font-size:10.5px;line-height:1.35;color:inherit}
+.sc-tier b {font-size:12px;font-weight:600;line-height:1.35}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-facts {margin:0;padding:0;display:grid;gap:0}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-facts>div,.sc-equation>div {display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e6e6e2;padding:6px 0;color:#424240;font-size:12px;line-height:1.45}
+.sc-quote-facts :is(dt,dd),.sc-equation :is(dt,dd) {margin:0}
+.sc-quote-facts dd,.sc-equation dd {font-variant-numeric:tabular-nums;text-align:end;font-weight:600}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card footer {display:flex;align-items:stretch;flex-wrap:wrap;gap:6px;margin-top:auto}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card footer button {flex:1 1 auto;font-size:12px;padding:6px 9px;min-height:36px;width:auto;min-width:0;line-height:1.4;border-radius:8px;white-space:normal}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card footer button.sc-primary {color:#fff;border-color:#242424;background:#242424}
+:is(#ops-panel,.quick-batch-comparison) .sc-quote-card button:disabled {opacity:.58}
+:is(#ops-panel,.quick-batch-comparison) .sc-no-quotes {grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;min-height:92px;padding:15px;border:1px dashed var(--sc-line);border-radius:12px;background:#fafaf8}
+:is(#ops-panel,.quick-batch-comparison) .sc-no-quotes>.sc-icon {color:#7c7c79}
+body[data-product-area=cost] #native-live-sourcing {max-width:100%;min-width:0;border:1px solid #dededb;border-radius:14px;background:#fff;padding:clamp(14px,2vw,23px);box-sizing:border-box}
+body[data-product-area=cost] #native-live-sourcing [data-live-keyword-form]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:end;gap:10px}
+body[data-product-area=cost] #native-live-sourcing [data-live-keyword-form] :is(label,input,button){width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+body[data-product-area=cost] #native-live-sourcing :is(.ops-table-wrap,pre) {overflow-x:auto;max-width:100%}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .ops-form:has([data-ops-form=quote]) {border:1px solid #dededb;border-radius:10px;background:#fafaf8;padding:0 12px;margin:14px 0 0;min-width:0}
+body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .ops-form:has([data-ops-form=quote]) summary {min-height:43px;align-content:center}
+body[data-product-area=cost] #compact-detail :is(input,select,textarea,pre,.ops-grid,.ops-table-wrap){max-width:100%;min-width:0;box-sizing:border-box}
+body[data-product-area=cost] #compact-detail :is(.source-edit,.compact-source-detail){min-width:0;overflow-wrap:anywhere}
+body[data-product-area=cost] #compact-detail pre {white-space:pre-wrap}
+:host([data-sc-cost]) #app {min-width:0;max-width:100%;container-type:inline-size}
+:host([data-sc-cost]) #app .sc-single-title {display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:center;margin-bottom:15px}
+:host([data-sc-cost]) #app .sc-single-title h1 {grid-column:2;font-size:clamp(20px,2.8vw,31px);margin:0;overflow-wrap:anywhere}
+:host([data-sc-cost]) #app .sc-single-title:not(:has(img)) h1 {grid-column:1/-1}
+:host([data-sc-cost]) #app .sc-single-title .sub {display:none}
+:host([data-sc-cost]) #app .sc-product-image {grid-row:1/3;width:58px;height:58px;object-fit:contain;border:1px solid #e1e1dc;border-radius:10px;background:#fff}
+:host([data-sc-cost]) #app .grid:has(.sc-calculator) {display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:14px}
+:host([data-sc-cost]) #app :is(.sc-offers,.sc-calculator) {min-width:0;padding:clamp(14px,2vw,25px);border-radius:14px;border:1px solid #dededb;box-sizing:border-box;background:#fff;color:#262625;box-shadow:none;overflow-wrap:anywhere}
+:host([data-sc-cost]) #app :is(.sc-offers,.sc-calculator)>h2 {display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:20px;color:#212121}
+:host([data-sc-cost]) #app .sc-offers>.item.sc-offer {border:1px solid #dddeda;border-radius:11px;background:#fafaf8;padding:12px;margin:9px 0}
+:host([data-sc-cost]) #app .sc-offers>.item.sc-selected {border-color:#a1b8c7;background:#f3f6f8}
+:host([data-sc-cost]) #app .sc-offer .across {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:9px}
+:host([data-sc-cost]) #app .sc-offer .across small {color:#676765}
+:host([data-sc-cost]) #app .sc-offer [data-offer] {border-radius:8px;white-space:normal;min-height:35px}
+:host([data-sc-cost]) #app .sc-offer .sc-tier {background:#fff}
+:host([data-sc-cost]) #app .sc-offer .sc-current {background:#e6eef4}
+:host([data-sc-cost]) #app .sc-calculator>.metrics,:host([data-sc-cost]) #app .sc-calculator>.fco-cost-bars,
+:host([data-sc-cost]) #app .sc-calculator:has(.sc-equation)>.box,
+:host([data-sc-cost]) #app .sc-offer>[hidden],:host([data-sc-cost]) #app .sc-calculator .fields>[hidden] {display:none!important}
+:host([data-sc-cost]) #app .sc-single-dashboard {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;margin:0 0 17px}
+:host([data-sc-cost]) #app .sc-composition {border:1px solid #dce3e6;border-radius:12px;background:#f1f5f7;padding:14px;margin:0}
+:host([data-sc-cost]) #app .sc-heading {margin:0 0 6px;font-size:13px;font-weight:550}
+:host([data-sc-cost]) #app .sc-heading .sc-icon {width:15px;height:15px}
+.sc-cost-total {display:flex;gap:5px;align-items:baseline;flex-wrap:wrap}
+.sc-stack {display:flex;gap:2px;border-radius:3px;overflow:hidden;height:8px;background:#e3e6e7;margin:10px 0}
+.sc-stack i {height:100%;flex-basis:0}
+:host([data-sc-cost]) #app .sc-legend {padding:0;margin:0;list-style:none;display:grid;gap:3px}
+.sc-legend li {display:grid;align-items:center;grid-template-columns:7px minmax(0,1fr) auto;gap:5px;font-size:12px;color:var(--sc-muted)}
+.sc-legend li i {width:7px;height:7px;border-radius:2px}
+.sc-legend li b {font-weight:600;font-variant-numeric:tabular-nums;color:var(--sc-ink)}
+.sc-totals {display:grid;gap:8px}
+.sc-totals .sc-stat {border:1px solid #e5e3e6;border-radius:12px;padding:12px;background:#f4f1f6}
+.sc-totals .sc-stat.sc-margin {background:#f8f3ed;border-color:#e7e0d7}
+.sc-totals .sc-stat.sc-loss {background:#f6e8e5;border-color:#e2c8c2}
+.sc-totals .sc-stat>strong {font-size:clamp(19px,2.5vw,28px)}
+:host([data-sc-cost]) #app .sc-calculator>.fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:8px;margin:10px 0}
+:host([data-sc-cost]) #app :is(.sc-offers,.sc-calculator) :is(label,input,textarea,select,.fields) {max-width:100%;min-width:0;box-sizing:border-box}
+:host([data-sc-cost]) #app .sc-calculator label {font-size:13px;color:#414140}
+:host([data-sc-cost]) #app .sc-calculator .hint {font-size:12px;line-height:1.5;color:#646461}
+:host([data-sc-cost]) #app .sc-equation {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));gap:0 12px;margin:12px 0}
+:host([data-sc-cost]) #app .sc-query-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+:host([data-sc-cost]) #app .sc-offers #quoteform {padding:8px 12px;border:1px solid #dededb;border-radius:10px}
+@container (max-width:680px) {
+  :host([data-sc-cost]) #app .grid:has(.sc-calculator){grid-template-columns:minmax(0,1fr)}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar>.ops-actions {flex-basis:100%;flex-wrap:wrap}
+}
+@container (max-width:420px) {
+  :is(#ops-panel,.quick-batch-comparison) .sc-batch-summary {padding:12px;gap:12px 20px}
+  :is(#ops-panel,.quick-batch-comparison) .sc-card-grid {grid-template-columns:minmax(0,1fr)}
+  :is(#ops-panel,.quick-batch-comparison) .sc-compare-head {align-items:flex-start}
+  :host([data-sc-cost]) #app .sc-calculator>.fields {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  :host([data-sc-cost]) #app .sc-calculator>.fields label {overflow-wrap:anywhere}
+  :host([data-sc-cost]) #app .sc-single-dashboard {grid-template-columns:minmax(0,1fr)}
+  .sc-totals {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:680px) {
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tools {display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tools>button {justify-self:start}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .source-compare-frame {width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .metric-col {width:90px}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .supplier-col {width:172px}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .source-compare {width:calc(90px + var(--source-count)*172px);min-width:100%}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .source-compare :is(th,td){padding:8px}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .source-compare :is(select,button,input){width:100%;max-width:100%;min-width:0;white-space:normal;box-sizing:border-box}
+  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .ops-form:has([data-ops-form=quote]) .ops-grid {grid-template-columns:minmax(0,1fr)}
+}
+/* The same quick-cost instance serves both the hosted app and static deployment. */
+:host([data-sc-cost]) #app [data-sc-quick] {color:#222;border:1px solid #dededb;border-radius:14px;background:#fff;box-shadow:none;padding:clamp(13px,2.3vw,26px);min-width:0}
+:host([data-sc-cost]) #app [data-sc-quick] *,body[data-product-area=cost] .quick-batch-comparison * {min-width:0;box-sizing:border-box}
+:host([data-sc-cost]) #app .quick-heading h2 {display:flex;align-items:center;gap:8px;color:#222222}
+:host([data-sc-cost]) #app .quick-heading>p {display:none}
+.sc-quick-overview {display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr);gap:9px;margin:15px 0}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-hero {align-content:center;border:1px solid #d9dddf;background:#eff1f2;color:#282827;border-radius:12px}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-hero[data-cost-tone=surplus] {background:#eaf2f6;color:#1d394b;border-color:#d9e4eb}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-hero[data-cost-tone=tight] {background:#f7f1e9;color:#5c4431;border-color:#e8dcce}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-hero[data-cost-tone=loss] {background:#f6e8e4;color:#723c31;border-color:#e6d3cb}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-hero>span {font-size:13px;line-height:1.4}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-hero>small {font-size:12px;line-height:1.45}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-metrics {margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-metrics>div {justify-content:center;background:#f6f6f3;border:1px solid #e7e7e3;border-radius:9px;padding:9px 11px;gap:2px}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-metrics dt {color:#60605f;font-size:12px}
+:host([data-sc-cost]) #app .sc-quick-overview .quick-metrics dd {color:#272726;font-size:clamp(14px,1.9vw,20px);line-height:1.25}
+.sc-quick-nav {display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 13px;border-bottom:1px solid #e5e5e1;margin:0 0 10px}
+:host([data-sc-cost]) #app .sc-active-quote {
+  display:flex;align-items:center;gap:6px;border:1px solid #d8d8d5;border-radius:9px;padding:7px 10px;color:#252524;background:white;min-width:0;max-width:100%;white-space:normal;
+}
+.sc-active-quote .sc-icon {width:17px;height:17px}
+.sc-active-quote small {font-size:12px;color:#646462}
+.sc-active-quote strong {font-size:13px;white-space:normal;overflow-wrap:anywhere}
+:host([data-sc-cost]) #app [data-sc-quick-tab=calculate] :is([data-cost-quotes],.quick-manual,.sc-return),
+:host([data-sc-cost]) #app [data-sc-quick-tab=sources] .quick-workspace,
+:host([data-sc-cost]) #app [data-sc-quick-tab=original] :is(.quick-workspace,[data-cost-quotes],.quick-manual,.sc-return) {display:none}
+:host([data-sc-cost]) #app .quick-workspace {grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;margin-top:14px}
+:host([data-sc-cost]) #app .quick-controls {border:1px solid #e3e3df;padding:12px;border-radius:10px;background:#fafaf9}
+:host([data-sc-cost]) #app .quick-controls>.sc-heading {font-size:15px;margin:0 0 12px}
+:host([data-sc-cost]) #app .quick-slider {grid-template-columns:minmax(0,1fr) minmax(66px,100px);gap:2px 8px;margin-bottom:8px}
+:host([data-sc-cost]) #app .quick-slider label,:host([data-sc-cost]) #app .quick-assumption-fields label {color:#353533;overflow-wrap:anywhere}
+:host([data-sc-cost]) #app .quick-slider input[type=range] {accent-color:#413d47;max-width:100%;min-width:0}
+:host([data-sc-cost]) #app .quick-slider input[type=number] {min-width:0;border-radius:7px;border:1px solid #d8d8d4;background:#fff}
+:host([data-sc-cost]) #app .quick-breakdown {margin:0 0 12px;padding:13px;border:1px solid #e1dfdf;border-radius:10px;background:#fff}
+:host([data-sc-cost]) #app .quick-breakdown figcaption {font-size:14px}
+:host([data-sc-cost]) #app .quick-bar {height:11px;border-radius:4px;margin:10px 0}
+:host([data-sc-cost]) #app .quick-legend {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:4px 10px;list-style:none}
+:host([data-sc-cost]) #app .quick-legend li {display:grid;grid-template-columns:7px minmax(0,1fr) auto;align-items:center;gap:5px;font-size:12px;line-height:1.45}
+:host([data-sc-cost]) #app .quick-legend li i {width:7px;height:7px}
+:host([data-sc-cost]) #app .quick-cost [data-cost-part="purchase"] {background:#8fafc7}
+:host([data-sc-cost]) #app .quick-cost [data-cost-part="pack"] {background:#c2b1d2}
+:host([data-sc-cost]) #app .quick-cost [data-cost-part="tax"] {background:#afbbc1}
+:host([data-sc-cost]) #app .quick-cost [data-cost-part="rebate"] {background:#b992a5}
+:host([data-sc-cost]) #app .quick-cost [data-cost-part="freight"] {background:#dbb48a}
+:host([data-sc-cost]) #app .quick-cost [data-cost-part="platform"] {background:#baa696}
+:host([data-sc-cost]) #app .quick-cost [data-cost-part="margin"] {background:#606d79}
+:host([data-sc-cost]) #app :is(.quick-assumption-fields,.quick-quotes,.quick-workspace,.quick-results,.quick-controls,.quick-examples,.quick-raw) {max-width:100%;min-width:0;overflow-wrap:anywhere}
+:host([data-sc-cost]) #app .quick-quotes {grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));margin-block:10px}
+:host([data-sc-cost]) #app .quick-quote {background:#fff;border:1px solid #e0dedc;border-radius:12px}
+:host([data-sc-cost]) #app .quick-quote:has(button[aria-pressed=true]) {background:#f0f4f6;border-color:#a2b4c0;box-shadow:inset 0 0 0 1px #a2b4c0}
+:host([data-sc-cost]) #app .quick-quote>button:hover {background:#f4f5f5}
+:host([data-sc-cost]) #app .quick-quote>button:focus-visible {outline-color:#262626}
+:host([data-sc-cost]) #app .quick-quote small {color:#626260}
+:host([data-sc-cost]) #app [data-sc-quick] button.primary {background:#232323;color:#fff}
+:host([data-sc-cost]) #app .quick-raw>summary,.quick-batch-comparison>summary {font-weight:650;padding:10px 0!important}
+:host([data-sc-cost]) #app .quick-manual {margin:13px 0;background:#f8f7f5;border:1px solid #e6e4df;border-radius:10px;padding:10px}
+:host([data-sc-cost]) #app .sc-return {margin-bottom:8px;border-radius:8px;font-weight:600}
+body[data-product-area=cost] .quick-batch-comparison {max-width:100%;width:100%;min-width:0;box-sizing:border-box;background:#fff;border:1px solid #dededb;border-radius:14px;padding:8px clamp(12px,2vw,24px);container-type:inline-size}
+body[data-product-area=cost] .quick-batch-comparison [data-batch-comparison-content] {min-width:0;max-width:100%}
+@container (max-width:760px) {
+  :host([data-sc-cost]) #app .quick-workspace {grid-template-columns:minmax(0,1fr)}
+  :host([data-sc-cost]) #app .quick-slider input[type=range] {min-height:37px}
+}
+@container (max-width:480px) {
+  :host([data-sc-cost]) #app .sc-quick-overview {grid-template-columns:minmax(0,1fr)}
+  :host([data-sc-cost]) #app .sc-quick-overview .quick-hero {padding:12px 14px}
+  :host([data-sc-cost]) #app .sc-quick-overview .quick-hero>strong {font-size:29px}
+  :host([data-sc-cost]) #app .sc-quick-overview .quick-metrics>div {padding:7px 9px}
+  :host([data-sc-cost]) #app .quick-assumption-fields,:host([data-sc-cost]) #app .quick-quotes {grid-template-columns:minmax(0,1fr)}
+  :host([data-sc-cost]) #app .sc-quick-nav {gap:6px}
+  :host([data-sc-cost]) #app .sc-quick-nav .sc-switch button {font-size:12px;padding:5px 6px}
+}

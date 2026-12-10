@@ -11,6 +11,29 @@ function withoutScript(html, marker) {
   return html.slice(0, start) + html.slice(end + '</script>'.length);
 }
 
+// Enable the same candidate ranking and quote calculator on either static host.
+export function connectStaticProductPages(html) {
+  return html
+    .replace('</head>', '<script>window.FCStaticDemo=true</script></head>')
+    .replace('function usesSelectionRecommendations(){return !!window.NativeBackend}',
+      'function usesSelectionRecommendations(){return !!(window.NativeBackend||window.FCStaticDemo)}')
+    .replace('选择市场和平台，初筛后按权重查看候选商品。', '查看样品的选品依据，按当前权重比较候选商品。')
+    .replace('compact-pick-list">${I.catalog().map(p=>', 'compact-pick-list">${I.catalog().filter(p=>ids.includes(p.id)||!window.FCStaticHold?.(p.id)).map(p=>')
+    .replace("case 'to-cost':if(!O.activeBatch()?.productIds.length)throw Error('selectProducts');",
+      "case 'to-cost':if(!O.activeBatch()?.productIds.length)throw Error('selectProducts');if(I.route==='research'&&O.activeBatch().productIds.some(id=>window.FCStaticHold?.(id))){I.notify('试销清单中有当前市场暂缓的商品，请先在管理清单中取消勾选。');break;}I.select(CompactUI.activeProduct(),I.bridge.a.current().market);")
+    .replace("await save('sourcing',b.id,pid);U.mount();",
+      "await save('sourcing',b.id,pid);if(I.route==='cost'&&I.engine==='trial'&&I.select(pid,I.bridge.a.current().market)){I.bridge.a.open(1);I.refreshStudioContext();}U.mount();")
+    .replace("if(I.route==='cost'&&O.activeBatch()?.productIds.length){if(!wrap){",
+      "if(!window.FCStaticDemo&&I.route==='cost'&&O.activeBatch()?.productIds.length){if(!wrap){")
+    .replace("window.NativeBackend&&['research','cost'].includes(next)",
+      "(window.NativeBackend||window.FCStaticDemo)&&['research','cost'].includes(next)")
+    .replace('if(!prod()._shared)return originalSelection();',
+      'if(!prod()._shared||(window.FCStaticDemo&&prod()._demo))return originalSelection();')
+    .replace("if(running||I.route!=='research')return;running=true;try{",
+      "if(running||I.route!=='research'||window.FCStaticDemo)return;running=true;try{")
+    .replace('</body>', '<script type="module" src="/static-demo/app.mjs"></script></body>');
+}
+
 export async function composeStaticDemo() {
   const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const fontStart = source.indexOf("@font-face{font-family:'Trial Sans'");
@@ -25,18 +48,7 @@ export async function composeStaticDemo() {
   for (const name of ['original-data.js', 'public-snapshot.json', 'monitor-data.mjs', 'initialize.js']) {
     html = withoutScript(html, '<script data-monitor="' + name + '">');
   }
-  return html
-    .replace('</head>', '<script>window.FCStaticDemo=true</script></head>')
-    .replace('function usesSelectionRecommendations(){return !!window.NativeBackend}',
-      'function usesSelectionRecommendations(){return !!(window.NativeBackend||window.FCStaticDemo)}')
-    .replace('选择市场和平台，初筛后按权重查看候选商品。', '查看样品的选品依据，按当前权重比较候选商品。')
-    .replace('compact-pick-list">${I.catalog().map(p=>', 'compact-pick-list">${I.catalog().filter(p=>ids.includes(p.id)||!window.FCStaticHold?.(p.id)).map(p=>')
-    .replace("case 'to-cost':if(!O.activeBatch()?.productIds.length)throw Error('selectProducts');",
-      "case 'to-cost':if(!O.activeBatch()?.productIds.length)throw Error('selectProducts');if(I.route==='research'&&O.activeBatch().productIds.some(id=>window.FCStaticHold?.(id))){I.notify('试销清单中有当前市场暂缓的商品，请先在管理清单中取消勾选。');break;}I.select(CompactUI.activeProduct(),I.bridge.a.current().market);")
-    .replace("await save('sourcing',b.id,pid);U.mount();",
-      "await save('sourcing',b.id,pid);if(I.route==='cost'&&I.engine==='trial'&&I.select(pid,I.bridge.a.current().market)){I.bridge.a.open(1);I.refreshStudioContext();}U.mount();")
-    .replace("if(I.route==='cost'&&O.activeBatch()?.productIds.length){if(!wrap){",
-      "if(!window.FCStaticDemo&&I.route==='cost'&&O.activeBatch()?.productIds.length){if(!wrap){")
+  return connectStaticProductPages(html)
     .replaceAll('money(p.price,2)', "(p.price == null ? '售价待填写' : money(p.price,2))")
     .replaceAll("p.price===null&&p.backendOrigin?.kind==='catalog'&&p.backendOrigin.productId&&p.backendOrigin.datasetVersion",
       "p.price===null&&(p.backendOrigin?.kind==='catalog'&&p.backendOrigin.productId&&p.backendOrigin.datasetVersion||window.FCproducts.some(sample=>sample.id===p.id&&sample.original))")
@@ -52,13 +64,6 @@ export async function composeStaticDemo() {
       "...(p.price==null?['','','']:[(x.orders*p.price).toFixed(2),(x.attributedOrders*p.price).toFixed(2),(x.attributedOrders*p.price/x.cost).toFixed(2)])")
     .replace('price:A.number(j.retail),retailCurrency:scope.currency',
       'price:O.product(scope.productId)?.demo&&O.product(scope.productId).price==null?null:A.number(j.retail),retailCurrency:scope.currency')
-    .replace("window.NativeBackend&&['research','cost'].includes(next)",
-      "(window.NativeBackend||window.FCStaticDemo)&&['research','cost'].includes(next)")
-    .replace('if(!prod()._shared)return originalSelection();',
-      'if(!prod()._shared||(window.FCStaticDemo&&prod()._demo))return originalSelection();')
     .replace("if(I.route!=='monitor'||window.FlowMonitorData.source()!=='live')return;",
-      "if(I.route!=='monitor'||window.FlowMonitorData?.source()!=='live')return;")
-    .replace("if(running||I.route!=='research')return;running=true;try{",
-      "if(running||I.route!=='research'||window.FCStaticDemo)return;running=true;try{")
-    .replace('</body>', '<script type="module" src="/static-demo/app.mjs"></script></body>');
+      "if(I.route!=='monitor'||window.FlowMonitorData?.source()!=='live')return;");
 }

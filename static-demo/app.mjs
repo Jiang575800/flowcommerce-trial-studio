@@ -166,8 +166,7 @@ function filterCards(region) {
 function screeningSummary(destination, eligible, held) {
   if (!destination) return '';
   return `<div class="static-screening">
-    <p><strong>${esc(destination.label)} · 模拟法规初筛</strong>　保留 ${eligible.length} / ${samples.length} 款 · 暂缓 ${held.length} 款</p>
-    <p class="hint">候选先做演示初筛，再计算加权排名。实际进口须按商品规格和凭证核查。</p>
+    <p><strong>${esc(destination.label)}·法规初筛</strong>　保留 ${eligible.length} / ${samples.length} 款 · 暂缓 ${held.length} 款</p>
     ${held.length ? `<details><summary>查看暂缓商品与原因</summary><ul class="static-evidence-items">
       ${held.map(({product, policy}) => `<li><strong>${esc(product.sku)} ${esc(product.name)}</strong>
         <p>演示暂缓 · ${esc(policy.demoHold)}</p>
@@ -195,7 +194,6 @@ function renderSelection() {
       <div data-static-screen></div>
       <label class="static-actions">搜索商品 <input type="search" data-static-query value="${esc(query)}" placeholder="商品名、类目或 SKU"></label>
       <p class="hint" data-static-count></p>
-      <p class="hint">按当前权重排列演示分。打开商品卡可查看公开反馈、改进建议和拿样核对项。</p>
       <div data-static-evidence hidden></div>
       <div class="productGrid static-results"></div>
     </div>`;
@@ -496,7 +494,7 @@ function refreshRoute() {
       app.notify('比价样例加载失败，重新打开货源与成本可重试。');
     });
   }
-  if (app.route === 'monitor') loadMonitor();
+  if (app.route === 'monitor' && !window.FlowMonitorData) loadMonitor();
 }
 let evidenceRequest, quotesRequest, examplesRequest, quotesFailed = false;
 

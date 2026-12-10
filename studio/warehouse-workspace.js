@@ -1,0 +1,430 @@
+/* Recompose the warehouse views around the same balances, documents and native transaction forms. */
+(() => {
+  'use strict';
+  if (window.FCWarehouseWorkspace) return;
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet';
+  sheet.href = new URL('warehouse-workspace.css', document.currentScript.src).href;
+  document.head.append(sheet);
+
+  const L = (zh, en) => window.OperationsUI.L(zh, en);
+  const number = n => n == null ? '—' : new Intl.NumberFormat(window.UII18n?.locale || 'zh-Hans').format(n);
+  const node = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  };
+  const paths = {
+    warehouse:'M3 10 12 4l9 6v10H3V10ZM7 20V11h10v9M7 14h10m-10 3h10',
+    box:'m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10',
+    documents:'M7 3h9l3 3v15H7zM16 3v4h4M10 11h6m-6 4h6',
+    ledger:'M5 5h14M5 12h14M5 19h14M8 3v4m7 3v4m-5 3v4',
+    variants:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
+    purchase:'M12 3v11m-4-4 4 4 4-4M4 14v6h16v-6',
+    outbound:'M12 15V4m-4 4 4-4 4 4M4 14v6h16v-6',
+    transfer:'M3 8h16l-4-4M21 16H5l4 4', return:'M4 9h12a5 5 0 0 1 0 10h-4M9 4 4 9l5 5',
+    clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l4 2',
+    alert:'m12 4 9 16H3L12 4Zm0 5v5m0 3h.01', edit:'m5 16 10-10 3 3L8 19l-5 1 2-4Zm8-8 3 3',
+    plus:'M12 4v16M4 12h16', close:'M5 5l14 14M5 19 19 5',
+    search:'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1 5 5 5',
+    trend:'M3 19h18M6 16v-5m6 5V4m6 12V8', approve:'m5 12 4 4L19 6',
+    barcode:'M3 5v14M6 5v14m4-14v14m4-14v14m3-14v14m4-14v14'
+  };
+  function icon(key) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    el.setAttribute('viewBox','0 0 24 24'); el.setAttribute('aria-hidden','true');
+    const path = document.createElementNS(el.namespaceURI,'path'); path.setAttribute('d',paths[key] || paths.box);
+    el.append(path); return el;
+  }
+  function action(label, glyph, handler, cls = '') {
+    const b = node('button','wh-button '+cls);
+    b.type = 'button';
+    if (glyph) b.append(icon(glyph));
+    b.append(node('span','',label));
+    if (handler) b.addEventListener('click',handler);
+    return b;
+  }
+  function nativeButton(label, op, key, val, cls) {
+    const b = action(label,null,null,cls);
+    b.dataset.op = op; b.dataset[key] = val;
+    return b;
+  }
+  function title(text, glyph) {
+    const h = node('h3','wh-section-title');
+    if (glyph) h.append(icon(glyph));
+    h.append(node('span','',text));
+    return h;
+  }
+  const segments = [
+    ['available','可售','Available'],['reserved','預留','Reserved'],['inspection','待檢','Inspection'],
+    ['frozen','凍結','Frozen'],['damaged','破損','Damaged']
+  ];
+  const types = [
+    ['purchase','purchases','採購入庫','Purchases'],['outbound','outbounds','訂單出庫','Outbound'],
+    ['transfer','transfers','倉間調撥','Transfers'],['return','returns','退貨驗收','Returns']
+  ];
+  const tabs = {
+    stock:['庫存','Stock','box'],documents:['單據','Documents','documents'],
+    ledger:['流水','Ledger','ledger'],variants:['變體與倉庫','SKUs & warehouses','variants']
+  };
+  let docType = 'purchase', horizon = 7, activeFilter = 'all', pendingForm = '';
+  const pagerKeys = new Map();
+  let returnFocus = null;
+  const pieces = (p,v) => JSON.stringify([p,v]);
+  function model(s) {
+    const op = window.Operations, live = s.variants.filter(v=>!v.demo && v.mode!=='demo');
+    const zeros = () => Object.fromEntries(segments.map(([key])=>[key,0]));
+    const totals = zeros(), balances = new Map(), warehouses = new Map();
+    const latest = new Map(), policies = new Map();
+    for (const l of s.ledger) latest.set(pieces(l.variantId,l.warehouseId),l);
+    for (const p of s.policies) policies.set(pieces(p.variantId,p.warehouseId),p);
+    let known = 0, unknown = 0;
+    for (const w of s.warehouses) {
+      const rollup = {known:0,unknown:0,units:0}; warehouses.set(w.id,rollup);
+      for (const v of live) {
+        const b = op.balance(s,v.id,w.id); balances.set(pieces(v.id,w.id),b);
+        if (!b.known) { unknown++; rollup.unknown++; continue; }
+        known++; rollup.known++; rollup.units += b.onHand;
+        for (const [key] of segments) totals[key] += b[key];
+      }
+    }
+    return {s, totals, balances, warehouses, known, unknown, latest, policies,
+      variants:new Map(s.variants.map(v=>[v.id,v])),locations:new Map(s.warehouses.map(w=>[w.id,w]))};
+  }
+  const statusText = () => L('待核實','Unverified');
+  function group(label) {const n=node('div','wh-group');n.setAttribute('role','group');n.setAttribute('aria-label',label);return n;}
+  function rackCard(m) {
+    const card=node('section','wh-card wh-stock-overview');
+    card.append(title(L('現有庫存','Stock on hand'),'warehouse'));
+    const counts=node('div','wh-rack-content'), ring=node('div','wh-ring');
+    const total = Object.values(m.totals).reduce((n,v)=>n+v,0);
+    let end=0; const stops=[];
+    for(const [key] of segments){
+      const start=end; end+=total?m.totals[key]/total*100:0;
+      if(end>start)stops.push('var(--wh-'+key+') '+start+'% '+end+'%');
+    }
+    if(stops.length)ring.style.setProperty('--wh-ring','conic-gradient('+stops.join(', ')+')');
+    const ringButton = nativeButton('', 'inventory-filter','filter','stock','wh-ring-value');
+    ringButton.replaceChildren(node('strong','',number(m.known?total:null)),node('small','',L('已核實在庫','Verified units')));
+    ringButton.setAttribute('aria-label',L('篩選實體在庫','Filter on-hand stock')); ring.append(ringButton);
+    const legend=node('ul','wh-key');
+    for(const [key,zh,en] of segments) {
+      const li=node('li'), dot=node('i','wh-dot');dot.style.background='var(--wh-'+key+')';
+      li.append(dot,node('span','',L(zh,en)),node('b','',number(m.known?m.totals[key]:null)));legend.append(li);
+    }
+    counts.append(ring,legend);card.append(counts);
+    const foot=node('div','wh-stock-foot');
+    foot.append(node('span','',L('倉庫','Warehouses')+' '+number(m.s.warehouses.length)),
+      node('span','',L('已核實組合','Verified pairs')+' '+number(m.known)),
+      nativeButton(L('待核實','Unverified')+' '+number(m.unknown),'inventory-filter','filter','unknown','wh-text'));
+    card.append(foot);return card;
+  }
+  function projections(forecast, m) {
+    const card=node('section','wh-card wh-forecast'), head=node('div','wh-row-head');
+    const chooser=group(L('預估期間','Forecast period'));chooser.classList.add('wh-segments');
+    head.append(title(L('庫存預測','Stock forecast'),'trend'),chooser);card.append(head);
+    const content=node('div','wh-forecast-content');
+    const rows=[...forecast.querySelectorAll('tbody tr')].map(r=>[...r.children].slice(1).map(c=>{
+      const txt=Array.from(c.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+      return /^[\d,.\s\u202f\u00a0-]+$/.test(txt)?Number(txt.replace(/[,\s\u00a0\u202f]/g,'')):null;
+    }));
+    const max=Math.max(0,...rows.flatMap(row=>row.slice(0,2).filter(n=>n!=null)));
+    function draw() {
+      const [incoming,outgoing,available]=rows[[0,7,30].indexOf(horizon)]||[];
+      content.replaceChildren();
+      const plots=node('div','wh-flow-bars');
+      for(const [zh,en,key,n] of [['預計到貨','Inbound','purchase',incoming],['預計出貨','Outbound','outbound',outgoing]]){
+        const line=node('div','wh-flow-line'), label=node('span','wh-flow-label');label.append(icon(key),node('span','',L(zh,en)));
+        const track=node('div','wh-track');const bar=node('i','wh-fill wh-'+key);bar.style.width=(max&&n?100*n/max:0)+'%';track.append(bar);
+        line.append(label,track,node('b','',number(n)));plots.append(line);
+      }
+      const projected=node('div','wh-projected');
+      projected.append(node('small','',L('預計可售','Projected available')),node('strong','',number(m.known && !m.unknown ? available:null)));
+      if(m.unknown || !m.known)projected.append(node('span','',statusText()));
+      content.append(plots,projected);
+      for(const b of chooser.children)b.setAttribute('aria-pressed',String(+b.dataset.days===horizon));
+    }
+    for(const [d,zh,en] of [[0,'今日','Today'],[7,'7 天','7d'],[30,'30 天','30d']]) {
+      const b=action(L(zh,en),null,()=>{horizon=d;draw();});b.dataset.days=String(d);chooser.append(b);
+    }
+    content.setAttribute('aria-live','polite');card.append(content);draw();return card;
+  }
+  function toolPanel(kind,count) {
+    const base=node('section','wh-panel'), head=node('div','wh-row-head');
+    head.append(title(kind),node('span','wh-counter',number(count)));
+    base.append(head);return base;
+  }
+  function empty(label, glyph='box', button) {
+    const line=node('div','wh-empty'), stamp=node('span','wh-empty-icon');
+    stamp.append(icon(glyph));line.append(stamp,node('strong','',label));if(button)line.append(button);
+    return line;
+  }
+  let formId=0;
+  function formControl(details, label, glyph='edit', primary=false) {
+    const wrap=node('div','wh-form-control');
+    const heading=details.querySelector('summary').textContent;
+    const dialog=node('dialog','wh-dialog'), caption=node('div','wh-dialog-head'), id='wh-form-'+(++formId);
+    const h=title(heading);h.id=id;dialog.setAttribute('aria-labelledby',id);
+    const open=() => {
+      details.open=true;
+      // The shell's custom select menu lives outside the modal top layer. Use its retained native control here.
+      for (const select of details.querySelectorAll('select')) { select.removeAttribute('aria-hidden'); select.tabIndex=0; }
+      if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
+      const field=details.querySelector('input:not([type=hidden]),select,textarea');field?.focus();
+    };
+    const trigger=action(label||heading,glyph,open,primary?'wh-primary':'');
+    trigger.dataset.whEdit=details.querySelector('form').dataset.opsForm;
+    const close=action(L('關閉','Close'),'close',()=>{if(dialog.close)dialog.close();else dialog.removeAttribute('open');trigger.focus();},'wh-icon-button');
+    caption.append(h,close);dialog.append(caption,details);details.open=true;
+    wrap.append(trigger,dialog);return wrap;
+  }
+  function paginate(list, rows, key, perPage=12) {
+    if(rows.length<=perPage)return;
+    const nav=node('nav','wh-pages');nav.setAttribute('aria-label',L('分頁','Pagination'));
+    const prev=action(L('上一頁','Previous'),null,()=>show(n-1));
+    const count=node('span',''),next=action(L('下一頁','Next'),null,()=>show(n+1));
+    const max=Math.ceil(rows.length/perPage);let n=Math.max(0,Math.min(pagerKeys.get(key)||0,max-1));
+    function show(page) {
+      n=page;pagerKeys.set(key,n);rows.forEach((r,i)=>r.hidden=i<n*perPage || i>=(n+1)*perPage);
+      count.textContent=(n+1)+' / '+max;prev.disabled=n===0;next.disabled=n===max-1;
+    }
+    nav.append(prev,count,next);list.after(nav);show(n);
+  }
+  function fact(label,value) {
+    const el=node('div','wh-fact');el.append(node('small','',label),node('strong','',value));return el;
+  }
+  function emptySetup(id) {
+    return action(id==='warehouse'?L('新增倉庫','Add warehouse'):L('新增變體','Add SKU'),'plus',()=>{
+      pendingForm=id;document.querySelector('#ops-page [data-op="warehouse-tab"][data-tab="variants"]')?.click();
+    });
+  }
+  function csvTools(el) {if(!el)return;el.classList.add('wh-csv');return el;}
+  const filteredTabs = [['all','全部','All'],['stock','在庫','On hand'],['available','可售','Available'],['low','低庫存','Low'],['out','缺貨','Out of stock'],
+    ['stale','積壓','Ageing'],['reserved','預留','Reserved'],['held','不可售','Unavailable'],['unknown','待核實','Unverified']];
+  function inventory(view,after,m,source) {
+    const panel=node('section','wh-panel'), head=node('div','wh-row-head');
+    const rows=[...source.querySelectorAll('tbody tr')].filter(r=>r.querySelector('form[data-ops-form="stock-action"]'));
+    head.append(title(L('庫存清單','Stock register')),node('span','wh-counter',number(rows.length)));
+    const tools=after.find(el=>el.classList.contains('ops-grid')),csv=after.find(el=>el.querySelector('input[data-ops-import]'));
+    panel.append(head);
+    if(tools){tools.classList.add('wh-filters');panel.append(tools);}
+    const filterGroup=group(L('庫存狀態','Stock status'));filterGroup.classList.add('wh-filters-row');
+    for(const [id,zh,en] of filteredTabs){
+      const b=nativeButton(L(zh,en),'inventory-filter','filter',id,'wh-chip');
+      b.setAttribute('aria-pressed',String(id===activeFilter));filterGroup.append(b);
+    }
+    panel.append(filterGroup);
+    if(csv)panel.append(csvTools(csv));
+    const list=node('div','wh-stock-list');panel.append(list);view.append(panel);
+    const entries=[];
+    for(const row of rows){
+      const form=row.querySelector('[data-ops-form="stock-action"]'), vid=form.querySelector('[name=variantId]').value,wid=form.querySelector('[name=warehouseId]').value;
+      const key=pieces(vid,wid),v=m.variants.get(vid),w=m.locations.get(wid),b=m.balances.get(key);
+      if(!v||!w||!b)continue;
+      const cells=[...row.children],card=node('article','wh-stock-row');
+      const first=node('div','wh-stock-id'), mark=node('span','wh-mark');mark.append(icon('barcode'));
+      const id=node('div','wh-identity'),product=cells[0].firstChild?.textContent || v.productId;
+      id.append(node('strong','',v.sku),node('span','',product));
+      const attributes=[v.size,v.color,w.name].filter(Boolean).join(' · ');if(attributes)id.append(node('small','',attributes));
+      first.append(mark,id);
+      const units=node('div','wh-stock-units'),policy=m.policies.get(key);
+      const badge=node('span','wh-badge',!b.known?statusText():b.available===0?L('缺貨','Out of stock'):b.available<(policy?.safety||0)?L('低庫存','Low stock'):L('可售','Available'));
+      badge.dataset.state=!b.known?'unknown':b.available<(policy?.safety||0)||b.available===0?'low':'available';
+      units.append(fact(L('可售 / 在庫','Available / on hand'),b.known?number(b.available)+' / '+number(b.onHand):'—'),badge);
+      const flow=node('div','wh-stock-flow');
+      const move=cells[2]?.textContent.trim().split(/\s*\/\s*/)||[];
+      [[L('在途','In transit'),move[0]],[L('待到','Expected in'),move[1]],[L('待出','Expected out'),move[2]]].forEach(([text,value])=>flow.append(fact(text,value||'—')));
+      const safety=node('div','wh-stock-detail'), switches=group(L('庫存操作','Inventory actions'));
+      const metrics=node('div','wh-detail-metrics');
+      for(const [k,zh,en] of segments)metrics.append(fact(L(zh,en),number(b.known?b[k]:null)));
+      metrics.append(fact(L('安全庫存','Safety stock'),number(policy?.safety)));
+      const detailDialog=node('dialog','wh-dialog wh-detail-dialog'); const heading=title(v.sku);heading.id='wh-record-'+(++formId);detailDialog.setAttribute('aria-labelledby',heading.id);
+      const close=action(L('關閉','Close'),'close',()=>{if(detailDialog.close)detailDialog.close();else detailDialog.removeAttribute('open');read.focus();},'wh-icon-button');
+      const dialogHead=node('div','wh-dialog-head');dialogHead.append(heading,close);
+      const rest=node('div','wh-read-body');rest.append(node('p','',attributes),metrics);
+      const stockMeta=cells[3];if(stockMeta){const history=node('div','wh-read-history');history.append(title(L('補貨依據','Replenishment basis')),stockMeta.querySelector('small')?.cloneNode(true) || node('span','','—'));const noteText=stockMeta.lastChild?.nodeType===3?stockMeta.lastChild.textContent:'';if(noteText)history.append(node('p','',noteText));rest.append(history);}
+      detailDialog.append(dialogHead,rest);
+      const read=action(L('庫存明細','Stock details'),'trend',()=>{if(detailDialog.showModal)detailDialog.showModal();else detailDialog.setAttribute('open','');});
+      switches.append(read,detailDialog);
+      for(const d of cells.at(-1).querySelectorAll('details')) {
+        const k=d.querySelector('form').dataset.opsForm;
+        switches.append(formControl(d,k==='policy'?L('補貨設定','Replenishment'):L('庫存作業','Adjust stock')));
+      }
+      safety.append(switches);card.append(first,units,flow,safety);list.append(card);entries.push(card);
+    }
+    if(!rows.length) list.append(empty(!m.s.warehouses.length?L('尚未建立倉庫','No warehouses yet'):!m.variants.size?L('尚未建立變體','No SKUs yet'):L('沒有符合條件的庫存','No matching stock'),'warehouse',!m.s.warehouses.length?emptySetup('warehouse'):!m.variants.size?emptySetup('variant'):null));
+    paginate(list,entries,'stock:'+activeFilter);
+  }
+  function movementProgress(actual,total,parts) {
+    const wrap=node('div','wh-progress');
+    const track=node('div','wh-track');const bar=node('i','wh-fill');bar.style.width=(total>0?Math.max(0,Math.min(100,actual/total*100)):0)+'%';
+    track.append(bar);wrap.append(track,node('small','',parts));return wrap;
+  }
+  function documentItems(m,kind,rec,row) {
+    const article=node('article','wh-doc-entry'), head=node('div','wh-doc-heading');
+    const mark=node('span','wh-mark');mark.append(icon(kind));
+    const info=node('div','wh-identity');info.append(node('strong','',rec.id));
+    const subtitle=kind==='purchase'?rec.supplier:kind==='outbound'||kind==='return'?rec.orderId:
+      [m.locations.get(rec.from)?.name,m.locations.get(rec.to)?.name].filter(Boolean).join(' → ');
+    if(subtitle)info.append(node('span','',subtitle));
+    const statusCell = row.children[kind==='return'?1:2];
+    const status=kind==='return'?(statusCell?.textContent.split(' / ').slice(1).join(' / ')||rec.status):statusCell?.firstChild?.textContent||rec.status;
+    const badge=node('span','wh-badge',status);badge.dataset.state=['cancelled','closed','received','shipped'].includes(rec.status)?'closed':'active';
+    head.append(mark,info,badge);article.append(head);
+    const progressList=node('div','wh-order-lines');
+    const lines=rec.lines || [rec];
+    for (const line of lines) {
+      const nums=kind==='outbound'?[line.shipped||0,line.qty]:[line.received||0,line.qty];
+      const entry=node('div','wh-order-line'),sku=m.variants.get(line.variantId)?.sku||line.variantId;
+      entry.append(node('b','',sku));
+      const hint=(kind==='outbound'?L('已出','Shipped'):L('已收','Received'))+' '+number(nums[0])+' / '+number(nums[1]);
+      entry.append(movementProgress(...nums,hint));
+      if(kind==='outbound')entry.append(node('small','wh-line-note',L('已預留','Reserved')+' '+number(line.reserved||0)));
+      progressList.append(entry);
+    }
+    article.append(progressList);
+    const location=m.locations.get(rec.warehouseId)?.name;
+    const when=rec.eta||rec.date;const meta=[location,when,rec.tracking].filter(Boolean);
+    if(meta.length)article.append(node('p','wh-metadata',meta.join(' · ')));
+    const actions=group(L('單據操作','Document actions'));
+    for(const d of row.querySelectorAll('details')){
+      const f=d.querySelector('form'),index=f.querySelector('[name="index"]')?.value;
+      const sku=index!=null && lines.length>1?m.variants.get(lines[index]?.variantId)?.sku:'';
+      const label=(sku?sku+' · ':'')+d.querySelector('summary').textContent;
+      actions.append(formControl(d,label));
+    }
+    article.append(actions);return article;
+  }
+  function documents(view,after,m) {
+    const picker=group(L('單據類型','Document type'));picker.classList.add('wh-doc-selector');view.append(picker);
+    const panels={};
+    function select(id){
+      docType=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;
+      for(const b of picker.children)b.setAttribute('aria-pressed',String(b.dataset.docKind===id));
+    }
+    for(const [kind,collection,zh,en] of types){
+      const index=after.findIndex(d=>d.matches('details') && d.querySelector('form')?.dataset.opsForm===kind);
+      if(index===-1)continue;
+      const recs=m.s[collection],b=action(L(zh,en),kind,()=>select(kind),'wh-doc-kind');
+      b.dataset.docKind=kind;b.append(node('b','',number(recs.length)));picker.append(b);
+      const panel=toolPanel(L(zh,en),recs.length), bar=node('div','wh-doc-tools');
+      const form=after[index], next=after[index+1],csv=next?.querySelector('input[data-ops-import]')?next:null;
+      const table=csv?after[index+2]:next;
+      const create=formControl(form,null,'plus',true);bar.append(create);if(csv)bar.append(csvTools(csv));
+      panel.append(bar);const list=node('div','wh-doc-list'),entries=[];
+      const trs=table?[...table.querySelectorAll('tbody tr')]:[];
+      recs.forEach((rec,i)=>{if(!trs[i])return;const item=documentItems(m,kind,rec,trs[i]);list.append(item);entries.push(item);});
+      if(!entries.length)list.append(empty(L('尚無單據','No documents yet'),kind));
+      panel.append(list);view.append(panel);paginate(list,entries,'doc:'+kind);panels[kind]=panel;
+    }
+    select(docType);
+  }
+  function ledger(view,after,m) {
+    const records=[...m.s.ledger].reverse(),panel=toolPanel(L('出入庫流水','Inventory movements'),records.length);
+    view.append(panel);
+    const csv=after.find(el=>el.querySelector('input[data-ops-import]'));if(csv)panel.append(csvTools(csv));
+    const list=node('div','wh-timeline');panel.append(list);const entries=[];
+    const dkeys=[['onHand','在庫','On hand'],...segments.filter(([key])=>key!=='available')];
+    for(const rec of records) {
+      const item=node('article','wh-timeline-row'),mark=node('span','wh-mark');mark.append(icon('ledger'));
+      const id=node('div','wh-identity');id.append(node('strong','',m.variants.get(rec.variantId)?.sku||rec.variantId),node('span','',m.locations.get(rec.warehouseId)?.name||rec.warehouseId));
+      const info=node('div','wh-ledger-meta'); info.append(node('b','',rec.reason),node('small','',[rec.actor,rec.at].filter(Boolean).join(' · ')));
+      info.append(node('small','',[rec.id,rec.documentId].filter(Boolean).join(' · ')));
+      const values=node('div','wh-deltas');
+      for(const [key,zh,en] of dkeys){const n=rec.delta[key];if(n){const tag=node('span','wh-change',L(zh,en)+' '+(n>0?'+':'')+number(n));tag.dataset.sign=n>0?'plus':'minus';values.append(tag);}}
+      if(!values.children.length)values.append(node('span','wh-change',L('在庫','On hand')+' 0'));
+      item.append(mark,id,values,info);list.append(item);entries.push(item);
+    }
+    if(!entries.length)list.append(empty(L('尚無庫存流水','No inventory movements yet'),'ledger'));
+    paginate(list,entries,'ledger',16);
+  }
+  function locationPanels(view,after,m) {
+    const panel=toolPanel(L('倉庫','Warehouses'),m.s.warehouses.length);
+    const form=after.find(el=>el.matches('details')&&el.querySelector('[data-ops-form=warehouse]'));
+    if(form)panel.firstElementChild.append(formControl(form,L('新增倉庫','Add warehouse'),'plus',true));
+    const locations=node('div','wh-warehouses');
+    const t={local:['本地倉','Local'],overseas:['海外倉','Overseas'],platform:['平台倉','Platform']};
+    for(const w of m.s.warehouses){
+      const item=node('article','wh-location'),id=node('div','wh-identity'),mark=node('span','wh-mark');
+      mark.append(icon('warehouse'));id.append(node('strong','',w.name),node('small','',(t[w.type]?L(...t[w.type]):w.type||'')+' · '+w.id));
+      const r=m.warehouses.get(w.id);
+      item.append(mark,id,fact(L('已核實在庫','Verified units'),number(r.known?r.units:null)));locations.append(item);
+    }
+    if(!locations.children.length)locations.append(empty(L('尚未建立倉庫','No warehouses yet'),'warehouse'));
+    panel.append(locations);view.append(panel);
+    const variants=toolPanel(L('商品變體','Product variants'),m.s.variants.length);
+    const variant=after.find(el=>el.matches('details')&&el.querySelector('[data-ops-form=variant]'));
+    if(variant)variants.firstElementChild.append(formControl(variant,L('新增 / 更新變體','Add / update SKU'),'edit'));
+    const csv=after.find(el=>el.querySelector('input[data-ops-import]'));if(csv)variants.append(csvTools(csv));
+    const table=after.find(el=>el.classList.contains('ops-table-wrap')),list=node('div','wh-variants'), entries=[];
+    if(table){[...table.querySelectorAll('tbody tr')].forEach((row,i)=>{
+      const v=m.s.variants[i];if(!v)return;
+      const item=node('article','wh-variant'), mark=node('span','wh-mark');mark.append(icon('barcode'));
+      const first=node('div','wh-identity');first.append(node('strong','',v.sku),node('span','',row.children[0].querySelector('small')?.textContent || v.productId),node('small','',v.id));
+      const raw=row.children[2]?.textContent.split(' / ').at(-1);
+      const badges=node('div','wh-specs');for(const spec of [v.size,v.color,raw].filter(Boolean))badges.append(node('span','wh-badge',spec));
+      item.append(mark,first,badges);list.append(item);entries.push(item);
+    });}
+    if(!entries.length)list.append(empty(L('尚無商品變體','No variants yet'),'barcode'));
+    variants.append(list);view.append(variants);paginate(list,entries,'variants');
+  }
+  function refresh() {
+    const i=window.Integration,op=window.Operations;
+    if(i?.route!=='warehouse'||!op||!window.OperationsUI)return;
+    const page=document.getElementById('ops-page');
+    if(!page)return;
+    if(!observed.has(page)){observed.add(page);new MutationObserver(refresh).observe(page,{childList:true});}
+    const tabBar=page.querySelector(':scope > .ops-tabs');
+    if(!tabBar || page.querySelector(':scope > .wh-shell'))return;
+    const after=Array.from(page.children).slice(Array.from(page.children).indexOf(tabBar)+1);
+    const overview=page.querySelector('.ops-section');if(!overview)return;
+    const active=tabBar.querySelector('[aria-pressed=true]')?.dataset.tab||'stock';
+    const m=model(op.data()), shell=node('div','wh-shell');shell.dataset.noI18n='';
+    const head=node('div','wh-page-head'),identity=node('div','wh-page-identity'),mark=node('span','wh-page-mark');
+    mark.append(icon('warehouse'));identity.append(mark,node('h2','',L('倉儲管理','Warehouse management')));
+    head.append(identity);shell.append(head);
+    const nav=node('nav','wh-tabs');nav.setAttribute('aria-label',L('倉儲管理','Warehouse management'));
+    for(const b of tabBar.querySelectorAll('[data-op="warehouse-tab"]')){
+      const [zh,en,glyph]=tabs[b.dataset.tab];b.className='wh-button';b.replaceChildren(icon(glyph),node('span','',L(zh,en)));
+      nav.append(b);
+    }
+    head.append(nav);
+    if(active==='stock'){
+      const dashboard=node('div','wh-dashboard');dashboard.append(rackCard(m),projections(overview,m));shell.append(dashboard);
+      const notes=[...overview.querySelectorAll(':scope > .ops-note')].slice(1);
+      const undated=Array.from(page.children).find(el=>el.matches('p.ops-note') && el.previousElementSibling?.matches('.ops-section,.fco-inventory-overview'));
+      if(undated)notes.push(undated);
+      if(notes.length){const alerts=node('div','wh-alerts');alerts.append(icon('alert'));for(const n of notes)alerts.append(node('span','',n.textContent));shell.append(alerts);}
+    }
+    const body=node('div','wh-body');shell.append(body);
+    if(active==='stock'){
+      const source=after.find(el=>el.classList.contains('ops-table-wrap'));if(source)inventory(body,after,m,source);
+    }else if(active==='documents')documents(body,after,m);
+    else if(active==='ledger')ledger(body,after,m);
+    else if(active==='variants')locationPanels(body,after,m);
+    page.replaceChildren(shell);
+    if(returnFocus) {
+      const target=Array.from(shell.querySelectorAll('[data-op]')).find(b=>b.dataset.op===returnFocus.op&&b.dataset[returnFocus.key]===returnFocus.value&&b.classList.contains(returnFocus.cls));
+      target?.focus({preventScroll:true});returnFocus=null;
+    }
+    if(pendingForm && active==='variants'){
+      const trigger=shell.querySelector('[data-wh-edit="'+pendingForm+'"]');pendingForm='';trigger?.click();
+    }
+  }
+  const observed=new WeakSet();
+  function schedule(){queueMicrotask(refresh);}
+  document.addEventListener('click',e=>{
+    const button=e.target.closest?.('.wh-shell [data-op]');
+    if(button?.dataset.op==='warehouse-tab')returnFocus={op:button.dataset.op,key:'tab',value:button.dataset.tab,cls:'wh-button'};
+    if(button?.dataset.op==='inventory-filter'){
+      activeFilter=button.dataset.filter;pagerKeys.delete('stock:'+activeFilter);
+      const cls=['wh-chip','wh-text','wh-ring-value'].find(name=>button.classList.contains(name));
+      returnFocus={op:button.dataset.op,key:'filter',value:activeFilter,cls};
+    }
+  },true);
+  document.addEventListener('change',e=>{if(e.target.closest?.('.wh-filters'))pagerKeys.delete('stock:'+activeFilter);},true);
+  for(const event of ['integration-route-change','flow-basic-ready','DOMContentLoaded','ui-language-change'])document.addEventListener(event,schedule);
+  window.FCWarehouseWorkspace=Object.freeze({refresh:schedule});
+  schedule();
+})();
