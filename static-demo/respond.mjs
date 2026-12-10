@@ -11,6 +11,7 @@ const files = new Map([
   ['/static-demo/retail-names-zh.json', ['retail-names-zh.json', 'application/json']],
   ['/static-demo/evidence.json', ['evidence.json', 'application/json', displayEvidence]],
   ['/static-demo/supplier-quotes.json', ['supplier-quotes.json', 'application/json']],
+  ['/static-demo/supplier-price-examples.json', ['supplier-price-examples.json', 'application/json']],
   ['/studio/catalog.js', ['../studio/catalog.js', 'text/javascript', displayCatalog]],
   ['/studio/data.js', ['../studio/data.js', 'text/javascript', displayStudio]],
   ['/成片与分镜/media-manifest.json', ['../成片与分镜/media-manifest.json', 'application/json']],

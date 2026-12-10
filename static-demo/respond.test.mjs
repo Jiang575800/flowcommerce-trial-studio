@@ -50,6 +50,31 @@ test('共享目录与上架、投流资料都能读取，旧售价和历史指�
   assert.equal(await head.text(), '');
 });
 
+test('供货报价保留已核实的规格，同时提供 26 款比价样例', async () => {
+  const quotes = await (await request('/static-demo/supplier-quotes.json')).json();
+  const shelf = quotes[1].find(quote => quote.quoteOrigin === 'manual');
+  const sleeve = quotes[21].find(quote => quote.quoteOrigin === 'manual');
+  assert.deepEqual([shelf?.listedPrice, shelf?.packageSize, sleeve?.listedPrice, sleeve?.packageSize],
+    [42, '4 块置物架 / 套', 19.4, '100 张塑封袋 / 套']);
+
+  const response = await request('/static-demo/supplier-price-examples.json');
+  assert.equal(response?.status, 200);
+  const {source, currency, quantity, products} = await response.json();
+  assert.deepEqual([source, currency, quantity, products.length], ['simulation', 'CNY', 100, 26]);
+  const {FCproducts} = await script('/studio/catalog.js');
+  for (const product of products) {
+    assert.equal(FCproducts.find(item => item.n === product.n)?.sku, product.sku);
+    assert.equal(product.quotes.length, 3);
+    for (const quote of product.quotes) {
+      assert.equal(quote.source, source);
+      assert.equal(quote.referenceQuantity, quantity);
+      assert.equal(quote.unit, product.unit);
+      assert.equal(quote.packageSize, product.packageSize);
+      assert.equal(quote.subtotal, Math.round(quote.unitPrice * 100) * quantity / 100);
+    }
+  }
+});
+
 test('静态入口的补选与批量确认复用当前市场的暂缓检查', async () => {
   const html = await (await request('/')).text();
   assert.match(html, /ids\.includes\(p\.id\)\|\|!window\.FCStaticHold\?\.\(p\.id\)/);

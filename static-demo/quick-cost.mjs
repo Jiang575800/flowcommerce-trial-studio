@@ -35,7 +35,7 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
   const localMoney = money(currency);
   view.innerHTML = `<div class="quick-heading"><h2 id="quick-cost-heading">成本速算</h2>
     <p class="hint">选择货源，调整售价、首批数量和运费，查看每笔成本和每件推广预算。</p></div>
-    <div class="quick-quotes" data-cost-quotes role="group" aria-label="选择货源"></div>
+    <div data-cost-quotes role="group" aria-label="选择货源"></div>
     <details class="quick-manual"${draft.selected === 'manual' ? ' open' : ''}><summary>按已核单价试算</summary>
       <div class="quick-assumption-fields">
         ${assumption('manualPrice', '已核采购单价（元）', 0.01)}
@@ -121,7 +121,7 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
     }
 
     const margin = result?.margin;
-    unitTitle.textContent = `每${shortUnit}可用于推广${estimated ? ' · 参考估算' : ''}`;
+    unitTitle.textContent = `每${shortUnit}可用于推广${active?.example ? ' · 样例试算' : estimated ? ' · 参考估算' : ''}`;
     hero.dataset.costTone = !Number.isFinite(margin) ? 'pending' : margin < 0 ? 'loss' : margin / result.revenue < 0.15 ? 'tight' : 'surplus';
     const set = (key, value) => { outputs.get(key).textContent = value; };
     set('margin', Number.isFinite(margin) ? yuan.format(Math.max(0, margin)) : '—');
@@ -137,7 +137,9 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
     outputs.get('unitPrice').previousElementSibling.textContent = estimated ? '参考采购单价' : '当前档采购单价';
     if (estimated) {
       const minimum = qty < active.minimum ? `当前低于起订量 ${count.format(active.minimum)} ${unit}。` : '';
-      set('quote-note', `按 ${count.format(active.exactQuantity)} ${unit}时的查询单价估算 ${count.format(qty)} ${unit}。${minimum}下单前需重新核价。`);
+      const basis = active.example ? '样例供应价' : '查询单价';
+      const orderNote = active.example ? '' : '下单前需重新核价。';
+      set('quote-note', `按 ${count.format(active.exactQuantity)} ${unit}时的${basis}估算 ${count.format(qty)} ${unit}。${minimum}${orderNote}`);
     } else {
       set('quote-note', active ? active.describe(qty, unitPrice) : '可在上方填写已核单价，或在下方录入供应商报价。');
     }

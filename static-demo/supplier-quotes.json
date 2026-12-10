@@ -22,21 +22,24 @@
       "status": "lead",
       "supplier": "宜兴市王者塑封有限公司",
       "title": "跨境货源亚马逊爆款塑封膜229*292文件照片过塑膜定制厂家批发",
-      "checkedAt": "2026-12-09",
+      "checkedAt": "2026-12-10",
       "referenceQuantity": 100,
       "listedPrice": 19.4,
       "minimum": 2,
-      "unit": null,
+      "unit": "套",
       "productUrl": "https://detail.1688.com/offer/768363652289.html",
       "shopUrl": "https://yxwangzhe.en.alibaba.com/",
-      "sourceNote": "2026-12-09 核对 1688 官方找货回执与商品详情。详情页为商品级单价，详情与找货回执均未提供该规格的完整阶梯价。店铺链接指向同一供应商的阿里巴巴国际站。",
-      "variantNote": "挂牌标题标明 229 × 292 mm，接近 Letter 塑封膜常用尺寸。膜厚、每包张数与计价单位待核。",
+      "sourceNote": "2026-12-10 核对 1688 公开交易页面。同一 SKU 单位为套，规格 3MILx100 张，常规挂牌 19.40 元/套，2 套起批，页面库存覆盖 100 套。样品的 200 张装对应两套，税运待核。",
+      "variantNote": "100 张塑封袋 / 套",
       "shopLabel": "阿里巴巴国际站店铺",
       "detailListedPrice": 19.4,
-      "officialSku": "3MILx100张白袋/白盒【229*292】",
+      "officialSku": "Letter 229×292 mm，3 mil，100 张白袋/白盒",
       "skuId": "5633918446406",
-      "snapshotUnit": "包（100 张）",
-      "snapshotNote": "同一 SKU 标为 229 × 292 mm、3 mil、每包 100 张；按这组包装试算购入 100 包。参考金额以找货回执为依据。"
+      "snapshotUnit": "套",
+      "snapshotNote": "按人工核实的同规格、同采购数量单价试算。",
+      "quoteOrigin": "manual",
+      "packageSize": "100 张塑封袋 / 套",
+      "priceLabel": "人工核实价"
     }
   ],
   "2": [
@@ -94,6 +97,26 @@
       "skuId": "6019552370893",
       "snapshotUnit": "套（2 件）",
       "snapshotNote": "¥20.50 对应原木色两件套；本页的 Amazon 样品为四件组。两件套只可作为替代货源参考。"
+    },
+    {
+      "status": "lead",
+      "quoteOrigin": "manual",
+      "supplier": "曹县鲁盛工艺品有限公司",
+      "title": "木质壁挂悬浮置物架",
+      "productUrl": "https://detail.1688.com/offer/915858140783.html",
+      "skuId": "6019552370894",
+      "officialSku": "原木色四件套壁挂置物架",
+      "listedPrice": 42,
+      "minimum": 10,
+      "unit": "套",
+      "packageSize": "4 块置物架 / 套",
+      "checkedAt": "2026-12-10",
+      "referenceQuantity": 100,
+      "snapshotUnit": "套",
+      "priceLabel": "人工核实价",
+      "variantNote": "4 块置物架 / 套",
+      "sourceNote": "2026-12-10 核对 1688 公开交易页面。同款 SKU 原木色四件套，常规 SKU 挂牌 42 元/套，10 套起批，页面显示库存可覆盖 100 套。板材细分尺寸、配件及税运仍需核对。",
+      "snapshotNote": "按人工核实的同规格、同采购数量单价试算。"
     }
   ],
   "8": [
