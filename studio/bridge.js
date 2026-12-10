@@ -303,6 +303,15 @@ for(const [base, modules] of [
 ]){
  script(base).then(()=>Promise.all(modules.map(script))).catch(error=>console.warn(base,error.message));
 }
+script('home-experience.js').catch(error=>console.warn('Home tutorial:',error.message));
+// The original downloadable HTML carries an older embedded monitor.
+function loadOfflinePeers(){
+ if(!document.querySelector('script[data-monitor="peer-panel.js"]')){
+  script('portable-monitor-peers.js').catch(error=>console.warn('Peer snapshot:',error.message));
+ }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',loadOfflinePeers,{once:true});
+else loadOfflinePeers();
 script('compact-shell.js').catch(error=>console.warn('Compact navigation:',error.message));
 // The native product catalogue shares its existing data and actions with this surface.
 script('catalog-model.js').then(()=>script('catalog-surface.js')).catch(error=>console.warn('Catalogue surface unavailable:',error.message));

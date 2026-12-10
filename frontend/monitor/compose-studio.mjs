@@ -1,4 +1,12 @@
 import {composeMonitor} from './compose.mjs';
+import {connectListingRoute} from './listing-route.mjs';
+
+// These controls exist before the optional home player script finishes loading.
+export function connectHomeEntry(html) {
+  return html
+    .replace('<button class="primary" data-route="catalog">進入工作台</button>', '<button class="primary" data-route="research">進入工作台</button>')
+    .replace('<button data-route="work">進入工作台探索</button>', '<button data-route="research">進入工作台探索</button>');
+}
 
 // Only the connected Node entry uses these native recommendation hooks.
 // Direct file opening continues to use the unchanged offline selection screen.
@@ -45,5 +53,5 @@ export async function composeStudio(html) {
     if (!html.includes(old) || html.indexOf(old)!==html.lastIndexOf(old)) throw Error('Cannot uniquely locate native selection view in the integrated HTML.');
     html=html.replace(old,()=>replacement);
   }
-  return composeMonitor(html);
+  return composeMonitor(connectListingRoute(connectHomeEntry(html)));
 }

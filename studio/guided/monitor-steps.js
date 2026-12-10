@@ -51,9 +51,8 @@ function monitorSteps(frame) {
       const input = find(selector)
       if (!input) return []
       if (key === 'product' && isPublic()) {
-        // Public data has thousands of SKUs. Offer the current selection and visible leaders.
-        const ids = new Set(['all', input.value, ...all('[data-public-product-id]').slice(0, 5)
-          .map(row => row.dataset.publicProductId)])
+        // Limit guide choices; the source selector continues to offer every invoice SKU.
+        const ids = new Set(['all', input.value, ...Array.from(input.options).slice(1,6).map(o=>o.value)])
         const names = new Map(data().catalog().filter(p => ids.has(p.id)).map(p => [p.id, p.name]))
         return [...ids].filter(id => names.has(id)).map(id => option(id, names.get(id)))
       }
@@ -62,7 +61,7 @@ function monitorSteps(frame) {
     return {
       key, label, group: '筛选范围', question,
       get hint() { return key === 'product' && isPublic()
-        ? '可看全部商品或当前榜单前五名。要找其他商品，请在工作台的商品列表中手动选择。' : hint },
+        ? '可看全部历史交易或指定 SKU。工作台的历史交易商品列表可选择其他商品。' : hint },
       get options() { return choices() },
       visible: () => !!find(selector) && find(selector).options.length > 1,
       locate: () => locateControl(selector),
@@ -157,14 +156,14 @@ function monitorSteps(frame) {
     const recommended = d.recommendations?.map(r => r.text).filter(Boolean).join('') || ''
     const visits = d.anomalies.find(a => a.metric === 'visits')
     if (visits?.status === 'drop') return recommended + '访问量也在下降，可切回访问量趋势核对起始日期。'
-    if (isPublic()) return recommended + '在商品榜单点选一款，再检查同一期间的冲销金额。'
+    if (isPublic()) return recommended + '在历史交易商品列表选定一款，再检查同一期间的冲销金额。'
     return recommended || '查看分析中的销量、订单和销售额，逐项核对变化。'
   }
 
   return [
     {
       key:'source', label:'数据来源', group:'筛选范围', question:'用哪组历史记录练习？',
-      hint:'原页面数据包含商品规格、库存与竞品记录。公开零售数据可查看商品排行和交易冲销。',
+      hint:'原页面数据包含商品规格、库存与竞品记录。公开零售数据可查看历史交易和冲销。',
       options:[option('original', '原页面数据'), option('public', '公开零售数据')],
       read: () => data().source(), locate: () => locateControl('select[data-fc-source]'),
       async write(value) {
@@ -186,11 +185,10 @@ function monitorSteps(frame) {
     guide('transactions', '核查证据', '交易构成', '销售额扣除冲销后还剩多少？', '.fc-transaction-card',
       () => '净开票额 ' + fmt(data().report()?.summary?.netRevenue) + ' GBP',
       '用销售额减去冲销金额，核对净开票额。冲销记录可能来自取消交易，不能直接当作已结算退款。'),
-    segment('publicMetric', 'data-fc-public-metric', '核查证据', '商品排行', '想按件数还是金额查找重点商品？', '榜单按当前日期范围统计。切换排行指标，比较哪些商品销量高、哪些商品贡献金额高。'),
-    guide('publicDetail', '核查证据', '单品复盘', '要对榜首商品做进一步核查吗？', '[data-public-product-id]',
-      () => find('[data-public-product-id]').querySelector('.fc-public-product-name strong')?.textContent?.trim() ||
-        find('[data-public-product-id]').dataset.publicProductId,
-      '点击榜单中的商品，工作台会切换到该商品的监控概览。对照其销售额和冲销金额，再从商品列表切回全部商品。'),
+    segment('peerMetric', 'data-fc-peer-metric', '核查证据', '同类竞品', '先比价格、近月购买档位还是评论？', '只比较所选商品的同类竞品。近月购买档位是来源披露的下限。'),
+    guide('peerDetail', '核查证据', '商品来源', '要核对当前竞品的规格吗？', '.fc-peer-name a',
+      () => find('.fc-peer-name a')?.textContent?.trim(),
+      '点击竞品名称可在新标签页查看商品原始链接。快照采样日期标在图表上方。'),
     segment('variantMetric', 'data-fc-variant-metric', '核查证据', '颜色与尺码', '要看哪些规格卖得好，还是哪些规格有库存？', '先在热力图里找到销量高的颜色和尺码，再切到库存看同一格。横杠表示缺少数据。'),
     guide('risks', '核查证据', '风险记录', '商品信息是否发生过变动？', '.fc-risk-card [data-fc-risks]',
       () => find('.fc-risk-ring strong')?.textContent.trim() + ' 条待核查',

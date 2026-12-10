@@ -26,7 +26,7 @@ async function dashboard() {
   const data = {sales:[],risks:[],variants:[],monitoring:{state:{demo:{},live:{}}}};
   const db = {reports:[],context:{market:'US'}};
   const context = createContext({
-    structuredClone, document:{addEventListener(){}},
+    structuredClone, URL, document:{addEventListener(){}},
     Operations:{data:()=>data,tx:async fn=>fn(data)},
     Integration:{catalog:()=>[product],current:()=>product,db:()=>db},
     MonitorV3:{state:{product:product.id,platform:'all',currency:'auto',start:'2026-01-01',end:'2026-01-14'}},
@@ -55,7 +55,8 @@ test('embedded example and UCI source totals, filters, chart output and privacy'
     [750081,2751,1457742.24,12332,25010.54,1432731.70]);
   assert.equal(r.summary.visits,null);
   assert.equal(model.rankings().length,3914);
-  assert.match(page.html(), /data-public-product-id/);
+  assert.match(page.html(), /data-fc-peer-area/);
+  assert.doesNotMatch(page.html(), /data-public-product-id|公开商品排行/);
   assert.match(page.html(), /CC BY 4.0/);
   assert.match(page.modelButton(r), /data-fc-model/);
   assert.equal(model.analyze().anomalies.length,3);
@@ -197,4 +198,57 @@ test('公开商品按原编号显示译名，演示活动仅随公开源展示',
   assert.match(page.html(), /前期或活动期数据不足/);
   model.chooseSource('original');
   assert.doesNotMatch(page.html(), /活动复盘示例/);
+});
+
+test('竞品随工作台商品和平台隔离，公开历史交易不会变成商家竞品销量', async () => {
+  const {context,model,page} = await dashboard();
+  const peers=context.FlowMonitorPeers;
+  runInContext(await readFile(new URL('../../studio/catalog.js',import.meta.url),'utf8'),context);
+  const samples=context.FCproducts.map(p=>({id:'flow:'+p.id,flowId:p.id,name:p.name,demo:true}));
+  const merchant={id:'flow:merchant',flowId:'merchant',demo:false,name:'自有商品',platformProductIds:{Amazon:context.FCproducts[0].asin}};
+  let active=samples[0];
+  context.Integration.catalog=()=>[...samples,merchant];
+  context.Integration.current=()=>active;
+  context.Integration.select=id=>{active=context.Integration.catalog().find(p=>p.id===id);return !!active;};
+  for(const p of [...samples,...context.FlowOriginalData.products()]){
+    const snapshot=peers.snapshot(p,{market:'US',platform:'all'});
+    assert.equal(snapshot.peers.length,6,p.name);
+    assert.equal(new Set(snapshot.peers.map(r=>r.id)).size,6);
+    assert.ok(snapshot.peers.every(row=>row.market==='US' && row.platform==='Amazon' && row.asOf==='2023-09'));
+    assert.equal(peers.snapshot(p,{market:'SG',platform:'all'}).peers.length,0);
+    assert.equal(peers.snapshot(p,{market:'US',platform:'TikTok'}).peers.length,0);
+  }
+  let html=page.html();
+  assert.equal(model.productId(),samples[0].id);
+  assert.match(html,/2023-09/);
+  assert.match(html,/amazon\.com\/dp\//);
+  assert.equal(model.report(),null);
+  await model.selectProduct(samples[1].id);
+  assert.equal(active.id,samples[1].id);
+  const firstPeer=peers.snapshot(samples[0],{market:'US',platform:'all'}).peers[0];
+  assert.ok(!page.html().includes(firstPeer.sourceUrl));
+  await model.selectProduct('trial:shirt');
+  assert.equal(model.report().summary.units,994);
+  assert.match(page.html(),/宽松棉 T 恤/);
+  assert.equal(model.productId(),'trial:shirt','archived selection persists across a redraw');
+  await model.setView({platform:'TikTok'});
+  assert.match(page.html(),/data-fc-peer-reference="us"/);
+  const ref=peers.snapshot(samples[1],{market:'SG',platform:'TikTok',usReference:true});
+  assert.equal(ref.peers.length,6);
+  assert.equal(ref.requestedScope.market,'SG');
+  assert.equal(ref.market,'US');
+  model.chooseSource('public');
+  await model.selectProduct(model.catalog()[1].id);
+  html=page.html();
+  assert.match(html,/历史交易商品/);
+  assert.match(html,/data-fc-peer-subject/);
+  assert.match(html,new RegExp(peers.snapshot(samples[1],{market:'US',platform:'all'}).peers[0].id));
+  assert.doesNotMatch(html,/公开商品排行|data-public-product-id/);
+  active=merchant;
+  assert.doesNotMatch(page.html(),/amazon\.com\/dp\//,'uncurated merchant never inherits a sample by ASIN');
+  const live=peers.snapshot(merchant,{market:'US',verified:[
+    {id:'shop-peer',name:'已核实竞品',productId:merchant.id,market:'US',platform:'Amazon',decision:'confirmed',price:0,currency:'USD'},
+    {id:'wrong',name:'其他商品竞品',productId:'n/a',market:'US',platform:'Amazon',decision:'confirmed'}
+  ]});
+  assert.equal(live.peers.length,1);assert.equal(live.peers[0].price,0);
 });

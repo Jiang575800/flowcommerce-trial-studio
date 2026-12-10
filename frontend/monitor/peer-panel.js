@@ -1,0 +1,98 @@
+/* Market observations are scoped by the product's catalog identity. */
+window.FlowMonitorPeers = (() => {
+  'use strict';
+  const escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const en = () => (window.UII18n?.locale || '').startsWith('en');
+  const text = (zh,english) => en() ? english : window.UII18n?.translate?.(zh) || zh;
+  function verifiedKey(item) {
+    if (!item || !item.demo) return null;
+    if (item.sourceKey === 'original') return item.id;
+    const sample = window.FCproducts?.find(p => item.id === 'flow:' + p.id && item.flowId === p.id);
+    return sample?.id || null;
+  }
+  function dataset() { return window.FlowPeerSnapshots || {byProduct:{},sources:{}}; }
+  function link(value) {
+    if (!value) return '';
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  }
+  const available = n => typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  const count = n => new Intl.NumberFormat(en()?'en-US':'zh-CN').format(n);
+  const comparable = p => p.metric?.key === 'monthly_purchase_floor' ? p.metric.value : p.purchaseSignal;
+  const scopeMatch = (value, selected) => !selected || selected === 'all' || String(value || '').toLowerCase() === String(selected).toLowerCase();
+  function snapshot(subject, {market,platform,verified=[],usReference=false}) {
+    const key = verifiedKey(subject);
+    const group = key && Object.hasOwn(dataset().byProduct,key) ? dataset().byProduct[key] : null;
+    const saved = verified.filter(p=>subject && p.productId===subject.id && p.decision==='confirmed' && p.demo!==true && p.mode!=='demo' && p.name)
+      .map(p=>({id:p.asin || p.id, name:p.name, platform:p.platform, market:p.market, sourceUrl:link(p.sourceUrl || p.url),
+        price:available(p.price)?p.price:null, currency:p.currency, asOf:(p.observedAt || p.updatedAt || '').slice(0,10) || null}));
+    const requestedScope = {market:market || null,platform:platform || 'all'};
+    if(usReference){market='US';platform='Amazon';}
+    const peers = [...saved,...(group?.peers || [])].filter(p => scopeMatch(p.market,market) && scopeMatch(p.platform,platform));
+    const seen = new Set();
+    return {productId:subject?.id || null, market:market || null, platform:platform || 'all', requestedScope, usReference,
+      peers:peers.filter(p=>{const id=JSON.stringify([p.market,p.platform,p.id]);if(seen.has(id))return false;seen.add(id);return true;})};
+  }
+  const scopes = items => [...new Set(items.filter(Boolean))].join(' · ');
+  function marketplace(p) {
+    const markets = {US:text('美国站','US'), GB:text('英国站','UK'), SG:text('新加坡站','Singapore')};
+    return [p.platform,markets[p.market] || p.market].filter(Boolean).join(' ');
+  }
+  function metricConfig(rows) {
+    const currencies = [...new Set(rows.filter(p=>available(p.price)).map(p=>p.currency).filter(c=>typeof c==='string' && /^[A-Z]{3}$/.test(c)))];
+    return [
+      ['purchases',text('近月购买档位','Monthly purchases'),comparable,v=>count(v)+'+'],
+      ...(currencies.length===1 ? [['price',text('价格','Price'),p=>p.currency===currencies[0]?p.price:null,
+        v=>new Intl.NumberFormat(en()?'en-US':'zh-CN',{style:'currency',currency:currencies[0],currencyDisplay:'code'}).format(v)]] : []),
+      ['reviews',text('评论数','Reviews'),p=>p.reviews,count],
+      ['rating',text('评分','Rating'),p=>p.rating,v=>v.toFixed(1)+' / 5']
+    ].filter(([, ,get])=>rows.some(p=>available(get(p))));
+  }
+  function render({subject, market, platform, metric, subjects, verified, usReference=false}) {
+    const {peers} = snapshot(subject, {market,platform,verified,usReference});
+    const subjectText = subject && (window.UII18n?.productName?.(subject.id,subject.name) || subject.name);
+    const picker = subjects?.length ? '<label class="fc-peer-subject"><span>'+text('对照商品','Compare product')+'</span><select data-fc-peer-subject>'+
+      (!subject?'<option value="">'+text('选择商品','Choose a product')+'</option>':'') + subjects.map(p=>'<option value="'+escape(p.id)+'" '+(p.id===subject?.id?'selected':'')+'>'+escape(window.UII18n?.productName?.(p.id,p.name)||p.name)+'</option>').join('')+'</select></label>' : '';
+    const header = '<header class="fc-peer-header"><div><h2>'+text('同类竞品','Comparable products')+'</h2>'+
+      (!picker && subjectText ? '<p>'+escape(subjectText)+'</p>':'')+'</div>'+picker+'</header>';
+    if (!peers.length) {
+      const conditions = [subjectText, market, platform && platform!=='all'?platform:null].filter(Boolean).join(' · ');
+      const canShowUS=subject && snapshot(subject,{market:'US',platform:'Amazon',verified}).peers.length>0;
+      return '<section class="fc-card fc-peer-panel" data-fc-peer-area>'+header+'<div class="fc-peer-empty">'+
+        (subject ? escape(conditions)+'<small>'+text('暂无匹配的竞品观察记录','No matched product observations')+'</small>' :text('选择商品后查看同类竞品','Choose a product to see its peers'))+
+        (canShowUS?'<button type="button" data-fc-peer-reference="us">'+text('查看 Amazon 美国站参考','View Amazon US reference')+'</button>':'')+'</div></section>';
+    }
+    const fields = metricConfig(peers), field = fields.find(f=>f[0]===metric) || fields[0];
+    const max = field ? (field[0]==='rating' ? 5 : Math.max(1,...peers.map(field[2]).filter(available))) : 1;
+    const rows = [...peers];
+    if (field) rows.sort((a,b)=>(available(field[2](b))?field[2](b):-1)-(available(field[2](a))?field[2](a):-1));
+    const controls = fields.length ? '<div class="fc-peer-controls" role="group" aria-label="'+text('竞品对比指标','Comparison metric')+'">'+
+      fields.map(([k,label])=>'<button type="button" data-fc-peer-metric="'+k+'" aria-pressed="'+(field?.[0]===k)+'">'+label+'</button>').join('')+'</div>':'';
+    const dates = new Set(peers.map(p=>p.asOf || '').filter(Boolean));
+    const sourceInfo = scopes([scopes(peers.map(marketplace)), dates.size === 1 ? [...dates][0] : '', peers.every(p=>p.sourceId)?text('历史快照','Historical snapshot'):text('来源记录','Recorded observations')]);
+    const sources = [...new Set(peers.map(p=>p.sourceId).filter(Boolean))].map(id=>dataset().sources[id]).filter(Boolean);
+    const footer = sources.map(s=>{
+      const name=link(s.url)?'<a href="'+escape(link(s.url))+'" target="_blank" rel="noopener noreferrer">'+escape(s.label)+'</a>':escape(s.label);
+      const license=link(s.licenseUrl) && s.license?'<a href="'+escape(link(s.licenseUrl))+'" target="_blank" rel="noopener noreferrer">'+escape(s.license)+'</a>':'';
+      return [name,s.author && !String(s.label).toLowerCase().includes(String(s.author).toLowerCase())?escape(s.author):'',license].filter(Boolean).join(' · ');
+    }).join(' · ');
+    const list = rows.map(p=>{
+      const v=field?.[2](p), href=link(p.sourceUrl), image=link(p.imageUrl);
+      const title=en()?(p.title || p.name):(p.name || p.title);
+      const name=href?'<a href="'+escape(href)+'" target="_blank" rel="noopener noreferrer" title="'+escape(p.title || title)+'">'+escape(title)+'</a>':'<strong>'+escape(title)+'</strong>';
+      const photo=image?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+escape(image)+'">':'';
+      const annotation = [p.id,dates.size>1?p.asOf:''].filter(Boolean).join(' · ');
+      return '<li><div class="fc-peer-item">'+(photo?'<span class="fc-peer-photo">'+photo+'</span>':'')+'<div class="fc-peer-name">'+name+'<small>'+escape(annotation)+'</small></div></div>'+
+        '<div class="fc-peer-track" aria-hidden="true"><i style="width:'+(available(v)?Math.max(0,Math.min(100,100*v/max)):0)+'%"></i></div><b class="fc-peer-value">'+
+        (available(v)?escape(field[3](v)):'—')+'</b></li>';
+    }).join('');
+    const note=field?.[0]==='purchases'?text('购买档位取商品页披露的近一个月购买量下限。','Purchase bands show the monthly minimum reported on the listing.'):'';
+    const back=usReference?'<button type="button" data-fc-peer-reference="current">'+text('返回当前站点筛选','Return to selected market')+'</button>':'';
+    return '<section class="fc-card fc-peer-panel" data-fc-peer-area>'+header+back+
+      '<div class="fc-peer-toolbar"><span>'+escape(sourceInfo)+'</span>'+controls+'</div><ul class="fc-peer-list" aria-label="'+text('竞品观察','Peer observations')+'">'+list+
+      '</ul><footer>'+escape(note)+(note && footer?' ':'')+footer+'</footer></section>';
+  }
+  return {verifiedKey,snapshot,render};
+})();

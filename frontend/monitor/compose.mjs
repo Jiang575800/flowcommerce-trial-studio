@@ -1,16 +1,16 @@
 import {readFile} from 'node:fs/promises';
-import {connectListingRoute} from './listing-route.mjs';
 
 import {createMonitorData} from './monitor-data.mjs';
 
 async function read(name) {
   if (name === 'monitor-data.mjs') return 'window.FlowMonitorData = (' + createMonitorData.toString() + ')(window);';
+  if (name === 'monitor-peers.js') return readFile(new URL('../../studio/monitor-peers.js',import.meta.url),'utf8');
   const text = await readFile(new URL(name, import.meta.url), 'utf8');
   return name === 'public-snapshot.json' ? 'window.FlowPublicSnapshot=' + text + ';' : text;
 }
-const styles = ['diagnosis.css', 'production-charts.css', 'monitor-surface.css'];
+const styles = ['diagnosis.css', 'production-charts.css', 'monitor-surface.css', 'peer-panel.css'];
 const scripts = [
-  'original-data.js', 'public-snapshot.json', 'monitor-data.mjs', 'public-product-chart.js',
+  'original-data.js', 'public-snapshot.json', 'monitor-data.mjs', 'monitor-peers.js', 'peer-panel.js',
   'production-charts.js', 'monitor-surface.js', 'monitor-connect.js', 'initialize.js',
 ];
 
@@ -27,13 +27,44 @@ function replaceScript(html, marker, replacement) {
   return html.slice(0, start) + replacement + html.slice(end + 9);
 }
 
-export async function composeMonitor(html) {
-  html = connectListingRoute(html);
+// Standalone HTML carries an offline copy at the end of the document. A composed
+// page must have just one presenter and one set of delegated event listeners.
+const offlineStarts = [
+  '/* Extracted read-only original catalog and preserved monitoring observations. */',
+  'window.FlowPublicSnapshot=',
+  '/* Separate display sources; never copy historical or embedded records into the live store. */',
+  '/* Public retail product ranking. Inputs are already scoped product aggregates. */',
+  '/* FlowCommerce monitoring charts. Renderers consume scoped records; no fixtures or fallback metrics. */',
+  '/* Merchant-facing monitoring surface with isolated original, public and merchant sources. */',
+];
+function removeOfflineCopies(html) {
+  return html.replace(/<script>([\s\S]*?)<\/script>/g,(tag,code)=>offlineStarts.some(prefix=>code.trimStart().startsWith(prefix))?'':tag);
+}
+async function monitorAssets() {
   const css = (await Promise.all(styles.map(read))).join('\n');
-  const bundle = (await Promise.all(scripts.map(read))).map((code, i) => {
-    if (/<\/script\b/i.test(code)) throw new Error('不安全的脚本结束标记 ' + scripts[i]);
-    return '<script data-monitor="' + scripts[i] + '">' + code + '\n</script>';
+  const bundle = (await Promise.all(scripts.map(read))).map((code,i)=>{
+    if (/<\/script\b/i.test(code)) throw new Error('不安全的脚本结束标记 '+scripts[i]);
+    return '<script data-monitor="'+scripts[i]+'">'+code+'\n</script>';
   }).join('\n');
+  return {css,bundle};
+}
+
+// Static hosting can retain its existing font/media optimizations and snapshot.
+export async function refreshComposedMonitor(html) {
+  const first = '<script data-monitor="original-data.js">', last = '<script data-monitor="initialize.js">';
+  const a=html.indexOf(first), b=html.indexOf(last,a);
+  const style='<style id="fc-monitor-production">', c=html.indexOf(style);
+  if(a<0 || b<a || c<0 || a!==html.lastIndexOf(first) || b!==html.lastIndexOf(last) || c!==html.lastIndexOf(style)) {
+    throw new Error('无法确认监控组件边界');
+  }
+  const {css,bundle}=await monitorAssets();
+  const close=html.indexOf('</script>',b);
+  html=html.slice(0,a)+bundle+html.slice(close+9);
+  return removeOfflineCopies(html.replace(/<style id="fc-monitor-production">[\s\S]*?<\/style>/,()=>style+css+'</style>'));
+}
+export async function composeMonitor(html) {
+  html = removeOfflineCopies(html);
+  const {css,bundle}=await monitorAssets();
   html = replaceScript(html, 'window.MonitorDemo=', '<script>' + await read('empty-state.js') + '</script>');
   html = replaceScript(html, '/* Monitoring binding only:', bundle);
   // The shared engines still need MonitorV3's state and math, but the ops panel

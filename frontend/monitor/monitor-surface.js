@@ -2,7 +2,7 @@
 window.FlowMonitorSurface = (() => {
   'use strict';
   const E = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const ui = { metric: 'units', variantMetric: 'units', activityType: '', publicMetric:'units' };
+  const ui = { metric: 'units', variantMetric: 'units', activityType: '', peerMetric:'purchases', publicPeerId:'', peerAnchor:null, peerReference:'' };
   const I = () => window.Integration, M = () => window.MonitorV3, C = () => window.MonitorConnect, D = () => window.FlowMonitorData;
   const source = () => D()?.source() || 'live';
   const currentState = () => D()?.state() || M().state;
@@ -183,10 +183,29 @@ window.FlowMonitorSurface = (() => {
     const checkNames=['竞品活动','推广变化','商品链接','关键词','平台通知','市场趋势'];
     return `<div class="fc-diagnostic-body">${d?.conclusion?`<p class="fc-diagnostic-conclusion">${E(d.conclusion)}</p>`:''}${metrics?`<div class="fc-diagnostic-metrics">${metrics}</div>`:empty('暂无可分析的数据')}${checks.length?`<div class="fc-check-grid">${checkNames.map((name,i)=>{const status=checks[i]?.status, observed=['observed','confirmed','ok','normal'].includes(status);return `<div class="${observed?'has-evidence':''}" title="${E(checks[i]?.text||'暂无数据')}">${icon(observed?'check':'chart')}<span>${name}</span><b>${observed?'已检查':'—'}</b></div>`;}).join('')}</div>`:''}${causes.length?`<h3>可能原因</h3><div class="fc-cause-bars">${causes.slice(0,4).map(c=>`<div><span>${E(c.label)}</span><i><b style="width:${Math.max(0,Math.min(100,Number(c.score)||0))}%"></b></i><strong title="证据评分">${number(c.score)} / 100</strong></div>`).join('')}</div>`:''}${d?.recommendations?.length?`<h3>调整建议</h3><div class="fc-actions-grid">${d.recommendations.slice(0,3).map(x=>`<div>${icon('check')}<span>${E(x.text||x.action)}</span></div>`).join('')}</div>`:''}</div>`;
   }
+  function peerContext(){
+    const app=I(), market=app.db?.()?.context?.market || 'US';
+    const workspace=app.current?.(), sourceId=source(), isPublic=sourceId==='public';
+    let subjects, subject;
+    if(isPublic){
+      const work=app.catalog() || [], old=window.FlowOriginalData?.products() || [];
+      subjects=[...work,...old.filter(p=>!work.some(other=>other.id===p.id))];
+      if(ui.peerAnchor!==workspace?.id){ui.publicPeerId='';ui.peerAnchor=workspace?.id;}
+      subject=subjects.find(p=>p.id===(ui.publicPeerId || workspace?.id));
+    }else{
+      subject=(D()?.catalog() || app.catalog()).find(p=>p.id===pid());
+    }
+    const platform=isPublic?'all':currentState().platform || 'all';
+    const verified=sourceId==='live' ? productRows('competitors') : [];
+    const scopeKey=JSON.stringify([sourceId,subject?.id,market,platform]);
+    return {subject, subjects, market, platform, verified, scopeKey, usReference:ui.peerReference===scopeKey, metric:ui.peerMetric};
+  }
   function html() {
     if(!I() || !M())return '<section class="monitor-v3 fc-monitor"></section>';
+    D()?.syncWorkspaceProduct?.();
+    const comparison=peerContext();
     const r=report(), state=currentState(), available=D()?.catalog()||I().catalog().filter(p=>!p.demo), meta=D()?.meta()||{};
-    const platforms=[...new Set([...productRows('metrics'),...productRows('sales')].map(x=>x.platform).filter(Boolean))];
+    const platforms=[...new Set([...productRows('metrics'),...productRows('sales'),...(window.FlowMonitorPeers?.snapshot(comparison.subject,{...comparison,platform:'all'}).peers || [])].map(x=>x.platform).filter(Boolean))];
     const current=available.find(p=>p.id===pid()), status=D()?.status()||C()?.status?.()||{}, hasData=!!r?.daily?.length, isPublic=source()==='public';
     if(isPublic&&ui.metric==='visits')ui.metric='units';
     if(!isPublic&&ui.metric==='cancelledValue')ui.metric='units';
@@ -196,7 +215,7 @@ window.FlowMonitorSurface = (() => {
       [['original','原页面数据'],['public','公开零售数据'],['live','我的店铺']]
         .map(([id,name])=>`<option value="${id}" ${source()===id?'selected':''}>${name}</option>`).join('');
     const sourcePicker = `<label class="fc-source-picker"><span class="fc-sr-only">数据来源</span><select data-fc-source aria-label="数据来源"${waitingForSources ? ' disabled' : ''}>${sourceOptions}</select></label>`;
-    const productPicker=`<label><span class="fc-sr-only">商品</span><select data-analytics="product" aria-label="监控商品">${!current?'<option value="">选择商品</option>':''}${available.map(p=>`<option value="${E(p.id)}" ${p.originalName ? 'title="'+E(p.originalName)+'"' : ''} ${p.id===pid()?'selected':''}>${E(isPublic?p.name:(window.UII18n?.productName(p.id,p.name)||p.name))}</option>`).join('')}</select></label>`;
+    const productPicker=`<label><span class="${isPublic?'fc-source-small':'fc-sr-only'}">${isPublic?'历史交易商品':'商品'}</span><select data-analytics="product" aria-label="${isPublic?'历史交易商品':'监控商品'}">${!current?'<option value="">选择商品</option>':''}${available.map(p=>`<option value="${E(p.id)}" ${p.originalName ? 'title="'+E(p.originalName)+'"' : ''} ${p.id===pid()?'selected':''}>${E(isPublic?p.name:(window.UII18n?.productName(p.id,p.name)||p.name))}</option>`).join('')}</select></label>`;
     const platformPicker=isPublic||!platforms.length?'':`<label><span class="fc-sr-only">平台</span><select data-analytics="platform" aria-label="平台"><option value="all" ${state.platform==='all'?'selected':''}>全部平台</option>${platforms.map(p=>`<option value="${E(p)}" ${p===state.platform?'selected':''}>${E(p)}</option>`).join('')}</select></label>`;
     const activity = isPublic && window.FCStaticDemo ? exampleActivity : null;
     const currencies=r?.availableCurrencies||r?.currencies||[];
@@ -206,9 +225,12 @@ window.FlowMonitorSurface = (() => {
     const dates=`<div class="fc-date-controls"><div class="fc-segmented" role="group" aria-label="日期范围">${periodChoices.map(days=>`<button data-analytics-period="${days}" aria-pressed="${state.period===days}">${days} 天</button>`).join('')}</div><div class="fc-date-range"><input type="date" aria-label="开始日期" data-analytics="start" value="${E(state.start)}" ${period.start?`min="${E(period.start)}"`:''} max="${E(state.end)}"><span>至</span><input type="date" aria-label="结束日期" data-analytics="end" value="${E(state.end)}" min="${E(state.start)}" ${period.end?`max="${E(period.end)}"`:''}></div></div>`;
     const metrics=[['units','销量'],['revenue','销售额'],isPublic?['cancelledValue','冲销']:['visits','访问量']];
     const exportButton=r?`<button class="fc-button fc-icon-button" data-fc-export aria-label="导出当前数据" title="导出当前数据">${icon('download')}</button>`:'';
-    const details=isPublic?`<div class="fc-section-title"><h2>商品表现</h2>${exportButton}</div>${window.FlowPublicProductChart?.render(D()?.rankings()||[],{metric:ui.publicMetric})||empty('暂无商品数据')}`:`<div class="fc-section-title"><h2>商品表现</h2>${exportButton}</div>${window.FlowMonitorCharts?.variants(r,{metric:ui.variantMetric})||empty('暂无变体数据')}<div class="fc-section-title"><h2>竞品动态</h2><div class="fc-segmented" role="group" aria-label="竞品活动类型">${[['','全部'],['coupon','优惠券'],['discount','折扣'],['creator','达人']].map(([key,label])=>`<button data-fc-activity-type="${key}" aria-pressed="${ui.activityType===key}">${label}</button>`).join('')}</div></div>${window.FlowMonitorCharts?.activities(activities,{start:state.start,end:state.end})||empty('暂无竞品活动')}`;
+    const peerPanel=window.FlowMonitorPeers?.render(comparison) || '';
+    const archiveOnly=source()==='original'&&!r;
+    const activitySection=activities.length || ui.activityType || source()==='live' ? `<div class="fc-section-title"><h2>${source()==='original'?'原快照活动记录':'竞品动态'}</h2><div class="fc-segmented" role="group" aria-label="竞品活动类型">${[['','全部'],['coupon','优惠券'],['discount','折扣'],['creator','达人']].map(([key,label])=>`<button data-fc-activity-type="${key}" aria-pressed="${ui.activityType===key}">${label}</button>`).join('')}</div></div>${window.FlowMonitorCharts?.activities(activities,{start:state.start,end:state.end})||empty('暂无竞品活动')}` : '';
+    const details=isPublic || archiveOnly ? '' : `<div class="fc-section-title"><h2>商品规格表现</h2></div>${window.FlowMonitorCharts?.variants(r,{metric:ui.variantMetric})||empty('暂无变体数据')}${activitySection}`;
     const attribution=isPublic?'<a href="https://archive.ics.uci.edu/dataset/352/online%2Bretail" target="_blank" rel="noopener noreferrer">UCI Online Retail</a><span>· Daqing Chen · 2010–2011</span><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>':source()==='original'?'<span>原文件内置样例</span>':'<span>店铺与本地业务记录</span>';
-    return `<section class="monitor-v3 fc-monitor" data-no-i18n aria-label="经营监控" data-fc-active-source="${E(source())}"><header class="fc-page-heading"><div><span class="fc-eyebrow">经营数据</span><h1>监控概览</h1></div>${toolbar()}</header><div class="fc-filters"><div class="fc-context-filters">${sourcePicker}${productPicker}${platformPicker}${currencyPicker}${scopeSelectors(r)}</div>${dates}</div>${status.error&&hasData?'<div class="fc-retry-bar" role="status">刷新失败，保留上次数据<button data-mon="sync">重试</button></div>':''}${kpis(r)}<div class="fc-overview-grid"><section class="fc-card fc-trend-card"><div class="fc-card-heading"><h2>销售趋势</h2><div class="fc-segmented" role="group" aria-label="趋势指标">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div></div>${trend(r, activity)}</section>${isPublic?transactionCard(r):risks()}</div>${activity ? activityComparison(r) : ''}${diagnosis(r)}${details}<footer class="fc-source-caption">${attribution}<button data-fc-source-info>数据来源</button></footer></section>`;
+    return `<section class="monitor-v3 fc-monitor" data-no-i18n aria-label="经营监控" data-fc-active-source="${E(source())}"><header class="fc-page-heading"><div><span class="fc-eyebrow">经营数据</span><h1>监控概览</h1></div>${toolbar()}</header><div class="fc-filters"><div class="fc-context-filters">${sourcePicker}${productPicker}${platformPicker}${currencyPicker}${scopeSelectors(r)}</div>${archiveOnly?'':dates}</div>${status.error&&hasData?'<div class="fc-retry-bar" role="status">刷新失败，保留上次数据<button data-mon="sync">重试</button></div>':''}${archiveOnly?'':`${kpis(r)}<div class="fc-overview-grid"><section class="fc-card fc-trend-card"><div class="fc-card-heading"><h2>销售趋势</h2><div class="fc-segmented" role="group" aria-label="趋势指标">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div></div>${trend(r, activity)}</section>${isPublic?transactionCard(r):risks()}</div>${activity ? activityComparison(r) : ''}`}${peerPanel}${archiveOnly?'<p class="fc-source-small">所选商品暂无自有销量快照。</p>':diagnosis(r)}${details}<footer class="fc-source-caption">${attribution}${exportButton}<button data-fc-source-info>数据来源</button></footer></section>`;
   }
   function refresh(){if(I()?.route==='monitor')window.OperationsUI?.mount();}
   let returnFocus=null;
@@ -236,7 +258,8 @@ window.FlowMonitorSurface = (() => {
   }
   function exportCurrent(){
     const r=report();if(!r)return;
-    const content={source:D()?.meta(),view:D()?.options(),report:r,...(source()==='public'?{products:D()?.rankings()}:{activities:productRows('activities')})};
+    const peers=peerContext();
+    const content={source:D()?.meta(),view:D()?.options(),report:r,competitorComparison:window.FlowMonitorPeers?.snapshot(peers.subject,peers),...(source()==='public'?{}:{activities:productRows('activities')})};
     const url=URL.createObjectURL(new Blob([JSON.stringify(content,null,2)],{type:'application/json'}));
     const a=document.createElement('a');a.href=url;a.download=`FlowCommerce_${source()}_${currentState().start}_${currentState().end}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -252,28 +275,43 @@ window.FlowMonitorSurface = (() => {
     const model=e.target.closest('[data-fc-model]');if(model){await runModel(model);return;}
     const analysis=e.target.closest('[data-fc-analysis]');if(analysis){dataModal('变化分析',modelButton(report())+diagnosisDetail(report(),D()?.analyze()),analysis);return;}
     if(e.target.closest('[data-fc-refresh]')){await D()?.refresh();refresh();return;}
+    const reference=e.target.closest('.fc-peer-panel [data-fc-peer-reference]');
+    if(reference){
+      ui.peerReference=reference.dataset.fcPeerReference==='us'?peerContext().scopeKey:'';
+      refresh();document.querySelector('[data-fc-peer-reference]')?.focus({preventScroll:true});return;
+    }
     if(e.target.closest('[data-fc-export]')){exportCurrent();return;}
     if(e.target.closest('[data-fc-activity-range]')){
       await changeView({start:exampleActivity.before.start,end:exampleActivity.after.end,period:0});
       document.querySelector('[data-fc-activity-range]')?.focus({preventScroll:true});
       return;
     }
-    const publicProduct=e.target.closest('[data-public-product-id]');if(publicProduct){await D()?.selectProduct(publicProduct.dataset.publicProductId);refresh();document.querySelector('.fc-monitor')?.scrollIntoView({block:'start',behavior:'smooth'});return;}
     const period=e.target.closest('.fc-monitor [data-analytics-period]');
     if(period){const state=currentState(),days=Number(period.dataset.analyticsPeriod),start=new Date(Date.parse(state.end+'T00:00:00Z')+(1-days)*86400000).toISOString().slice(0,10);await changeView({period:days,start,end:state.end});return;}
-    const target=e.target.closest('[data-fc-metric],[data-fc-variant-metric],[data-fc-activity-type],[data-fc-public-metric]');if(!target)return;
-    const pairs=[['data-fc-metric','metric'],['data-fc-variant-metric','variantMetric'],['data-fc-activity-type','activityType'],['data-fc-public-metric','publicMetric']];
+    const target=e.target.closest('[data-fc-metric],[data-fc-variant-metric],[data-fc-activity-type],[data-fc-peer-metric]');if(!target)return;
+    const pairs=[['data-fc-metric','metric'],['data-fc-variant-metric','variantMetric'],['data-fc-activity-type','activityType'],['data-fc-peer-metric','peerMetric']];
     const [key,field]=pairs.find(([key])=>target.hasAttribute(key)),selected=target.getAttribute(key);ui[field]=selected;
     refresh();document.querySelector(`[${key}="${CSS.escape(selected)}"]`)?.focus({preventScroll:true});
   });
   // Historical activity records are handled before the live adapter's delegated listener.
   document.addEventListener('click',e=>{const target=e.target.closest('.fc-monitor [data-mon="evidence"]');if(target&&source()!=='live'){e.preventDefault();e.stopImmediatePropagation();showActivity(target.dataset.id,target);}},true);
-  document.addEventListener('keydown',e=>{const target=e.target.closest?.('[data-public-product-id]');if(target&&(e.key==='Enter'||e.key===' ')){e.preventDefault();target.click();}});
   document.addEventListener('change',async e=>{
+    const peerInput=e.target.closest('.fc-monitor [data-fc-peer-subject]');
+    if(peerInput && source()==='public'){
+      ui.peerReference='';
+      const chosen=peerContext().subjects?.find(p=>p.id===peerInput.value); if(!chosen)return;
+      if(I().catalog().some(p=>p.id===chosen.id)){
+        if(I().select(chosen.id)===false){refresh();return;}
+        I().refreshStudioContext?.();
+      }
+      ui.peerAnchor=I().current()?.id;ui.publicPeerId=chosen.id;
+      refresh();document.querySelector('[data-fc-peer-subject]')?.focus({preventScroll:true});return;
+    }
     const sourceInput=e.target.closest('.fc-monitor [data-fc-source]');
-    if(sourceInput){D()?.chooseSource(sourceInput.value);if(source()==='live')await C()?.requestReport();ui.metric='units';ui.activityType='';refresh();return;}
+    if(sourceInput){ui.peerReference='';D()?.chooseSource(sourceInput.value);if(source()==='live')await C()?.requestReport();ui.metric='units';ui.activityType='';refresh();return;}
     const target=e.target.closest('.fc-monitor [data-analytics]');if(!target)return;
     const key=target.dataset.analytics,state=currentState();
+    if(key==='product'||key==='platform')ui.peerReference='';
     if(key==='product'){if(!target.value)return;await D()?.selectProduct(target.value);refresh();return;}
     if(['start','end'].includes(key)){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(target.value)||(key==='start'?target.value>state.end:target.value<state.start)){target.value=state[key];return;}
