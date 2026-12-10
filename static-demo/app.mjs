@@ -166,8 +166,7 @@ function filterCards(region) {
 function screeningSummary(destination, eligible, held) {
   if (!destination) return '';
   return `<div class="static-screening">
-    <p><strong>${esc(destination.label)} · 模拟法规初筛</strong>　保留 ${eligible.length} / ${samples.length} 款 · 暂缓 ${held.length} 款</p>
-    <p class="hint">候选先做演示初筛，再计算加权排名。实际进口须按商品规格和凭证核查。</p>
+    <p><strong>${esc(destination.label)}·法规初筛</strong>　保留 ${eligible.length} / ${samples.length} 款 · 暂缓 ${held.length} 款</p>
     ${held.length ? `<details><summary>查看暂缓商品与原因</summary><ul class="static-evidence-items">
       ${held.map(({product, policy}) => `<li><strong>${esc(product.sku)} ${esc(product.name)}</strong>
         <p>演示暂缓 · ${esc(policy.demoHold)}</p>
