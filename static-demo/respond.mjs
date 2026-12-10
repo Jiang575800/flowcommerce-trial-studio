@@ -7,6 +7,7 @@ const files = new Map([
   ['/static-demo/styles.css', ['styles.css', 'text/css']],
   ['/static-demo/app.mjs', ['app.mjs', 'text/javascript']],
   ['/static-demo/logic.mjs', ['logic.mjs', 'text/javascript']],
+  ['/static-demo/quick-cost.mjs', ['quick-cost.mjs', 'text/javascript']],
   ['/static-demo/retail-names-zh.json', ['retail-names-zh.json', 'application/json']],
   ['/static-demo/evidence.json', ['evidence.json', 'application/json', displayEvidence]],
   ['/static-demo/supplier-quotes.json', ['supplier-quotes.json', 'application/json']],
