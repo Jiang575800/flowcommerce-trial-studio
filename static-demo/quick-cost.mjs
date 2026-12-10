@@ -8,10 +8,16 @@ const count = new Intl.NumberFormat('zh-CN');
 const fields = ['qty', 'retail', 'freight', 'fx', 'pack', 'customs', 'rebate', 'fee', 'loss', 'fixed', 'manualPrice', 'manualUnit'];
 const amount = (value, format = yuan) => Number.isFinite(value) ? format.format(value) : '待填写';
 
-export function createCostDraft(project, stored) {
-  const draft = Object.fromEntries(fields.map(key => [key, stored?.[key] ?? project[key] ?? '']));
+export function createCostDraft(project, stored, defaults = {}) {
+  const draft = {};
+  for (const key of fields) {
+    const existing = project[key];
+    draft[key] = stored && Object.hasOwn(stored, key) ? stored[key]
+      : existing != null && existing !== '' ? existing : defaults[key] ?? '';
+  }
+  draft.manualUnit = String(draft.manualUnit ?? '');
   draft.selected = stored?.selected ?? '';
-  draft.rebate ||= '0';
+  if (!stored && draft.rebate === '') draft.rebate = '0';
   return draft;
 }
 
@@ -34,16 +40,14 @@ function metric(key, label) {
 export function mountQuickCost(view, {currency, draft, save, next}) {
   const localMoney = money(currency);
   view.innerHTML = `<div class="quick-heading"><h2 id="quick-cost-heading">成本速算</h2>
-    <p class="hint">选择货源，调整售价、首批数量和运费，查看每笔成本和每件推广预算。</p></div>
-    <div data-cost-quotes role="group" aria-label="选择货源"></div>
-    <details class="quick-manual"${draft.selected === 'manual' ? ' open' : ''}><summary>按已核单价试算</summary>
-      <div class="quick-assumption-fields">
-        ${assumption('manualPrice', '已核采购单价（元）', 0.01)}
-        <label>计价单位<input maxlength="16" data-cost-value="manualUnit" placeholder="如：套、包、米"></label>
-      </div>
-    </details>
+    </div>
+    <div class="quick-offer-section"><h3>货源报价</h3><div data-cost-quotes role="group" aria-label="选择货源"></div></div>
     <div class="quick-workspace">
-      <div class="quick-controls">
+      <div class="quick-controls"><h3>试算参数</h3>
+        <section class="quick-manual" aria-label="自定单价"><div class="quick-assumption-fields">
+          ${assumption('manualPrice', '试算单价（元）', 0.01)}
+          <label>计价单位<input maxlength="16" data-cost-value="manualUnit" placeholder="套、包、米"></label>
+        </div></section>
         ${slider('retail', `售价（${currency}）`, 0.01, 60, 0.01)}
         ${slider('qty', '首批数量（件）', 1, 1000, 1)}
         ${slider('freight', '头程＋履约（元/件）', 0, 60, 0.01)}
@@ -55,12 +59,12 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
           ${assumption('fee', '平台费（% 售价）', 0, 'max="100"')}
           ${assumption('loss', '售后预留（元/件）')}
           ${assumption('fixed', '首批固定支出（元）')}
-          <p class="hint">汇率与费用为试算假设，可填写实际数据。</p>
+
         </div></details>
       </div>
       <div class="quick-results">
         <div class="quick-hero" data-cost-hero>
-          <span data-cost-unit-title>每件可用于推广</span><strong data-cost-output="margin">—</strong>
+          <span data-cost-unit-title>每件推广余量</span><strong data-cost-output="margin">—</strong>
           <small data-cost-output="context"></small>
         </div>
         <div data-cost-breakdown></div>
@@ -92,10 +96,11 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
 
   function update() {
     const qty = Number(draft.qty);
-    active = draft.selected === 'manual' ? {
+    const custom = draft.selected === 'manual' || !draft.selected;
+    active = custom ? {
       unit:draft.manualUnit.trim(),
       priceAt:quantity => draft.manualUnit.trim() ? costFromUnitPrice(Number(draft.manualPrice), quantity)?.unitPrice : null,
-      describe:(_, price) => price == null ? '填写已核采购单价、计价单位和采购数量。' : '按填写的单价与计价单位试算。',
+      describe:(_, price) => price == null ? '请填写单价、单位及数量。' : '自定单价试算',
     } : offers.find(offer => offer.id === draft.selected);
     const unit = active?.unit || '件';
     const shortUnit = unit.split(/[（(]/, 1)[0].trim() || '件';
@@ -121,12 +126,12 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
     }
 
     const margin = result?.margin;
-    unitTitle.textContent = `每${shortUnit}可用于推广${active?.example ? ' · 样例试算' : estimated ? ' · 参考估算' : ''}`;
+    unitTitle.textContent = `每${shortUnit}推广余量${estimated ? ' · 估算' : ''}`;
     hero.dataset.costTone = !Number.isFinite(margin) ? 'pending' : margin < 0 ? 'loss' : margin / result.revenue < 0.15 ? 'tight' : 'surplus';
     const set = (key, value) => { outputs.get(key).textContent = value; };
     set('margin', Number.isFinite(margin) ? yuan.format(Math.max(0, margin)) : '—');
-    set('context', !result ? '选择适用于当前采购数量的报价后可试算。'
-      : !Number.isFinite(margin) ? '补齐售价、运费与费用假设后可计算推广预算。'
+    set('context', !result ? '待补单价或数量'
+      : !Number.isFinite(margin) ? '待补销售或履约参数'
       : margin < 0 ? `推广前每${unit}亏损 ${yuan.format(-margin)}`
       : `约 ${localMoney.format(margin / Number(draft.fx))} · 占售价 ${Math.round(margin / result.revenue * 100)}%`);
     set('capital', amount(result?.capital));
@@ -134,19 +139,21 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
     outputs.get('landed').previousElementSibling.textContent = `每${shortUnit}到手成本`;
     set('breakEven', result && Number(draft.fee) === 100 ? '无法保本' : amount(result?.breakEven, localMoney));
     set('unitPrice', Number.isFinite(unitPrice) ? `${yuan.format(unitPrice)} / ${unit}` : '待核');
-    outputs.get('unitPrice').previousElementSibling.textContent = estimated ? '参考采购单价' : '当前档采购单价';
+    outputs.get('unitPrice').previousElementSibling.textContent = custom ? '自定试算单价' : estimated ? '参考采购单价' : '采购单价';
+    view.querySelector('.quick-manual').classList.toggle('is-current',custom);
     if (estimated) {
-      const minimum = qty < active.minimum ? `当前低于起订量 ${count.format(active.minimum)} ${unit}。` : '';
-      set('quote-note', `按 ${count.format(active.exactQuantity)} ${unit}时的查询单价估算 ${count.format(qty)} ${unit}。${minimum}下单前需重新核价。`);
+      const minimum = qty < active.minimum ? ` · 低于起订量 ${count.format(active.minimum)} ${shortUnit}` : '';
+      set('quote-note', `${count.format(active.exactQuantity)} ${shortUnit}报价 · 当前数量待核价${minimum}`);
     } else {
-      set('quote-note', active ? active.describe(qty, unitPrice) : '可在上方填写已核单价，或在下方录入供应商报价。');
+      set('quote-note', unitPrice == null ? active?.describe(qty, unitPrice) || '待补报价' : '');
     }
     const markup = costBreakdown(result);
     if (breakdown.markup !== markup) {
+      const wasOpen = breakdown.querySelector('details')?.open;
       breakdown.innerHTML = markup;
+      if (wasOpen && breakdown.querySelector('details')) breakdown.querySelector('details').open = true;
       breakdown.markup = markup;
     }
-    if (result) breakdown.querySelector('figcaption strong').textContent = `每${shortUnit}金额拆解`;
   }
 
   view.addEventListener('input', event => {
@@ -191,17 +198,23 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
 function costBreakdown(result) {
   if (!result) return '';
   const {parts, revenue, margin} = result;
-  const entries = parts.filter(({amount}) => amount !== 0);
-  if (margin !== null && margin >= 0) entries.push({key:'margin', label:'可用于推广', amount:margin});
-  const positives = entries.filter(({amount}) => amount > 0);
-  const total = positives.reduce((sum, {amount}) => sum + amount, 0);
-  return `<figure class="quick-breakdown">
-    <figcaption><strong>单件金额拆解</strong>${revenue !== null ? `<span>售价 ${yuan.format(revenue)}</span>` : ''}</figcaption>
-    <div class="quick-bar" aria-hidden="true">${positives.map(({key, amount}) =>
-      `<span data-cost-part="${key}" style="flex-basis:${amount / total * 100}%"></span>`).join('')}</div>
-    <ul class="quick-legend">${entries.map(({key, label, amount:value}) =>
-      `<li><i data-cost-part="${key}" aria-hidden="true"></i><span>${label}</span><strong>${amount(value)}</strong></li>`).join('')}</ul>
-    ${margin < 0 || parts.some(({key, amount}) => key === 'rebate' && amount < 0)
-      ? '<p class="hint">条形按正金额分段。退税抵扣和亏损金额在文字中单独列出。</p>' : ''}
+  const groups = [
+    ['purchase','采购',['purchase']],
+    ['freight','履约',['pack','freight','tax','rebate']],
+    ['platform','销售费用',['platform','loss','fixed']],
+  ].map(([key,label,keys]) => {
+    const items = parts.filter(item => keys.includes(item.key));
+    return {key,label,amount:items.every(item => Number.isFinite(item.amount))
+      ? items.reduce((sum,item) => sum + item.amount,0) : null};
+  });
+  if (margin !== null) groups.push({key:'margin',label:margin < 0 ? '亏损' : '推广余量',amount:margin});
+  const total = groups.reduce((sum,item)=>sum+Math.max(0,item.amount ?? 0),0);
+  const legend = entries => entries.map(({key,label,amount:value}) =>
+    `<li><i data-cost-part="${key}" aria-hidden="true"></i><span>${label}</span><strong>${Number.isFinite(value) ? yuan.format(value) : '—'}</strong></li>`).join('');
+  return `<figure class="quick-breakdown"><figcaption><strong>金额构成</strong>${revenue !== null ? `<span>售价 ${yuan.format(revenue)}</span>` : ''}</figcaption>
+    <div class="quick-bar" aria-hidden="true">${groups.filter(item=>item.amount>0).map(item=>
+      `<span data-cost-part="${item.key}" style="flex-basis:${item.amount / total * 100}%"></span>`).join('')}</div>
+    <ul class="quick-legend">${legend(groups)}</ul>
+    <details class="quick-breakdown-details"><summary>费用明细</summary><ul class="quick-legend">${legend(parts.filter(item => item.amount !== 0))}</ul></details>
   </figure>`;
 }

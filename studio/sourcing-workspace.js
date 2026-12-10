@@ -240,9 +240,32 @@
     const summary = el('div','sc-quick-overview');
     summary.append(hero,metrics);
     heading.after(summary);
-    view.querySelector('.quick-controls')?.prepend(panelTitle('settings',t('採購參數','Purchase inputs')));
     heading.querySelector('h2')?.prepend(icon('coins'));
-    inlineForm(view.querySelector('.quick-manual'));
+    const nativeGrid = root.querySelector('.quick-raw > .grid');
+    const offers = nativeGrid?.querySelector('.sc-offers');
+    const entry = offers?.querySelector('#quoteform');
+    if (offers && entry && !offers.querySelector('.sc-original-records')) {
+      const records = el('div','sc-original-records');
+      for (const child of [...offers.children]) if (child !== entry) records.append(child);
+      offers.prepend(records);
+      const title = records.querySelector('h2');
+      if (title) title.textContent = t('原始報價','Original quotes');
+      const spec = records.querySelector(':scope > p');
+      if (spec?.textContent.trim()) {
+        const details = el('details','sc-original-spec');
+        spec.before(details);
+        details.append(el('summary','',t('商品規格','Product specifications')),spec);
+      }
+      const formTitle = entry.querySelector('.sc-inline-heading');
+      if (formTitle) formTitle.textContent = t('人工錄價','Record a quote');
+    }
+    const originalCalc = nativeGrid?.querySelector(':scope > .sc-calculator');
+    if (originalCalc) {
+      const details = el('details','sc-source-calc');
+      const label = el('summary','',t('原始報價測算','Original quote calculation'));
+      originalCalc.before(details);
+      details.append(label,originalCalc);
+    }
   }
 
   function emptyBatch(view) {

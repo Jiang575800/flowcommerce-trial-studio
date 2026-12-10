@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {quickCost, quickQuote} from './logic.mjs';
+import {createCostDraft} from './quick-cost.mjs';
 
 const assumptions = {
   qty:100, retail:24.99, fx:7.1, freight:14, pack:2,
@@ -44,4 +45,20 @@ test('数量变化时可借用已知查询单价，同时保留报价适用范�
   assert.equal(round(result.margin), 106.03);
   assert.equal(quickQuote(offer, 0).unitPrice, null);
   assert.equal(quickQuote({priceAt:() => null}, 77).unitPrice, null);
+});
+
+
+test('未填采购草稿可先试算，已存的空值和零值保持原样', () => {
+  const project = Object.freeze({retail:'', freight:0, quotes:[]});
+  const defaults = {...assumptions, manualPrice:18, manualUnit:'件'};
+  const fresh = createCostDraft(project, null, defaults);
+  assert.equal(fresh.retail, assumptions.retail);
+  assert.equal(fresh.freight, 0);
+  assert.equal(fresh.manualPrice, 18);
+  const result = quickCost(fresh.manualPrice,fresh);
+  assert.ok(Number.isFinite(result.breakEven) && Number.isFinite(result.margin));
+  const restored = createCostDraft(project, {manualUnit:'包',manualPrice:'',qty:30,retail:'',fee:0,rebate:''}, defaults);
+  assert.deepEqual([restored.manualUnit,restored.manualPrice,restored.qty,restored.retail,restored.fee,restored.rebate],
+    ['包','',30,'',0,'']);
+  assert.deepEqual(project, {retail:'',freight:0,quotes:[]});
 });

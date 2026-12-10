@@ -21,10 +21,9 @@ body[data-product-area] #subnav .pm-product-nav {
   gap:8px!important;
   position:relative;
   min-width:0;
-  padding:0;
-  margin:0 0 12px;
+  padding:8px 0 6px;
+  margin:0 0 10px;
   border:0;
-  border-bottom:1px solid #dededb;
   color:#262624;
 }
 .pm-product-nav > .area-heading,
@@ -33,13 +32,13 @@ body[data-product-area] #subnav .pm-product-nav {
   display:flex;
   align-items:stretch;
   flex-wrap:nowrap!important;
-  gap:clamp(2px,.55vw,10px)!important;
+  gap:2px!important;
   min-width:0;
   margin:0;
-  padding:0;
-  background:transparent;
-  border:0;
-  border-radius:0;
+  padding:3px;
+  background:#f0f0ed;
+  border:1px solid #e4e4df;
+  border-radius:999px;
 }
 .pm-product-nav > .area-tabs > [role=tab] {
   display:inline-flex;
@@ -48,11 +47,11 @@ body[data-product-area] #subnav .pm-product-nav {
   position:relative;
   gap:7px;
   flex:0 0 auto;
-  min-height:49px!important;
+  min-height:40px!important;
   margin:0;
-  padding:0 clamp(6px,.8vw,14px)!important;
+  padding:0 clamp(9px,.85vw,15px)!important;
   border:0!important;
-  border-radius:0!important;
+  border-radius:999px!important;
   background:transparent!important;
   color:#5c5c58!important;
   font:inherit;
@@ -62,18 +61,16 @@ body[data-product-area] #subnav .pm-product-nav {
   white-space:nowrap;
   box-shadow:none;
 }
-.pm-product-nav > .area-tabs > [role=tab]:first-child { padding-inline-start:0!important }
-.pm-product-nav > .area-tabs > [role=tab]:hover,
-.pm-product-nav > .area-tabs > [role=tab][aria-selected=true] { color:#191919!important; background:transparent!important }
-.pm-product-nav > .area-tabs > [role=tab][aria-selected=true]::after {
-  content:"";
-  position:absolute;
-  inset:auto 4px -1px;
-  height:3px;
-  border-radius:2px 2px 0 0;
-  background:currentColor;
+.pm-product-nav > .area-tabs > [role=tab]:hover {
+  color:#242421!important;
+  background:#e5e5e1!important;
 }
-.pm-product-nav > .area-tabs > [role=tab]:first-child::after { inset-inline-start:0 }
+.pm-product-nav > .area-tabs > [role=tab][aria-selected=true] {
+  color:#1c1c19!important;
+  background:white!important;
+  box-shadow:0 1px 3px #22222217,inset 0 0 0 1px #d8d8d2;
+  font-weight:650!important;
+}
 .pm-product-nav .pm-route-icon,
 .pm-product-nav .pm-route-icon svg {
   display:block;
@@ -104,7 +101,7 @@ body[data-product-area] #subnav .pm-product-nav {
   line-height:1.25;
   white-space:nowrap;
 }
-.pm-product-nav > .pm-context-trigger { margin-inline-start:auto }
+.pm-product-nav > .pm-context-trigger { margin-inline-start:auto; border-radius:999px }
 .pm-product-nav > button svg,.pm-context-dialog .pm-context-close svg {
   display:block;
   width:18px;
@@ -126,7 +123,10 @@ body[data-product-area] #subnav .pm-product-nav {
   .pm-product-nav > .pm-module-trigger {
     display:inline-flex!important;
     min-width:0;
-    padding-inline:0 6px;
+    padding-inline:14px 11px;
+    background:#f0f0ed;
+    border:1px solid #e0e0da;
+    border-radius:999px;
     gap:8px;
     color:#1b1b1a;
     font-weight:650;
@@ -164,11 +164,12 @@ body[data-product-area] #subnav .pm-product-nav {
     width:100%;
     min-height:44px!important;
     padding:8px 11px!important;
-    border-radius:7px!important;
+    border-radius:999px!important;
   }
   .pm-product-nav > .area-tabs > [role=tab]:hover { background:#f6f6f4!important }
   .pm-product-nav > .area-tabs > [role=tab][aria-selected=true] {
-    background:#eeeeeb!important;
+    box-shadow:none;
+    background:#eeeee9!important;
     color:#191919!important;
   }
   .pm-product-nav > .area-tabs > [role=tab][aria-selected=true]::after {

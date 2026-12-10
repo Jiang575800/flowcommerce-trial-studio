@@ -248,17 +248,16 @@ function staticOffers(records) {
     const reference = calculateSnapshotCost(record, record.referenceQuantity);
     const unit = (verified ? record.unit : record.snapshotUnit) || '件';
     const manual = record.quoteOrigin === 'manual' && Boolean(reference);
-    const tiers = verified
-      ? record.tiers.map(tier => `${number(tier.minQty)} ${unit}起 ${money.format(tier.price)}`).join(' · ')
-      : Number.isFinite(record.listedPrice) ? `${money.format(record.listedPrice)} · ${record.priceLabel || '挂牌价'}` : '价格待核';
+    const steps = verified ? record.tiers.map(tier => `${number(tier.minQty)} ${unit}起 ${money.format(tier.price)}`) : [];
     const itemPrice = Number.isFinite(record.detailListedPrice) && record.detailListedPrice !== record.listedPrice
       ? `官方商详商品级价格 ${money.format(record.detailListedPrice)}，规格与阶梯对应关系待核。` : '';
     return {
       id:`reference-${index}`, supplier:record.supplier, preferred:manual,
-      note:[record.officialSku || record.title, record.packageSize, record.checkedAt].filter(Boolean).join(' · '),
-      terms:manual ? `供应价 ${money.format(reference.unitPrice)} / ${unit} · ${number(record.minimum)} ${unit}起订 · 查询量 ${number(record.referenceQuantity)} ${unit}`
-        : verified ? tiers : `${tiers}${reference ? ` · 查询量 ${number(record.referenceQuantity)} ${unit}` : ' · 待核规格或计价单位'}`,
-      detail:[record.variantNote, itemPrice, record.sourceNote, reference && record.snapshotNote].filter(Boolean).join(' '),
+      spec:record.officialSku || record.title, date:record.checkedAt,
+      price:verified ? record.tiers[0].price : record.listedPrice,
+      displayUnit:verified ? record.unit : record.snapshotUnit || record.unit,
+      priceKind:manual ? '核实价' : verified ? '阶梯价' : record.priceLabel?.includes('参考') ? '参考价' : Number.isFinite(record.listedPrice) ? '挂牌价' : '待询价',
+      detail:[record.packageSize, ...steps, record.variantNote, itemPrice, record.sourceNote, reference && record.snapshotNote].filter(Boolean).join(' · '),
       minimum:verified ? record.tiers[0].minQty : record.minimum,
       quantityLimit:verified ? record.tiers.at(-1).minQty : record.referenceQuantity,
       exactQuantity:reference ? record.referenceQuantity : null, referencePrice:reference?.unitPrice,
@@ -279,9 +278,9 @@ function nativeOffers(product, project) {
   // The trial engine indexes recorded offers after its built-in price scenarios.
   const offset = product.offers?.length || 0;
   return (project.quotes || []).map((offer, index) => ({
-    id:`native-${index + offset}`, supplier:offer.name, note:offer.source, sources:link(offer.url, '原始报价'),
-    terms:`${number(offer.onlyQty || offer.moq)} 件${offer.onlyQty ? '查询价' : '起'} ${money.format(offer.low)}` +
-      (offer.bulk ? ` · ${number(offer.bulk)} 件起 ${money.format(offer.high)}` : ''),
+    id:`native-${index + offset}`, supplier:offer.name, spec:offer.source, date:offer.checkedAt, sources:link(offer.url, '原始报价'),
+    price:offer.low, displayUnit:'件', priceKind:offer.onlyQty ? '查询价' : '录入价',
+    detail:offer.bulk ? `${number(offer.bulk)} 件起 ${money.format(offer.high)} / 件` : '',
     unit:'件', minimum:offer.moq, quantityLimit:offer.onlyQty || offer.bulk || offer.moq,
     exactQuantity:offer.onlyQty, referencePrice:offer.onlyQty && offer.onlyQty >= offer.moq ? offer.low : null, selectable:true,
     priceAt:qty => !Number.isSafeInteger(qty) || qty < offer.moq || (offer.onlyQty && qty !== offer.onlyQty)
@@ -294,12 +293,19 @@ function nativeOffers(product, project) {
 }
 
 function offerCard(offer) {
-  const info = `<strong>${esc(offer.supplier)}</strong><small>${esc(offer.note)}</small><span>${esc(offer.terms)}</span>`;
+  const unit = offer.displayUnit?.split(/[（(]/)[0].trim();
+  const price = Number.isFinite(offer.price) ? money.format(offer.price) : '—';
+  const quantity = offer.exactQuantity || offer.minimum;
+  const basis = Number.isFinite(quantity) ? `${offer.exactQuantity ? '询价量' : '起订'} ${number(quantity)}${unit ? ' '+unit : ''}` : '';
+  const info = `<span class="quote-supplier"><strong>${esc(offer.supplier)}</strong><small>${esc(offer.spec)}</small></span>
+    <span class="quote-amount"><b>${esc(price)}</b><small>${unit ? '/ '+esc(unit) : esc(offer.priceKind)}</small></span>`;
+  const meta = [unit && offer.priceKind, basis, offer.date].filter(Boolean);
   return `<article class="quick-quote">
-    ${offer.selectable ? `<button type="button" data-cost-offer="${offer.id}" aria-pressed="false">${info}</button>`
+    ${offer.selectable ? `<button type="button" data-cost-offer="${esc(offer.id)}" aria-pressed="false">${info}</button>`
       : `<div class="quick-quote-pending">${info}</div>`}
+    <div class="quote-meta">${meta.map(value => `<span>${esc(value)}</span>`).join('')}</div>
     ${offer.sources ? `<div class="static-actions quick-quote-links">${offer.sources}</div>` : ''}
-    ${offer.detail ? `<details><summary>规格与核价记录</summary><p class="hint">${esc(offer.detail)}</p></details>` : ''}
+    ${offer.detail ? `<details><summary>核价明细</summary><p class="hint">${esc(offer.detail)}</p></details>` : ''}
   </article>`;
 }
 
@@ -337,14 +343,11 @@ function renderQuoteIndex(area) {
   }
   const active = sample()?.n;
   const records = samples.filter(product => quotes[product.n]?.length);
-  const markup = '<h3>已收录货源</h3><div class="supplier-index-list">' + records.map(product => {
-    const rows = quotes[product.n];
-    const offer = rows.find(row => row.quoteOrigin === 'manual') || rows.find(row => Number.isFinite(row.listedPrice));
-    const unit = offer?.snapshotUnit || offer?.unit;
-    const terms = offer ? money.format(offer.listedPrice) + (unit ? ' / ' + unit.split('（')[0] : ' 挂牌') : '查看货源';
+  const markup = '<div class="supplier-index-list">' + records.map(product => {
+    const total = quotes[product.n].length;
     return `<button type="button" data-supplier-product="${product.n}" aria-pressed="${active === product.n}">
       <img src="${esc(rootAsset(product.image))}" alt="" width="38" height="38" loading="lazy">
-      <span><strong>${esc(product.name)}</strong><small>${esc(terms)}</small></span></button>`;
+      <span><strong>${esc(product.name)}</strong><small>${total} 条报价</small></span></button>`;
   }).join('') + '</div>';
   if (panel.markup !== markup) {
     panel.innerHTML = markup;
@@ -357,7 +360,13 @@ function renderCost() {
   const area = root.querySelector('#app');
   renderQuoteIndex(area);
   const original = area?.querySelector('#qty')?.closest('.grid');
-  if (!selected || !original) return;
+  if (!original) return;
+  if (!selected) {
+    const initial = samples.find(item => quotes?.[item.n]?.some(row => row.quoteOrigin === 'manual')
+      && app.catalog().some(entry => entry.id === 'flow:' + item.id));
+    if (initial && app.select('flow:' + initial.id, app.bridge.a.current().market)) app.show('cost','trial');
+    return;
+  }
   mountBatchComparison();
   const {market, platform} = app.bridge.a.current();
   const {project, product} = app.bridge.a.summary();
@@ -368,7 +377,13 @@ function renderCost() {
   if (!draft) {
     let stored;
     try { stored = JSON.parse(localStorage.getItem(key)); } catch {}
-    draft = createCostDraft(project, stored);
+    // Draft values are editable scenario inputs; only an explicit save persists them.
+    const nativePrice = product.offers?.[0]?.[1];
+    draft = createCostDraft(project, stored, {
+      qty:100, retail:24.9, fx:{USD:7.1,GBP:9.2,SGD:5.3}[currency], freight:6,
+      pack:2, customs:0, rebate:0, fee:15, loss:2, fixed:0,
+      manualPrice:Number.isFinite(nativePrice) && nativePrice > 0 ? nativePrice : 18, manualUnit:'件',
+    });
     costDrafts.set(scope, draft);
   }
   let view = area.querySelector('[data-quick-cost]');
@@ -384,7 +399,7 @@ function renderCost() {
       raw = document.createElement('section');
       raw.className = 'quick-raw';
       raw.setAttribute('aria-labelledby', 'supplier-records-heading');
-      raw.innerHTML = '<h2 id="supplier-records-heading">原始报价、1688 与人工录价</h2>';
+      raw.innerHTML = '<h2 id="supplier-records-heading">报价与录入</h2>';
       original.before(raw);
       raw.append(original);
     }
@@ -410,7 +425,7 @@ function renderCost() {
     const applicable = offers.find(offer => offer.selectable && offer.priceAt(Number(draft.qty)) !== null);
     draft.selected = (currentNative || applicable || offers.find(offer => offer.selectable))?.id ?? '';
   }
-  const placeholder = !active || quotes ? '暂无已收录的供应商报价。可填写已核采购单价试算。'
+  const placeholder = !active || quotes ? '暂无来源报价，当前按自定单价试算。'
     : quotesFailed ? '报价暂时未能读取，可重新打开此页。' : '正在读取供应商报价…';
   const cards = offers.map(offerCard).join('');
   view.render(offers, cards ? '<div class="quick-quotes">' + cards + '</div>' : `<p class="hint" role="status">${placeholder}</p>`);

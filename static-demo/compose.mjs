@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises';
+import {createWarehouseBook} from './warehouse-book.mjs';
 import {composeStudio} from '../frontend/monitor/compose-studio.mjs';
 
 function withoutScript(html, marker) {
@@ -11,9 +12,25 @@ function withoutScript(html, marker) {
   return html.slice(0, start) + html.slice(end + '</script>'.length);
 }
 
+// The warehouse page reads and writes the selected book. Other Operations consumers use their own store.
+export function connectWarehouseBook(html) {
+  if (html.includes('id="fc-warehouse-book"')) return html;
+  const patches = [
+    ['<script>window.FCStaticDemo=true</script>', '<script>window.FCStaticDemo=true</script><script id="fc-warehouse-book">window.FCWarehouseBook=(' + createWarehouseBook.toString() + ')(window)</script>'],
+    ['const O=Operations,I=Integration,E=ProductUI.esc,','const O=window.FCWarehouseBook.forUI(Operations),I=Integration,E=ProductUI.esc,'],
+    ["lastContext=I.route+'|'+(I.current()?.id||'');","lastContext=I.route+'|'+(I.current()?.id||'')+(I.route==='warehouse'?'|'+window.FCWarehouseBook.mode():'');"],
+    ["document.addEventListener('operations-updated',()=>{});","document.addEventListener('warehouse-book-change',()=>{Object.assign(ui,{search:'',warehouse:'',store:'',category:'',variant:'',filter:'all'});mount()});document.addEventListener('operations-updated',()=>{});"]
+  ];
+  for (const [original,replacement] of patches) {
+    if (!html.includes(original) || html.indexOf(original)!==html.lastIndexOf(original)) throw Error('仓储入口已更改');
+    html=html.replace(original,()=>replacement);
+  }
+  return html;
+}
+
 // Enable the same candidate ranking and quote calculator on either static host.
 export function connectStaticProductPages(html) {
-  return html
+  return connectWarehouseBook(html
     .replace('</head>', '<script>window.FCStaticDemo=true</script></head>')
     .replace('function usesSelectionRecommendations(){return !!window.NativeBackend}',
       'function usesSelectionRecommendations(){return !!(window.NativeBackend||window.FCStaticDemo)}')
@@ -31,7 +48,7 @@ export function connectStaticProductPages(html) {
       'if(!prod()._shared||(window.FCStaticDemo&&prod()._demo))return originalSelection();')
     .replace("if(running||I.route!=='research')return;running=true;try{",
       "if(running||I.route!=='research'||window.FCStaticDemo)return;running=true;try{")
-    .replace('</body>', '<script type="module" src="/static-demo/app.mjs"></script></body>');
+    .replace('</body>', '<script type="module" src="/static-demo/app.mjs"></script></body>'));
 }
 
 export async function composeStaticDemo() {
