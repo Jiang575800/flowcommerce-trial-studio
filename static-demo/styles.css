@@ -163,7 +163,10 @@
   gap: 10px;
   margin-block: 20px;
 }
-.quick-quotes > p { grid-column: 1 / -1; margin: 0; }
+.quick-cost [data-cost-quotes] > p { margin-block: 20px; }
+.quick-examples h3 { margin: 14px 0 4px; font-size: 1rem; }
+.quick-examples > .hint { margin: 0; }
+.quick-examples .quick-quotes { margin-top: 10px; }
 .quick-quote {
   display: flex;
   flex-direction: column;
