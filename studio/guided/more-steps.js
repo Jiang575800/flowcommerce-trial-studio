@@ -17,7 +17,7 @@ function moreSteps(frame) {
     if (!event.key || event.key.startsWith('integration.')) stale=true
   })
   function verify(route) {
-    if (stale || win.Integration!==I || !win.FlowBasicFrontend) throw Error('原工作台数据有更新，请刷新页面再继续。')
+    if (stale || win.Integration!==I || !(win.FlowBasicFrontend || win.FCStaticDemo)) throw Error('原工作台数据有更新，请刷新页面再继续。')
     if (I.route !== route || I.bridge.a.current().locked) throw Error('工作台已切换或正在运行任务，请重新打开这一步。')
     if (route === 'creators' && (I.bridge.a.state().creators||[]).some(c=>c.id===trial.querySelector('[data-person].active')?.dataset.person)) {
       throw Error('这是手动录入的达人档案，请自行修改合作信息。')
@@ -47,9 +47,20 @@ function moreSteps(frame) {
     for (const p of folds.reverse()) p.open = true
     return el.closest('.unified-select')?.querySelector('.unified-select-trigger') ?? el
   }
+  function available(el){
+    if(!el || el.disabled || el.closest('[hidden],[inert]')) return false
+    if(!win.innerWidth) return true
+    // A native select or a closed disclosure has a different visible trigger.
+    const target=el.closest('.unified-select')?.querySelector('.unified-select-trigger') || el
+    const closed=target.closest('details:not([open])')
+    return (closed || target).getClientRects().length > 0
+  }
   function guide(key, label, group, question, hint, root, selector) {
     const field = () => root.querySelector(selector)
-    return {key,label,group,question,hint,manual:true,read:()=> '人工核对',locate:()=>reveal(field()),visible:()=>!!field()}
+    return {key,label,group,question,hint,manual:true,read:()=> '人工核对',locate:()=>reveal(field()),visible:()=>available(field())}
+  }
+  function allowed(route){
+    try{verify(route);return true}catch{return false}
   }
   function control(route,root,selector,key,label,group,question,hint,config={}) {
     const field = () => root.querySelector(selector)
@@ -58,7 +69,7 @@ function moreSteps(frame) {
       if (!el) return ''
       return el.type === 'number' ? el.valueAsNumber : el.value
     }
-    return {key,label,group,question,hint,read,locate:()=>reveal(field()),visible:()=>!!field(),
+    return {key,label,group,question,hint,read,canWrite:()=>allowed(route),locate:()=>reveal(field()),visible:()=>available(field()),
       get options(){return config.options || (field()?.tagName === 'SELECT' ? options(field()) : undefined)},
       ...config,
       async write(value) {
@@ -85,7 +96,7 @@ function moreSteps(frame) {
   function tabs(route,root,selector,attribute,key,label,group,question,hint) {
     const current = ()=>root.querySelector(selector+'[aria-pressed="true"]')
     const read = ()=>current()?.getAttribute(attribute) ?? ''
-    return {key,label,group,question,hint,read,locate:()=>reveal(current() || root.querySelector(selector)),visible:()=>!!current(),
+    return {key,label,group,question,hint,read,canWrite:()=>allowed(route),locate:()=>reveal(current() || root.querySelector(selector)),visible:()=>available(current()),
       get options(){return [...root.querySelectorAll(selector)].map(b=>({value:b.getAttribute(attribute),label:b.textContent.trim()}))},
       async write(value) {
         verify(route)
@@ -103,7 +114,7 @@ function moreSteps(frame) {
     const read = () => field()?.checked ? 'yes':'no'
     return {key,label,group:platform+' 推广',question,hint,
       options:[['yes','加入方案'],['no','暂不加入']].map(option), read,
-      locate:()=>field()?.closest('.tree-tactic'),visible:()=>!!field(),
+      locate:()=>field()?.closest('.tree-tactic'),visible:()=>available(field()),
       async write(value) {
         verify('work')
         const el=field()
@@ -146,12 +157,11 @@ function moreSteps(frame) {
     guide('summary','复核方案','人工确认','平台、方式和设计需求都确认了吗？','核对已选渠道及方式数量。生成、确认、加入监控均由你决定，助手不会自动点击。',trial,'.rollout-summary-heading')
   ]
   const catalog = [
-    control('catalog',flow,'#catalog-store','catalogStore','所属店铺','筛选商品','查看哪家店铺的商品？','可以保留全部店铺，也可以缩小范围。这里不会连接平台。'),
-    control('catalog',flow,'#catalog-category','catalogCategory','商品类目','筛选商品','想比较哪个类目的商品？','选择后核对匹配商品。没有结果时请放宽店铺或类目限制。'),
-    control('catalog',flow,'#catalog-sort','catalogSort','排序方式','筛选商品','按名称还是价格排序？','价格从低到高适合比较入门款。排序不会修改商品价格。'),
-    tabs('catalog',flow,'[data-catalog-view]','data-catalog-view','catalogView','展示方式','筛选商品','想看列表还是卡片？','列表便于对比，卡片便于查看主图。'),
-    guide('search','查找 SKU','核对商品','是否有明确的商品编号？','在这里输入商品名或 SKU 进一步查找，再核对店铺与类目。',flow,'#catalog-search'),
-    guide('listing','整理上架内容','核对商品','确认当前商品后，还要检查上架资料吗？','核对商品后，可亲自从这个入口检查上架内容和版本。',flow,'[data-listing-product-entry]')
+    guide('search','搜索商品或 SKU','商品目录','查找哪件商品？','输入商品名、SKU 或品牌。',flow,'[data-fc-catalog-search]'),
+    control('catalog',flow,'[data-fc-catalog-filter=store]','catalogStore','所属店铺','商品目录','选择店铺','按店铺查看目录。'),
+    tabs('catalog',flow,'[data-fc-catalog-category]','data-fc-catalog-category','catalogCategory','商品类目','商品目录','按哪个类目筛选？','选中后更新目录。'),
+    control('catalog',flow,'[data-fc-catalog-filter=sort]','catalogSort','商品排序','商品目录','按什么顺序查看？','可按名称或价格排序。'),
+    guide('listing','编辑上架资料','商品详情','核对商品资料','从所选商品详情打开上架编辑。',flow,'[data-fc-catalog-action=listing]')
   ]
   const creators = [
     guide('creator','候选达人','合作评估','这位达人的受众与商品匹配吗？','核对候选人的地区、内容品类和风格。试算会写入当前选中的演示达人记录。',trial,'[data-person].active'),
@@ -194,11 +204,15 @@ function moreSteps(frame) {
   const listing=[
     ['marketplace','销售平台','在哪个平台上架？','选择 Amazon 或 TikTok Shop，后续必填信息会随平台调整。','.fc-platform'],
     ['search','查找商品','准备上架哪件商品？','按商品名称或 SKU 搜索，再点商品卡进入上架工作台。','#fc-search'],
-    ['sample','演示商品','要用这件商品练习吗？','选择一张商品卡，载入该商品的上架资料。','[data-sample]'],
-    ['identity','当前商品','商品和 SKU 一致吗？','核对商品名、品牌和 SKU。点击商品名可返回演示商品库。','[data-library]'],
+    ['sample','选择商品','选择上架商品','点击商品卡打开上架资料。','[data-sample]'],
+    ['identity','当前商品','商品和 SKU 一致吗？','核对商品名、品牌和 SKU。需要切换时打开商品库。','[data-library]'],
     ...['核对规格、价格和库存','比较竞品卖点与目标价格','检查标题和卖点是否有商品资料支撑','核对商品主图与规格','检查详情页图文','逐项复核分镜内容','检查成片是否符合发布要求','预览商品详情并核对平台'].map((hint,i)=>
       ['listing'+i,['商品信息','竞品分析','商品文案','商品图片','详情图文','视频分镜','视频成片','详情页预览'][i],hint+'了吗？','点击高亮的步骤，'+hint+'。核对后再继续。','.fc-steps [data-step="'+i+'"]'])
   ].map(([key,label,question,hint,selector])=>guide(key,label,'商品上架',question,hint,studio,selector))
+  listing.push(
+    guide('merchantTabs','上架资料','商品上架','核对上架内容','选择详情、素材或平台草稿。',doc,'#listing-panel .listing-tabs'),
+    guide('draft','平台草稿','商品上架','检查平台草稿','自行核对平台和草稿内容后再保存。',doc,'#listing-panel [data-listing-brief]')
+  )
   return Object.fromEntries([
     section('fc-listing','商品上架','flow',listing),
     section('catalog','商品中心','flow',catalog), section('warehouse','仓储管理','trial',warehouse),

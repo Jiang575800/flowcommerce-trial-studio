@@ -75,6 +75,47 @@ test('供货报价保留已核实的规格，同时提供 26 款比价样例', a
   }
 });
 
+test('货源索引来自可追溯的商品报价，可供量只用于供应商的库存下界', async () => {
+  const quotes = await (await request('/static-demo/supplier-quotes.json')).json();
+  const {FCproducts} = await script('/studio/catalog.js');
+  assert.equal(Object.keys(quotes).length, 5);
+  assert.equal(Object.values(quotes).flat().length, 8);
+  const availability = [];
+  for (const [n, rows] of Object.entries(quotes)) {
+    assert.ok(FCproducts.some(product => product.n === Number(n)));
+    for (const record of rows) {
+      assert.match(record.productUrl, /^https:\/\//);
+      if (record.availableAtLeast == null) continue;
+      assert.match(record.sourceNote, /库存.{0,8}覆盖 100 套/);
+      assert.ok(record.skuId && record.officialSku);
+      availability.push([n, record.availableAtLeast, record.unit, record.checkedAt]);
+    }
+  }
+  assert.deepEqual(availability, [
+    ['1', 100, '套', '2026-12-10'], ['21', 100, '套', '2026-12-10'],
+  ]);
+  const client = await (await request('/static-demo/app.mjs')).text();
+  assert.doesNotMatch(client, /supplier-price-examples|exampleOffers|模拟阶梯价/);
+});
+
+test('初始商品快照通过原始变体关联读取，保留数据性质与观察日期', async () => {
+  const {FlowOriginalData: archive} = await script('/frontend/monitor/original-data.js');
+  const rows = archive.records('inventory'), variants = new Map(archive.records('variants').map(item=>[item.id,item]));
+  const ids = new Set(archive.products().map(p=>p.id));
+  assert.equal(rows.length,26);
+  assert.equal(new Set(rows.map(row=>row.productId)).size,12);
+  for (const row of rows) {
+    assert.ok(ids.has(row.productId));
+    assert.equal(variants.get(row.variantId).productId,row.productId);
+    assert.equal(row.physicalLedger,false);
+    assert.equal(row.mode,'demo');
+    assert.equal(row.observedAt.slice(0,10),'2026-12-05');
+  }
+  const shirt = rows.find(row=>row.productId==='trial:shirt' && variants.get(row.variantId).color==='black'
+    && variants.get(row.variantId).size==='L');
+  assert.deepEqual([shirt.onHand,shirt.available,shirt.reserved],[159,157,2]);
+});
+
 test('静态入口的补选与批量确认复用当前市场的暂缓检查', async () => {
   const html = await (await request('/')).text();
   assert.match(html, /ids\.includes\(p\.id\)\|\|!window\.FCStaticHold\?\.\(p\.id\)/);

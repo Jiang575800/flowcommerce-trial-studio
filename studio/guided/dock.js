@@ -1,6 +1,6 @@
 (async () => {
 'use strict'
-const {icon,monitor,trialSteps,monitorSteps,moreSteps,spotlight,command,example,selectGuideSample}=window.FlowGuide
+const {icon,monitor,trialSteps,monitorSteps,moreSteps,spotlight,command,selectGuideSample}=window.FlowGuide
 if(document.readyState!=='complete')await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}))
 const host=document.createElement('div')
 host.id='flow-guide'
@@ -10,12 +10,12 @@ ui.innerHTML=`<link rel="stylesheet" href="studio/guided/dock.css"><div class="d
 <button id="launch" hidden><span data-icon="spark"></span>操作助手</button></div>
 <aside id="panel" aria-label="操作助手">
 <header>
-<div id="brand"><span class="mark" data-icon="spark"></span><h1>操作助手</h1><small>本地助手</small></div>
+<div id="brand"><span class="mark" data-icon="spark"></span><h1>操作助手</h1></div>
 <div class="row"><button class="square" id="history" aria-label="操作记录" title="操作记录" data-icon="history"></button><button class="square" id="collapse" aria-label="收起助手" title="收起助手" data-icon="close"></button></div>
 </header>
 <div class="toolbar">
 <button id="flows" title="切换流程" aria-label="切换流程"></button>
-<div id="modes"><button data-mode="auto" aria-pressed="true">帮我操作</button><button data-mode="teach" aria-pressed="false">教我操作</button></div>
+<div id="modes"><button data-mode="auto" aria-pressed="true">填写</button><button data-mode="teach" aria-pressed="false">指引</button></div>
 </div>
 <div id="steps"></div>
 <div id="content"></div>
@@ -40,6 +40,7 @@ let app,win,doc,spot,routes,route='',key='',mode='auto',busy=false,opening=false
 const all=()=>routes[route]?.steps||[]
 const steps=()=>all().filter(q=>!q.visible||q.visible())
 const question=()=>all().find(q=>q.key===key)
+const canFill=q=>!!q && !q.manual && !!q.write && (!q.canWrite || q.canWrite())
 const getOpt=q=>q?.options||[]
 const safeRead=q=>{try{return q?.read?.()}catch{return undefined}}
 const money=v=>v==null?"暂无报价":'¥'+Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2})
@@ -72,6 +73,11 @@ function shortcuts(q){
 }
 function metrics(){
   try{
+    if(route==='cost' && win.FCStaticDemo){
+      const root=app.roots['trial-host'].querySelector('[data-quick-cost]')
+      return Object.fromEntries([['采购单价','unitPrice'],['备货资金','capital'],['单件可用','margin']].map(([label,field])=>
+        [label,root?.querySelector('[data-cost-output="'+field+'"]')?.textContent || '—']))
+    }
     if(route==='cost'){
       const c=app.bridge.a.summary().cost
       return {'采购单价':money(c.cost),'备货资金':money(c.capital),'单件可用':money(c.margin)}
@@ -99,17 +105,20 @@ function select(q){
   pointers[route]=key
   seen=safeRead(q)
 }
+let shownSteps=''
 function render(){
-  const list=steps(),q=question(),n=list.indexOf(q),count=list.length,manual=q&&(mode==='teach'||q.manual||!q.write)
+  const list=steps(),q=question(),n=list.indexOf(q),count=list.length,manual=q&&(mode==='teach'||!canFill(q))
+  shownSteps=list.map(step=>step.key).join('|')
   const name=routes[route]?.name||'选择流程'
   $('#flows').innerHTML=esc(name)+icon('down',16)
+  $('#modes').hidden=!list.some(canFill)
   ui.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))
   $('#steps').innerHTML=`<div class="progress"><span><b>${esc(q?.group||(count?'流程回顾':'操作指引'))}</b>　${count?Math.min(n<0?count:n+1,count)+' / '+count:''}</span><button data-action="steps">步骤目录 ${icon('layout',14)}</button></div><div class="track">${list.map((s,i)=>`<span class="${n===i?'now':checked[route]?.has(s.key)?'done':i<n?'past':''}"></span>`).join('')}</div>`
   const batch=receipt&&receipt.route===route?details(receipt):''
   const area=$('#content'),foot=$('#foot')
   if(!q){
-    area.innerHTML=count?`${batch}<h2 class="question">已走完${esc(name)}的引导</h2><p class="hint">共 ${count} 步，已核对 ${list.filter(s=>checked[route]?.has(s.key)).length} 步。可以从目录回看，或选择下一个流程。</p>`:
-      '<h2 class="question">想先做什么？</h2><p class="hint">打开流程列表，从原工作台的选品、成本、投流或经营分析开始。你也可以直接用原页面的导航。</p>'
+    area.innerHTML=count?`${batch}<h2 class="question">已走完${esc(name)}的引导</h2><p class="hint">已核对 ${list.filter(s=>checked[route]?.has(s.key)).length} / ${count} 项。</p>`:
+      '<h2 class="question">选择工作流程</h2>'
     foot.innerHTML=`<div class="between">${count?'<button class="outline" data-action="restart">重新引导</button>':''}<button class="lime" data-action="flows">选择流程 ${icon('next')}</button></div>`
     return
   }
@@ -121,14 +130,13 @@ function render(){
     foot.innerHTML=`<div class="between"><button class="dark" data-action="stop">${icon('stop')}停止操作</button></div>`
   }else{
     area.innerHTML=`<h2 class="question">${esc(q.question)}</h2><p class="hint">${esc(q.hint)}</p>${place}
-      ${manual?`<div class="instruction">${q.manual?'这一步需要你亲自核对。请查看高亮区域，完成后再继续。':'请在高亮位置自行选择或输入，确认后点「下一步」。助手不会替你填写。'}</div>`:
+      ${manual?'':
       `<div class="options">${choices.map((o,i)=>`<button class="option" data-option="${i}" aria-pressed="${same(o.value,safeRead(q))}">${esc(o.label)}</button>`).join('')}</div>`}
       ${batch?'<div style="height:14px"></div>'+batch:''}`
     const canUndo=route==='cost'&&undoStack.some(item=>item.route===route&&item.context===context())
-    const sample=manual?'':example(route,list,q)
     const isText=q.type==='text'||q.type==='textarea'
-    foot.innerHTML=`${manual?'':`<form id="composer"><textarea rows="2" id="answer" aria-label="回答当前问题" maxlength="300" placeholder="${esc(isText?'填写内容…':getOpt(q).length?'输入选项或操作指令…':'输入'+q.label+(q.unit?'（'+q.unit+'）':'')+'…')}">${esc(drafts[route]||'')}</textarea><div class="composer-row">${sample?`<button type="button" class="sample" data-action="sample">${icon('bolt',14)}试填示例</button>`:'<span></span>'}<button class="send" aria-label="发送" title="发送">${icon('send')}</button></div></form>`}
-      <div class="between"><button class="square" title="撤销上次单项修改" aria-label="撤销" data-action="undo" ${canUndo?'':'disabled'}>${icon('undo',16)}</button><button class="outline" data-action="prev" ${n<=0?'disabled':''}>上一步</button>
+    foot.innerHTML=`${manual?'':`<form id="composer"><textarea rows="2" id="answer" aria-label="回答当前问题" maxlength="300" placeholder="${esc(isText?'填写内容…':getOpt(q).length?'输入选项或操作指令…':'输入'+q.label+(q.unit?'（'+q.unit+'）':'')+'…')}">${esc(drafts[route]||'')}</textarea><div class="composer-row"><span></span><button class="send" aria-label="发送" title="发送">${icon('send')}</button></div></form>`}
+      <div class="between">${canUndo?`<button class="square" title="撤销上次单项修改" aria-label="撤销" data-action="undo">${icon('undo',16)}</button>`:''}<button class="outline" data-action="prev" ${n<=0?'disabled':''}>上一步</button>
       <button class="lime" data-action="next">${n===count-1?'完成引导':manual?'下一步':'保持当前值'} ${icon('next',16)}</button></div>`
   }
   area.scrollTop=0
@@ -147,18 +155,18 @@ function sheet(kind){
       html+='<h3>'+title+'</h3>'
       for(const id of keys.filter(k=>routes[k])){
         const def=routes[id]
-        html+=`<button class="entry ${route===id?'selected':''}" data-route="${id}">${icon(['research','cost','monitor'].includes(id)?id:'layout',17)}${esc(def.name)}<small>${def.steps.length} 项</small>${icon('right',14)}</button>`
+        html+=`<button class="entry ${route===id?'selected':''}" data-route="${id}">${icon(['research','cost','monitor'].includes(id)?id:'layout',17)}${esc(def.name)}${id===route?`<small>${steps().length} 项</small>`:''}${icon('right',14)}</button>`
       }
     }
-    html+='<p class="muted">显示各流程最多可用的引导项。实际步骤会随商品、数据来源和页面状态变化。</p>'
+
   }else if(kind==='steps'){
     let group=''
     steps().forEach((s,i)=>{
       if(group!==s.group){group=s.group;html+='<h3>'+esc(group)+'</h3>'}
-      html+=`<button class="entry ${s.key===key?'selected':''}" data-key="${esc(s.key)}"><span class="index">${checked[route]?.has(s.key)?icon('check',14):i+1}</span>${esc(s.label)}<small>${s.manual?'人工核对':esc(short(show(s,safeRead(s)),14))}</small></button>`
+      html+=`<button class="entry ${s.key===key?'selected':''}" data-key="${esc(s.key)}"><span class="index">${checked[route]?.has(s.key)?icon('check',14):i+1}</span>${esc(s.label)}<small>${!canFill(s)?'人工核对':esc(short(show(s,safeRead(s)),14))}</small></button>`
     })
     if(!html)html='<button class="entry" data-action="flows">请先选择操作流程</button>'
-  }else html='<p class="muted">仅保留本次预览的变动。撤销支持成本单项修改，选品联动和筛选可在原页调整。</p>'+history.map(r=>details(r,true)).join('')+(history.length?'':'<p class="muted">暂时没有变动。</p>')
+  }else html='<p class="muted">本次会话的修改记录</p>'+history.map(r=>details(r,true)).join('')+(history.length?'':'<p class="muted">暂时没有变动。</p>')
   $('#items').innerHTML=html
   $('#items').scrollTop=0
 }
@@ -221,7 +229,7 @@ async function apply(ops,undo=null){
     for(const [index,[field,value]] of ops.entries()){
       if(!alive())return
       const q=steps().find(s=>s.key===field)
-      if(!q?.write||q.manual)throw Error('当前步骤需要手动核对，已停止后续修改。')
+      if(!canFill(q))throw Error('当前步骤需要手动核对，已停止后续修改。')
       select(q)
       const before=q.read(),old=show(q,before),num=index+1+' / '+ops.length
       status=`${ops.length>1?num+' · ':''}正在定位${q.label}`
@@ -298,13 +306,7 @@ function handle(action){
   if(action==='next'){mark(q.key);move(nextAfter(q));return}
   if(action==='prev')return move(list[list.indexOf(q)-1])
   if(action==='undo')return undoLast()
-  if(action==='sample'){
-    const text=example(route,list,q)
-    drafts[route]=$('#answer').value=text
-    $('#answer').focus()
-    $('#answer').select()
-    feedback('示例已填入，点右侧箭头后开始操作。')
-  }
+
 }
 function syncManual(){
   if(opening||busy||app.route!==route||panel.hidden||!question())return
@@ -347,7 +349,7 @@ function bind(){
   panel.addEventListener('submit',e=>{
     e.preventDefault()
     if(mode==='teach'||busy)return
-    try{apply(command(route,steps(),question(),$('#answer').value))}catch(e){fail(e)}
+    try{apply(command(route,steps().filter(canFill),question(),$('#answer').value))}catch(e){fail(e)}
   })
   doc.addEventListener('integration-route-change',()=>{
     if(opening||panel.hidden)return
@@ -382,9 +384,9 @@ try{
   const trial=trialSteps(frame)
   spot=spotlight(frame,$('#target'),$('#bubble'))
   function trialOpen(id){
-    if(!app.current()&&!selectGuideSample(app))throw Error('请在原工作台选择商品。')
+    if(!win.FCStaticDemo&&!app.current()&&!selectGuideSample(app))throw Error('请在原工作台选择商品。')
     if(app.route!==id||app.engine!=='trial')app.show(id,'trial')
-    const detail=doc.querySelector('#compact-native-cost')
+    const detail=!win.FCStaticDemo && doc.querySelector('#compact-native-cost')
     if(id==='cost'&&detail)detail.open=true
   }
   routes={...moreSteps(frame),
@@ -392,23 +394,32 @@ try{
     research:{name:routeNames.research,steps:trial.research,open:()=>trialOpen('research')},
     monitor:{name:routeNames.monitor,steps:monitorSteps(frame),open:()=>monitor(frame).open()}
   }
-  function observeStudio(){
-    const studio=doc.querySelector('#fc-content')?.shadowRoot
-    if(!studio)return false
+  function observeSteps(){
+    let studioRoot
     let timer
-    new MutationObserver(()=>{
-      if(panel.hidden||opening||busy||route!=='fc-listing'||app.route!==route)return
+    const options={childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','aria-pressed']}
+    const check=() => {
+      const studio=doc.querySelector('#fc-content')?.shadowRoot
+      if(studio && studio!==studioRoot){watcher.observe(studio,options);studioRoot=studio}
       clearTimeout(timer)
+      if(panel.hidden || busy || opening || app.route!==route) return
       timer=setTimeout(()=>{
-        if(!panel.hidden&&!busy&&app.route===route&&route==='fc-listing')changeRoute(route,true)
-      },150)
-    }).observe(studio.querySelector('.fc-head')||studio,{childList:true})
-    return true
+        if(panel.hidden || busy || opening || app.route!==route) return
+        const list=steps()
+        const stamp=list.map(step=>step.key).join('|')
+        if(stamp===shownSteps) return
+        if(!list.includes(question()) && (question() || !shownSteps)) select(list[0])
+        render()
+        if(!$('#sheet').hidden && $('#sheet h2').textContent==='步骤目录') sheet('steps')
+      },90)
+    }
+    const watcher=new MutationObserver(check)
+    for(const root of [doc.querySelector('#content'),...Object.values(app.roots)]){
+      if(root)watcher.observe(root,options)
+    }
+    check()
   }
-  if(!observeStudio()){
-    const ready=new MutationObserver(()=>{if(observeStudio())ready.disconnect()})
-    ready.observe(doc.querySelector('#content'),{childList:true})
-  }
+  observeSteps()
   bind()
   toggle(true)
   document.body.append(host)

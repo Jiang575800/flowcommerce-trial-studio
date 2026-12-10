@@ -160,11 +160,21 @@ function monitorSteps(frame) {
     return recommended || '查看分析中的销量、订单和销售额，逐项核对变化。'
   }
 
+  const liveReview = (key,label,selector,hint) => {
+    const target=()=>win().Integration?.route==='monitor' && doc().querySelector('.fc-monitor[data-fc-active-source="live"] '+selector)
+    return {key,label,group:'经营监控',question:label,hint,manual:true,
+      visible:()=>!!target(),read:()=>'',locate:target}
+  }
   return [
+    liveReview('liveTrend','核对销售趋势','.fc-trend-card','选择时段，查看销量与流量的变化。'),
+    liveReview('liveRisk','核对风险','.fc-risk-card','查看店铺通知、商品下架和关键词变更记录。'),
+    liveReview('liveDiagnosis','查看诊断','.fc-diagnosis','核对当前商品和日期后，可自行运行分析。'),
     {
-      key:'source', label:'数据来源', group:'筛选范围', question:'用哪组历史记录练习？',
+      key:'source', label:'数据来源', group:'筛选范围', question:'查看哪组交易数据？',
       hint:'原页面数据包含商品规格、库存与竞品记录。公开零售数据可查看历史交易和冲销。',
-      options:[option('original', '原页面数据'), option('public', '公开零售数据')],
+      get options(){return Array.from(find('select[data-fc-source]')?.options || [])
+        .filter(o=>historyOnly(o.value) && !o.disabled).map(o=>option(o.value,o.textContent.trim()))},
+      visible:()=>!!find('select[data-fc-source]:not(:disabled)'),
       read: () => data().source(), locate: () => locateControl('select[data-fc-source]'),
       async write(value) {
         guard()
@@ -172,7 +182,7 @@ function monitorSteps(frame) {
         await legacy.write('monitor', 'source', value)
       }
     },
-    selectorStep('product', '监控商品', '想查看哪款商品？', '宽松棉 T 恤有颜色、尺码、库存和关键词记录，适合练习排查。切换商品也会切换工作台当前商品。'),
+    selectorStep('product', '监控商品', '想查看哪款商品？', '选择商品后，按同一范围核对销量、库存和规格。'),
     selectorStep('platform', '销售平台', '要限定销售平台吗？', '选择全部平台查看汇总，或限定平台后核对销量和竞品活动。'),
     selectorStep('currency', '交易币种', '按哪个币种查看销售额？', '选择同一种货币后再比较金额。不同币种不会自动换算。'),
     segment('period', 'data-analytics-period', '筛选范围', '统计周期', '想看多长时间？', '按当前截止日期向前统计。选 30 天可比较最后两周，选 7 天适合逐日复盘。'),

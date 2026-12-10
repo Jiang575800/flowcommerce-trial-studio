@@ -137,9 +137,7 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
     outputs.get('unitPrice').previousElementSibling.textContent = estimated ? '参考采购单价' : '当前档采购单价';
     if (estimated) {
       const minimum = qty < active.minimum ? `当前低于起订量 ${count.format(active.minimum)} ${unit}。` : '';
-      const basis = active.example ? '样例供应价' : '查询单价';
-      const orderNote = active.example ? '' : '下单前需重新核价。';
-      set('quote-note', `按 ${count.format(active.exactQuantity)} ${unit}时的${basis}估算 ${count.format(qty)} ${unit}。${minimum}${orderNote}`);
+      set('quote-note', `按 ${count.format(active.exactQuantity)} ${unit}时的查询单价估算 ${count.format(qty)} ${unit}。${minimum}下单前需重新核价。`);
     } else {
       set('quote-note', active ? active.describe(qty, unitPrice) : '可在上方填写已核单价，或在下方录入供应商报价。');
     }

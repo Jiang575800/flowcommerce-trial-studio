@@ -175,16 +175,6 @@ body[data-product-area=cost] #compact-detail pre {white-space:pre-wrap}
 :host([data-sc-cost]) #app .sc-quick-overview .quick-metrics>div {justify-content:center;background:#f6f6f3;border:1px solid #e7e7e3;border-radius:9px;padding:9px 11px;gap:2px}
 :host([data-sc-cost]) #app .sc-quick-overview .quick-metrics dt {color:#60605f;font-size:12px}
 :host([data-sc-cost]) #app .sc-quick-overview .quick-metrics dd {color:#272726;font-size:clamp(14px,1.9vw,20px);line-height:1.25}
-.sc-quick-nav {display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:8px;padding:0 0 13px;border-bottom:1px solid #e5e5e1;margin:0 0 10px}
-:host([data-sc-cost]) #app .sc-active-quote {
-  display:flex;align-items:center;gap:6px;border:1px solid #d8d8d5;border-radius:9px;padding:7px 10px;color:#252524;background:white;min-width:0;max-width:100%;white-space:normal;
-}
-.sc-active-quote .sc-icon {width:17px;height:17px}
-.sc-active-quote small {font-size:12px;color:#646462}
-.sc-active-quote strong {font-size:13px;white-space:normal;overflow-wrap:anywhere}
-:host([data-sc-cost]) #app [data-sc-quick-tab=calculate] :is([data-cost-quotes],.quick-manual,.sc-return),
-:host([data-sc-cost]) #app [data-sc-quick-tab=sources] .quick-workspace,
-:host([data-sc-cost]) #app [data-sc-quick-tab=original] :is(.quick-workspace,[data-cost-quotes],.quick-manual,.sc-return) {display:none}
 :host([data-sc-cost]) #app .quick-workspace {grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;margin-top:14px}
 :host([data-sc-cost]) #app .quick-controls {border:1px solid #e3e3df;padding:12px;border-radius:10px;background:#fafaf9}
 :host([data-sc-cost]) #app .quick-controls>.sc-heading {font-size:15px;margin:0 0 12px}
@@ -213,9 +203,16 @@ body[data-product-area=cost] #compact-detail pre {white-space:pre-wrap}
 :host([data-sc-cost]) #app .quick-quote>button:focus-visible {outline-color:#262626}
 :host([data-sc-cost]) #app .quick-quote small {color:#626260}
 :host([data-sc-cost]) #app [data-sc-quick] button.primary {background:#232323;color:#fff}
-:host([data-sc-cost]) #app .quick-raw>summary,.quick-batch-comparison>summary {font-weight:650;padding:10px 0!important}
+.quick-batch-comparison>summary {font-weight:650;padding:10px 0!important}
+:host([data-sc-cost]) #app .quick-raw > h2 {margin:22px 0 12px;color:#242423;font-size:20px;font-weight:650}
+:host([data-sc-cost]) #app .sc-inline-heading {margin:0 0 10px;color:#30302e;font-size:15px;font-weight:600}
+:host([data-sc-cost]) #app #quoteform {border-top:1px solid #e3e3df;margin-top:14px;padding-top:14px}
+:host([data-sc-cost]) #app .sc-offers [hidden],
+:host([data-sc-cost]) #app [data-sc-seed-cost] > :is(.sc-single-dashboard,.sc-equation,.metrics,.box,.warn,.ok) {display:none}
+:host([data-sc-cost]) #app .quick-raw .sc-query-actions {flex-wrap:wrap}
+:host([data-sc-cost]) #app .quick-raw .sc-query-actions :is(button,a),
+:host([data-sc-cost]) #app #quoteform button {min-height:44px}
 :host([data-sc-cost]) #app .quick-manual {margin:13px 0;background:#f8f7f5;border:1px solid #e6e4df;border-radius:10px;padding:10px}
-:host([data-sc-cost]) #app .sc-return {margin-bottom:8px;border-radius:8px;font-weight:600}
 body[data-product-area=cost] .quick-batch-comparison {max-width:100%;width:100%;min-width:0;box-sizing:border-box;background:#fff;border:1px solid #dededb;border-radius:14px;padding:8px clamp(12px,2vw,24px);container-type:inline-size}
 body[data-product-area=cost] .quick-batch-comparison [data-batch-comparison-content] {min-width:0;max-width:100%}
 @container (max-width:760px) {
@@ -228,6 +225,5 @@ body[data-product-area=cost] .quick-batch-comparison [data-batch-comparison-cont
   :host([data-sc-cost]) #app .sc-quick-overview .quick-hero>strong {font-size:29px}
   :host([data-sc-cost]) #app .sc-quick-overview .quick-metrics>div {padding:7px 9px}
   :host([data-sc-cost]) #app .quick-assumption-fields,:host([data-sc-cost]) #app .quick-quotes {grid-template-columns:minmax(0,1fr)}
-  :host([data-sc-cost]) #app .sc-quick-nav {gap:6px}
-  :host([data-sc-cost]) #app .sc-quick-nav .sc-switch button {font-size:12px;padding:5px 6px}
+  :host([data-sc-cost]) #app #quoteform .fields {grid-template-columns:minmax(0,1fr)}
 }

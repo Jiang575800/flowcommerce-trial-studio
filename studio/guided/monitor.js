@@ -60,16 +60,10 @@ function monitor(frame) {
 
   function open() {
     const { Integration, Navigation, FlowMonitorData: data, FlowMonitorSurface: surface } = app()
-    if (!historical(data.source())) {
-      data.chooseSource('original')
-      surface.ui.metric = 'units'
-      surface.ui.activityType = ''
-    }
-    historyData()
     if (Integration.route !== 'monitor') Integration.show('monitor', Navigation?.engineFor('monitor'))
     if (panel()?.dataset.fcActiveSource !== data.source()) surface.refresh()
     if (panel()?.dataset.fcActiveSource !== data.source()) throw new Error('未能进入监控概览，请检查原页面。')
-    return read()
+    return historical(data.source()) ? read() : null
   }
 
   async function write(flow, key, value) {

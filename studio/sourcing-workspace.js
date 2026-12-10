@@ -4,7 +4,6 @@
   const cssURL = new URL('sourcing-workspace.css', document.currentScript.src).href;
   const modes = new Map();
   const costTabs = new Map();
-  const quickTabs = new Map();
   const observers = new WeakMap();
   const paintKeys = new WeakMap();
   const nativeButtons = new WeakMap();
@@ -125,9 +124,20 @@
     drawing.append(stack,key);
     return drawing;
   }
+  // Retain the actual input and button elements and their native listeners.
+  function inlineForm(group) {
+    if (!group?.matches('details')) return group;
+    const section = el('section',group.className);
+    if (group.id) section.id = group.id;
+    const title = group.querySelector(':scope > summary');
+    if (title) title.replaceWith(el('h3','sc-inline-heading',title.textContent));
+    section.append(...group.childNodes);
+    group.replaceWith(section);
+    return section;
+  }
   function paintSingle(root, I) {
     const app = root?.querySelector('#app');
-    const form = app?.querySelector('#quoteform');
+    const form = inlineForm(app?.querySelector('#quoteform'));
     if (!form || form.dataset.scSingle) return;
     const offersPanel = form.closest('.panel');
     const calculator = app.querySelector('#qty')?.closest('.panel');
@@ -150,13 +160,21 @@
     title?.prepend(icon('sources'));
     const firstAction = offersPanel.querySelector('[data-act="live"]')?.closest('.buttons');
     if (firstAction) firstAction.classList.add('sc-query-actions');
-    const dataOffers = [
-      ...(product?.offers || []).map(([moq,low,bulk,high]) => ({moq,low,bulk,high})),
-      ...(project.quotes || [])
-    ];
+    // The native engine prepends illustrative suppliers before the saved quote records.
+    // Keep its real selection indices intact when displaying the recorded quotes.
+    const seedCount = product?.offers?.length || 0;
+    const selected = Number(project.offer) || 0;
+    calculator.toggleAttribute('data-sc-seed-cost', selected < seedCount);
+    const liveInfo = offersPanel.querySelector('#liveinfo');
+    if (liveInfo && !project.searchNote) liveInfo.hidden = true;
     for (const button of offersPanel.querySelectorAll('button[data-offer]')) {
-      const quote = dataOffers[Number(button.dataset.offer)];
+      const index = Number(button.dataset.offer);
       const card = button.closest('.item');
+      if (index < seedCount) {
+        if (card) card.hidden = true;
+        continue;
+      }
+      const quote = project.quotes?.[index - seedCount];
       if (!quote || !card) continue;
       card.classList.add('sc-offer');
       if (Number(project.offer) === Number(button.dataset.offer)) card.classList.add('sc-selected');
@@ -217,54 +235,14 @@
     const metrics = view.querySelector('.quick-metrics');
     const workspace = view.querySelector('.quick-workspace');
     const heading = view.querySelector('.quick-heading');
-    const raw = root.querySelector('.quick-raw');
     if (!hero || !metrics || !workspace || !heading) return;
     view.dataset.scQuick = 'true';
-    const key = view.dataset.quickCost;
     const summary = el('div','sc-quick-overview');
     summary.append(hero,metrics);
     heading.after(summary);
-    const bar = el('div','sc-quick-nav');
-    const nav = el('div','sc-switch');
-    nav.setAttribute('aria-label',t('成本工作區','Cost workspace'));
-    const current = btn('',() => choose('sources'),'sc-active-quote');
-    const selectedText = el('strong');
-    current.append(icon('sources'),el('small','',t('目前貨源','Current source')),selectedText);
-    const quoteCount = () => {
-      const selected = quotes.querySelector('[data-cost-offer][aria-pressed=true] strong');
-      const manualInput = view.querySelector('[data-cost-value=manualPrice]');
-      const text = selected?.textContent || (manualInput?.value ? t('人工核價','Manual unit price') : t('選擇報價','Choose a quote'));
-      if (selectedText.textContent !== text) selectedText.textContent = text;
-    };
-    const choose = mode => {
-      const leavingEntry = view.dataset.scQuickTab === 'original' && mode !== 'original';
-      quickTabs.set(key,mode);
-      view.dataset.scQuickTab = mode;
-      if (leavingEntry && raw) raw.open = false;
-      for (const b of nav.querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.scTab === mode));
-      if (raw && mode === 'original') {
-        raw.open = true;
-        raw.querySelector(':scope > summary')?.focus({preventScroll:true});
-        raw.scrollIntoView?.({block:'nearest'});
-      }
-    };
-    tabs(nav, [['calculate',t('採購試算','Calculator'),'coins'],['sources',t('貨源報價','Quotes'),'sources'],
-      ...(raw ? [['original',t('1688 與錄價','1688 & entry'),'table']] : [])], quickTabs.get(key) || 'calculate', choose);
-    bar.append(nav,current); summary.after(bar);
     view.querySelector('.quick-controls')?.prepend(panelTitle('settings',t('採購參數','Purchase inputs')));
     heading.querySelector('h2')?.prepend(icon('coins'));
-    const manual = view.querySelector('.quick-manual');
-    if (manual) manual.open = true;
-    const back = btn(t('返回試算','Back to calculator'),() => choose('calculate'),'sc-return');
-    if (manual) manual.after(back); else quotes.after(back);
-    choose(quickTabs.get(key) || 'calculate');
-    quoteCount();
-    const obs = new MutationObserver(quoteCount);
-    obs.observe(quotes,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed']});
-    view.addEventListener('input',quoteCount);
-    if (raw) raw.addEventListener('toggle',() => {
-      if (!raw.open && view.dataset.scQuickTab === 'original') choose('calculate');
-    });
+    inlineForm(view.querySelector('.quick-manual'));
   }
 
   function emptyBatch(view) {

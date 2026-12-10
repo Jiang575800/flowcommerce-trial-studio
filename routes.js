@@ -4,7 +4,7 @@ import {request1688, supplierRows} from './server/demo-api/supplier-adapter.mjs'
 function json(body,status=200){return new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}})}
 async function suppliers(request,env,supplierLookup){let input;try{input=await request.json()}catch{return json({error:"输入格式无效。"},400)}
 if(typeof input?.query!=="string"||!input.query.trim()||input.query.length>120||!Number.isInteger(input.qty)||input.qty<1||input.qty>10000000)return json({error:"请检查商品关键词和采购数量。"},400);
-if(!env.ALI_1688_AK)return json({error:"1688 实时接口尚未授权。下方为样例阶梯价，可打开 1688 核价，录入卖家的真实报价。"},503);
+if(!env.ALI_1688_AK)return json({error:"1688 实时查询尚未授权。可打开 1688 商品页核价，或录入供应商报价。"},503);
 try {
   const result = await supplierLookup({query: input.query, purchaseQuantity: input.qty}, {accessKey: env.ALI_1688_AK, signal: request.signal, timeoutMs: 10000});
   const rows = supplierRows(result.response);

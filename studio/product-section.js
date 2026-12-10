@@ -69,6 +69,139 @@
     if (!frame) frame = requestAnimationFrame(paintWeights);
   }
 
+  const navText = {
+    'zh-Hans': {section:'商品管理', context:'商品与市场', close:'关闭', pages:['选品研究','货源与成本','商品中心','商品上架','仓储管理']},
+    'zh-Hant': {section:'商品管理', context:'商品與市場', close:'關閉', pages:['選品研究','貨源與成本','商品中心','商品上架','倉儲管理']},
+    en: {section:'Product management', context:'Product and market', close:'Close', pages:['Research','Sourcing & costs','Product catalog','Product listing','Warehouse']}
+  };
+  const paths = {
+    menu:'m6 9 6 6 6-6', settings:'M3 7h5m4 0h9M3 17h11m4 0h3M8 4v6m6 4v6',
+    close:'m6 6 12 12M18 6 6 18'
+  };
+  const svg = key => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>';
+  function copy() {
+    const lang = window.UII18n?.locale || document.documentElement.lang || '';
+    return navText[lang.startsWith('en') ? 'en' : /Hant|TW|HK/i.test(lang) ? 'zh-Hant' : 'zh-Hans'];
+  }
+
+  let activeDialog;
+  function openContext(button) {
+    const host = document.getElementById('context');
+    const actions = host?.querySelector('.context-actions');
+    if (!actions || activeDialog) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'pm-context-dialog';
+    dialog.setAttribute('aria-labelledby','pm-context-title');
+    dialog.innerHTML = '<header><h2 id="pm-context-title"></h2><button type="button" class="pm-context-close">'+svg('close')+'</button></header><div class="pm-context-fields"></div>';
+    const title = dialog.querySelector('h2'), close = dialog.querySelector('.pm-context-close');
+    const updateLabels = () => {title.textContent = copy().context; close.setAttribute('aria-label',copy().close);};
+    updateLabels();
+    const marker = document.createComment('product controls');
+    actions.before(marker);
+    dialog.querySelector('.pm-context-fields').append(actions);
+    document.body.append(dialog);
+    activeDialog = dialog;
+    button.setAttribute('aria-expanded','true');
+    function finish() {
+      // A product or market change re-renders the context. Let the new records win.
+      if (marker.isConnected) marker.replaceWith(actions);
+      button.setAttribute('aria-expanded','false');
+      document.removeEventListener('ui-language-change',updateLabels);
+      activeDialog = null;
+      dialog.remove();
+      const trigger = document.querySelector('.pm-context-trigger');
+      if (trigger && !document.querySelector('dialog[open]')) trigger.focus({preventScroll:true});
+    }
+    dialog.addEventListener('close',finish,{once:true});
+    document.addEventListener('ui-language-change',updateLabels);
+    close.addEventListener('click',() => dialog.close());
+    dialog.addEventListener('click',e => {
+      if (e.target === dialog || e.target.closest('[data-pick]')) dialog.close();
+    });
+    dialog.showModal();
+  }
+
+  function toggleModules(nav, open, focusTab = false) {
+    nav.toggleAttribute('data-modules-open',open);
+    const trigger = nav.querySelector('.pm-module-trigger');
+    trigger.setAttribute('aria-expanded',String(open));
+    if (open && focusTab) nav.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
+  }
+  function decorateNav(route) {
+    const nav = document.querySelector('#subnav .area-navigation');
+    const tabs = nav?.querySelector('.area-tabs');
+    if (!tabs) return;
+    nav.classList.add('pm-product-nav');
+    const text = copy(), routeIndex = Object.keys(icons).indexOf(route);
+    let moduleButton = nav.querySelector('.pm-module-trigger');
+    if (!moduleButton) {
+      moduleButton = document.createElement('button');
+      moduleButton.type = 'button';
+      moduleButton.className = 'pm-module-trigger';
+      moduleButton.dataset.noI18n = '';
+      moduleButton.setAttribute('aria-controls','pm-module-tabs');
+      moduleButton.setAttribute('aria-expanded','false');
+      moduleButton.innerHTML = '<span class="pm-module-name"></span>'+svg('menu');
+      tabs.id = 'pm-module-tabs';
+      nav.prepend(moduleButton);
+      moduleButton.addEventListener('click',() => toggleModules(nav,!nav.hasAttribute('data-modules-open'),true));
+      moduleButton.addEventListener('keydown',e => {
+        if (e.key === 'ArrowDown') {e.preventDefault(); toggleModules(nav,true,true);}
+      });
+    }
+    moduleButton.querySelector('.pm-module-name').textContent = text.pages[routeIndex];
+    moduleButton.setAttribute('aria-label',text.section+' · '+text.pages[routeIndex]);
+
+    const context = document.getElementById('context');
+    context?.querySelector('.context-label')?.parentElement?.remove();
+    let contextButton = nav.querySelector('.pm-context-trigger');
+    if (!contextButton && (context?.querySelector('.context-actions') || activeDialog)) {
+      contextButton = document.createElement('button');
+      contextButton.type = 'button';
+      contextButton.className = 'pm-context-trigger';
+      contextButton.dataset.noI18n = '';
+      contextButton.setAttribute('aria-haspopup','dialog');
+      contextButton.setAttribute('aria-expanded','false');
+      contextButton.innerHTML = svg('settings')+'<span></span>';
+      nav.append(contextButton);
+      contextButton.addEventListener('click',() => {toggleModules(nav,false); openContext(contextButton);});
+    }
+    if (contextButton) {
+      contextButton.querySelector('span').textContent = text.context;
+      contextButton.setAttribute('aria-label',text.context);
+      contextButton.title = text.context;
+    }
+  }
+  document.addEventListener('pointerdown',e => {
+    const nav = document.querySelector('.pm-product-nav[data-modules-open]');
+    if (nav && !nav.contains(e.target)) toggleModules(nav,false);
+  });
+  document.addEventListener('focusin',e => {
+    const nav = document.querySelector('.pm-product-nav[data-modules-open]');
+    if (nav && !nav.contains(e.target)) toggleModules(nav,false);
+  });
+  document.addEventListener('keydown',e => {
+    const nav = e.target.closest?.('.pm-product-nav[data-modules-open]');
+    if (!nav) return;
+    if (e.key === 'Escape') {
+      e.preventDefault(); toggleModules(nav,false);
+      nav.querySelector('.pm-module-trigger').focus({preventScroll:true});
+    } else if (['ArrowDown','ArrowUp'].includes(e.key) && e.target.matches('[role=tab]')) {
+      e.preventDefault();
+      const tabs = [...nav.querySelectorAll('[role=tab]')];
+      tabs[(tabs.indexOf(e.target)+(e.key === 'ArrowDown' ? 1 : tabs.length-1)) % tabs.length].focus();
+    }
+  });
+  // Native routing replaces the tablist. Keep focus in the visible compact navigation.
+  function focusAfterNavigation(e) {
+    if (e.type === 'keydown' && !['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+    if (e.target.closest?.('.pm-product-nav[data-modules-open] [role=tab]')) {
+      requestAnimationFrame(() => document.querySelector('.pm-module-trigger')?.focus({preventScroll:true}));
+    }
+  }
+  document.addEventListener('click',focusAfterNavigation,true);
+  document.addEventListener('keydown',focusAfterNavigation,true);
+
   function mount() {
     const app = window.Integration;
     if (!app || !document.body) return;
@@ -81,6 +214,7 @@
     trialHost?.toggleAttribute('data-product-research',route === 'research');
     if (productArea) {
       addStyles(document.head);
+      decorateNav(route);
       const tabs = document.querySelectorAll('#subnav .area-tabs button[data-route]');
       for (const tab of tabs) {
         if (icons[tab.dataset.route] && !tab.querySelector('.pm-route-icon') && window.ProductUI?.icon) {
@@ -105,6 +239,10 @@
     if (target) scheduleChart();
   }
 
-  for (const event of ['integration-route-change','ui-language-change','flow-basic-ready']) document.addEventListener(event,mount);
+  document.addEventListener('integration-route-change',() => {
+    if (activeDialog?.open) activeDialog.close();
+    mount();
+  });
+  for (const event of ['ui-language-change','flow-basic-ready']) document.addEventListener(event,mount);
   mount();
 })();

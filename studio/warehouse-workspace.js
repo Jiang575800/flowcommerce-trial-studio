@@ -6,6 +6,19 @@
   sheet.rel = 'stylesheet';
   sheet.href = new URL('warehouse-workspace.css', document.currentScript.src).href;
   document.head.append(sheet);
+  const supplierRecordsUrl = new URL('../static-demo/supplier-quotes.json', sheet.href);
+  let stockReferences;
+
+  async function loadStockReferences() {
+    if (!stockReferences) {
+      stockReferences = fetch(supplierRecordsUrl).then(response => {
+        if (!response.ok) throw Error('Supplier availability could not be loaded');
+        return response.json();
+      }).catch(error => { stockReferences = null; throw error; });
+    }
+    return stockReferences;
+  }
+
 
   const L = (zh, en) => window.OperationsUI.L(zh, en);
   const number = n => n == null ? '—' : new Intl.NumberFormat(window.UII18n?.locale || 'zh-Hans').format(n);
@@ -119,6 +132,109 @@
       node('span','',L('已核實組合','Verified pairs')+' '+number(m.known)),
       nativeButton(L('待核實','Unverified')+' '+number(m.unknown),'inventory-filter','filter','unknown','wh-text'));
     card.append(foot);return card;
+  }
+  let archiveProduct = '';
+  function inventoryArchive() {
+    const source = window.FlowOriginalData;
+    if (!source) return null;
+    const products = new Map(source.products().map(product => [product.id, product]));
+    const variants = new Map(source.records('variants').map(variant => [variant.id, variant]));
+    const latest = new Map();
+    for (const row of source.records('inventory')) {
+      if (row.physicalLedger !== false || !row.observedAt || !products.has(row.productId) || !variants.has(row.variantId)) continue;
+      const key = pieces(row.variantId,row.warehouseId), previous = latest.get(key);
+      if (!previous || previous.observedAt < row.observedAt) latest.set(key,row);
+    }
+    const lines = [...latest.values()];
+    if (!lines.length) return null;
+    const ids = [...new Set(lines.map(row => row.productId))];
+    const card = node('section','wh-panel wh-archive');
+    const heading = node('div','wh-row-head');
+    heading.append(title(L('原文件庫存快照','Original inventory snapshot'),'box'));
+    const select = node('select','wh-archive-select');
+    const item = (value,text) => { const o = node('option','',text); o.value=value;return o; };
+    select.setAttribute('aria-label',L('快照商品','Snapshot product'));
+    select.append(item('',L('全部快照商品','All snapshot products')));
+    for (const id of ids) select.append(item(id,products.get(id).name));
+    if (ids.includes(archiveProduct)) select.querySelectorAll('option').forEach(option => {option.selected = option.value === archiveProduct;});
+    heading.append(select);card.append(heading);
+    const info = node('small','wh-archive-note');
+    card.append(info);
+    const body = node('div','wh-archive-content');card.append(body);
+    function draw() {
+      const selected = ids.includes(archiveProduct) ? archiveProduct : '';
+      const rows = selected ? lines.filter(row => row.productId === selected) : lines;
+      const dates = [...new Set(rows.map(row => row.observedAt.slice(0,10)))].sort();
+      info.textContent = [dates.length === 1 ? dates[0] : dates[0] + ' – ' + dates.at(-1),
+        number(rows.length) + ' SKU', L('獨立於本倉台帳','Separate from the warehouse ledger')].join(' · ');
+      body.replaceChildren();
+      const table = node('table','wh-archive-table');
+      const head = node('thead'), labels = node('tr');
+      for (const text of [L('商品／規格','Product / variant'),L('在庫','On hand'),L('可售','Available'),L('預留','Reserved')]) {
+        const col = node('th','',text);col.scope = 'col';labels.append(col);
+      }
+      head.append(labels);table.append(head);
+      const grid = node('tbody'), entries = [];
+      const colors = {black:L('黑','Black'),white:L('白','White'),green:L('綠','Green'),grey:L('灰','Grey'),purple:L('紫','Purple')};
+      for (const row of rows) {
+        const product = products.get(row.productId), variant = variants.get(row.variantId);
+        const tr = node('tr'), id = node('th','');id.scope = 'row';
+        const meta = [product.sku,colors[variant.color] || variant.color,variant.size].filter(Boolean);
+        id.append(node('b','',product.name),node('small','',meta.join(' · ')));
+        if (variant.sku) id.title = variant.sku;
+        tr.append(id);
+        for (const key of ['onHand','available','reserved']) tr.append(node('td','',number(row[key])));
+        entries.push(tr);grid.append(tr);
+      }
+      table.append(grid);body.append(table);
+      paginate(table, entries,'archive-stock:'+selected,4);
+    }
+    select.addEventListener('change',event => {
+      event.stopPropagation();
+      archiveProduct = select.value || '';
+      pagerKeys.delete('archive-stock:'+archiveProduct);
+      draw();
+    });
+    draw();return card;
+  }
+  function supplierAvailability() {
+    const card = node('section','wh-card wh-supply-stock');
+    card.setAttribute('aria-label', L('供應商可供量','Supplier availability'));
+    card.hidden = true;
+    // Inventory balances belong exclusively to Operations. These are dated supplier listings.
+    if (typeof fetch !== 'function' || !/^https?:$/.test(supplierRecordsUrl.protocol)) return card;
+    loadStockReferences().then(records => {
+      const list = node('div','wh-supply-list');
+      for (const [productNumber, offers] of Object.entries(records)) {
+        const product = window.FCproducts?.find(item => item.n === Number(productNumber));
+        for (const offer of offers) {
+          if (!Number.isSafeInteger(offer.availableAtLeast) || offer.availableAtLeast < 1 ||
+              !offer.unit || !offer.checkedAt || !offer.officialSku || !/^https:\/\/detail\.1688\.com\/offer\/\d+\.html$/.test(offer.productUrl)) continue;
+          const row = node('article','wh-supply-row');
+          if (product?.image) {
+            const image = node('img','wh-supply-image'); image.alt = ''; image.loading = 'lazy';
+            image.src = new URL('../' + product.image, sheet.href).href;
+            row.append(image);
+          }
+          const details = node('div','wh-identity');
+          const link = node('a','',offer.supplier);
+          link.href = offer.productUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          const stamp = node('time','',offer.checkedAt); stamp.dateTime = offer.checkedAt;
+          const source = node('small','wh-supply-source');
+          source.append(link, stamp);
+          details.append(node('strong','',offer.officialSku),source);
+          const units = offer.unit === '套' ? L('套','sets') : offer.unit;
+          const available = node('div','wh-supply-amount');
+          available.append(node('b','','≥ ' + number(offer.availableAtLeast)),node('small','',units));
+          row.append(details,available); list.append(row);
+        }
+      }
+      if (list.children.length) {
+        card.append(title(L('供應商可供量','Supplier availability'),'purchase'),list);
+        card.hidden = false;
+      }
+    }).catch(() => {}); // A missing external price sheet must not block warehouse operations.
+    return card;
   }
   function projections(forecast, m) {
     const card=node('section','wh-card wh-forecast'), head=node('div','wh-row-head');
@@ -399,7 +515,15 @@
     }
     const body=node('div','wh-body');shell.append(body);
     if(active==='stock'){
+      const warehouse = after.find(el => el.classList.contains('ops-grid'))?.querySelector('select[name="warehouse"]');
+      const scoped = Boolean(warehouse?.value || warehouse?.querySelector('option[selected]')?.value);
       const source=after.find(el=>el.classList.contains('ops-table-wrap'));if(source)inventory(body,after,m,source);
+      if (!scoped) {
+        const archive = inventoryArchive(), availability = supplierAvailability();
+        if (!m.known && archive) shell.querySelector('.wh-dashboard').before(archive);
+        else if (archive) body.append(archive);
+        body.append(availability);
+      }
     }else if(active==='documents')documents(body,after,m);
     else if(active==='ledger')ledger(body,after,m);
     else if(active==='variants')locationPanels(body,after,m);

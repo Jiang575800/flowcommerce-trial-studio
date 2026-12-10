@@ -11,7 +11,7 @@ function assetName(url){
   let name;try{name=decodeURIComponent(p.slice(1)).normalize('NFC')}catch{return null}
   if(name.includes('\\')||/[\x00-\x1f]/.test(name)||name.split('/').some(x=>!x||x.startsWith('.')))return null;
   if(!Object.hasOwn(types,path.extname(name).toLowerCase()))return null;
-  return name==='00-START-HERE.html'||name==='商品视频索引.html'||
+  return name==='00-START-HERE.html'||name==='商品视频索引.html'||name==='static-demo/supplier-quotes.json'||
     /^(?:studio\/|成片与分镜\/(?:media|posters|shots)\/|商品视频\/相册封面\/)/.test(name)?name:null;
 }
 function byteRange(header,size){

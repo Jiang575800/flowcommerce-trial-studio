@@ -128,24 +128,3 @@
   body[data-scene=workspace] #context .context-actions button { min-height:44px }
   body[data-scene=workspace] #context .context-actions > :is(.unified-select,select:not(.unified-select-native)) { flex:1; max-width:12rem }
 }
-
-/* Measure the actual panel. The help dock or expanded sidebar can narrow a desktop view as well. */
-body[data-scene=workspace][data-product-area] #subnav { container: fc-product-nav / inline-size; min-width:0 }
-@container fc-product-nav (max-width: 710px) {
-  body[data-scene=workspace][data-product-area] #subnav .area-navigation { display:block; padding:6px 0 8px }
-  body[data-scene=workspace][data-product-area] #subnav .area-heading { display:none }
-  body[data-scene=workspace][data-product-area] #subnav .area-tabs {
-    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); width:100%;
-    gap:2px; padding:3px; align-items:stretch; border-radius:12px;
-  }
-  body[data-scene=workspace][data-product-area] #subnav .area-tabs button {
-    flex-direction:column; min-width:0; min-height:48px; padding:4px 2px; gap:3px;
-    font-size:13px; line-height:1.15; overflow-wrap:anywhere;
-  }
-}
-@container fc-product-nav (max-width: 515px) {
-  body[data-scene=workspace][data-product-area] #subnav .area-tabs [data-compact-tab] { font-size:0; line-height:0 }
-  body[data-scene=workspace][data-product-area] #subnav .area-tabs [data-compact-tab]::after {
-    content: attr(data-compact-tab); display:block; font:550 12px/1.2 var(--font-sans,sans-serif); color:inherit;
-  }
-}

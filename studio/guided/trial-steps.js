@@ -52,9 +52,9 @@ function trialSteps(frame) {
   function protect(flow, key) {
     if (stale || win.Integration !== app) throw Error('工作台数据有更新，请刷新后继续。')
     const retainedQuantity = flow === 'cost' && key === 'qty' && retainedSample()
-    if (!win.FlowBasicFrontend || app.route !== flow || app.engine !== 'trial' ||
+    if (!(win.FlowBasicFrontend || win.FCStaticDemo) || app.route !== flow || app.engine !== 'trial' ||
         trial.viewPage() !== (flow === 'cost' ? 1 : 0) || trial.current().locked ||
-        (!demo(state().id) && !retainedQuantity)) {
+        (!demo(state().id) && !retainedQuantity && !(win.FCStaticDemo && flow==='research'))) {
       throw Error('请先打开演示商品对应的试销页面。')
     }
     if (flow === 'cost') {
@@ -99,7 +99,19 @@ function trialSteps(frame) {
   }
   function editable(flow, step, apply) {
     const target = step.locate
-    step.locate = value => reveal(target(value ?? step.read()))
+    const visible = step.visible
+    step.visible = () => (!visible || visible()) && !!target(step.read())
+    step.locate = value => {
+      const control = target(value ?? step.read())
+      const row = control?.closest('[data-rw-field]')
+      if (row && !row.classList.contains('rw-field-active')) {
+        const choice = all('[data-rw-choose]').find(b => b.dataset.rwChoose === row.dataset.rwField)
+        choice?.click()
+        return reveal(target(value ?? step.read()))
+      }
+      return reveal(control)
+    }
+    step.canWrite = () => {try{protect(flow,step.key);return true}catch{return false}}
     step.write = async raw => {
       const value = step.options ? step.options.find(o => String(o.value) === String(raw))?.value : checkNumber(step, raw)
       if (value === undefined) throw Error('当前筛选条件下没有此选项。')
@@ -253,9 +265,58 @@ function trialSteps(frame) {
     read: () => project().quotes.length + ' 条自有报价',
     locate: () => reveal(find('#vendor')),
   }
+  const manual = (key, label, group, selector, hint) => ({
+    key, label, group, manual:true, question:label, hint,
+    visible:() => { const el=find(selector); return !!el && !el.closest('[hidden]') },
+    read:() => find(selector)?.value || '',
+    locate:() => reveal(find(selector))
+  })
+  const staticResearch = [
+    market, platform, category, budget, scheme, ...weights,
+    manual('search','搜索候选商品','选品研究','[data-static-query]','输入商品名、类目或 SKU。'),
+    manual('evidence','查看选品依据','选品研究','[data-static-search]:not([hidden]) [data-static-view]','选择商品后查看买家反馈、来源和评分。'),
+    manual('confirm','核对选品并查看报价','选品研究','[data-static-evidence]:not([hidden]) [data-static-confirm]','核对依据后，可自行确认所选商品。')
+  ]
+  const quick = selector => find('[data-quick-cost] ' + selector)
+  const numberField = (key,label,unit) => {
+    const field = () => quick('[data-cost-value="' + key + '"]')
+    return {
+      key,label,unit,group:'成本速算',question:label,hint:'调整试算值，查看成本变化。',
+      get min(){return Number(field()?.min || 0)},
+      get max(){return Number(field()?.max || 99999999)},
+      get step(){return Number(field()?.step || 1)},
+      visible:() => !!field() && !field().disabled,
+      read:() => field()?.value === '' ? null : Number(field()?.value),
+      locate:() => reveal(field()),
+      async write(value){
+        if (stale || app.route !== 'cost' || trial.current().locked || !field()) throw Error('成本速算已更新，请重新选择。')
+        value = checkNumber(this,value)
+        const input = field()
+        fill(input,value)
+        input.dispatchEvent(new win.Event('input',{bubbles:true,composed:true}))
+        if (this.read() !== value) throw Error('请在原表单核对试算值。')
+      }
+    }
+  }
+  const quickNumbers = numeric.map(prev => {
+    const step = numberField(prev.key,prev.label)
+    Object.defineProperty(step,'unit',{get:() => {
+      if(prev.key==='qty' || prev.key==='freight'){
+        const caption=quick('[data-cost-label="'+prev.key+'"]')?.textContent || ''
+        return caption.match(/[（(](.*)[）)]/)?.[1] || (prev.key==='qty'?'件':'元/件')
+      }
+      return prev.unit
+    }})
+    return step
+  })
+  const quickCost = [
+    manual('quotes','比较供应商报价','选择货源','[data-quick-cost] [data-cost-quotes]','对照规格、计价单位和起订量，选择适合的报价。'),
+    ...quickNumbers,
+    manual('estimate','查看试算结果','测算复核','[data-quick-cost] [data-cost-hero]','查看单件可用金额与首批备货资金。')
+  ]
   return {
-    research: [market, platform, category, budget, scheme, ...weights, candidate, review],
-    cost: [numeric[0], supplier, ...numeric.slice(1), result, quote],
+    research: win.FCStaticDemo ? staticResearch : [market, platform, category, budget, scheme, ...weights, candidate, review],
+    cost: win.FCStaticDemo ? quickCost : [numeric[0], supplier, ...numeric.slice(1), result, quote],
   }
 }
 

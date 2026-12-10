@@ -51,15 +51,20 @@ function check(step, value) {
 function units(step, retail) {
   if (step.key === 'retail') return currency[retail]
   if (step.key === 'fx') return ['元', ...currency[retail].map(v => '元/' + v)]
-  if (step.key === 'qty') return ['件']
+  if (step.key === 'qty') return [step.unit || '件']
   if (step.key === 'period') return ['天']
   if (step.key === 'fee' || step.unit === '%') return ['%']
-  if (step.unit === '元' || step.unit === '元/件' || step.key === 'budget') {
-    return step.unit === '元/件' ? [...cny, '元/件'] : cny
+  if (step.unit === '元' || step.unit?.startsWith('元/') || step.key === 'budget') {
+    return step.unit?.startsWith('元/') ? [...cny, normalize(step.unit)] : cny
   }
   return step.unit ? [normalize(step.unit)] : []
 }
 function numeric(raw, step, retail) {
+  if (step && step.unit && ['qty','freight'].includes(step.key)) {
+    const unit=normalize(step.unit)
+    const digits=raw.endsWith(unit) && raw.slice(0,-unit.length)
+    if (digits && /^\d+(?:\.\d+)?$/.test(digits)) return Number(digits)
+  }
   const match = raw.match(number)
   if (!step || !match) invalid()
   const [, before, digits, after] = match
@@ -133,6 +138,11 @@ function command(flow, steps, current, text) {
         add(weight.key, numeric(part.slice(weight.label.length).replace(assign, ''), weight, retail))
         continue
       }
+    }
+    if (flow === 'cost' && clauses.length === 1 && ['qty','freight'].includes(active?.key) &&
+        active.unit && answer.endsWith(normalize(active.unit))) {
+      add(active.key,numeric(answer,active,retail))
+      continue
     }
     const match = answer.match(number)
     if (match) {

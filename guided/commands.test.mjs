@@ -79,3 +79,12 @@ test('仅操作当前可用步骤，可选项原文与人工步骤分开处理',
   assert.throws(()=>parse('other',steps,2,'450'))
   assert.throws(()=>parse('cost',cost.slice(1),0,'采购160件，运费12元'))
 })
+
+test('速算按当前报价的计价单位解析数量和运费', () => {
+  const steps=[field('qty','套',1,1),field('freight','元/套')]
+  assert.deepEqual(parse('cost',steps,0,'采购160套，运费9元/套'),[['qty',160],['freight',9]])
+  assert.deepEqual(parse('cost',steps,0,'200套'),[['qty',200]])
+  assert.deepEqual(parse('cost',steps,1,'12元/套'),[['freight',12]])
+  assert.throws(()=>parse('cost',steps,0,'采购100件'))
+  assert.throws(()=>parse('cost',steps,1,'运费10元/件'))
+})

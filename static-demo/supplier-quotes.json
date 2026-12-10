@@ -35,6 +35,7 @@
       "detailListedPrice": 19.4,
       "officialSku": "Letter 229×292 mm，3 mil，100 张白袋/白盒",
       "skuId": "5633918446406",
+      "availableAtLeast": 100,
       "snapshotUnit": "套",
       "snapshotNote": "按人工核实的同规格、同采购数量单价试算。",
       "quoteOrigin": "manual",
@@ -60,7 +61,7 @@
       "officialSku": "静电款-炫彩月牙 宽45cm*长1米（多拍米数连续）",
       "skuId": "6087927986017",
       "snapshotUnit": "米（45 cm 宽）",
-      "snapshotNote": "按所查 SKU 的单米规格试算 100 米。月牙花色与演示样品可能不同；商品详情的 ¥0.85 没有关联到本 SKU。"
+      "snapshotNote": "按所查 SKU 的单米规格试算 100 米。月牙花色与所选商品可能不同；商品详情的 ¥0.85 没有关联到本 SKU。"
     },
     {
       "status": "lead",
@@ -105,6 +106,7 @@
       "title": "木质壁挂悬浮置物架",
       "productUrl": "https://detail.1688.com/offer/915858140783.html",
       "skuId": "6019552370894",
+      "availableAtLeast": 100,
       "officialSku": "原木色四件套壁挂置物架",
       "listedPrice": 42,
       "minimum": 10,
