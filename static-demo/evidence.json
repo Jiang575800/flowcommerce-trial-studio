@@ -18,6 +18,99 @@
       "url": "https://shanxi.chinatax.gov.cn/zdgk/detail/yq-11403210000-545-1817985"
     }
   ],
+  "destinationMarkets": {
+    "US": {
+      "label": "美国",
+      "policies": [
+        {
+          "text": "商业进口先按材质、用途和原产地核对 HTSUS 税则归类及申报价值。归类不明时，可向美国海关申请书面裁定。",
+          "sourceLabel": "美国海关 CBP · 进口商指南",
+          "url": "https://www.help.cbp.gov/s/article/Article-1894?language=en_US"
+        },
+        {
+          "trait": "wood_shelf",
+          "demoHold": "木材来源和归类资料待补",
+          "text": "美国 APHIS 按植物性材质、税则编码和报关类型判断是否需提交 Lacey Act 申报。",
+          "conditions": "取得木材树种、采伐国家及商品编码后，再核对申报范围和例外。",
+          "sourceLabel": "美国 USDA APHIS · Lacey Act 申报要求",
+          "url": "https://www.aphis.usda.gov/plant-imports/file-lacey-act-declaration/requirements"
+        },
+        {
+          "trait": "art_material",
+          "demoHold": "艺术材料标签样张待补",
+          "text": "按艺术材料销售的商品须核对慢性危害评估及 ASTM D-4236 标签要求。",
+          "conditions": "同时核对产品用途、包装标签，以及面向儿童销售时适用的附加要求。",
+          "sourceLabel": "美国 CPSC · 艺术材料问答",
+          "url": "https://www.cpsc.gov/FAQ/art-materials"
+        },
+        {
+          "trait": "craft_kit",
+          "demoHold": "材料包的目标年龄和销售用途待确认",
+          "text": "若手作材料包按儿童玩具销售，需按面向的年龄范围核对适用玩具标准、测试和证明。",
+          "conditions": "核对商品用途、年龄标示和营销对象。",
+          "sourceLabel": "美国 CPSC · 玩具安全指南",
+          "url": "https://www.cpsc.gov/Business--Manufacturing/Business-Education/Toy-Safety"
+        },
+        {
+          "trait": "bluetooth",
+          "text": "商业进口蓝牙等射频设备前，按实际型号、使用频段和进口用途核对 FCC 设备授权及适用例外。",
+          "sourceLabel": "美国电子联邦法规 · 47 CFR § 2.1204",
+          "url": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-2/subpart-K/section-2.1204"
+        }
+      ]
+    },
+    "GB": {
+      "label": "英国（大不列颠）",
+      "policies": [
+        {
+          "text": "向大不列颠进口货物时，先核对进口主体所需的 GB EORI、商品编码、申报价值、关税及进口增值税。",
+          "conditions": "覆盖英格兰、苏格兰和威尔士。",
+          "sourceLabel": "GOV.UK · 进口货物操作指南",
+          "url": "https://www.gov.uk/import-goods-into-uk"
+        },
+        {
+          "trait": "bluetooth",
+          "demoHold": "无线设备的型号和符合性文件待补",
+          "text": "按大不列颠无线电设备规则，进口商须核对适用的符合性评估、技术资料、声明和标志。",
+          "conditions": "以实际无线型号和拟采用的 CE 或 UKCA 符合性路径核对文件。",
+          "sourceLabel": "GOV.UK · 无线电设备规则（大不列颠）",
+          "url": "https://www.gov.uk/government/publications/radio-equipment-regulations-2017/radio-equipment-regulations-2017-great-britain"
+        },
+        {
+          "trait": "craft_kit",
+          "demoHold": "材料包适用年龄及用途待确认",
+          "text": "若手作材料包设计或预定供 14 岁以下儿童玩耍，按大不列颠玩具安全规则检查符合性资料与警示。",
+          "conditions": "结合包装、使用对象及产品用途判断。",
+          "sourceLabel": "GOV.UK · 玩具安全规则（大不列颠）",
+          "url": "https://www.gov.uk/government/publications/toys-safety-regulations-2011/toys-safety-regulations-2011-great-britain"
+        }
+      ]
+    },
+    "SG": {
+      "label": "新加坡",
+      "policies": [
+        {
+          "text": "按新加坡海关商业进口流程核对 UEN、海关账号和 TradeNet 进口准证，并确认商品是否受管制。",
+          "sourceLabel": "新加坡海关 · 申请进口准证",
+          "url": "https://www.customs.gov.sg/doing-business/import-operations/import-procedures/obtain-a-customs-import-permit/"
+        },
+        {
+          "trait": "possible_ac_adapter",
+          "demoHold": "是否随附受管制电源适配器待确认",
+          "text": "若零售套装随附的交流电源适配器属于 CPSR 受管制商品，核对适配器的登记和 SAFETY Mark。",
+          "conditions": "先确认是否随附交流适配器及其具体型号。",
+          "sourceLabel": "新加坡 CPSO · 受管制商品清单",
+          "url": "https://www.consumerproductsafety.gov.sg/suppliers/cpsr/list-of-controlled-goods/"
+        },
+        {
+          "trait": "bluetooth",
+          "text": "商业进口并销售蓝牙等短距离设备时，核对 IMDA 经销许可、技术要求以及该型号的登记或豁免范围。",
+          "sourceLabel": "新加坡 IMDA · 设备登记指南",
+          "url": "https://www.imda.gov.sg/-/media/imda/files/regulations-and-licensing/regulations/frameworks-and-policies/dealer-and-equipment-registration/equipment-registration-framework/eqrguide.pdf#page=16"
+        }
+      ]
+    }
+  },
   "products": {
     "1": {
       "asin": "B0BQHV84H6",
@@ -69,6 +162,9 @@
           "sourceLabel": "知乎 · 设计师Rainbow《走廊墙面设计》",
           "url": "https://www.zhihu.com/question/473522743/answer/1999540375841421265"
         }
+      ],
+      "importTraits": [
+        "wood_shelf"
       ]
     },
     "2": {
@@ -352,6 +448,9 @@
           "sourceLabel": "知乎专栏《猫狗宠物自动饮水机评测推荐》",
           "url": "https://www.zhihu.com/tardis/zm/art/517961172"
         }
+      ],
+      "importTraits": [
+        "possible_ac_adapter"
       ]
     },
     "8": {
@@ -1060,6 +1159,9 @@
           "sourceLabel": "知乎《便携标签打印机选购与操作示例》",
           "url": "https://zhuanlan.zhihu.com/p/358845517"
         }
+      ],
+      "importTraits": [
+        "bluetooth"
       ]
     },
     "23": {
@@ -1103,6 +1205,9 @@
           "sourceLabel": "知乎问答《零基础如何自学彩铅？》",
           "url": "https://www.zhihu.com/tardis/bd/ans/649310991"
         }
+      ],
+      "importTraits": [
+        "art_material"
       ]
     },
     "24": {
@@ -1146,6 +1251,9 @@
           "sourceLabel": "知乎 · 钩织爱好者的材料包与用时分享",
           "url": "https://www.zhihu.com/tardis/bd/art/391092716"
         }
+      ],
+      "importTraits": [
+        "craft_kit"
       ]
     },
     "25": {

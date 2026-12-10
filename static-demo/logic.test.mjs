@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { runInNewContext } from 'node:vm';
-import { calculateCost, calculateSnapshotCost, hasVerifiedTiers, rankSamples } from './logic.mjs';
+import { calculateCost, calculateSnapshotCost, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const evidence = JSON.parse(read('./evidence.json'));
@@ -92,6 +92,34 @@ test('名次按未舍入分数排序，同分按样品编号排序', () => {
   const result = rankSamples(products, scores, [99.99, 0.01]);
   assert.deepEqual(result.map(item => item.product.n), [3, 1, 2]);
   assert.deepEqual(result.map(item => item.score.toFixed(2)), ['94.00', '94.00', '94.00']);
+});
+
+test('销售市场先按模拟规则暂缓相关样品，再给其余样品排序', () => {
+  const heldByMarket = {US:[1, 23, 24], GB:[22, 24], SG:[7]};
+  for (const [market, expected] of Object.entries(heldByMarket)) {
+    const destination = evidence.destinationMarkets[market];
+    const {eligible, held} = screenSamples(samples, evidence.products, destination);
+    assert.deepEqual(held.map(({product}) => product.n), expected);
+    assert.ok(held.every(({policy}) => policy.demoHold && policy.sourceLabel));
+    const ranked = rankSamples(eligible, evidence.products, [30, 20, 25, 15, 10]);
+    assert.equal(ranked.length, samples.length - expected.length);
+    assert.ok(ranked.every(({product}) => !expected.includes(product.n)));
+  }
+  assert.equal(screenSamples(samples, evidence.products, undefined).eligible.length, 26);
+});
+
+test('进口政策按市场及商品特征匹配，通用报关政策覆盖全部样品', () => {
+  const {US, GB, SG} = evidence.destinationMarkets;
+  const products = evidence.products;
+  const radio = products[22];
+  const handTool = products[16];
+  for (const destination of [US, GB, SG]) {
+    assert.equal(importPolicies(destination, handTool).length, 1);
+    assert.equal(importPolicies(destination, radio).length, 2);
+    assert.ok(destination.policies.every(({url}) => new URL(url).protocol === 'https:'));
+  }
+  assert.equal(importPolicies(SG, products[7]).filter(({demoHold}) => demoHold).length, 1);
+  assert.ok(importPolicies(SG, radio).every(({demoHold}) => !demoHold));
 });
 
 const listing = {

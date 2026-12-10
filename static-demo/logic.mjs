@@ -1,6 +1,21 @@
 const cents = value => Math.round(value * 100);
 const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
 
+export function importPolicies(destination, entry) {
+  return destination?.policies.filter(({trait}) => !trait || entry?.importTraits?.includes(trait)) ?? [];
+}
+
+export function screenSamples(samples, evidence, destination) {
+  const eligible = [];
+  const held = [];
+  for (const product of samples) {
+    const policy = importPolicies(destination, evidence[product.n]).find(rule => rule.demoHold);
+    if (policy) held.push({product, policy});
+    else eligible.push(product);
+  }
+  return {eligible, held};
+}
+
 export function rankSamples(samples, evidence, weights) {
   const weightUnits = weights.map(cents);
   return Array.from(samples, product => {

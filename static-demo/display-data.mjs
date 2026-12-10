@@ -1,10 +1,10 @@
 export function displayEvidence(source) {
-  const {weightLabels, exportSupport, products} = JSON.parse(source);
+  const {weightLabels, exportSupport, destinationMarkets, products} = JSON.parse(source);
   const items = Object.entries(products).map(([id, item]) => {
-    const {relation, factors, buyerFeedback, zhihu, risk, reason, displayReason} = item;
-    return [id, {relation, factors, buyerFeedback, zhihu, risk, reason:displayReason ?? reason}];
+    const {relation, factors, buyerFeedback, zhihu, importTraits, risk, reason, displayReason} = item;
+    return [id, {relation, factors, buyerFeedback, zhihu, importTraits, risk, reason:displayReason ?? reason}];
   });
-  return JSON.stringify({weightLabels, exportSupport, products:Object.fromEntries(items)});
+  return JSON.stringify({weightLabels, exportSupport, destinationMarkets, products:Object.fromEntries(items)});
 }
 
 export function displayCatalog(source) {

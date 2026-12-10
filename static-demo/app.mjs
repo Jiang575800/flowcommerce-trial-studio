@@ -1,4 +1,4 @@
-import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, rankSamples } from './logic.mjs';
+import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
 
 const format = new Intl.NumberFormat('zh-CN');
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
@@ -101,6 +101,14 @@ const drafts = new Map();
 let focused, evidence, quotes, monitor;
 let query = '', scheduled = false;
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
+const selectedDestination = () => evidence?.destinationMarkets?.[app.bridge.a.current().market];
+function heldPolicy(product) {
+  return importPolicies(selectedDestination(), evidence?.products[product.n]).find(policy => policy.demoHold);
+}
+window.FCStaticHold = id => {
+  const product = samples.find(item => 'flow:' + item.id === id);
+  return product && heldPolicy(product)?.demoHold;
+};
 const quoteState = product => {
   if (!drafts.has(product.n)) drafts.set(product.n, {fees: '', manualPrice: '', manualUnit: '', index: -1});
   return drafts.get(product.n);
@@ -112,7 +120,9 @@ function evidenceItems(items) {
       ${link(url, sourceLabel, 'static-evidence-source')}</li>`).join('')}</ul>`;
 }
 
-function selectionResearch(entry) {
+function selectionResearch(entry, destination) {
+  const outgoing = evidence.exportSupport ?? [];
+  const incoming = importPolicies(destination, entry);
   return `<div class="static-selection-research">
     <div class="static-evidence-columns">
       <section class="static-evidence-reviews">
@@ -124,15 +134,17 @@ function selectionResearch(entry) {
         ${entry.zhihu?.length ? evidenceItems(entry.zhihu) : '<p class="hint">暂未核实与这款商品相关的知乎建议。</p>'}
       </section>
     </div>
-    ${evidence.exportSupport?.length ? `<details class="static-evidence-policy">
-      <summary>政策支持 · 中国出口端条件适用</summary>${evidenceItems(evidence.exportSupport)}
+    ${incoming.length || outgoing.length ? `<details class="static-evidence-policy">
+      <summary>政策支持${incoming.length ? ` · ${esc(destination.label)}进口` : ' · 中国出口'}</summary>
+      ${incoming.length ? `<h3>${esc(destination.label)}进口核查</h3>${evidenceItems(incoming)}` : ''}
+      ${outgoing.length ? `<h3>中国出口退运</h3>${evidenceItems(outgoing)}` : ''}
     </details>` : ''}
   </div>`;
 }
 
-function selectionEvidence(entry, score) {
+function selectionEvidence(entry, score, destination) {
   if (!entry) return '<p class="hint">选品依据待补。</p>';
-  const nextSteps = `${selectionResearch(entry)}<p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
+  const nextSteps = `${selectionResearch(entry, destination)}<p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
   if (score === null) return `<p>${esc(entry.reason)}</p><p class="hint">演示样品 · 待评分</p>${nextSteps}`;
   const factors = evidence.weightLabels.map((label, index) =>
     `<li><span>${esc(label)}</span><meter min="0" max="100" value="${entry.factors[index]}"></meter><span>${entry.factors[index]} / 100</span></li>`).join('');
@@ -144,26 +156,45 @@ function selectionEvidence(entry, score) {
 
 function filterCards(region) {
   const needle = query.trim().toLocaleLowerCase();
+  const cards = region.querySelectorAll('[data-static-search]');
   let count = 0;
-  for (const card of region.querySelectorAll('[data-static-search]')) {
+  for (const card of cards) {
     card.hidden = !card.dataset.staticSearch.includes(needle);
     if (!card.hidden) count++;
   }
-  region.querySelector('[data-static-count]').textContent = `样品库 · ${count} / ${samples.length} 款`;
+  region.querySelector('[data-static-count]').textContent = count ? `显示 ${count} / ${cards.length} 款候选` : '当前候选中没有匹配的商品。';
+}
+
+function screeningSummary(destination, eligible, held) {
+  if (!destination) return '';
+  return `<div class="static-screening">
+    <p><strong>${esc(destination.label)} · 模拟法规初筛</strong>　保留 ${eligible.length} / ${samples.length} 款 · 暂缓 ${held.length} 款</p>
+    <p class="hint">候选先做演示初筛，再计算加权排名。实际进口须按商品规格和凭证核查。</p>
+    ${held.length ? `<details><summary>查看暂缓商品与原因</summary><ul class="static-evidence-items">
+      ${held.map(({product, policy}) => `<li><strong>${esc(product.sku)} ${esc(product.name)}</strong>
+        <p>演示暂缓 · ${esc(policy.demoHold)}</p>
+        <p class="hint">${esc(policy.text)} ${esc(policy.conditions)}</p>
+        ${link(policy.url, policy.sourceLabel, 'static-evidence-source')}</li>`).join('')}
+    </ul></details>` : ''}
+  </div>`;
 }
 
 function renderSelection() {
   const panel = root.querySelector('[data-recommendation-content]');
   if (!panel) return;
+  const {market} = app.bridge.a.current();
+  const destination = evidence.destinationMarkets?.[market];
+  const {eligible, held} = screenSamples(samples, evidence.products, destination);
   const weights = app.bridge.a.selectionWeights();
-  const ranked = rankSamples(samples, evidence.products, weights);
-  const weightKey = weights.join(',');
+  const ranked = rankSamples(eligible, evidence.products, weights);
+  const resultKey = `${market}:${weights.join(',')}`;
   if (panel.dataset.staticReady !== 'true') {
     const search = root.querySelector('[data-native-keyword-research]');
     search?.remove();
     panel.dataset.staticReady = 'true';
     panel.removeAttribute('aria-busy');
     panel.innerHTML = `<div data-static-demo>
+      <div data-static-screen></div>
       <label class="static-actions">搜索商品 <input type="search" data-static-query value="${esc(query)}" placeholder="商品名、类目或 SKU"></label>
       <p class="hint" data-static-count></p>
       <p class="hint">按当前权重排列演示分。打开商品卡可查看公开反馈、改进建议和拿样核对项。</p>
@@ -171,8 +202,12 @@ function renderSelection() {
       <div class="productGrid static-results"></div>
     </div>`;
   }
-  if (panel.dataset.staticWeights !== weightKey) {
-    panel.dataset.staticWeights = weightKey;
+  if (panel.dataset.staticMarket !== market) {
+    panel.dataset.staticMarket = market;
+    panel.querySelector('[data-static-screen]').innerHTML = screeningSummary(destination, eligible, held);
+  }
+  if (panel.dataset.staticRanking !== resultKey) {
+    panel.dataset.staticRanking = resultKey;
     panel.querySelector('.static-results').innerHTML = ranked.map(({product, score}, index) => {
       const entry = evidence.products[product.n];
       const scoreText = entry?.relation === 'comparison' ? '同类对照分' : '原款演示分';
@@ -195,15 +230,16 @@ function renderSelection() {
   const detail = panel.querySelector('[data-static-evidence]');
   const selected = ranked.find(({product}) => product.n === focused);
   detail.hidden = !selected;
-  if (selected && detail.dataset.result !== `${focused}:${weightKey}`) {
+  if (!selected) focused = undefined;
+  if (selected && detail.dataset.result !== `${focused}:${resultKey}`) {
     const {product, score} = selected;
-    detail.dataset.result = `${focused}:${weightKey}`;
+    detail.dataset.result = `${focused}:${resultKey}`;
     detail.innerHTML = `<section class="panel" aria-label="选品依据" tabindex="-1">
       <div class="static-actions">
         <img class="static-summary-image" src="${esc(rootAsset(product.image))}" width="112" height="112" alt="${esc(product.name)}">
         <div><h2>${esc(product.name)} · 选品依据</h2><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p></div>
       </div>
-      ${selectionEvidence(evidence.products[product.n], score)}
+      ${selectionEvidence(evidence.products[product.n], score, destination)}
       <div class="static-actions"><button class="primary" type="button" data-static-confirm="${product.n}">确认选品并查看报价</button>
         <button type="button" data-static-close>收起选品依据</button></div>
     </section>`;
@@ -388,6 +424,7 @@ root.addEventListener('click', event => {
   if (button.hasAttribute('data-static-view')) {
     focused = +button.dataset.staticView;
     renderSelection();
+    if (focused === undefined) return;
     const detail = root.querySelector('[data-static-evidence] section');
     detail.focus({preventScroll: true});
     if (!root.host.hasAttribute('data-static-selection-docked') || !dockFilters) {
@@ -405,7 +442,9 @@ root.addEventListener('click', event => {
     opener?.focus();
   } else if (button.hasAttribute('data-static-confirm')) {
     const product = samples.find(item => item.n === +button.dataset.staticConfirm);
-    if (product && app.select('flow:' + product.id)) app.show('cost', 'trial');
+    if (!product) return;
+    const {market} = app.bridge.a.current();
+    if (!heldPolicy(product) && app.select('flow:' + product.id, market)) app.show('cost', 'trial');
   } else if (button.hasAttribute('data-static-quote')) {
     quoteState(sample()).index = +button.dataset.staticQuote;
     updateEstimate();
