@@ -75,6 +75,14 @@ export function costFromUnitPrice(unitPrice, quantity, fees = '') {
   return { unitPrice, subtotal: subtotal / 100, landed: filledFees ? (subtotal + cents(Number(fees))) / 100 : null };
 }
 
+export function quickQuote(offer, quantity) {
+  if (!offer || !positiveInteger(quantity)) return {unitPrice:null, estimated:false};
+  const matched = offer.priceAt(quantity);
+  if (Number.isFinite(matched)) return {unitPrice:matched, estimated:false};
+  const reference = costFromUnitPrice(offer.referencePrice, quantity);
+  return {unitPrice:reference?.unitPrice ?? null, estimated:Boolean(reference)};
+}
+
 const costNumber = (value, min = 0, max = Infinity) => {
   if (value == null || String(value).trim() === '') return null;
   const amount = Number(value);
