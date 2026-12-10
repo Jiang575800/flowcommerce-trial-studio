@@ -2,12 +2,13 @@
 'use strict';
 const list=window.FCproducts, I=()=>window.Integration, $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const byN=n=>list.find(p=>p.n===Number(n)),match=p=>p&&list.find(q=>q.id===p.flowId||q.id===p.sourceId||p.id==='flow:'+q.id||q.asin===p.platformProductIds?.Amazon);
+const byN=n=>list.find(p=>p.n===Number(n)),match=p=>p?.demo&&list.find(q=>q.id===p.flowId||p.id==='flow:'+q.id||(p.source==='flow'&&q.id===p.sourceId));
 const promos=['home','creators','ads','calendar','reports'],inStudio=()=>['fc-promotion','fc-listing','fc-materials'].includes(I()?.route);
 const loading=new Map(),loaded=new Set(),summaries=new Map();
+let attaching=false;
 let host,shadow,engine,panel,hero,product=null,platform='amazon',locationState,entering=false,ready=false,lock=false,visible=false,seq=0,category='',search='',pending,originalHash=location.hash;
 const $s=s=>shadow.querySelector(s),materials=()=>I()?.route==='fc-materials';
-let libraryStep=0;
+let libraryStep=0, libraryKind='', pickerRecords=[], listingObserver;
 const returnTo=new Map(),recentTab=new Map(),recentMaterial=new Map();
 const key=(p=product,m=platform)=>p.n+'-'+m;
 
@@ -34,16 +35,27 @@ function chooseUI(){
  const promo=I().route==='fc-promotion';
  const listing=I().route==='fc-listing';
  const prev=match(I().current());
+ if(listing && window.FCListingPicker){
+  pickerRecords=FCListingPicker.records();
+  hero.innerHTML=FCListingPicker.controls(pickerRecords,libraryKind,category,search,platformUI());
+  renderCards();return;
+ }
  hero.innerHTML=`<div class="fc-bank-top"><div><h1>${listing?'选择上架商品':'选择商品'}</h1>${listing?'':'<p>选择一款样品，'+(promo?'查看达人、广告和账号运营方案':'编辑文案和图文，查看分镜与成片')+'。</p>'}</div>${platformUI()}</div>
  <div class="fc-bar"><div class="fc-filters">${['',...new Set(list.map(p=>p.category))].map(c=>`<button data-category="${c}" aria-pressed="${category===c}">${c||'全部'} <small>${list.filter(p=>!c||p.category===c).length}</small></button>`).join('')}</div><div class="fc-search"><button type="button" data-fc-query="fc-search" aria-label="搜索商品" style="border:0;background:none;min-width:26px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.6"/><path d="m12 12 5 5"/></svg></button><input id="fc-search" type="search" aria-label="搜索商品" placeholder="商品、品牌或 ASIN" value="${esc(search)}"></div></div>
  <div class="fc-grid" id="fc-grid"></div>`;
  renderCards(prev)
 }
 function renderCards(prev=match(I().current())){
+ if(I().route==='fc-listing' && window.FCListingPicker){
+  $s('#fc-grid').innerHTML=FCListingPicker.cards(FCListingPicker.filtered(pickerRecords,libraryKind,category,search),I().current());
+  return;
+ }
  const all=list.filter(p=>(!category||p.category===category)&&FCSearch.match(p,search));
  $s('#fc-grid').innerHTML=all.map(p=>`<button data-sample="${p.n}" class="fc-card" aria-label="${esc(p.name)}"><div class="fc-photo"><img src="${p.image}" alt=""><span>${String(p.n).padStart(2,'0')}</span>${p===prev?'<b>当前商品</b>':''}</div><div class="fc-caption"><div><small>${esc(p.brand)||p.category}</small><strong>${esc(p.name)}</strong></div><span class="fc-arrow">↗</span></div></button>`).join('')||'<div class="fc-empty">没有匹配的商品。<button data-clear>清除筛选</button></div>';
 }
 function showLibrary(step){
+ document.body.classList.remove('fc-merchant-listing');
+ host.hidden=false;
  libraryStep=step??(I().route==='fc-promotion'?'home':materials()?4:0);
  const run=++seq;engine?.leave();product=null;visible=false;entering=false;panel.hidden=true;hero.hidden=false;
  chooseUI();libraryUrl();requestAnimationFrame(()=>{if(run===seq&&inStudio())focusEditor(true)});return run
@@ -57,6 +69,17 @@ function saveSummary(){
  const d=engine?.summary();if(!d)return;
  summaries.set(d.id+'-'+d.platform,d);
  try{localStorage.setItem('fc-handoff.'+d.id+'-'+d.platform,JSON.stringify(d))}catch{}
+}
+function decorateListing(){
+ if(!visible||entering||!product||I().route!=='fc-listing'||FCTree.active)return;
+ const body=$s('#body'),state=locationState;
+ if(!body||state?.i!==product.n||state.area!=='listing')return;
+ listingObserver?.disconnect();
+ try{
+  const view=state.stage<2?window.FCListingResearchView:window.FCListingContentView;
+  view?.render(body,{product,platform,state});
+ }catch(error){console.error('Listing view:',error);}
+ finally{listingObserver?.observe(body,{childList:true});}
 }
 function sync(st){
  if(!product||!visible||entering||!inStudio()||st.i!==product.n)return;
@@ -87,6 +110,7 @@ function sync(st){
  <button class="fc-reset" data-restart>从头演示</button></div></div>
  <nav class="fc-steps" aria-label="${promo?'推广':asset?'素材':'上架'}步骤">${items.map((v,i)=>`<button data-step="${v}" aria-current="${sel===v?'step':'false'}" ${st.busy?'disabled':''}><span>${!promo&&st.done.includes(v)&&sel!==v?'✓':i+1}</span>${labels[promo?i:v]}</button>`).join('')}</nav>`;
  if(hero._html!==toolbar||!hero.querySelector('.fc-productrow')){hero.innerHTML=toolbar;hero._html=toolbar}
+ if(!promo&&!asset)decorateListing();
  saveUrl((asset?'#materials/':'#studio/')+product.n+'/'+platform+'/'+sel);
  const activeStep=hero.querySelector('[aria-current=step]');if(activeStep){const track=activeStep.parentNode;const edge=activeStep.offsetLeft-track.offsetLeft;if(edge<track.scrollLeft||edge+activeStep.offsetWidth>track.scrollLeft+track.clientWidth)track.scrollLeft=Math.max(0,edge-track.clientWidth/2+activeStep.offsetWidth/2)}
  saveSummary();
@@ -97,10 +121,12 @@ async function ensureEngine(){
  await Promise.all([script('data.js'),script('engine.js')]);
  if(engine)return;
  panel.innerHTML=window.FCmarkup;
+ listingObserver=new MutationObserver(decorateListing);
  engine=window.FCmount(isolate(),window.FCsampleData,{product:()=>product,top:focusEditor,materials,sync});
  const primary=$s('#primary');if(primary)new MutationObserver(()=>{if(FCTree.active&&visible)updateLeafFooter()}).observe(primary,{characterData:true,childList:true,subtree:true});
 }
 async function activate(p,m,step){
+ document.body.classList.remove('fc-merchant-listing');
  if(!p)return showLibrary(step);
  if(engine?.isBusy())return;
  if(visible)saveSummary();
@@ -129,10 +155,30 @@ function open(n,m='amazon',step=0,area,fromTree=false){
  const dest=promos.includes(step)?'fc-promotion':area==='fc-materials'&&step>=2?'fc-materials':'fc-listing';
  pending={p:byN(n),m,step};I().show(dest,'flow');
 }
+async function openMerchant(){
+ const run=++seq;
+ if(visible)saveSummary();
+ engine?.leave();visible=false;entering=false;product=null;locationState=null;
+ if(!window.FlowListing?.supportsProductRoute){
+  I().show('catalog','flow');
+  queueMicrotask(()=>{if(I().route==='catalog')window.FCCatalog?.openListing();});
+  return;
+ }
+ host.hidden=true;document.body.classList.add('fc-merchant-listing');saveUrl('#flow/fc-listing');
+ try{await FCListingMerchantView.open();}
+ catch(error){if(run===seq)I().notify(error.message);}
+}
+async function listingLibrary(){
+ await window.FlowListing?.flush();
+ if(!['fc-listing','catalog'].includes(I()?.route))return;
+ category='';search='';libraryKind='';
+ open(0,platform,0);
+}
 function navigate(){
  if(!ready)return;
  document.body.classList.toggle('fc-edit',inStudio());host.hidden=!inStudio();
  host.toggleAttribute('data-product-listing', I().route==='fc-listing');
+ if(I().route!=='fc-listing')document.body.classList.remove('fc-merchant-listing');
  FCTree.onRoute();
  if(inStudio())requestAnimationFrame(()=>{const active=$('#subnav .area-tabs [aria-selected=true]');if(active){const el=active.parentElement;if(el.scrollWidth>el.clientWidth)el.scrollLeft=active.offsetLeft-el.offsetLeft-60}});
  if(!inStudio()){
@@ -146,6 +192,7 @@ function navigate(){
  if(!x&&FCTree.followSelection())return;
  if(x)platform=x.m;
  const p=x?x.p:match(I().current()),which=I().route;
+ if(!x&&which==='fc-listing'&&window.FCListingMerchantView?.isMerchant(I().current())){openMerchant();return}
  const step=x?.step??(which==='fc-promotion'?(p&&recentTab.get(key(p)))||'home':materials()?(p&&recentMaterial.get(key(p)))||4:0);
  activate(p,platform,step)
 }
@@ -165,12 +212,18 @@ function deepLink(hash){
  }
 }
 function attach(){
- if(ready||!I())return;
- ready=true;host=document.createElement('section');host.id='fc-content';host.hidden=true;host.dataset.noI18n='';$('#content').append(host);
- shadow=host.attachShadow({mode:'open'});const styles=Promise.all([css('base.css'),css('theme.css'),css('product-workspace.css'),script('product-workspace.js')]);hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
- shadow.append(hero,panel);shadow.addEventListener('input',e=>{if(e.target.id==='fc-search'){search=e.target.value;renderCards()}});
+ if(ready||attaching||!I())return;
+ attaching=true;host=document.createElement('section');host.id='fc-content';host.hidden=true;host.dataset.noI18n='';$('#content').append(host);
+ shadow=host.attachShadow({mode:'open'});
+ const styles=Promise.all([css('base.css'),css('theme.css'),css('product-workspace.css'),css('listing-research-view.css'),css('listing-content-view.css'),
+  script('product-workspace.js'),script('listing-picker.js'),script('listing-merchant-view.js'),script('listing-research-view.js'),script('listing-content-view.js')]);
+ hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
+ const frame=document.createElement('div');frame.className='fc-studio-frame';frame.append(hero,panel);shadow.append(frame);
+ shadow.addEventListener('change',e=>{if(e.target.id==='lp-category'){category=e.target.value;renderCards()}});
+ shadow.addEventListener('input',e=>{if(e.target.id==='fc-search'){search=e.target.value;renderCards()}});
  shadow.addEventListener('click',handle,true);
  styles.then(()=>{
+  ready=true;
   if(originalHash && location.hash===originalHash && I().route==='home')deepLink(originalHash);
   else if(inStudio()||I().route==='work')navigate();
  }).catch(console.error)
@@ -183,8 +236,13 @@ function handle(e){
   if('treeDone'in d){e.preventDefault();e.stopImmediatePropagation();return FCTree.back()}
   if('step'in d&&!FCTree.active.steps.includes(+d.step)){e.preventDefault();e.stopImmediatePropagation();return}
  }
+ if('listingKind'in d){libraryKind=d.listingKind;category='';return chooseUI()}
+ if('listingOwner'in d){
+  if(!I().select(d.listingOwner))return;
+  I().refreshStudioContext();I().show('fc-listing','flow');return
+ }
  if('library'in d||d.cat==='open'){e.stopImmediatePropagation();if(visible)saveSummary();category='';search='';return showLibrary()}
- if('clear'in d){category='';search='';return chooseUI()}
+ if('clear'in d){libraryKind='';category='';search='';return chooseUI()}
  if('category'in d){category=d.category;return chooseUI()}
  if('channel'in d){if(!visible){platform=d.channel;libraryUrl();return chooseUI()}if(engine.isBusy())return;
   saveSummary();return engine.chooseChannel(d.channel)}
@@ -238,7 +296,7 @@ function focusEditor(library=false){
   if(delta<0)$('#content')?.scrollBy({top:delta,behavior:'instant'})
  }
 }
-window.FCHub={open,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return platform},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
+window.FCHub={open,listingLibrary,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return platform},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
 for(const module of ['product-section.js','product-operations.js']){
  script(module).catch(error=>console.warn(module,error.message));
 }

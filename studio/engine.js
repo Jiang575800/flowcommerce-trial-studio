@@ -14,7 +14,7 @@ const FG31=(()=>{
  document.addEventListener('error',ev=>{
   let v=ev.target;if(!(v instanceof HTMLVideoElement)||!(v.classList.contains('f31-film')||v.closest('.f31-buyer-player'))||!v.getAttribute('src'))return;
   if(!v.parentNode||v.nextElementSibling?.classList.contains('f31-err'))return;
-  const p=document.createElement('p');p.className='f31-err';p.setAttribute('role','alert');p.textContent='未找到成片。请完整解压分享包，让「成片与分镜」和工作台 HTML 保持在同一文件夹。';v.after(p)
+  const p=document.createElement('p');p.className='f31-err';p.setAttribute('role','alert');p.textContent='视频暂时无法播放。';const retry=document.createElement('button');retry.type='button';retry.className='plain';retry.textContent='重试';retry.onclick=()=>{p.remove();v.load();v.play().catch(()=>{})};p.append(' ',retry);v.after(p)
  },true);
  return {items,box,thumb};
 })();
@@ -3440,6 +3440,7 @@ function refs(){
 }
 function prompt(st){
  const current=read(),presets=st===2?(tt()?['规格放在开头','用途优先']:['精简标题','只留三条卖点','精简描述']):st===3?(tt()?['副图不加字','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]:['副图不加字','只留规格','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]):tt()?['白色背景','深色背景','精简说明']:['白色背景','深色背景','图在左','图在右'];
+ if(!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(current.p[st-2])+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+refs();
  const tip=st===2?'还支持写「标题改为“你的英文标题”」。':st===3?(tt()?'可在生成后更换照片、调整顺序或图注。':'生成后可逐张开关标注、更换位置和排序。原片已印的字会保留。'):'还支持写「首屏标题改为“你的英文标题”」。';
  return '<section class="panel v130-request"><div class="panelhead"><h2><label for="v130-prompt">商家给 AI 的提示词</label></h2>'+btn('reset','恢复示例')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(current.p[st-2])+'</textarea><div class="v130-help"><span>试试追加</span>'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div><p class="small">离线演示会套用预制英文稿和上方指令。'+tip+' 其他自由要求会保存，未接入实时生成。</p></section>'+refs()+(x().note?'<p class="v130-note">'+h(x().note)+'</p>':'')
 }
@@ -3474,10 +3475,61 @@ function photos(d){
 function story(d){
  return '<div class="v130-pub '+(tt()?'v130-phone-layout':'')+'"><div class="v130-art '+(tt()?'v130-mobile':'')+'">'+V.strip(x(),tt(),d)+'</div><aside class="v130-edit"><div class="v130-hd"><h3>编辑图文</h3></div>'+d.rich.rows.map((r,i)=>'<details '+(!i?'open':'')+'><summary>'+(tt()?'第 '+(i+1)+' 屏':(['首屏','细节一','细节二','细节三','收尾'])[i])+'</summary>'+choose(r.p,'rich',i)+edit('标题',r.t,'rich',i,'t',2)+edit('正文',r.b,'rich',i,'b',4)+'</details>').join('')+'<div class="v130-savearea">'+(tt()?'':'<b>分开下载</b><div>'+btn('copy-a','A+ 正文','','quiet')+[0,1,2,3,4].map(i=>tool('savea','配图 '+(i+1),i,'quiet')).join('')+'</div><p class="small">上方预览中图片与文字分别排版，点图可放大。下方另提供三幅合成效果图。</p>')+'<b>'+(tt()?'下载图文':'下载整幅效果图')+'</b><div>'+[0,1,2].map(i=>tool('saver','第 '+(i+1)+(tt()?' 屏':' 幅'),i,'quiet')).join('')+'</div></div></aside></div>'
 }
+// The presentation controls are scoped to a product and platform. The original draft is
+// created only after the merchant explicitly uses the base material or generates it.
+const workViews = new Map();
+function workView(stage) {
+ const key=[S.catalog25,S.channel,stage].join('/');
+ if(!workViews.has(key))workViews.set(key,{editing:false,settings:false,index:0});
+ return workViews.get(key);
+}
+function optionButton(kind,title,i,selected){
+ return btn(kind,title,i,'lc-selector','aria-pressed="'+String(selected)+'"');
+}
+function previewCopy(c) {
+ const terms=String(c.keywords||'').split(/[,;\n]+/).map(t=>t.trim()).filter(Boolean);
+ return '<article class="lc-copy-sheet" lang="en"><div class="lc-copy-lead"><div class="lc-copy-image">'+slot('g',0)+'</div><div><span class="lc-eyebrow">'+h(x().brand||V.channel(tt()))+'</span><h3>'+h(c.title)+'</h3></div></div>'+
+ '<ul class="lc-highlights">'+c.bullets.map(t=>'<li>'+h(t)+'</li>').join('')+'</ul>'+
+ (c.desc?'<p class="lc-description">'+h(c.desc)+'</p>':'')+
+ (terms.length?'<section class="lc-search-terms" aria-label="搜索词"><h4>搜索词</h4>'+terms.map(t=>'<span>'+h(t)+'</span>').join('')+'</section>':'')+'</article>';
+}
+function albumWorkspace(d,view) {
+ const rows=d.gallery, count=rows.length;
+ if(!count)return '<div class="empty">相册暂无图片。</div>';
+ const index=Math.min(view.index,count-1), row=rows[index];
+ const thumbs=rows.map((r,i)=>'<button type="button" data-w130="select-asset" data-z="'+i+'" aria-pressed="'+(i===index)+'" aria-label="'+(i?'副图 '+i:'主图')+'">'+slot('g',i)+'<span>'+(i?'副图 '+i:'主图')+'</span></button>').join('');
+ const actions=view.editing?'<div class="lc-image-actions">'+(index?tool('front','设为主图',index):'')+(index>1?tool('prev','前移',index):'')+(index>0&&index<count-1?tool('next','后移',index):'')+(index?tool('drop','移除',index):'')+(count<6?btn('add','添加副图'):'')+'</div>':'';
+ const inspector=view.editing?'<section class="lc-inspector"><h3>'+(index?'副图 '+index:'主图')+'</h3>'+choose(row.p,'gallery',index)+(index?markControls(row,index):'')+actions+'</section>':'';
+ return '<div class="lc-album '+(view.editing?'lc-editing':'')+'"><div class="lc-album-canvas"><button type="button" data-w130="bigg" data-z="'+index+'" class="lc-photo-hero" aria-label="放大当前图片">'+slot('g',index)+'</button><div class="lc-album-footer"><b>'+(index?'副图 '+index:'主图')+'</b><span>'+(index+1)+' / '+count+'</span>'+tool('saveg','下载图片',index)+'</div></div>'+inspector+'<nav class="lc-thumbs" aria-label="相册图片">'+thumbs+'</nav></div>';
+}
+function richWorkspace(d,view) {
+ const rows=d.rich.rows,i=Math.min(view.index,rows.length-1),r=rows[i];
+ const names=tt()?rows.map((_,idx)=>'第 '+(idx+1)+' 屏'):['首屏','细节一','细节二','细节三','收尾'];
+ const tabs=names.map((n,idx)=>optionButton('select-asset',n,idx,i===idx)).join('');
+ const editPanel=view.editing&&r?'<aside class="lc-inspector"><div class="lc-selector-bar" aria-label="图文模块">'+tabs+'</div>'+choose(r.p,'rich',i)+edit('标题',r.t,'rich',i,'t',2)+edit('正文',r.b,'rich',i,'b',4)+(tt()?tool('saver','下载本屏',i):tool('savea','下载配图',i))+'</aside>':'';
+ const downloads='<div class="lc-rich-downloads">'+(tt()?'':btn('copy-a','导出正文'))+[0,1,2].map(n=>tool('saver','下载第 '+(n+1)+(tt()?' 屏':' 幅'),n)).join('')+'</div>';
+ return '<div class="lc-rich '+(view.editing?'lc-editing ':'')+(tt()?'lc-phone':'')+'"><div class="lc-rich-stage"><div class="v130-art '+(tt()?'v130-mobile':'')+'">'+V.strip(x(),tt(),d)+'</div></div>'+editPanel+'</div>'+downloads;
+}
+function editorWorkspace(st) {
+ const d=data(),view=workView(st),isReady=ready(st);
+ if(!isReady)view.editing=false;
+ const title=st===2?'英文文案':st===3?'商品相册':tt()?'手机详情图文':'A+ 图文';
+ const output=st===2?(view.editing?form(d.copy):previewCopy(d.copy)):st===3?albumWorkspace(d,view):richWorkspace(d,view);
+ const status=!isReady?'初始底稿':changed(st)?'要求已更改':read().edited[st]?'已编辑':'已生成';
+ return '<div class="lc-workspace"><section id="v130-output"><header class="lc-output-head"><div><span class="lc-status">'+status+'</span><h2>'+title+'</h2></div><div class="lc-output-actions">'+
+ btn('edit-visual',view.editing?'查看效果':isReady?'编辑':'采用底稿并编辑',st,'quiet','aria-pressed="'+String(view.editing)+'"')+
+ (st===2?btn('text','导出文案'):'')+
+ btn('visual-settings','制作设置',st,'plain','aria-expanded="'+String(view.settings)+'"')+
+ '</div></header>'+output+'</section>'+
+ (view.settings?'<aside class="lc-settings">'+prompt(st)+'<div class="lc-settings-actions">'+btn('regen',isReady?'按要求更新':'按要求生成',st,'quiet')+'</div></aside>':'')+
+ (x().note&&!view.settings?'<p class="lc-source-note">'+h(x().note)+'</p>':'')+'</div>';
+}
+
 function body(st){
+ if(st>=2&&st<=4&&!api.materials())return editorWorkspace(st);
  if(st===5)return F31.story();if(st===6)return F31.video();
  const r=read(),d=data();
- if(st===7){preview=0;return '<div class="v130-result">'+V.stage(x(),tt(),d,0,offer().price,F31.state().include)+'</div>'}
+ if(st===7){preview=0;return '<div class="lc-buyer-frame '+(tt()?'lc-phone':'')+'"><div class="lc-buyer-top"><strong>'+V.channel(tt())+'</strong><span>美国站 · 买家视图</span></div><div class="v130-result">'+V.stage(x(),tt(),d,0,offer().price,F31.state().include)+'</div></div>'}
  if(api.materials()&&!ready(st)){
   const preview=st===4?V.strip(x(),tt(),d):st===3?'<div class="fc-gallery-preview">'+d.gallery.map((row,i)=>'<button data-vfull="'+i+'" type="button" aria-label="查看第 '+(i+1)+' 张图片">'+slot('g',i)+'</button>').join('')+'</div>':'<article class="fc-text-preview"><h2 lang="en">'+h(d.copy.title)+'</h2><ul>'+d.copy.bullets.map(t=>'<li>'+h(t)+'</li>').join('')+'</ul><p>'+h(d.copy.desc)+'</p></article>';
   return '<div class="v130-flow">'+prompt(st)+'<div id="v130-output"><div class="fc-preview-note"><strong>样稿预览</strong><span>按上方要求生成后，可在这里编辑。</span></div><div class="fc-material-preview '+(tt()?'is-shop':'')+'">'+preview+'</div></div></div>';
@@ -3536,6 +3588,19 @@ document.addEventListener('click',async ev=>{
  if(el.hasAttribute('data-open-a'))return light('a',+el.dataset.openA);
  if(a==='copy-a')return V.save(new Blob([V.aCopy(data())],{type:'text/plain;charset=utf-8'}),api.product().asin+'-Aplus-Copy.txt');
  if(a==='preview')return go(7);
+ if(['edit-visual','visual-settings','select-asset'].includes(a)){
+  const view=workView(st);
+  if(a==='edit-visual'){
+   if(!ready(st)){
+    w.res[fieldKeys[st]]=V.clone(data()[fieldKeys[st]]);
+    w.ran[st]=x().prompts[idx()][st-2];
+    mark(st);save();
+   }
+   view.editing=!view.editing;
+  }else if(a==='visual-settings')view.settings=!view.settings;
+  else view.index=i;
+  return reroot()
+ }
  if(a==='reset'||a==='append'){
    const input=$('#v130-prompt');if(!input)return;
    if(a==='reset')input.value=x().prompts[idx()][st-2];
@@ -3554,6 +3619,12 @@ document.addEventListener('click',async ev=>{
  else if(a==='drop')g.splice(i,1);
  else if(a==='add'){let base=V.base(x(),tt()).gallery.slice(1);g.push(base.find(r=>!g.some(y=>y.p===r.p&&y.style===r.style))||base[0])}
  else return;
+ const view=workView(3);
+ if(a==='front')view.index=0;
+ if(a==='prev')view.index=i-1;
+ if(a==='next')view.index=i+1;
+ if(a==='add')view.index=g.length-1;
+ if(a==='drop')view.index=Math.min(i,g.length-1);
  markEdit(3);reroot()
  }catch(err){console.error(err);toast('请检查本步骤的商品资料')}
 },true);
@@ -3567,8 +3638,8 @@ document.addEventListener('input',ev=>{
   (action==='rich'?w.res.rich.rows:w.res.gallery)[i][k]=el.value;
   if(action==='gallery')refreshMarks();
   if(action==='rich'&&!tt()){V.updateA($('#body'),data(),i);markEdit(st);renderIndex();return}
-  const ix=action==='rich'?tt()?i:!i?0:i===4?2:1:i;let c=$('#body canvas[data-q130="'+(action==='rich'?'r':'g')+'"][data-ix="'+ix+'"]');
-  if(c)V.paint(c,x(),tt(),c.dataset.q130,ix,data())
+  const ix=action==='rich'?tt()?i:!i?0:i===4?2:1:i;const canvases=document.querySelectorAll('#body canvas[data-q130="'+(action==='rich'?'r':'g')+'"][data-ix="'+ix+'"]');
+  for(const c of canvases)V.paint(c,x(),tt(),c.dataset.q130,ix,data())
  }
  markEdit(st);renderIndex()
 });
@@ -3578,9 +3649,12 @@ document.addEventListener('change',ev=>{
  if(el.dataset.place131!==undefined){let i=+el.dataset.place131;w.res.gallery[i].place=el.value;refreshMarks();markEdit(3);paint();return}
  if(k){let i=+el.dataset.z,r=(k==='rich'?w.res.rich.rows:w.res.gallery)[i],p=/^\d+$/.test(el.value)?Number(el.value):el.value;
   if(!tt()&&k==='gallery'&&i>0){w.res.gallery[i]=V.matchRow(x(),p);
-   const details=el.closest('details');details.innerHTML='<summary>调整图片与标注</summary>'+choose(p,'gallery',i)+markControls(w.res.gallery[i],i);refreshMarks()
+   const details=el.closest('details');
+   if(details)details.innerHTML='<summary>调整图片与标注</summary>'+choose(p,'gallery',i)+markControls(w.res.gallery[i],i);
+   else{markEdit(3);reroot();return}
+   refreshMarks()
   }else r.p=p;markEdit(D().stage);paint()}
- if(el.dataset.vtext!==undefined){let i=+el.dataset.vtext;w.res.gallery[i].plain=!el.checked;const ctrl=el.closest('details')?.querySelector('.v131-controls');if(ctrl)ctrl.hidden=!el.checked;refreshMarks();markEdit(3);paint()}
+ if(el.dataset.vtext!==undefined){let i=+el.dataset.vtext;w.res.gallery[i].plain=!el.checked;const ctrl=el.closest('details,.lc-inspector')?.querySelector('.v131-controls');if(ctrl)ctrl.hidden=!el.checked;refreshMarks();markEdit(3);paint()}
 });
 return {display,primary,read,shortcut,sync,data,generate}
 })();
@@ -4009,27 +4083,42 @@ const F31=(()=>{
   if(!selected.length)return '<p class="small">还没有选择竞品。可以直接按成片生成，或回到竞品分析勾选多款。</p>';
   return '<details class="f31-refs"><summary>已选参考款　'+selected.length+'</summary><p class="small">这些是你勾选的对照商品，未作为本片取景来源的证据。</p><ul>'+selected.map(r=>'<li>'+h(r.short||r.title||r.id)+(safeWeb(r.url)?'　<a href="'+h(r.url)+'" target="_blank" rel="noopener">商品页 ↗</a>':'')+'</li>').join('')+'</ul></details>'
  }
- function story(){
-  const w=state(),f=film(),first=f.shots[0],r=w.rows;
-  const head='<section class="panel f31-head"><img src="'+h(f.poster)+'" alt="本版成片封面"><div><p class="f31-kicker">'+h(ch())+'</p><h2>'+h(items[S.catalog25].name)+'</h2><p>'+sample(f.frames,f.fps)+' · '+f.shots.length+' 个实际镜头 · '+(isVertical(f)?'9:16':'16:9')+'</p></div></section>';
-  const prompt='<section class="panel f31-prompt"><label for="f31-request"><strong>分镜生成要求</strong></label><textarea id="f31-request" rows="3" maxlength="4000">'+h(w.request)+'</textarea><div class="f31-tools"><span class="small">可试</span>'+['动作镜头开场','精简到 5 镜','恢复原片顺序'].map(q=>btn('preset',q,'quiet','data-value="'+q+'"')).join('')+btn('prompt-default','恢复默认要求')+'</div><p class="small">默认按成片的实际剪点生成。以上指令会调整草稿，其他要求随草稿保存。本地演示不调用 AI 接口。</p>'+refs()+'</section>';
-  if(!r)return '<div class="f31 stack">'+head+prompt+'<div class="f31-await">确认要求后，点下方「生成分镜草稿」。</div></div>';
-  const notes='<p class="small">画面来自本片截帧。「看原镜」播放对应片段。修改草稿不会改变已剪好的 MP4。</p>';
+ let activeShot=0, shotScope='';
+ function story() {
+  const w=state(),f=film(),editable=Boolean(w.rows),rows=w.rows||expected();
+  const scope=S.catalog25+'/'+S.channel;
+  if(shotScope!==scope){shotScope=scope;activeShot=0}
+  activeShot=Math.min(activeShot,rows.length-1);
   let clock=0;
-  const list=r.map((s,i)=>{let o=baseRow(s.id),start=clock;clock+=s.frames;return '<article class="f31-row" data-row31="'+i+'"><div class="f31-shotimage"><button type="button" data-f31="watch" data-i="'+i+'" aria-label="观看成片原镜 '+o.id+'"><img loading="lazy" src="'+h(o.thumb)+'" alt="成片原镜 '+o.id+' 的实际截帧"><span>▶ 看原镜</span></button></div><div class="f31-edit"><div class="f31-line"><b>镜头 '+String(i+1).padStart(2,'0')+'</b><span class="f31-time">'+seconds(start,f.fps)+'–'+seconds(clock,f.fps)+' 秒</span><span>'+h(o.type)+'</span></div><label>画面与动作<textarea rows="2" data-f31-field="action" data-i="'+i+'" maxlength="1500">'+h(s.action)+'</textarea></label><label>画面字幕<textarea rows="2" data-f31-field="caption" data-i="'+i+'" maxlength="1200" placeholder="这镜没有叠加字幕">'+h(s.caption)+'</textarea></label><div class="f31-ops"><label>时长（秒） <input type="number" step="any" min="0.03" max="120" inputmode="decimal" value="'+seconds(s.frames,f.fps)+'" data-f31-field="duration" data-i="'+i+'"></label>'+btn('up','上移','plain','data-i="'+i+'" '+(!i||o.kind==='endcard'?'disabled':''))+btn('down','下移','plain','data-i="'+i+'" '+(i>=r.length-2?'disabled':''))+'<small>原镜 '+o.id+' · '+seconds(o.start,f.fps)+'–'+seconds(o.end,f.fps)+' 秒</small></div></div></article>'}).join('');
-  return '<div class="f31 stack">'+head+prompt+'<section class="panel" id="f31-story-result"><div class="panelhead"><h2>分镜草稿</h2><div class="f31-tools">'+btn('generate','重新生成')+btn('export','导出分镜 CSV','quiet')+'</div></div><p id="f31-total">'+r.length+' 镜 · 草稿 '+sample(clock,f.fps)+' · 原片 '+sample(f.frames,f.fps)+'</p>'+notes+list+'</section></div>';
+  const timing=rows.map(s=>{const from=clock;clock+=s.frames;return seconds(from,f.fps)+'–'+seconds(clock,f.fps)+' 秒'});
+  const shots=rows.map((s,i)=>{
+   const o=baseRow(s.id);
+   return '<button type="button" class="lc-strip-shot" data-f31="select-shot" data-i="'+i+'" aria-label="镜头 '+(i+1)+' · '+h(o.type)+'" aria-pressed="'+String(i===activeShot)+'"><img loading="lazy" src="'+h(o.thumb)+'" alt=""><span>'+String(i+1).padStart(2,'0')+'</span></button>';
+  }).join('');
+  const cards=rows.map((s,i)=>{
+   const o=baseRow(s.id);
+   const tools=editable?'<div class="lc-shot-tools"><label>时长（秒）<input type="number" step="any" min="0.03" max="120" value="'+seconds(s.frames,f.fps)+'" data-f31-field="duration" data-i="'+i+'"></label>'+btn('up','前移','plain','data-i="'+i+'" '+(!i||o.kind==='endcard'?'disabled':''))+btn('down','后移','plain','data-i="'+i+'" '+(i>=rows.length-2?'disabled':''))+'</div>':'';
+   const fields=editable?'<label>画面与动作<textarea rows="2" data-f31-field="action" data-i="'+i+'" maxlength="1500">'+h(s.action)+'</textarea></label><label>画面字幕<textarea rows="2" data-f31-field="caption" data-i="'+i+'" maxlength="1200">'+h(s.caption)+'</textarea></label>':'<div><h4>画面与动作</h4><p>'+h(s.action)+'</p></div>'+(s.caption?'<div class="lc-script-quote"><h4>画面字幕</h4><p>'+h(s.caption)+'</p></div>':'');
+   return '<article class="lc-shot-detail" data-row31="'+i+'" '+(i!==activeShot?'hidden':'')+'><button class="lc-shot-still" type="button" data-f31="watch" data-i="'+i+'" aria-label="播放原镜 '+o.id+'"><img src="'+h(o.thumb)+'" loading="lazy" alt="原镜 '+o.id+' 截帧"><span>▶ 播放原镜</span></button><div class="lc-shot-copy"><header><strong>镜头 '+String(i+1).padStart(2,'0')+'</strong><span>'+h(o.type)+'</span><span class="f31-time">'+timing[i]+'</span></header>'+fields+tools+'</div></article>';
+  }).join('');
+  const prompt='<section class="lc-settings" data-lc-panel hidden><label for="f31-request">分镜要求</label><textarea id="f31-request" rows="3" maxlength="4000">'+h(w.request)+'</textarea><div class="f31-tools">'+['动作镜头开场','精简到 5 镜','恢复原片顺序'].map(q=>btn('preset',q,'quiet','data-value="'+q+'"')).join('')+btn('prompt-default','恢复默认')+btn('generate','按要求生成','primary')+'</div>'+refs()+'</section>';
+  return '<div class="f31 lc-workspace" id="f31-story-result"><header class="lc-output-head"><div><span class="lc-status">'+(editable?'分镜草稿':'原片分镜')+'</span><h2>镜头时间线</h2></div><div class="lc-output-actions">'+btn('generate',editable?'重新生成':'生成编辑稿','quiet')+(editable?btn('export','导出 CSV'):'')+'<button type="button" data-lc-settings aria-expanded="false">制作设置</button></div></header>'+
+  '<div id="f31-total">'+rows.length+' 镜 · '+sample(clock,f.fps)+' · '+(isVertical(f)?'9:16':'16:9')+'</div><nav class="lc-shot-strip" aria-label="选择镜头">'+shots+'</nav>'+cards+prompt+'</div>';
  }
  function csv(){const w=state(),f=film(),rows=w.rows||expected();let t=0;const tab=[['商品','ASIN','平台','草稿镜号','草稿起始秒','草稿结束秒','时长秒','帧数','帧率','素材类型','画面与动作','画面字幕','原片镜号','原片起始秒','原片结束秒','配乐','已应用的分镜要求','待应用的新要求']];
   rows.forEach((s,i)=>{const o=baseRow(s.id),st=t;t+=s.frames;tab.push([items[S.catalog25].name,api.product().asin,ch(),i+1,seconds(st,f.fps),seconds(t,f.fps),seconds(s.frames,f.fps),s.frames,f.fps,o.type,s.action,s.caption,s.id,seconds(o.start,f.fps),seconds(o.end,f.fps),f.music,w.ran||orderPrompt(),w.ran!==null&&w.request!==w.ran?w.request:''])});
   V130.save(new Blob(['\ufeff'+tab.map(line=>line.map(escCsv).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),api.product().asin+'-'+platform()+'-分镜.csv');
  }
- function video(){
-  const w=state(),f=film();let altered=differs(w);
-  return '<div class="f31 stack"><section class="panel f31-final"><div class="panelhead"><h2>'+h(ch())+'成片</h2><small>Astra v3.1</small></div>'+movie(f)+'<p class="f31-meta">'+mediaInfo()+'</p><div class="f31-tools"><a href="'+h(f.file)+'" download>下载 MP4</a>'+btn('goto-story',w.rows?'回到分镜草稿':'查看并生成分镜')+(w.rows?btn('export','导出分镜 CSV'):'')+'</div><p class="small">'+(altered?'你的草稿与成片已有差异。这里播放已完成的版本，修改稿可导出用于下次剪辑。':'本地播放已完成的剪辑，含配乐和项目标志片尾。')+'</p><p class="small">配乐　'+h(f.music)+'　·　字幕字体　'+h(f.font)+'</p></section><section class="panel"><label class="f31-check"><input type="checkbox" data-f31-include '+(w.include?'checked':'')+'> 在当前平台的商品详情页展示这条成片</label><p class="small">两个平台分别保存。预览中可在商品主图旁点「视频」播放。</p><details><summary>素材与使用范围</summary><ul>'+f.limitations.map(q=>'<li>'+h(q)+'</li>').join('')+'</ul></details></section></div>'
+ function video() {
+  const w=state(),f=film(),altered=differs(w);
+  const included='<label class="lc-film-switch"><input type="checkbox" data-f31-include '+(w.include?'checked':'')+'>在商品详情页展示</label>';
+  return '<div class="f31 lc-workspace"><section class="lc-film-board"><div class="lc-film-stage">'+movie(f)+'</div><aside class="lc-film-inspector"><header><span class="lc-status">'+(isVertical(f)?'竖屏':'横屏')+'</span><h2>'+h(isTikTok()?'TikTok Shop':'Amazon')+' 成片</h2></header><dl class="lc-film-spec"><div><dt>时长</dt><dd>'+sample(f.frames,f.fps)+'</dd></div><div><dt>分辨率</dt><dd>'+f.w+' × '+f.h+'</dd></div><div><dt>帧率</dt><dd>'+f.fps+' fps</dd></div></dl>'+included+
+   (altered?'<p class="lc-source-note">分镜草稿已经修改，播放器显示原片。</p>':'')+
+   '<div class="lc-film-actions"><a href="'+h(f.file)+'" download>下载 MP4</a>'+btn('goto-story','查看分镜')+(w.rows?btn('export','导出分镜 CSV'):'')+'</div></aside></section><section class="lc-film-credits"><button type="button" data-lc-settings aria-expanded="false">素材与使用范围</button><div data-lc-panel hidden><p>配乐 · '+h(f.music)+'　字幕 · '+h(f.font)+'</p><ul>'+f.limitations.map(q=>'<li>'+h(q)+'</li>').join('')+'</ul></div></section></div>';
  }
- function refresh(){const w=state(),f=film();let n=0;document.querySelectorAll('[data-row31]').forEach((el,i)=>{let s=w.rows[i],a=n;n+=s.frames;el.querySelector('.f31-time').textContent=seconds(a,f.fps)+'–'+seconds(n,f.fps)+' 秒'});let el=document.getElementById('f31-total');if(el)el.textContent=w.rows.length+' 镜 · 草稿 '+sample(n,f.fps)+' · 原片 '+sample(f.frames,f.fps)}
+ function refresh(){const w=state(),f=film();if(!w.rows)return;let n=0;document.querySelectorAll('[data-row31]').forEach((el,i)=>{let s=w.rows[i],a=n;n+=s.frames;el.querySelector('.f31-time').textContent=seconds(a,f.fps)+'–'+seconds(n,f.fps)+' 秒'});let el=document.getElementById('f31-total');if(el)el.textContent=w.rows.length+' 镜 · 草稿 '+sample(n,f.fps)+' · 原片 '+sample(f.frames,f.fps)}
  function watch(i){
-  const f=film(),o=baseRow(state().rows[i].id),start=o.start/f.fps,end=o.end/f.fps;
+  const f=film(),o=baseRow((state().rows||expected())[i].id),start=o.start/f.fps,end=o.end/f.fps;
   modal('成片原镜 '+o.id+'　·　'+o.type,'<div class="f31 f31-watch">'+movie(f,{poster:false})+'<p>'+h(seconds(o.start,f.fps)+'–'+seconds(o.end,f.fps))+' 秒　·　'+h(o.action)+'</p><div class="f31-tools">'+btn('replay','重播这一镜','quiet')+button('close','返回分镜','quiet')+'</div></div>');
   const v=$('#dialogBody video');v.preload='auto';v.dataset.start=start;v.dataset.end=end;v.addEventListener('loadedmetadata',()=>{v.currentTime=start;v.play().catch(()=>{})},{once:true});
   let timer=0;function bound(){if(!v.isConnected||!$('#dialog').open){v.pause();return}if(v.paused)return;if(v.currentTime>=end-.013){v.pause();v.currentTime=Math.max(start,end-1/f.fps);return}timer=requestAnimationFrame(bound)}
@@ -4044,10 +4133,23 @@ const F31=(()=>{
   changed()
  });
  document.addEventListener('change',ev=>{const el=ev.target;if(!case25()||inPromotion())return;if(el.hasAttribute('data-f31-include')){state().include=el.checked;state().confirmed=true;mark(6);save();renderIndex();return}if(el.dataset.f31Field==='duration')el.value=seconds(state().rows[+el.dataset.i].frames,film().fps)});
+ document.addEventListener('click',ev=>{
+  const settings=ev.target.closest('[data-lc-settings]');
+  if(!settings)return;
+  const scope=settings.closest('.lc-film-credits,.lc-workspace');
+  const panel=scope?.querySelector('[data-lc-panel]');
+  if(panel){panel.hidden=!panel.hidden;settings.setAttribute('aria-expanded',String(!panel.hidden))}
+ });
  document.addEventListener('click',ev=>{let b=ev.target.closest('[data-f31]');if(!b||b.disabled||!case25()||inPromotion())return;let a=b.dataset.f31,i=Number(b.dataset.i),w=state();
   if(a==='preset'||a==='prompt-default'){w.request=a==='prompt-default'?orderPrompt():w.request.trim().replace(/[。\s]+$/,'')+'。'+b.dataset.value+'。';const el=$('#f31-request');el.value=w.request;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();return}
+  if(a==='select-shot'){
+   activeShot=i;
+   for(const tab of document.querySelectorAll('[data-f31="select-shot"]'))tab.setAttribute('aria-pressed',String(Number(tab.dataset.i)===i));
+   for(const row of document.querySelectorAll('[data-row31]'))row.hidden=Number(row.dataset.row31)!==i;
+   return
+  }
   if(a==='replace'){closeModal();return generate(true)}if(a==='generate')return generate();if(a==='export')return csv();
-  if(a==='up'||a==='down'){let j=i+(a==='up'?-1:1);if(j<0||j>=w.rows.length-1||i===w.rows.length-1)return;[w.rows[i],w.rows[j]]=[w.rows[j],w.rows[i]];changed();save();return keepView()}
+  if(a==='up'||a==='down'){let j=i+(a==='up'?-1:1);if(j<0||j>=w.rows.length-1||i===w.rows.length-1)return;[w.rows[i],w.rows[j]]=[w.rows[j],w.rows[i]];activeShot=j;changed();save();return keepView()}
   if(a==='goto-story')return go(5);if(a==='watch')return watch(i);if(a==='replay'){const v=$('#dialogBody video');if(v){v.currentTime=Number(v.dataset.start);v.play().catch(()=>{})}}
  });
  function route(){const u=new URL(location.href),id=u.searchParams.get('film'),p=u.searchParams.get('platform'),st=u.searchParams.get('step');if(!items[id]||!['amazon','tiktok'].includes(p)||!['story','video','preview'].includes(st)||performance.getEntriesByType('navigation')[0]?.type==='reload')return;return (async()=>{await choose25(id);if(S.channel!==p)chooseChannel(p);go({story:5,video:6,preview:7}[st])})()}

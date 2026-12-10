@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises';
+import {connectListingRoute} from './listing-route.mjs';
 
 import {createMonitorData} from './monitor-data.mjs';
 
@@ -27,6 +28,7 @@ function replaceScript(html, marker, replacement) {
 }
 
 export async function composeMonitor(html) {
+  html = connectListingRoute(html);
   const css = (await Promise.all(styles.map(read))).join('\n');
   const bundle = (await Promise.all(scripts.map(read))).map((code, i) => {
     if (/<\/script\b/i.test(code)) throw new Error('不安全的脚本结束标记 ' + scripts[i]);

@@ -283,3 +283,51 @@ body.fc-catalog-listing-open #listing-panel:not([hidden]) { display: grid; gap: 
 }
 :host([data-product-listing]) .fc-card .fc-photo > span,
 :host([data-product-listing]) .fc-card .fc-arrow { display:none }
+
+/* Use an internal grid: the outer workbench also styles the shadow host. */
+.fc-studio-frame {display:block;width:100%;min-width:0}
+:host([data-product-listing]) .fc-studio-frame {container:listing / inline-size}
+:host([data-product-listing]) .fc-head:has(.lp-header) {grid-column:1/-1;min-width:0}
+:host([data-product-listing]) .lp-header {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 0 14px}
+:host([data-product-listing]) .lp-header h1 {font-size:clamp(24px,3vw,34px);letter-spacing:-.045em}
+.lp-tools {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.lp-sources {display:inline-flex;flex-wrap:wrap;gap:4px;background:#ededed;border-radius:12px;padding:4px}
+.fc-head .lp-sources button {display:inline-flex;align-items:center;gap:6px;border-radius:9px;min-height:36px;padding:7px 12px;color:#535353}
+.fc-head .lp-sources button[aria-pressed=true] {background:#191919;color:#fff}
+.lp-sources small {font-size:12px;font-variant-numeric:tabular-nums;color:inherit}
+.lp-search {display:flex;align-items:center;gap:8px;flex:1 1 180px;min-width:0;margin-left:auto}
+.lp-search,.lp-category {border:1px solid #d5d5d5;border-radius:10px;background:#fff;padding:8px 12px;min-height:42px}
+.lp-search svg {width:17px;height:17px}
+.lp-search input {border:0;background:none;width:100%;min-width:0;color:#1c1c1c;font:inherit;outline-offset:1px}
+.lp-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,185px),1fr));gap:14px}
+.fc-head .lp-card {display:flex;flex-direction:column;align-items:stretch;min-width:0;border:1px solid #ddd;border-radius:16px;overflow:hidden;background:#fff;text-align:start;white-space:normal}
+.fc-head .lp-card:hover:not(:disabled) {background:#fff;border-color:#888}
+.lp-photo {position:relative;display:grid;place-items:center;aspect-ratio:4/3;background:#fafafa;border-bottom:1px solid #eee;overflow:hidden}
+.lp-photo img {height:100%;width:100%;object-fit:contain}
+.lp-photo svg {width:35px;height:35px;color:#aaa}
+.lp-photo small {position:absolute;left:9px;top:9px;color:#152f40;background:#d0f1fc;border-radius:6px;padding:3px 7px;font-size:12px}
+.lp-caption {display:grid;gap:3px;padding:14px;color:#191919}
+.lp-caption strong {font-size:16px;line-height:1.4;font-weight:630}
+.lp-caption small,.lp-caption>span {font-size:12px;color:#666;overflow-wrap:anywhere}
+.lp-empty {grid-column:1/-1;display:grid;justify-items:center;gap:12px;padding:40px;background:white;border-radius:15px}
+.lp-empty svg {width:32px;height:32px;color:#777}
+.fc-head .lp-empty h2 {font-size:18px}
+.fc-head .lp-empty button {padding:7px 14px;border:1px solid #aaa;border-radius:9px}
+:host([data-product-listing]) .fc-canvas #intro {display:none}
+:host([data-product-listing]) .fc-canvas .stage-head {margin-bottom:12px}
+:host([data-product-listing]) .fc-canvas #heading {font-size:clamp(20px,2.5vw,27px);letter-spacing:-.045em}
+:host([data-product-listing]) .fc-canvas #main .actions {position:sticky;bottom:0;gap:10px;border-radius:14px}
+@media(min-width:1200px){
+  :host([data-product-listing]:not([hidden])) {display:block}
+  .fc-studio-frame:has(.pw-steps) {display:grid;grid-template-columns:168px minmax(0,1fr);gap:0 20px;align-items:start}
+  .fc-studio-frame:has(.pw-steps)>.fc-canvas {grid-column:2;grid-row:2}
+}
+@media(max-width:680px){
+  .lp-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .lp-caption {padding:10px}
+  .fc-head .pw-steps {display:flex;gap:5px;overflow-x:auto;scrollbar-width:thin;margin:10px 0}
+  .fc-head .pw-steps .pw-step {flex:0 0 auto;flex-direction:column;gap:3px;padding:6px 8px}
+  .fc-head .pw-steps .pw-complete {display:none}
+}
+body[data-product-area="fc-listing"] :is(#basic-journey,#context,#subnav .context-shortcuts) {display:none!important}
+body[data-product-area="fc-listing"]:not(.fc-merchant-listing) #listing-panel {display:none!important}

@@ -262,11 +262,12 @@
   }
 
   async function openListing() {
-    const product = items.find(p => p.id === I().current()?.id); if (!product) return;
+    const product = readItems().find(p => p.id === I().current()?.id); if (!product) return;
     await window.FlowListing?.flush();
     if (I().route !== 'catalog' || I().current()?.id !== product.id) return;
     if (product.original.n && window.FCHub?.ready) { window.FCHub.open(product.original.n, window.FCHub.active || 'amazon', 0); return; }
     if (!window.FlowListing?.open) throw Error(L('上架资料暂时无法打开，请刷新重试。', 'Listing details are unavailable. Please refresh.'));
+    if (window.FlowListing.supportsProductRoute && window.FCHub?.ready) { I().show('fc-listing','flow'); return; }
     listingOpen = true; document.body.classList.add('fc-catalog-listing-open');
     try { await window.FlowListing.open('facts'); }
     catch (error) { listingOpen = false; document.body.classList.remove('fc-catalog-listing-open'); render(); throw error; }
@@ -337,6 +338,6 @@
   document.addEventListener('flow-basic-ready', attach, { once:true });
   document.addEventListener('DOMContentLoaded', attach, { once:true });
   window.addEventListener('load', attach, { once:true });
-  window.FCCatalog = Object.freeze({ refresh:() => schedule(), get ready() { return installed; }, get editing() { return editing; } });
+  window.FCCatalog = Object.freeze({ openListing, refresh:() => schedule(), get ready() { return installed; }, get editing() { return editing; } });
   attach();
 })();

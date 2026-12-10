@@ -1,3 +1,36 @@
+// A published visual workspace may stream the original MP4 from a media host.
+// Browsers ignore the download attribute on cross-origin links. Save a local
+// Blob after a user click so the editor and the current draft stay in place.
+(() => {
+ 'use strict';
+ if (!/^https?:$/.test(location.protocol)) return;
+ document.addEventListener('click', async event => {
+  const button = event.composedPath().find(node => node?.matches?.('a[download],button[data-act="ttDownload"]'));
+  if (!button || button.getRootNode().host?.id !== 'fc-content') return;
+  const href = button.getAttribute('href') || (button.dataset.act === 'ttDownload' ? window.FCsampleData?.bundle?.ttFilm?.videoPath : null);
+  if (!href) return;
+  const url = new URL(href, location.href);
+  if (url.protocol !== 'https:' || url.origin === location.origin || !url.pathname.toLowerCase().endsWith('.mp4')) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (button.getAttribute('aria-busy') === 'true') return;
+  button.setAttribute('aria-busy', 'true');
+  try {
+   const response = await fetch(url, {credentials:'omit'});
+   if (!response.ok) throw Error('Video unavailable');
+   const file = URL.createObjectURL(new Blob([await response.blob()], {type:'video/mp4'}));
+   const link = document.createElement('a');
+   link.href = file; link.download = button.download || url.pathname.split('/').pop();
+   document.body.append(link); link.click(); link.remove();
+   setTimeout(() => URL.revokeObjectURL(file), 60000);
+  } catch {
+   window.Integration?.notify('视频下载失败，请稍后重试。');
+  } finally {
+   button.removeAttribute('aria-busy');
+  }
+ }, true);
+})();
+
 // On file:// a cross-file anchor can navigate away from the editor. Load only the
 // requested video after a click and create a same-document Blob for the browser.
 (()=>{
