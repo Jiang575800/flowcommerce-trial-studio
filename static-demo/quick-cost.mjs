@@ -1,4 +1,4 @@
-import {costFromUnitPrice, quickCost} from './logic.mjs';
+import {costFromUnitPrice, quickCost, quickQuote} from './logic.mjs';
 
 const money = currency => new Intl.NumberFormat('zh-CN', {
   style:'currency', currency, minimumFractionDigits:2, maximumFractionDigits:2,
@@ -99,7 +99,7 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
     } : offers.find(offer => offer.id === draft.selected);
     const unit = active?.unit || '件';
     const shortUnit = unit.split(/[（(]/, 1)[0].trim() || '件';
-    const unitPrice = active?.priceAt(qty) ?? null;
+    const {unitPrice, estimated} = quickQuote(active, qty);
     const result = quickCost(unitPrice, draft);
     for (const field of fieldInputs) {
       const key = field.dataset.costValue || field.dataset.costRange;
@@ -121,7 +121,7 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
     }
 
     const margin = result?.margin;
-    unitTitle.textContent = `每${shortUnit}可用于推广`;
+    unitTitle.textContent = `每${shortUnit}可用于推广${estimated ? ' · 参考估算' : ''}`;
     hero.dataset.costTone = !Number.isFinite(margin) ? 'pending' : margin < 0 ? 'loss' : margin / result.revenue < 0.15 ? 'tight' : 'surplus';
     const set = (key, value) => { outputs.get(key).textContent = value; };
     set('margin', Number.isFinite(margin) ? yuan.format(Math.max(0, margin)) : '—');
@@ -134,7 +134,13 @@ export function mountQuickCost(view, {currency, draft, save, next}) {
     outputs.get('landed').previousElementSibling.textContent = `每${shortUnit}到手成本`;
     set('breakEven', result && Number(draft.fee) === 100 ? '无法保本' : amount(result?.breakEven, localMoney));
     set('unitPrice', Number.isFinite(unitPrice) ? `${yuan.format(unitPrice)} / ${unit}` : '待核');
-    set('quote-note', active ? active.describe(qty, unitPrice) : '可在上方填写已核单价，或在下方录入供应商报价。');
+    outputs.get('unitPrice').previousElementSibling.textContent = estimated ? '参考采购单价' : '当前档采购单价';
+    if (estimated) {
+      const minimum = qty < active.minimum ? `当前低于起订量 ${count.format(active.minimum)} ${unit}。` : '';
+      set('quote-note', `按 ${count.format(active.exactQuantity)} ${unit}时的查询单价估算 ${count.format(qty)} ${unit}。${minimum}下单前需重新核价。`);
+    } else {
+      set('quote-note', active ? active.describe(qty, unitPrice) : '可在上方填写已核单价，或在下方录入供应商报价。');
+    }
     const markup = costBreakdown(result);
     if (breakdown.markup !== markup) {
       breakdown.innerHTML = markup;

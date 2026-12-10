@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quickCost} from './logic.mjs';
+import {quickCost, quickQuote} from './logic.mjs';
 
 const assumptions = {
   qty:100, retail:24.99, fx:7.1, freight:14, pack:2,
@@ -32,4 +32,16 @@ test('亏损、退税抵扣和首批固定支出单独计入', () => {
   assert.equal(result.parts.find(part => part.key === 'rebate').amount, -5);
   assert.equal(result.parts.find(part => part.key === 'fixed').amount, 3);
   assert.equal(quickCost(13.5, {...assumptions, fee:100}).breakEven, null);
+});
+
+test('数量变化时可借用已知查询单价，同时保留报价适用范围', () => {
+  const offer = {priceAt:qty => qty === 100 ? 20.5 : null, referencePrice:20.5};
+  assert.deepEqual(quickQuote(offer, 100), {unitPrice:20.5, estimated:false});
+  const reference = quickQuote(offer, 77);
+  assert.deepEqual(reference, {unitPrice:20.5, estimated:true});
+  const result = quickCost(reference.unitPrice, {...assumptions, qty:77, freight:1.51, retail:22.21});
+  assert.equal(round(result.capital), 1848.77);
+  assert.equal(round(result.margin), 106.03);
+  assert.equal(quickQuote(offer, 0).unitPrice, null);
+  assert.equal(quickQuote({priceAt:() => null}, 77).unitPrice, null);
 });

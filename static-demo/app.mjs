@@ -371,11 +371,12 @@ function staticOffers(records) {
       ? `官方商详商品级价格 ${money.format(record.detailListedPrice)}，规格与阶梯对应关系待核。` : '';
     return {
       id:`reference-${index}`, supplier:record.supplier, note:[record.officialSku || record.title, record.checkedAt].filter(Boolean).join(' · '),
-      terms:verified ? tiers : `${tiers}${reference ? ` · 仅限 ${number(record.referenceQuantity)} ${unit}` : ' · 待核规格或计价单位'}`,
+      terms:verified ? tiers : `${tiers}${reference ? ` · 查询量 ${number(record.referenceQuantity)} ${unit}` : ' · 待核规格或计价单位'}`,
       detail:[record.variantNote, itemPrice, record.sourceNote, reference && record.snapshotNote].filter(Boolean).join(' '),
       minimum:verified ? record.tiers[0].minQty : record.minimum,
       quantityLimit:verified ? record.tiers.at(-1).minQty : record.referenceQuantity,
-      exactQuantity:reference ? record.referenceQuantity : null, unit, selectable:verified || Boolean(reference),
+      exactQuantity:reference ? record.referenceQuantity : null, referencePrice:reference?.unitPrice,
+      unit, selectable:verified || Boolean(reference),
       sources:link(record.productUrl, record.productLabel || '1688 商品页') +
         link(record.shopUrl, record.shopLabel || '1688 店铺') + link(record.priceSourceUrl, '价格出处'),
       priceAt:qty => (verified ? calculateCost(record, qty) : calculateSnapshotCost(record, qty))?.unitPrice ?? null,
@@ -396,7 +397,7 @@ function nativeOffers(product, project) {
     terms:`${number(offer.onlyQty || offer.moq)} 件${offer.onlyQty ? '查询价' : '起'} ${money.format(offer.low)}` +
       (offer.bulk ? ` · ${number(offer.bulk)} 件起 ${money.format(offer.high)}` : ''),
     unit:'件', minimum:offer.moq, quantityLimit:offer.onlyQty || offer.bulk || offer.moq,
-    exactQuantity:offer.onlyQty, selectable:true,
+    exactQuantity:offer.onlyQty, referencePrice:offer.onlyQty && offer.onlyQty >= offer.moq ? offer.low : null, selectable:true,
     priceAt:qty => !Number.isSafeInteger(qty) || qty < offer.moq || (offer.onlyQty && qty !== offer.onlyQty)
       ? null : offer.bulk && qty >= offer.bulk ? offer.high : offer.low,
     describe:(_, price) => price == null ? (offer.onlyQty
