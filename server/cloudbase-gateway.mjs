@@ -1,0 +1,83 @@
+import http from 'node:http';
+import {pipeline} from 'node:stream';
+
+const researchPath = /^\/api\/(?:suppliers|v1\/research\/contexts\/[^/]+\/(?:community|suppliers)|v1\/compliance\/(?:research|import-bans\/screen))\/?$/;
+const hopHeaders = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'];
+
+function relayHeaders(headers) {
+  const result = {...headers};
+  const nominated = String(headers.connection ?? '').toLowerCase().split(',').map(value => value.trim());
+  for (const name of [...hopHeaders, ...nominated]) delete result[name];
+  return result;
+}
+
+function error(res, status, code, message, headers = {}) {
+  if (res.headersSent) return res.destroy();
+  res.writeHead(status, {'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers});
+  res.end(JSON.stringify({code, message}));
+}
+
+export function createCloudbaseGateway({internalPort, publicOrigin, researchLimit = 12}) {
+  const frontendHost = '127.0.0.1:' + internalPort;
+  const interval = 60_000;
+  let windowStart = Date.now();
+  let requests = 0;
+
+  return http.createServer((req, res) => {
+    if (req.url === '/healthz' && ['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(200, {'Content-Type': 'text/plain', 'Cache-Control': 'no-store'});
+      res.end(req.method === 'HEAD' ? undefined : 'ready');
+      return;
+    }
+    if (!req.url?.startsWith('/') || req.url.startsWith('//')) {
+      req.resume();
+      return error(res, 400, 'INVALID_PATH', '请求路径无效。');
+    }
+    const origin = req.headers.origin;
+    if (origin && origin !== (publicOrigin || 'https://' + req.headers.host)) {
+      req.resume();
+      return error(res, 403, 'INVALID_ORIGIN', '请求来源与演示站点不一致。');
+    }
+    const path = new URL(req.url, 'http://127.0.0.1').pathname.replace(/\/{2,}/g, '/');
+    if (req.method === 'POST' && researchPath.test(path)) {
+      const now = Date.now();
+      if (now >= windowStart + interval) {
+        windowStart = now;
+        requests = 0;
+      }
+      if (requests >= researchLimit) {
+        req.resume();
+        return error(res, 429, 'DEMO_RATE_LIMIT', '实时研究请求较多，请稍后重试。', {
+          'Retry-After': String(Math.ceil((windowStart + interval - now) / 1000)),
+        });
+      }
+      requests++;
+    }
+    const headers = {...relayHeaders(req.headers), host: frontendHost};
+    delete headers.authorization;
+    // Video validates against its configured public URL. The gateway already
+    // rejected foreign origins above, so preserve the browser origin here.
+    if (origin && !path.startsWith('/api/video-generation/')) {
+      headers.origin = 'http://' + frontendHost;
+    }
+    const upstream = http.request({
+      hostname: '127.0.0.1', port: internalPort, method: req.method, path: req.url, headers,
+    }, reply => {
+      res.writeHead(reply.statusCode, relayHeaders(reply.headers));
+      pipeline(reply, res, () => {});
+    });
+    const deadline = setTimeout(() => {
+      error(res, 504, 'DEMO_REQUEST_TIMEOUT', '请求超过演示站点等待时间，可回读当前研究进度。');
+      upstream.destroy();
+    }, 55_000);
+    upstream.on('error', () => {
+      if (!res.writableEnded) error(res, 502, 'DEMO_UPSTREAM_UNAVAILABLE', '演示服务暂时不可用。');
+    });
+    res.once('close', () => {
+      clearTimeout(deadline);
+      if (!res.writableEnded) upstream.destroy();
+    });
+    req.on('aborted', () => upstream.destroy());
+    req.pipe(upstream);
+  });
+}
