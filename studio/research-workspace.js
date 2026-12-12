@@ -248,16 +248,16 @@
     }
     for(const card of cards) {
       const score=card.querySelector('[data-static-score]');
-      const match=score?.textContent.match(/第\s*(\d+)\s*名\s*·\s*(.*?)\s+([\d.]+)\s*\/\s*100/);
-      if(!match)continue;
+      if(!score?.dataset.scoreValue)continue;
+      const {rank:position,scoreLabel,scoreValue}=score.dataset;
       const rank=component(card,'.rw-rank',()=>{const g=node('span','rw-rank');g.dataset.noI18n='';card.prepend(g);return g;});
-      setText(rank,'#'+match[1]);
+      setText(rank,'#'+position);
       const ring=component(card,'.rw-static-score',()=>{
         const g=node('div','rw-static-score');g.dataset.noI18n='';score.after(g);return g;
       });
-      draw(ring,[match[2],match[3]],()=>{
-        const value=node('b','',match[3]),unit=node('span','',match[2]);
-        value.style.setProperty('--rw-score',Math.max(0,Math.min(100,Number(match[3])))+'%');
+      draw(ring,[scoreLabel,scoreValue],()=>{
+        const value=node('b','',scoreValue),unit=node('span','',scoreLabel);
+        value.style.setProperty('--rw-score',Math.max(0,Math.min(100,Number(scoreValue)))+'%');
         return [unit,value];
       });
       score.classList.add('rw-sr');

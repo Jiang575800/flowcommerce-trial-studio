@@ -968,6 +968,12 @@ window.UIEnglish={
   "销售市场": "Sales market",
   "销售平台": "Sales platform",
   "销售品类": "Product category",
+  "家居与收纳": "Home & storage",
+  "宠物用品": "Pet supplies",
+  "旅行与个护": "Travel & personal care",
+  "汽车用品": "Automotive",
+  "办公与手作": "Office & crafts",
+  "商品上架": "Product listing",
   "美国": "United States",
   "英国（大不列颠）": "Great Britain",
   "英国": "United Kingdom",
@@ -1224,6 +1230,7 @@ window.UIEnglish={
   "市场需求": "Market demand",
   "竞争机会": "Competitive opportunity",
   "盈利空间": "Profit potential",
+  "利润空间": "Profit potential",
   "供应可行性": "Supply feasibility",
   "内容潜力": "Content potential",
   "影响因素": "Scoring factors",
@@ -2103,7 +2110,8 @@ window.DemoEntities={products:{
  'flow:p5':['NOVA 便攜藍牙音箱','NOVA Portable Bluetooth Speaker'],
  'flow:p6':['LUMI 隨行保溫杯 500ml','LUMI 500ml Insulated Travel Mug'],
  'flow:p7':['NOVA 運動智能手錶','NOVA Sports Smartwatch'],
- 'flow:p8':['Pocket 隨身數碼相機','Pocket Digital Camera']
+ 'flow:p8':['Pocket 隨身數碼相機','Pocket Digital Camera'],
+ 'flow:demo-fieldwork':['日常双肩包','Everyday Backpack']
 },stores:[['LUMI 家居旗艦店','LUMI Home Flagship Store'],['NOVA 數碼生活店','NOVA Digital Lifestyle Store'],['DAILY 精選好物店','DAILY Curated Goods Store'],['試銷演示商品','Demo Products']]};
 
 </script><script>
@@ -2123,7 +2131,8 @@ window.UII18n=(()=>{
  function catalog(){return window.Integration?.catalog()||[]}
  function product(ref){const p=catalog().find(p=>p.id===ref||p.flowId===ref||p.trialId===ref);if(!p)return null;const fresh=p.source==='flow'?window.Integration?.bridge.b.products().find(x=>x.id===p.flowId):null;return fresh?{...p,name:fresh.name,store:fresh.store,demo:!!fresh.demo}:p}
  const nameKey=s=>normalize(String(s||'')).replace(/\s+/g,'');
- function productName(ref,raw){const p=product(ref),profile=window.DemoEntities?.products[p?.id];if(!p||!p.demo||!profile||nameKey(p.name)!==nameKey(profile[0]))return raw??p?.name??'';return locale==='en'?profile[1]:locale==='zh-Hans'?toS(profile[0]):toT(profile[0])}
+ const sampleProfiles=new Map((window.FCproducts||[]).filter(p=>p.facts?.en).map(p=>['flow:'+p.id,[p.name,p.facts.en]]));
+ function productName(ref,raw,language=locale){const p=product(ref),profile=window.DemoEntities?.products[p?.id]||sampleProfiles.get(p?.id);if(!p||!p.demo||!profile||nameKey(p.name)!==nameKey(profile[0]))return raw??p?.name??'';return language==='en'?profile[1]:language==='zh-Hans'?toS(profile[0]):toT(profile[0])}
  function storeName(raw){const profile=window.DemoEntities?.stores.find(([name])=>nameKey(raw)===nameKey(name));if(!profile)return raw;const actual=window.Integration?.bridge.b.products()||[];if(actual.some(p=>!p.demo&&nameKey(p.store)===nameKey(raw)))return raw;return locale==='en'?profile[1]:locale==='zh-Hans'?toS(profile[0]):toT(profile[0])}
  function plans(){return window.Integration?.bridge.b.plans()||[]}
  function planName(ref,raw){const p=plans().find(p=>p.id===ref||'flow:'+p.id===ref);if(!p)return raw;const item=product(p.productIds[0]);if(!item)return p.name;const suffix=p.name.startsWith(item.name)?p.name.slice(item.name.length):'';if(!/^ · (增长计划|增長計畫|增長計劃)( · (副本|Copy))?$/.test(suffix))return p.name;return productName(item.id,item.name)+translate(suffix)}

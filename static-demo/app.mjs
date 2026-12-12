@@ -28,6 +28,13 @@ async function json(path) {
 const app = window.Integration;
 const root = app.roots['trial-host'];
 const samples = window.FCproducts;
+const i18n = window.UII18n;
+const text = (zh, en) => i18n.locale === 'en' ? en : i18n.locale === 'zh-Hant' ? i18n.toT(zh) : zh;
+const sampleName = (product, locale) => i18n.productName('flow:' + product.id, product.name, locale);
+const normalizeSearch = value => i18n.toS(value).toLocaleLowerCase();
+const categoryName = product => text(product.category, i18n.toEnglish(product.category));
+const destinationName = destination => text(destination.label, i18n.toEnglish(destination.label));
+const sourceNote = () => i18n.locale === 'en' ? '<p class="hint">Evidence summaries and source notes are in Chinese.</p>' : '';
 const content = document.getElementById('content');
 const context = document.getElementById('context');
 const navigation = document.getElementById('subnav');
@@ -38,7 +45,7 @@ styles.href = new URL('styles.css', import.meta.url).href;
 root.append(styles);
 document.head.append(styles.cloneNode());
 
-let dockFilters, heldSelection, expandedFilters = false;
+let dockFilters, dockToggle, heldSelection, expandedFilters = false;
 function updateDockInsets() {
   if (app.route !== 'research') return;
   content.style.setProperty('--static-nav-height', navigation.getBoundingClientRect().height + 'px');
@@ -59,31 +66,38 @@ function updateDockState() {
   if (changed) updateDockInsets();
 }
 
+function updateDockToggle() {
+  if (!dockToggle) return;
+  dockFilters.toggleAttribute('data-static-filters-expanded', expandedFilters);
+  dockToggle.setAttribute('aria-expanded', String(expandedFilters));
+  const label = expandedFilters ? text('收起详细筛选', 'Hide detailed filters') : text('展开详细筛选', 'Show detailed filters');
+  if (dockToggle.textContent !== label) dockToggle.textContent = label;
+}
+
 function mountDockFilters() {
   updateDockState();
   const filters = app.route === 'research' ? root.querySelector('.selection-filters') : null;
-  if (filters === dockFilters) return;
+  if (filters === dockFilters) {
+    updateDockToggle();
+    return;
+  }
   dockFilters = filters;
+  dockToggle = null;
   if (!filters) {
     expandedFilters = false;
     return;
   }
   filters.id = 'static-selection-filters';
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.dataset.staticExpandFilters = '';
-  toggle.setAttribute('aria-controls', filters.id);
-  const syncToggle = () => {
-    filters.toggleAttribute('data-static-filters-expanded', expandedFilters);
-    toggle.setAttribute('aria-expanded', String(expandedFilters));
-    toggle.textContent = expandedFilters ? '收起详细筛选' : '展开详细筛选';
-  };
-  syncToggle();
-  toggle.addEventListener('click', () => {
+  dockToggle = document.createElement('button');
+  dockToggle.type = 'button';
+  dockToggle.dataset.staticExpandFilters = '';
+  dockToggle.setAttribute('aria-controls', filters.id);
+  updateDockToggle();
+  dockToggle.addEventListener('click', () => {
     expandedFilters = !expandedFilters;
-    syncToggle();
+    updateDockToggle();
   });
-  filters.querySelector('.quick-line').after(toggle);
+  filters.querySelector('.quick-line').after(dockToggle);
   updateDockInsets();
 }
 
@@ -114,63 +128,73 @@ window.FCStaticHold = id => {
 
 function evidenceItems(items) {
   return `<ul class="static-evidence-items">${items.map(({text, sourceLabel, url, conditions}) => `
-    <li><p>${esc(text)}</p>${conditions ? `<p class="hint">${esc(conditions)}</p>` : ''}
+    <li><p lang="zh-Hans">${esc(text)}</p>${conditions ? `<p class="hint" lang="zh-Hans">${esc(conditions)}</p>` : ''}
       ${link(url, sourceLabel, 'static-evidence-source')}</li>`).join('')}</ul>`;
 }
 
 function selectionResearch(entry, destination) {
   const outgoing = evidence.exportSupport ?? [];
   const incoming = importPolicies(destination, entry);
+  const market = destination ? destinationName(destination) : '';
   return `<div class="static-selection-research">
     <div class="static-evidence-columns">
       <section class="static-evidence-reviews">
-        <h3>差评与负面反馈${entry.buyerFeedback?.length ? ` · ${entry.buyerFeedback.length} 条` : ''}</h3>
-        ${entry.buyerFeedback?.length ? evidenceItems(entry.buyerFeedback) : '<p class="hint">暂未核实可引用的公开买家反馈。</p>'}
+        <h3>${text('差评与负面反馈', 'Negative buyer feedback')}${entry.buyerFeedback?.length ? ` · ${entry.buyerFeedback.length}${text(' 条', '')}` : ''}</h3>
+        ${entry.buyerFeedback?.length ? evidenceItems(entry.buyerFeedback) : `<p class="hint">${text('暂未核实可引用的公开买家反馈。', 'No verified public buyer feedback is available.')}</p>`}
       </section>
       <section class="static-evidence-community">
-        <h3>知乎改进建议${entry.zhihu?.length ? ` · ${entry.zhihu.length} 条` : ''}</h3>
-        ${entry.zhihu?.length ? evidenceItems(entry.zhihu) : '<p class="hint">暂未核实与这款商品相关的知乎建议。</p>'}
+        <h3>${text('知乎改进建议', 'Improvement suggestions from Zhihu')}${entry.zhihu?.length ? ` · ${entry.zhihu.length}${text(' 条', '')}` : ''}</h3>
+        ${entry.zhihu?.length ? evidenceItems(entry.zhihu) : `<p class="hint">${text('暂未核实与这款商品相关的知乎建议。', 'No verified Zhihu suggestions are available for this product.')}</p>`}
       </section>
     </div>
     ${incoming.length || outgoing.length ? `<details class="static-evidence-policy">
-      <summary>政策支持${incoming.length ? ` · ${esc(destination.label)}进口` : ' · 中国出口'}</summary>
-      ${incoming.length ? `<h3>${esc(destination.label)}进口核查</h3>${evidenceItems(incoming)}` : ''}
-      ${outgoing.length ? `<h3>中国出口退运</h3>${evidenceItems(outgoing)}` : ''}
+      <summary>${text('政策支持', 'Policy references')} · ${incoming.length ? esc(text(market + '进口', 'Imports to ' + market)) : text('中国出口', 'Exports from China')}</summary>
+      ${incoming.length ? `<h3>${esc(text(market + '进口核查', 'Import checks for ' + market))}</h3>${evidenceItems(incoming)}` : ''}
+      ${outgoing.length ? `<h3>${text('中国出口退运', 'Return of goods exported from China')}</h3>${evidenceItems(outgoing)}` : ''}
     </details>` : ''}
   </div>`;
 }
 
 function selectionEvidence(entry, score, destination) {
-  if (!entry) return '<p class="hint">选品依据待补。</p>';
-  const nextSteps = `${selectionResearch(entry, destination)}<p class="hint"><strong>拿样前核对</strong> ${esc(entry.risk)}</p>`;
-  if (score === null) return `<p>${esc(entry.reason)}</p><p class="hint">演示样品 · 待评分</p>${nextSteps}`;
+  if (!entry) return `<p class="hint">${text('选品依据待补。', 'Selection evidence is pending.')}</p>`;
+  const reason = `${sourceNote()}<p lang="zh-Hans">${esc(entry.reason)}</p>`;
+  const nextSteps = `${selectionResearch(entry, destination)}<p class="hint"><strong>${text('拿样前核对', 'Check before ordering samples')}</strong> <span lang="zh-Hans">${esc(entry.risk)}</span></p>`;
+  if (score === null) return `${reason}<p class="hint">${text('演示样品 · 待评分', 'Demo sample · Score pending')}</p>${nextSteps}`;
   const factors = evidence.weightLabels.map((label, index) =>
-    `<li><span>${esc(label)}</span><meter min="0" max="100" value="${entry.factors[index]}"></meter><span>${entry.factors[index]} / 100</span></li>`).join('');
-  return `<p>${esc(entry.reason)}</p>
-    <details><summary>${entry.relation === 'comparison' ? '同类对照演示分' : '五维演示分'} · ${score.toFixed(2)} / 100</summary>
-      <ul class="static-facts">${factors}</ul><p class="hint">采用人工预填的基础分，按当前权重计算。</p></details>
+    `<li><span>${esc(text(label, i18n.toEnglish(label)))}</span><meter min="0" max="100" value="${entry.factors[index]}"></meter><span>${entry.factors[index]} / 100</span></li>`).join('');
+  const heading = entry.relation === 'comparison' ? text('同类对照演示分', 'Comparable product score') : text('五维演示分', 'Five-factor demo score');
+  return `${reason}
+    <details><summary>${heading} · ${score.toFixed(2)} / 100</summary>
+      <ul class="static-facts">${factors}</ul><p class="hint">${text('采用人工预填的基础分，按当前权重计算。', 'The current weights are applied to manually assigned base scores.')}</p></details>
     ${nextSteps}`;
 }
 
 function filterCards(region) {
-  const needle = query.trim().toLocaleLowerCase();
+  const needle = normalizeSearch(query.trim());
   const cards = region.querySelectorAll('[data-static-search]');
   let count = 0;
   for (const card of cards) {
     card.hidden = !card.dataset.staticSearch.includes(needle);
     if (!card.hidden) count++;
   }
-  region.querySelector('[data-static-count]').textContent = count ? `显示 ${count} / ${cards.length} 款候选` : '当前候选中没有匹配的商品。';
+  region.querySelector('[data-static-count]').textContent = count
+    ? text(`显示 ${count} / ${cards.length} 款候选`, `Showing ${count} of ${cards.length} candidates`)
+    : text('当前候选中没有匹配的商品。', 'No matching products.');
 }
 
 function screeningSummary(destination, eligible, held) {
   if (!destination) return '';
+  const market = destinationName(destination);
+  const heading = text(market + '·法规初筛', market + ' · Regulatory screening');
+  const count = text(`保留 ${eligible.length} / ${samples.length} 款 · 暂缓 ${held.length} 款`,
+    `${eligible.length} of ${samples.length} eligible · ${held.length} on hold`);
   return `<div class="static-screening">
-    <p><strong>${esc(destination.label)}·法规初筛</strong>　保留 ${eligible.length} / ${samples.length} 款 · 暂缓 ${held.length} 款</p>
-    ${held.length ? `<details><summary>查看暂缓商品与原因</summary><ul class="static-evidence-items">
-      ${held.map(({product, policy}) => `<li><strong>${esc(product.sku)} ${esc(product.name)}</strong>
-        <p>演示暂缓 · ${esc(policy.demoHold)}</p>
-        <p class="hint">${esc(policy.text)} ${esc(policy.conditions)}</p>
+    <p><strong>${esc(heading)}</strong>　${count}</p>
+    ${held.length ? `<details><summary>${text('查看暂缓商品与原因', 'View products on hold and reasons')}</summary>
+      ${sourceNote()}<ul class="static-evidence-items">
+      ${held.map(({product, policy}) => `<li><strong>${esc(product.sku)} ${esc(sampleName(product))}</strong>
+        <p>${text('演示暂缓', 'Demo hold')} · <span lang="zh-Hans">${esc(policy.demoHold)}</span></p>
+        <p class="hint" lang="zh-Hans">${esc(policy.text)} ${esc(policy.conditions)}</p>
         ${link(policy.url, policy.sourceLabel, 'static-evidence-source')}</li>`).join('')}
     </ul></details>` : ''}
   </div>`;
@@ -179,41 +203,61 @@ function screeningSummary(destination, eligible, held) {
 function renderSelection() {
   const panel = root.querySelector('[data-recommendation-content]');
   if (!panel) return;
+  const heading = panel.previousElementSibling;
+  const title = text('加权推荐', 'Weighted recommendations');
+  if (heading.textContent !== title) heading.textContent = title;
+  if (!evidence) {
+    const status = panel.querySelector('[role="status"]');
+    const message = evidenceFailed
+      ? text('选品依据加载失败，重新打开选品研究可重试。', 'Could not load the recommendations. Reopen Product research to retry.')
+      : text('正在加载推荐…', 'Loading recommendations…');
+    if (status && status.textContent !== message) status.textContent = message;
+    return;
+  }
   const {market} = app.bridge.a.current();
   const destination = evidence.destinationMarkets?.[market];
   const {eligible, held} = screenSamples(samples, evidence.products, destination);
   const weights = app.bridge.a.selectionWeights();
   const ranked = rankSamples(eligible, evidence.products, weights);
-  const resultKey = `${market}:${weights.join(',')}`;
+  const resultKey = `${market}:${weights.join(',')}:${i18n.locale}`;
   if (panel.dataset.staticReady !== 'true') {
-    const search = root.querySelector('[data-native-keyword-research]');
-    search?.remove();
+    root.querySelector('[data-native-keyword-research]')?.remove();
     panel.dataset.staticReady = 'true';
     panel.removeAttribute('aria-busy');
     panel.innerHTML = `<div data-static-demo>
       <div data-static-screen></div>
-      <label class="static-actions">搜索商品 <input type="search" data-static-query value="${esc(query)}" placeholder="商品名、类目或 SKU"></label>
+      <label class="static-actions"><span data-static-query-label></span> <input type="search" data-static-query value="${esc(query)}"></label>
       <p class="hint" data-static-count></p>
       <div data-static-evidence hidden></div>
       <div class="productGrid static-results"></div>
     </div>`;
   }
-  if (panel.dataset.staticMarket !== market) {
+  if (panel.dataset.staticMarket !== market || panel.dataset.staticLocale !== i18n.locale) {
     panel.dataset.staticMarket = market;
+    panel.dataset.staticLocale = i18n.locale;
     panel.querySelector('[data-static-screen]').innerHTML = screeningSummary(destination, eligible, held);
+    panel.querySelector('[data-static-query-label]').textContent = text('搜索商品', 'Search products');
+    panel.querySelector('[data-static-query]').placeholder = text('商品名、类目或 SKU', 'Product name, category, or SKU');
   }
   if (panel.dataset.staticRanking !== resultKey) {
     panel.dataset.staticRanking = resultKey;
     panel.querySelector('.static-results').innerHTML = ranked.map(({product, score}, index) => {
       const entry = evidence.products[product.n];
-      const scoreText = entry?.relation === 'comparison' ? '同类对照分' : '原款演示分';
-      return `<article class="panel" data-static-search="${esc([product.name, product.sku, product.category, product.brand].join(' ').toLocaleLowerCase())}">
-        <img data-static-image src="${esc(rootAsset(product.image))}" alt="${esc(product.name)}" width="320" height="160" loading="lazy" decoding="async">
-        <h3>${esc(product.name)}</h3><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p>
-        <p class="hint" data-static-score>${score === null ? '演示样品 · 待评分' : `第 ${index + 1} 名 · ${scoreText} ${score.toFixed(2)} / 100`}</p>
+      const name = sampleName(product);
+      const category = categoryName(product);
+      const rank = index + 1;
+      const value = score?.toFixed(2) ?? '';
+      const scoreText = entry?.relation === 'comparison' ? text('同类对照分', 'Comparable product score') : text('原款演示分', 'Sample score');
+      const scoreLine = score === null ? text('演示样品 · 待评分', 'Demo sample · Score pending') :
+        text(`第 ${rank} 名 · ${scoreText} ${value} / 100`, `Rank ${rank} · ${scoreText} ${value} / 100`);
+      const searchTerms = [product.name, sampleName(product, 'en'), product.sku, product.category, i18n.toEnglish(product.category), product.brand];
+      return `<article class="panel" data-static-search="${esc(normalizeSearch(searchTerms.join(' ')))}">
+        <img data-static-image src="${esc(rootAsset(product.image))}" alt="${esc(name)}" width="320" height="160" loading="lazy" decoding="async">
+        <h3>${esc(name)}</h3><p class="hint">${esc(product.sku)} · ${esc(category)}</p>
+        <p class="hint" data-static-score data-rank="${rank}" data-score-value="${value}" data-score-label="${esc(scoreText)}">${scoreLine}</p>
         <div class="static-actions">
-          <button type="button" data-static-view="${product.n}">查看选品依据</button>
-          <label class="compact-card-pick"><input type="checkbox" data-compact-pick="flow:${esc(product.id)}"><span>加入试销清单</span></label>
+          <button type="button" data-static-view="${product.n}">${text('查看选品依据', 'View selection evidence')}</button>
+          <label class="compact-card-pick"><input type="checkbox" data-compact-pick="flow:${esc(product.id)}"><span>${text('加入试销清单', 'Add to trial list')}</span></label>
         </div>
       </article>`;
     }).join('');
@@ -229,15 +273,17 @@ function renderSelection() {
   if (!selected) focused = undefined;
   if (selected && detail.dataset.result !== `${focused}:${resultKey}`) {
     const {product, score} = selected;
+    const name = sampleName(product);
+    const label = text('选品依据', 'Selection evidence');
     detail.dataset.result = `${focused}:${resultKey}`;
-    detail.innerHTML = `<section class="panel" aria-label="选品依据" tabindex="-1">
+    detail.innerHTML = `<section class="panel" aria-label="${label}" tabindex="-1">
       <div class="static-actions">
-        <img class="static-summary-image" src="${esc(rootAsset(product.image))}" width="112" height="112" alt="${esc(product.name)}">
-        <div><h2>${esc(product.name)} · 选品依据</h2><p class="hint">${esc(product.sku)} · ${esc(product.category)}</p></div>
+        <img class="static-summary-image" src="${esc(rootAsset(product.image))}" width="112" height="112" alt="${esc(name)}">
+        <div><h2>${esc(name)} · ${label}</h2><p class="hint">${esc(product.sku)} · ${esc(categoryName(product))}</p></div>
       </div>
       ${selectionEvidence(evidence.products[product.n], score, destination)}
-      <div class="static-actions"><button class="primary" type="button" data-static-confirm="${product.n}">确认选品并查看报价</button>
-        <button type="button" data-static-close>收起选品依据</button></div>
+      <div class="static-actions"><button class="primary" type="button" data-static-confirm="${product.n}">${text('确认选品并查看报价', 'Confirm product and view quotes')}</button>
+        <button type="button" data-static-close>${text('收起选品依据', 'Close selection evidence')}</button></div>
     </section>`;
   }
 }
@@ -462,7 +508,7 @@ function schedule() {
   requestAnimationFrame(() => {
     scheduled = false;
     mountDockFilters();
-    if (app.route === 'research' && evidence) renderSelection();
+    if (app.route === 'research') renderSelection();
     if (heldSelection) {
       const {area, top, quickScroll} = heldSelection;
       area.style.removeProperty('min-block-size');
@@ -481,13 +527,14 @@ function schedule() {
 function refreshRoute() {
   schedule();
   if (app.route === 'research' && !evidence) {
+    evidenceFailed = false;
     evidenceRequest ||= json(new URL('evidence.json', import.meta.url)).then(data => {
       evidence = data;
       schedule();
     }).catch(() => {
       evidenceRequest = null;
-      const panel = root.querySelector('[data-recommendation-content]');
-      if (panel) panel.textContent = '选品依据加载失败，重新打开选品研究可重试。';
+      evidenceFailed = true;
+      schedule();
     });
   }
   if (app.route === 'cost' && !quotes) {
@@ -503,7 +550,7 @@ function refreshRoute() {
   }
   if (app.route === 'monitor' && !window.FlowMonitorData) loadMonitor();
 }
-let evidenceRequest, quotesRequest, quotesFailed = false;
+let evidenceRequest, quotesRequest, evidenceFailed = false, quotesFailed = false;
 
 root.addEventListener('click', event => {
   const quoteProduct = event.target.closest('button[data-supplier-product]');
@@ -560,4 +607,5 @@ const batchObserver = new MutationObserver(() => {
 batchObserver.observe(selectionTools, {childList:true});
 document.addEventListener('integration-route-change', refreshRoute);
 document.addEventListener('operations-updated', schedule);
+document.addEventListener('ui-language-change', schedule);
 refreshRoute();
