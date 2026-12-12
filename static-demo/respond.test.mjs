@@ -33,6 +33,24 @@ test('展示证据只提供样品依据、演示分和已有来源', async () =>
   }
 });
 
+test('选品依据提供买家反馈、知乎建议与政策说明的英文版本', async () => {
+  const data = await (await request('/static-demo/evidence.json')).json();
+  const products = Object.values(data.products);
+  const reviews = products.flatMap(item => item.buyerFeedback);
+  const suggestions = products.flatMap(item => item.zhihu);
+  const policies = [...data.exportSupport, ...Object.values(data.destinationMarkets).flatMap(market => market.policies)];
+  assert.deepEqual([reviews.length, suggestions.length, policies.length], [57, 52, 12]);
+
+  for (const item of [...reviews, ...suggestions, ...policies]) {
+    assert.equal(new URL(item.url).protocol, 'https:');
+    for (const field of ['text', 'sourceLabel', 'conditions', 'demoHold']) {
+      if (!item[field]) continue;
+      assert.ok(item.en?.[field]?.trim(), item.sourceLabel + ' 缺少英文 ' + field);
+      assert.doesNotMatch(item.en[field], /\p{Script=Han}/u);
+    }
+  }
+});
+
 test('共享目录与上架、投流资料都能读取，旧售价和历史指标退出展示', async () => {
   const catalog = await script('/studio/catalog.js');
   assert.equal(catalog.FCproducts.length, 26);

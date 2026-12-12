@@ -34,7 +34,6 @@ const sampleName = (product, locale) => i18n.productName('flow:' + product.id, p
 const normalizeSearch = value => i18n.toS(value).toLocaleLowerCase();
 const categoryName = product => text(product.category, i18n.toEnglish(product.category));
 const destinationName = destination => text(destination.label, i18n.toEnglish(destination.label));
-const sourceNote = () => i18n.locale === 'en' ? '<p class="hint">Evidence summaries and source notes are in Chinese.</p>' : '';
 const content = document.getElementById('content');
 const context = document.getElementById('context');
 const navigation = document.getElementById('subnav');
@@ -126,10 +125,17 @@ window.FCStaticHold = id => {
   return product && heldPolicy(product)?.demoHold;
 };
 
+function evidenceCopy(item) {
+  if (i18n.locale === 'en' && item.en) return {...item.en, lang:'en'};
+  return {...item, lang:'zh-Hans'};
+}
+
 function evidenceItems(items) {
-  return `<ul class="static-evidence-items">${items.map(({text, sourceLabel, url, conditions}) => `
-    <li><p lang="zh-Hans">${esc(text)}</p>${conditions ? `<p class="hint" lang="zh-Hans">${esc(conditions)}</p>` : ''}
-      ${link(url, sourceLabel, 'static-evidence-source')}</li>`).join('')}</ul>`;
+  return `<ul class="static-evidence-items">${items.map(item => {
+    const {text, sourceLabel, conditions, lang} = evidenceCopy(item);
+    return `<li lang="${lang}"><p>${esc(text)}</p>${conditions ? `<p class="hint">${esc(conditions)}</p>` : ''}
+      ${link(item.url, sourceLabel, 'static-evidence-source')}</li>`;
+  }).join('')}</ul>`;
 }
 
 function selectionResearch(entry, destination) {
@@ -157,7 +163,7 @@ function selectionResearch(entry, destination) {
 
 function selectionEvidence(entry, score, destination) {
   if (!entry) return `<p class="hint">${text('选品依据待补。', 'Selection evidence is pending.')}</p>`;
-  const reason = `${sourceNote()}<p lang="zh-Hans">${esc(entry.reason)}</p>`;
+  const reason = `<p lang="zh-Hans">${esc(entry.reason)}</p>`;
   const nextSteps = `${selectionResearch(entry, destination)}<p class="hint"><strong>${text('拿样前核对', 'Check before ordering samples')}</strong> <span lang="zh-Hans">${esc(entry.risk)}</span></p>`;
   if (score === null) return `${reason}<p class="hint">${text('演示样品 · 待评分', 'Demo sample · Score pending')}</p>${nextSteps}`;
   const factors = evidence.weightLabels.map((label, index) =>
@@ -191,11 +197,14 @@ function screeningSummary(destination, eligible, held) {
   return `<div class="static-screening">
     <p><strong>${esc(heading)}</strong>　${count}</p>
     ${held.length ? `<details><summary>${text('查看暂缓商品与原因', 'View products on hold and reasons')}</summary>
-      ${sourceNote()}<ul class="static-evidence-items">
-      ${held.map(({product, policy}) => `<li><strong>${esc(product.sku)} ${esc(sampleName(product))}</strong>
-        <p>${text('演示暂缓', 'Demo hold')} · <span lang="zh-Hans">${esc(policy.demoHold)}</span></p>
-        <p class="hint" lang="zh-Hans">${esc(policy.text)} ${esc(policy.conditions)}</p>
-        ${link(policy.url, policy.sourceLabel, 'static-evidence-source')}</li>`).join('')}
+      <ul class="static-evidence-items">
+      ${held.map(({product, policy}) => {
+        const copy = evidenceCopy(policy);
+        return `<li><strong>${esc(product.sku)} ${esc(sampleName(product))}</strong>
+        <p>${text('演示暂缓', 'Demo hold')} · <span lang="${copy.lang}">${esc(copy.demoHold)}</span></p>
+        <p class="hint" lang="${copy.lang}">${esc(copy.text)} ${esc(copy.conditions)}</p>
+        ${link(policy.url, copy.sourceLabel, 'static-evidence-source')}</li>`;
+      }).join('')}
     </ul></details>` : ''}
   </div>`;
 }

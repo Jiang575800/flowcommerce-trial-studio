@@ -15,7 +15,12 @@
       "text": "试销滞销或退货时，符合条件的跨境电商出口商品退回中国，可免征进口关税及进口环节增值税、消费税。",
       "conditions": "适用于 2026 至 2027 年间按 1210、9610、9710 或 9810 申报出口的非食品商品，须在出口后 6 个月内原状退运，并按公告提交证明。1210 自出区离境起算，须退至境内区外。已办理出口退税的，须按规定补缴。",
       "sourceLabel": "财政部、海关总署、税务总局公告 2026 年第 16 号",
-      "url": "https://shanxi.chinatax.gov.cn/zdgk/detail/yq-11403210000-545-1817985"
+      "url": "https://shanxi.chinatax.gov.cn/zdgk/detail/yq-11403210000-545-1817985",
+      "en": {
+        "text": "If trial-sale inventory remains unsold or is returned by customers, eligible cross-border e-commerce exports that are returned to China may qualify for exemptions from import duties, import VAT, and import consumption tax.",
+        "conditions": "Applies to non-food goods declared for export in 2026 or 2027 under codes 1210, 9610, 9710, or 9810. Goods must return in their original condition within six months of export, with the documentation specified in the announcement. For code 1210, the six-month period starts when the goods leave the zone and exit China. They must be returned to an area within China outside the zone. Any export tax refund already received must be repaid as required.",
+        "sourceLabel": "China Ministry of Finance, General Administration of Customs, and State Taxation Administration · Announcement No. 16 of 2026"
+      }
     }
   ],
   "destinationMarkets": {
@@ -25,7 +30,11 @@
         {
           "text": "商业进口先按材质、用途和原产地核对 HTSUS 税则归类及申报价值。归类不明时，可向美国海关申请书面裁定。",
           "sourceLabel": "美国海关 CBP · 进口商指南",
-          "url": "https://www.help.cbp.gov/s/article/Article-1894?language=en_US"
+          "url": "https://www.help.cbp.gov/s/article/Article-1894?language=en_US",
+          "en": {
+            "text": "For commercial imports, use the goods' materials, intended use, and country of origin to check the HTSUS classification and declared value. If the classification is unclear, you can request a written ruling from U.S. Customs and Border Protection.",
+            "sourceLabel": "U.S. Customs and Border Protection · Importer guidance"
+          }
         },
         {
           "trait": "wood_shelf",
@@ -33,7 +42,13 @@
           "text": "美国 APHIS 按植物性材质、税则编码和报关类型判断是否需提交 Lacey Act 申报。",
           "conditions": "取得木材树种、采伐国家及商品编码后，再核对申报范围和例外。",
           "sourceLabel": "美国 USDA APHIS · Lacey Act 申报要求",
-          "url": "https://www.aphis.usda.gov/plant-imports/file-lacey-act-declaration/requirements"
+          "url": "https://www.aphis.usda.gov/plant-imports/file-lacey-act-declaration/requirements",
+          "en": {
+            "demoHold": "Wood origin and tariff classification information are pending",
+            "text": "USDA APHIS uses the plant material, tariff code, and entry type to determine whether a Lacey Act declaration is required.",
+            "conditions": "Obtain the wood species, country of harvest, and commodity code, then check declaration coverage and any exceptions.",
+            "sourceLabel": "USDA APHIS · Lacey Act declaration requirements"
+          }
         },
         {
           "trait": "art_material",
@@ -41,7 +56,13 @@
           "text": "按艺术材料销售的商品须核对慢性危害评估及 ASTM D-4236 标签要求。",
           "conditions": "同时核对产品用途、包装标签，以及面向儿童销售时适用的附加要求。",
           "sourceLabel": "美国 CPSC · 艺术材料问答",
-          "url": "https://www.cpsc.gov/FAQ/art-materials"
+          "url": "https://www.cpsc.gov/FAQ/art-materials",
+          "en": {
+            "demoHold": "A sample art-material label is pending",
+            "text": "For products sold as art materials, check the chronic hazard assessment and ASTM D-4236 labeling requirements.",
+            "conditions": "Check the product's intended use and packaging labels, as well as any additional requirements for products marketed to children.",
+            "sourceLabel": "U.S. Consumer Product Safety Commission · Art materials FAQ"
+          }
         },
         {
           "trait": "craft_kit",
@@ -49,13 +70,23 @@
           "text": "若手作材料包按儿童玩具销售，需按面向的年龄范围核对适用玩具标准、测试和证明。",
           "conditions": "核对商品用途、年龄标示和营销对象。",
           "sourceLabel": "美国 CPSC · 玩具安全指南",
-          "url": "https://www.cpsc.gov/Business--Manufacturing/Business-Education/Toy-Safety"
+          "url": "https://www.cpsc.gov/Business--Manufacturing/Business-Education/Toy-Safety",
+          "en": {
+            "demoHold": "The kit's intended age range and marketed use are pending confirmation",
+            "text": "If a craft kit is marketed as a children's toy, check the toy standards, testing, and documentation applicable to its intended age range.",
+            "conditions": "Check the intended use, age labeling, and target audience.",
+            "sourceLabel": "U.S. Consumer Product Safety Commission · Toy safety guidance"
+          }
         },
         {
           "trait": "bluetooth",
           "text": "商业进口蓝牙等射频设备前，按实际型号、使用频段和进口用途核对 FCC 设备授权及适用例外。",
           "sourceLabel": "美国电子联邦法规 · 47 CFR § 2.1204",
-          "url": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-2/subpart-K/section-2.1204"
+          "url": "https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-2/subpart-K/section-2.1204",
+          "en": {
+            "text": "Before commercially importing Bluetooth or other radio-frequency devices, check FCC equipment authorization and any applicable exceptions using the actual model, operating bands, and purpose of import.",
+            "sourceLabel": "U.S. Electronic Code of Federal Regulations · 47 CFR § 2.1204"
+          }
         }
       ]
     },
@@ -66,7 +97,12 @@
           "text": "向大不列颠进口货物时，先核对进口主体所需的 GB EORI、商品编码、申报价值、关税及进口增值税。",
           "conditions": "覆盖英格兰、苏格兰和威尔士。",
           "sourceLabel": "GOV.UK · 进口货物操作指南",
-          "url": "https://www.gov.uk/import-goods-into-uk"
+          "url": "https://www.gov.uk/import-goods-into-uk",
+          "en": {
+            "text": "When importing into Great Britain, check whether the importer needs a GB EORI number and verify the commodity code, declared value, customs duty, and import VAT.",
+            "conditions": "Covers England, Scotland, and Wales.",
+            "sourceLabel": "GOV.UK · Import goods into the UK"
+          }
         },
         {
           "trait": "bluetooth",
@@ -74,7 +110,13 @@
           "text": "按大不列颠无线电设备规则，进口商须核对适用的符合性评估、技术资料、声明和标志。",
           "conditions": "以实际无线型号和拟采用的 CE 或 UKCA 符合性路径核对文件。",
           "sourceLabel": "GOV.UK · 无线电设备规则（大不列颠）",
-          "url": "https://www.gov.uk/government/publications/radio-equipment-regulations-2017/radio-equipment-regulations-2017-great-britain"
+          "url": "https://www.gov.uk/government/publications/radio-equipment-regulations-2017/radio-equipment-regulations-2017-great-britain",
+          "en": {
+            "demoHold": "The radio equipment model and conformity documentation are pending",
+            "text": "Under Great Britain's radio equipment rules, importers must check the applicable conformity assessment, technical documentation, declaration, and marking.",
+            "conditions": "Check the documents for the actual radio equipment model and the proposed CE or UKCA conformity route.",
+            "sourceLabel": "GOV.UK · Radio Equipment Regulations (Great Britain)"
+          }
         },
         {
           "trait": "craft_kit",
@@ -82,7 +124,13 @@
           "text": "若手作材料包设计或预定供 14 岁以下儿童玩耍，按大不列颠玩具安全规则检查符合性资料与警示。",
           "conditions": "结合包装、使用对象及产品用途判断。",
           "sourceLabel": "GOV.UK · 玩具安全规则（大不列颠）",
-          "url": "https://www.gov.uk/government/publications/toys-safety-regulations-2011/toys-safety-regulations-2011-great-britain"
+          "url": "https://www.gov.uk/government/publications/toys-safety-regulations-2011/toys-safety-regulations-2011-great-britain",
+          "en": {
+            "demoHold": "The kit's intended age range and use are pending confirmation",
+            "text": "If a craft kit is designed or intended for play by children under 14, check its conformity documentation and warnings under Great Britain's toy safety rules.",
+            "conditions": "Consider the packaging, intended users, and intended use.",
+            "sourceLabel": "GOV.UK · Toys (Safety) Regulations (Great Britain)"
+          }
         }
       ]
     },
@@ -92,7 +140,11 @@
         {
           "text": "按新加坡海关商业进口流程核对 UEN、海关账号和 TradeNet 进口准证，并确认商品是否受管制。",
           "sourceLabel": "新加坡海关 · 申请进口准证",
-          "url": "https://www.customs.gov.sg/doing-business/import-operations/import-procedures/obtain-a-customs-import-permit/"
+          "url": "https://www.customs.gov.sg/doing-business/import-operations/import-procedures/obtain-a-customs-import-permit/",
+          "en": {
+            "text": "For commercial imports into Singapore, check the UEN, Customs Account, and TradeNet import permit requirements, and confirm whether the goods are controlled.",
+            "sourceLabel": "Singapore Customs · Obtain an import permit"
+          }
         },
         {
           "trait": "possible_ac_adapter",
@@ -100,13 +152,23 @@
           "text": "若零售套装随附的交流电源适配器属于 CPSR 受管制商品，核对适配器的登记和 SAFETY Mark。",
           "conditions": "先确认是否随附交流适配器及其具体型号。",
           "sourceLabel": "新加坡 CPSO · 受管制商品清单",
-          "url": "https://www.consumerproductsafety.gov.sg/suppliers/cpsr/list-of-controlled-goods/"
+          "url": "https://www.consumerproductsafety.gov.sg/suppliers/cpsr/list-of-controlled-goods/",
+          "en": {
+            "demoHold": "Whether the kit includes a controlled power adapter is pending confirmation",
+            "text": "If the retail kit includes an AC power adapter that is a controlled good under the CPSR, check the adapter's registration and SAFETY Mark.",
+            "conditions": "First confirm whether an AC adapter is included and identify its exact model.",
+            "sourceLabel": "Singapore Consumer Product Safety Office · List of controlled goods"
+          }
         },
         {
           "trait": "bluetooth",
           "text": "商业进口并销售蓝牙等短距离设备时，核对 IMDA 经销许可、技术要求以及该型号的登记或豁免范围。",
           "sourceLabel": "新加坡 IMDA · 设备登记指南",
-          "url": "https://www.imda.gov.sg/-/media/imda/files/regulations-and-licensing/regulations/frameworks-and-policies/dealer-and-equipment-registration/equipment-registration-framework/eqrguide.pdf#page=16"
+          "url": "https://www.imda.gov.sg/-/media/imda/files/regulations-and-licensing/regulations/frameworks-and-policies/dealer-and-equipment-registration/equipment-registration-framework/eqrguide.pdf#page=16",
+          "en": {
+            "text": "When commercially importing and selling Bluetooth or other short-range devices, check IMDA dealer licensing, technical requirements, and whether the model must be registered or is exempt.",
+            "sourceLabel": "Singapore IMDA · Equipment registration guidance"
+          }
         }
       ]
     }
@@ -143,24 +205,40 @@
         {
           "text": "买家反馈，两块层板的挂件都要调整，才能让安装螺钉卡入，随附钻孔模板也不准。",
           "sourceLabel": "Walmart · Mainstays 同类 18 英寸层板 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/5463217326"
+          "url": "https://www.walmart.com/reviews/product/5463217326",
+          "en": {
+            "text": "The buyer said the mounting hardware on both shelves needed adjusting before the mounting screws would engage. The included drilling template was also inaccurate.",
+            "sourceLabel": "Walmart · Mainstays comparable 18-inch shelf · 1 star"
+          }
         },
         {
           "text": "Maria 装好后发现黑色层板向前倾，后来另加 L 形支架才保持水平和稳定。",
           "sourceLabel": "Walmart · Mainstays 同类黑色 18 英寸层板 · 3 星",
-          "url": "https://www.walmart.com/ip/5463217326#:~:text=They%20lean%20forward"
+          "url": "https://www.walmart.com/ip/5463217326#:~:text=They%20lean%20forward",
+          "en": {
+            "text": "Maria found that the black shelf tilted forward after installation. She added an L-bracket to keep it level and stable.",
+            "sourceLabel": "Walmart · Mainstays comparable black 18-inch shelf · 3 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考隐形层板支架的安装对比，按墙体类型标注固定件和安装步骤，并在说明里提醒打孔前检查墙内管线。",
           "sourceLabel": "知乎 · 新住《悬浮搁架》",
-          "url": "https://www.zhihu.com/question/2044839943604851908/answer/2044843681811797983"
+          "url": "https://www.zhihu.com/question/2044839943604851908/answer/2044843681811797983",
+          "en": {
+            "text": "Use the comparison of concealed shelf bracket installation methods to show which fasteners and steps suit each wall type. Remind customers to check for wiring and pipes before drilling.",
+            "sourceLabel": "Zhihu · Xinzhu, “Floating Shelves”"
+          }
         },
         {
           "text": "参考走廊搁板的陈列案例，在详情页标注层板出墙深度，并实拍这款板面能放下哪些相框或摆件。",
           "sourceLabel": "知乎 · 设计师Rainbow《走廊墙面设计》",
-          "url": "https://www.zhihu.com/question/473522743/answer/1999540375841421265"
+          "url": "https://www.zhihu.com/question/473522743/answer/1999540375841421265",
+          "en": {
+            "text": "Drawing on the hallway shelf displays, list how far the shelf projects from the wall and photograph the picture frames and decor that actually fit on it.",
+            "sourceLabel": "Zhihu · Shejishi Rainbow, “Hallway Wall Design”"
+          }
         }
       ],
       "importTraits": [
@@ -198,24 +276,40 @@
         {
           "text": "Betsy 按说明贴装后，窗膜第二天就从玻璃上翘起。",
           "sourceLabel": "Walmart · rabbitgoo 同品牌同尺寸全遮光郁金香款 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/227618596?page=2"
+          "url": "https://www.walmart.com/reviews/product/227618596?page=2",
+          "en": {
+            "text": "Betsy applied the window film according to the instructions, but it started lifting off the glass the next day.",
+            "sourceLabel": "Walmart · rabbitgoo blackout tulip variant, same brand and size · 1 star"
+          }
         },
         {
           "text": "Cindy 反馈，同品牌透明款贴好后没有出现她预期的彩虹光斑。",
           "sourceLabel": "Walmart · rabbitgoo 同品牌 35 × 117 英寸透明彩虹窗膜 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/962117469?page=4#:~:text=Just%20a%20non%2Dtransparent%20window%20film"
+          "url": "https://www.walmart.com/reviews/product/962117469?page=4#:~:text=Just%20a%20non%2Dtransparent%20window%20film",
+          "en": {
+            "text": "Cindy said the clear film from the same brand didn't produce the rainbow spots she expected after she applied it.",
+            "sourceLabel": "Walmart · rabbitgoo 35 × 117-inch clear rainbow window film, same brand · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "贴膜从业者建议大尺寸无胶膜采用湿贴，干贴容易夹入浮灰。可把清洁玻璃、喷水和刮水拍成安装步骤。",
           "sourceLabel": "知乎 · 舒特安膜业冯工《防透膜干湿贴》",
-          "url": "https://www.zhihu.com/question/14424796393/answer/2053397046116275297"
+          "url": "https://www.zhihu.com/question/14424796393/answer/2053397046116275297",
+          "en": {
+            "text": "A window film installer recommends wet application for large sheets of adhesive-free film because dry application can trap dust. Consider photographing the steps for cleaning the glass, spraying it with water, and using a squeegee.",
+            "sourceLabel": "Zhihu · Engineer Feng of Shute'an Film, “Wet and Dry Application for Privacy Film”"
+          }
         },
         {
           "text": "答主提醒彩虹、磨砂等透光膜夜间开灯后可能显出人影。可在详情页加一组从窗外拍摄的日夜对比，并按实测标明夜间隐私限制。",
           "sourceLabel": "知乎 · 装修答疑社《卫生间窗户贴膜防窥》",
-          "url": "https://www.zhihu.com/question/48148011/answer/4746578120"
+          "url": "https://www.zhihu.com/question/48148011/answer/4746578120",
+          "en": {
+            "text": "The author notes that light-transmitting films, including rainbow and frosted films, may show silhouettes when the lights are on at night. Consider adding daytime and nighttime photos taken from outdoors, and describe the nighttime privacy limits observed during testing.",
+            "sourceLabel": "Zhihu · Zhuangxiu Dayi She, “Privacy Film for Bathroom Windows”"
+          }
         }
       ]
     },
@@ -241,24 +335,40 @@
         {
           "text": "买家收到的相框和第二次寄来的换货都有破损，并反馈相框散开。",
           "sourceLabel": "Walmart · Mainstays 同类 8×10 相框 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/36561409"
+          "url": "https://www.walmart.com/reviews/product/36561409",
+          "en": {
+            "text": "The buyer said both the original picture frame and the replacement arrived damaged, and reported that the frame came apart.",
+            "sourceLabel": "Walmart · Mainstays comparable 8 × 10 picture frame · 1 star"
+          }
         },
         {
           "text": "Natasha 取掉卡纸后试装 8 × 10 英寸照片，发现长、宽各差约 1/8 英寸，最后决定退货。",
           "sourceLabel": "Target · Threshold 同类黑色 8 × 10 英寸相框（配 4 × 6 英寸卡纸）· 2 星",
-          "url": "https://www.target.com/p/-/A-15394711#:~:text=Too%20small%20for%208x10"
+          "url": "https://www.target.com/p/-/A-15394711#:~:text=Too%20small%20for%208x10",
+          "en": {
+            "text": "Natasha removed the mat and tried fitting an 8 × 10-inch photo. She found that both dimensions were off by about 1/8 inch and decided to return the frame.",
+            "sourceLabel": "Target · Threshold comparable black 8 × 10-inch picture frame with a mat for a 4 × 6-inch photo · 2 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考装裱案例，用开窗卡纸将照片与前挡隔开，标明卡纸开口尺寸和透明面板材质。",
           "sourceLabel": "知乎 · 保护性装裱工作室《照片如何装裱》",
-          "url": "https://zhuanlan.zhihu.com/p/107203971"
+          "url": "https://zhuanlan.zhihu.com/p/107203971",
+          "en": {
+            "text": "Follow the framing example by using a window mat to keep the photo away from the glazing. List the mat opening dimensions and the material of the clear front panel.",
+            "sourceLabel": "Zhihu · Baohuxing Zhuangbiao Studio, “How to Frame Photos”"
+          }
         },
         {
           "text": "参考知乎的横线齐平和中线对称挂法，为九件套加一张照片墙排版图，标明建议间距和对齐线。",
           "sourceLabel": "知乎专栏《装饰挂画怎么选》",
-          "url": "https://www.zhihu.com/tardis/bd/art/678197687"
+          "url": "https://www.zhihu.com/tardis/bd/art/678197687",
+          "en": {
+            "text": "Use the examples of horizontal alignment and symmetry around a centerline to add a gallery wall layout for the nine-piece set. Mark the suggested spacing and alignment guides.",
+            "sourceLabel": "Zhihu Column · “How to Choose Wall Art”"
+          }
         }
       ]
     },
@@ -284,24 +394,40 @@
         {
           "text": "买家反馈拉链靠近枕套中间，装枕芯费力，也影响翻面使用。",
           "sourceLabel": "Walmart · decorUhome 同类 20×20 英寸雪尼尔枕套 · 2 星",
-          "url": "https://business.walmart.com/ip/decorUhome-Chenille-Throw-Pillow-Covers-20x20-Set-of-2-Soft-Farmhouse-Decorative-Pillow-Covers-Rust-Pillow-Cover-Only-No-Inserts-Included/16228818099"
+          "url": "https://business.walmart.com/ip/decorUhome-Chenille-Throw-Pillow-Covers-20x20-Set-of-2-Soft-Farmhouse-Decorative-Pillow-Covers-Rust-Pillow-Cover-Only-No-Inserts-Included/16228818099",
+          "en": {
+            "text": "The buyer said the zipper was near the middle of the cover, which made it hard to put in the pillow insert and made it less practical to flip the pillow over.",
+            "sourceLabel": "Walmart · decorUhome comparable 20 × 20-inch chenille pillow cover · 2 stars"
+          }
         },
         {
           "text": "Carolyn 觉得枕套面料偏轻，担心边缘缝线不耐用。",
           "sourceLabel": "Walmart · decorUhome 同类雪尼尔枕套 · 1 星（页面汇总评论，未显示买家变体）",
-          "url": "https://business.walmart.com/ip/decorUhome-Chenille-Throw-Pillow-Covers-18x18-Set-2-Soft-Farmhouse-Decorative-Pillow-Covers-Bleached-Sand-Pillow-Cover-Only-Inserts-Included/8562650840#:~:text=edges%20look%20like"
+          "url": "https://business.walmart.com/ip/decorUhome-Chenille-Throw-Pillow-Covers-18x18-Set-2-Soft-Farmhouse-Decorative-Pillow-Covers-Bleached-Sand-Pillow-Cover-Only-Inserts-Included/8562650840#:~:text=edges%20look%20like",
+          "en": {
+            "text": "Carolyn found the fabric lightweight and was concerned that the seams along the edges might not hold up.",
+            "sourceLabel": "Walmart · decorUhome comparable chenille pillow cover · 1 star (the page pools reviews and does not show the buyer's variant)"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考纺织从业者的雪尼尔验样建议，在同一光线下拍摄布样，核对纹理、手感和批次色差。",
           "sourceLabel": "知乎 · 金色彩龙纺织《雪尼尔面料》",
-          "url": "https://zhuanlan.zhihu.com/p/2066188396708489117"
+          "url": "https://zhuanlan.zhihu.com/p/2066188396708489117",
+          "en": {
+            "text": "Use the textile professional's advice on evaluating chenille samples to photograph swatches under the same lighting and check texture, feel, and color variation between batches.",
+            "sourceLabel": "Zhihu · Jinse Cailong Textiles, “Chenille Fabric”"
+          }
         },
         {
           "text": "纺织工程师介绍了洗涤、漂白、晾干等维护标签。拿样时核对纤维和供应商水洗标，把可用洗法、温度与晾干方式写进商品页和随箱洗护卡。",
           "sourceLabel": "知乎 · 姚蔚铭《各类面料洗护大全》",
-          "url": "https://zhuanlan.zhihu.com/p/458452727"
+          "url": "https://zhuanlan.zhihu.com/p/458452727",
+          "en": {
+            "text": "A textile engineer explains care labels for washing, bleaching, and drying. When reviewing samples, check the fiber content and the supplier's care label. List the approved washing method, temperature, and drying method on the product page and the enclosed care card.",
+            "sourceLabel": "Zhihu · Yao Weiming, “A Guide to Washing and Caring for Different Fabrics”"
+          }
         }
       ]
     },
@@ -335,24 +461,40 @@
         {
           "text": "买家反馈顶撑杆难装，装好后也固定不住。",
           "sourceLabel": "Walmart · Mainstays 同类顶撑杆 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/689963352"
+          "url": "https://www.walmart.com/reviews/product/689963352",
+          "en": {
+            "text": "The buyer said the tension rod was difficult to install and wouldn't stay in place once installed.",
+            "sourceLabel": "Walmart · Mainstays comparable tension rod · 1 star"
+          }
         },
         {
           "text": "Roberts93 反馈，装上轻薄纱帘后，顶撑杆中段也出现弯曲。",
           "sourceLabel": "Target · Room Essentials 同类亮黑 48–84 英寸顶撑杆 · 1 星",
-          "url": "https://www.target.com/p/-/A-95021200#:~:text=bow%20in%20the%20center"
+          "url": "https://www.target.com/p/-/A-95021200#:~:text=bow%20in%20the%20center",
+          "en": {
+            "text": "Roberts93 said the rod bowed in the middle even with lightweight sheer curtains on it.",
+            "sourceLabel": "Target · Room Essentials comparable gloss black 48–84-inch tension rod · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "答主提醒跨度大的伸缩杆不宜挂重帘。可展示净窗宽测量方式，分别按不同跨度验证适用帘重。",
           "sourceLabel": "知乎 · 橘子《不打孔装窗帘》",
-          "url": "https://www.zhihu.com/question/342641138/answer/1206554495"
+          "url": "https://www.zhihu.com/question/342641138/answer/1206554495",
+          "en": {
+            "text": "The author cautions against hanging heavy curtains on a tension rod across a wide opening. Consider showing how to measure the clear width of a window opening and testing how much curtain weight the rod can handle at different spans.",
+            "sourceLabel": "Zhihu · Juzi, “Hanging Curtains Without Drilling”"
+          }
         },
         {
           "text": "参考伸缩晾衣杆指南里的防滑脚垫和墙面适配，分别在瓷砖、实木和涂漆窗框上检查杆端是否滑移、留痕，再把验证过的接触面写进说明。",
           "sourceLabel": "知乎专栏《2020晾衣杆选购指南》",
-          "url": "https://www.zhihu.com/tardis/bd/art/147074938"
+          "url": "https://www.zhihu.com/tardis/bd/art/147074938",
+          "en": {
+            "text": "Drawing on a guide to extendable clothes-drying rods, test whether the end pads slip or leave marks on tile, solid wood, and painted window frames. List the surfaces that passed testing in the instructions.",
+            "sourceLabel": "Zhihu Column · “2020 Buying Guide for Clothes-Drying Rods”"
+          }
         }
       ]
     },
@@ -378,24 +520,40 @@
         {
           "text": "买家反馈同类 12 条装仿真藤开包气味重，沾水后在接触面留下浅黄色痕迹。",
           "sourceLabel": "Walmart · RECUTMS 同类 12 条仿真藤 · 3 星（激励评论）",
-          "url": "https://www.walmart.com/reviews/product/210924431"
+          "url": "https://www.walmart.com/reviews/product/210924431",
+          "en": {
+            "text": "The buyer reported a strong smell when opening the comparable 12-pack of artificial vines. After getting wet, the vines left pale yellow marks on the surfaces they touched.",
+            "sourceLabel": "Walmart · RECUTMS comparable 12-pack of artificial vines · 3 stars (incentivized review)"
+          }
         },
         {
           "text": "买家反馈，带灯款的藤条和灯串分开交付，需要自行组装，还要另想办法固定藤条。",
           "sourceLabel": "Walmart · RECUTMS 同类 24 条带灯仿真藤 · 2 星",
-          "url": "https://www.walmart.com/reviews/product/210924431#:~:text=Battery%20Powered%20Lights"
+          "url": "https://www.walmart.com/reviews/product/210924431#:~:text=Battery%20Powered%20Lights",
+          "en": {
+            "text": "The buyer said the vines and string lights came separately. They had to assemble them and find their own way to secure the vines.",
+            "sourceLabel": "Walmart · RECUTMS comparable 24-pack of artificial vines with lights · 2 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "作者建议用软刷、掸子或吹风机冷风清洁仿真叶片。可将除尘方法和适用摆放环境写进养护卡。",
           "sourceLabel": "知乎专栏《仿真植物如何打理才合理》",
-          "url": "https://zhuanlan.zhihu.com/p/512667675"
+          "url": "https://zhuanlan.zhihu.com/p/512667675",
+          "en": {
+            "text": "The author recommends using a soft brush, a duster, or a hair dryer on the cool setting to clean artificial leaves. Consider adding dusting instructions and suitable display environments to the care card.",
+            "sourceLabel": "Zhihu Column · “How to Care for Artificial Plants”"
+          }
         },
         {
           "text": "参考用墙面藤蔓固定夹规划枝条走向的做法，试配小号固定夹，并在图卡里示范多条藤的固定点和分布方式。",
           "sourceLabel": "知乎专栏《居家必备30款免打孔收纳神器》",
-          "url": "https://www.zhihu.com/tardis/bd/art/403279648"
+          "url": "https://www.zhihu.com/tardis/bd/art/403279648",
+          "en": {
+            "text": "Take inspiration from using wall clips to route vines. Try fitting small clips and show where to place them and how to space several vines in a photo guide.",
+            "sourceLabel": "Zhihu Column · “30 No-Drill Home Storage Essentials”"
+          }
         }
       ]
     },
@@ -429,24 +587,40 @@
         {
           "text": "买家的猫喜欢使用，但买家反馈内部塑料件和电机缝隙多，清洗费力。",
           "sourceLabel": "Chewy · PEKTACO 同类 3.2 L 不锈钢饮水机 · 1 星",
-          "url": "https://www.chewy.com/pektaco-stainless-steel-cat-water/dp/2185390"
+          "url": "https://www.chewy.com/pektaco-stainless-steel-cat-water/dp/2185390",
+          "en": {
+            "text": "The buyer's cat liked using the fountain, but the buyer found it difficult to clean because of the many crevices around the plastic parts inside and the motor.",
+            "sourceLabel": "Chewy · PEKTACO comparable 3.2 L stainless steel water fountain · 1 star"
+          }
         },
         {
           "text": "CharMae 收货时发现外层薄塑料邮袋和内盒都已撕破、敞开，决定退货。",
           "sourceLabel": "Chewy · PEKTACO 同类 3.2 L 电池款不锈钢饮水机 · 1 星",
-          "url": "https://www.chewy.com/pektaco-stainless-steel-battery/dp/2376686#:~:text=Poorly%20packaged%2C%20received%20torn%20and%20opened"
+          "url": "https://www.chewy.com/pektaco-stainless-steel-battery/dp/2376686#:~:text=Poorly%20packaged%2C%20received%20torn%20and%20opened",
+          "en": {
+            "text": "CharMae found both the thin plastic mailer and the inner box torn and open on arrival and decided to return the fountain.",
+            "sourceLabel": "Chewy · PEKTACO comparable battery-powered 3.2 L stainless steel water fountain · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "作者提醒拆洗水泵、管路和内壁，并按说明更换滤芯。可拍摄拆洗顺序，标明适配滤芯型号。",
           "sourceLabel": "知乎 · 汪喵灵灵《猫咪饮水机真的好用吗》",
-          "url": "https://www.zhihu.com/question/2078492351706686264/answer/2078854400194491568"
+          "url": "https://www.zhihu.com/question/2078492351706686264/answer/2078854400194491568",
+          "en": {
+            "text": "The author recommends taking the fountain apart to clean the pump, tubing, and interior, and replacing the filter as directed. Consider photographing the disassembly and cleaning sequence and listing the compatible filter model.",
+            "sourceLabel": "Zhihu · Wangmiao Lingling, “Do Cat Water Fountains Really Work Well?”"
+          }
         },
         {
           "text": "参考选购文对断电后顶层储水的关注，拔电实测托盘还有多少水可喝，并在详情页说明停电时的表现。",
           "sourceLabel": "知乎专栏《猫狗宠物自动饮水机评测推荐》",
-          "url": "https://www.zhihu.com/tardis/zm/art/517961172"
+          "url": "https://www.zhihu.com/tardis/zm/art/517961172",
+          "en": {
+            "text": "The buying guide focuses on the water that stays in the top tray after power is cut. Unplug the sample to measure how much drinking water remains in the tray, then describe what happens during an outage on the product page.",
+            "sourceLabel": "Zhihu Column · “Automatic Water Fountain Reviews and Recommendations for Cats and Dogs”"
+          }
         }
       ],
       "importTraits": [
@@ -484,24 +658,40 @@
         {
           "text": "买家反馈抓板过小，四片装没有固定外盒，需要自己用胶带固定。",
           "sourceLabel": "Chewy · PatiencET 同类可翻面瓦楞抓板 · 1 星",
-          "url": "https://www.chewy.com/patiencet-173-in-reversible-cardboard/dp/3919782"
+          "url": "https://www.chewy.com/patiencet-173-in-reversible-cardboard/dp/3919782",
+          "en": {
+            "text": "The buyer said the scratching pads were too small. The four-pack came without an outer holder to keep the pads in place, so the buyer had to tape them in place.",
+            "sourceLabel": "Chewy · PatiencET comparable reversible corrugated cardboard cat scratcher · 1 star"
+          }
         },
         {
           "text": "Caitlin 反馈，可翻面的 L 形抓板翻面时需要重排框架，翻面后两侧各有一颗螺丝没有纸板可固定。",
           "sourceLabel": "Chewy · Happy & Polly 同类 L 形双面瓦楞抓板 · 3 星",
-          "url": "https://www.chewy.com/happy-polly-l-shape-cat-scratcher/product-reviews/1732502#:~:text=Reversible%20how%3F"
+          "url": "https://www.chewy.com/happy-polly-l-shape-cat-scratcher/product-reviews/1732502#:~:text=Reversible%20how%3F",
+          "en": {
+            "text": "Caitlin said flipping the reversible L-shaped scratcher required rearranging the frame. After flipping it, one screw on each side had no cardboard to anchor it.",
+            "sourceLabel": "Chewy · Happy & Polly comparable L-shaped reversible corrugated cardboard cat scratcher · 3 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "作者指出瓦楞纸抓挠后会掉屑。可拍摄外盒如何收集纸屑，并示范翻面和更换。",
           "sourceLabel": "知乎 · 一只大白猫《瓦楞猫抓板养护》",
-          "url": "https://www.zhihu.com/question/659850247/answer/27262837777"
+          "url": "https://www.zhihu.com/question/659850247/answer/27262837777",
+          "en": {
+            "text": "The author notes that corrugated cardboard sheds bits when cats scratch it. Consider photographing how the box catches the debris and showing how to flip or replace the inserts.",
+            "sourceLabel": "Zhihu · Yizhi Dabaimao, “Caring for a Corrugated Cardboard Cat Scratcher”"
+          }
         },
         {
           "text": "答主建议把抓板摆在猫常活动的地方，如沙发转角。可以拍一张贴着原本抓挠位置摆放的示意图，帮助买家决定抓板放在哪。",
           "sourceLabel": "知乎专栏《猫咪拆家怎么办》",
-          "url": "https://www.zhihu.com/tardis/zm/art/694586256"
+          "url": "https://www.zhihu.com/tardis/zm/art/694586256",
+          "en": {
+            "text": "The author recommends placing a scratcher where the cat already spends time, such as beside the corner of a sofa. A photo of the scratcher next to an existing scratching spot could help buyers decide where to place it.",
+            "sourceLabel": "Zhihu Column · “What to Do When Your Cat Tears Up the House”"
+          }
         }
       ]
     },
@@ -527,24 +717,40 @@
         {
           "text": "买家说窗挂猫窝一受力就沿玻璃下滑。",
           "sourceLabel": "Chewy · K&H Bubble Pod 同类款 · 1 星",
-          "url": "https://www.chewy.com/kh-pet-products-ez-mount-bubble-pod/product-reviews/148470#:~:text=Does%20not%20suction%20to%20window"
+          "url": "https://www.chewy.com/kh-pet-products-ez-mount-bubble-pod/product-reviews/148470#:~:text=Does%20not%20suction%20to%20window",
+          "en": {
+            "text": "The buyer said the window-mounted cat bed slid down the glass as soon as any weight was put on it.",
+            "sourceLabel": "Chewy · K&H Bubble Pod comparable model · 1 star"
+          }
         },
         {
           "text": "Breann 反馈，约 14 磅的猫在吊床上睡觉时窗玻璃破裂，猫脚被划伤。买家也不确定事故原因。",
           "sourceLabel": "Chewy · Yafylly 同类白色中号折叠窗挂猫吊床 · 4 星",
-          "url": "https://www.chewy.com/yafylly-hammock-soft-comfortable-seat/product-reviews/3617110#:~:text=Good%20concept%20but%20Use%20with%20caution"
+          "url": "https://www.chewy.com/yafylly-hammock-soft-comfortable-seat/product-reviews/3617110#:~:text=Good%20concept%20but%20Use%20with%20caution",
+          "en": {
+            "text": "Breann reported that the window glass broke while their approximately 14-pound cat was sleeping in the hammock. The cat's paw was cut. Breann was unsure what caused the incident.",
+            "sourceLabel": "Chewy · Yafylly comparable white medium foldable window-mounted cat hammock · 4 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考吸盘及床面材质的比较，检查吸盘与窗面适配、床面能否拆洗，并在安装说明里加入使用前复查吸附的步骤。",
           "sourceLabel": "知乎《猫吊床怎么选》",
-          "url": "https://www.zhihu.com/tardis/zm/art/503365864"
+          "url": "https://www.zhihu.com/tardis/zm/art/503365864",
+          "en": {
+            "text": "Use the comparison of suction cups and bed materials to check which window surfaces suit the suction cups and whether the fabric bed comes off for washing. Include a step in the installation instructions to recheck the suction before use.",
+            "sourceLabel": "Zhihu · “How to Choose a Cat Hammock”"
+          }
         },
         {
           "text": "参考猫咪窗台观鸟的室内环境案例，拍一段吊床作为观景位的使用视频，展示留给猫上下的平台，以及窗扇关闭后的摆放效果。",
           "sourceLabel": "知乎专栏《怎样给猫咪完整的一生》",
-          "url": "https://zhuanlan.zhihu.com/p/2035678568013940218"
+          "url": "https://zhuanlan.zhihu.com/p/2035678568013940218",
+          "en": {
+            "text": "Use the example of indoor cats watching birds from a windowsill to film the hammock as a viewing spot. Show the platform cats can use to climb on and off and how the hammock fits when the window is closed.",
+            "sourceLabel": "Zhihu Column · “How to Give a Cat a Full Life”"
+          }
         }
       ]
     },
@@ -570,24 +776,40 @@
         {
           "text": "买家反馈猫碗高度合适，但碗口窄、内腔深，猫要探头才能吃到。",
           "sourceLabel": "Chewy · Necoichi 15° 同类陶瓷猫碗 · 1 星",
-          "url": "https://www.chewy.com/necoichi-tilted-stress-free-raised/product-reviews/1605446#:~:text=Too%20deep%20and%20not%20wide%20enough%20for%20whiskers"
+          "url": "https://www.chewy.com/necoichi-tilted-stress-free-raised/product-reviews/1605446#:~:text=Too%20deep%20and%20not%20wide%20enough%20for%20whiskers",
+          "en": {
+            "text": "The buyer said the bowl was the right height, but it was narrow at the top and deep inside, so the cat had to reach its head into the bowl to eat.",
+            "sourceLabel": "Chewy · Necoichi comparable 15° ceramic cat bowl · 1 star"
+          }
         },
         {
           "text": "有买家反馈只用手洗，同类斜口碗的陶瓷表层也出现脱落。",
           "sourceLabel": "Chewy · Park Life Designs Oscar Tilt 同类陶瓷猫碗 · 2 星",
-          "url": "https://www.chewy.com/park-life-designs-oscar-tilt-ceramic/dp/1096646#:~:text=The%20ceramic%20coating%20is%20washing%20off"
+          "url": "https://www.chewy.com/park-life-designs-oscar-tilt-ceramic/dp/1096646#:~:text=The%20ceramic%20coating%20is%20washing%20off",
+          "en": {
+            "text": "A buyer reported that the ceramic coating on a comparable tilted bowl started flaking off despite washing it only by hand.",
+            "sourceLabel": "Chewy · Park Life Designs Oscar Tilt comparable ceramic cat bowl · 2 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考宽浅碗口和可拆洗结构，拿样时核对碗口、内深和底座防滑，在详情图上标明尺寸。",
           "sourceLabel": "知乎 · MUWWW《高脚陶瓷碗实测对比指南》（品牌文章）",
-          "url": "https://zhuanlan.zhihu.com/p/2055436831148319206"
+          "url": "https://zhuanlan.zhihu.com/p/2055436831148319206",
+          "en": {
+            "text": "Use the discussion of wide, shallow bowls and designs that come apart for cleaning to check the sample's opening, inside depth, and base grip. Label the dimensions in the product images.",
+            "sourceLabel": "Zhihu · MUWWW, “Hands-On Comparison of Elevated Ceramic Bowls” (brand article)"
+          }
         },
         {
           "text": "作者把表面光洁度和刮痕列为陶瓷碗的用料考量。拿样可实拍碗内表面，记录反复清洗后是否出现划痕、掉釉或缺口。",
           "sourceLabel": "知乎 · HUANGCHUYING《各类猫碗哪种材质最好》",
-          "url": "https://zhuanlan.zhihu.com/p/338715415"
+          "url": "https://zhuanlan.zhihu.com/p/338715415",
+          "en": {
+            "text": "The author lists surface smoothness and scratches as factors to consider for ceramic bowls. When evaluating the sample, consider photographing the inside of the bowl and checking after repeated washing for scratches, glaze loss, or chips.",
+            "sourceLabel": "Zhihu · HUANGCHUYING, “Which Material Is Best for Cat Bowls?”"
+          }
         }
       ]
     },
@@ -613,24 +835,40 @@
         {
           "text": "买家说抖动、吸尘后仍有猫砂卡在垫面下，猫也会把砂带到垫外。",
           "sourceLabel": "Chewy · Easyology 同类转角猫砂垫 · 1 星",
-          "url": "https://www.chewy.com/easyology-corner-cat-litter-mat/product-reviews/152389#:~:text=The%20litter%20mat%20is%20extremely%20difficult%20to%20clean"
+          "url": "https://www.chewy.com/easyology-corner-cat-litter-mat/product-reviews/152389#:~:text=The%20litter%20mat%20is%20extremely%20difficult%20to%20clean",
+          "en": {
+            "text": "The buyer said litter stayed trapped beneath the mat's surface even after shaking it out and vacuuming it. The cat also tracked litter beyond the mat.",
+            "sourceLabel": "Chewy · Easyology comparable corner litter mat · 1 star"
+          }
         },
         {
           "text": "买家反馈，同类猫砂垫折叠装箱后变形，展开后中间仍然鼓起。",
           "sourceLabel": "Chewy · Pet Adobe 同类蜂窝猫砂垫 · 1 星",
-          "url": "https://www.chewy.com/pet-adobe-waterproof-cat-litter-mat/product-reviews/1266198#:~:text=now%20is%20warped%20and%20has%20a%20hump"
+          "url": "https://www.chewy.com/pet-adobe-waterproof-cat-litter-mat/product-reviews/1266198#:~:text=now%20is%20warped%20and%20has%20a%20hump",
+          "en": {
+            "text": "The buyer said the comparable litter mat was folded in the shipping box and became misshapen. The middle still bulged after unfolding it.",
+            "sourceLabel": "Chewy · Pet Adobe comparable honeycomb litter mat · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考开箱文章对出盆落砂的观察，用不同颗粒猫砂对比铺垫前后的散落范围，拍清楚倒砂和冲洗过程。",
           "sourceLabel": "知乎《CATLINK 高配版开箱测试》",
-          "url": "https://www.zhihu.com/tardis/bd/art/522069183"
+          "url": "https://www.zhihu.com/tardis/bd/art/522069183",
+          "en": {
+            "text": "Drawing on the unboxing article's observations about litter tracked outside the box, compare how far litter of different granule sizes scatters with and without the mat. Clearly show how to empty and rinse it.",
+            "sourceLabel": "Zhihu · “Unboxing and Testing the Premium CATLINK Model”"
+          }
         },
         {
           "text": "作者对比三种控砂垫时遇到软双层垫冲洗后难干。拿样可记录倒砂、冲洗后的干燥时间，验证双层夹隙是否积水。",
           "sourceLabel": "知乎 · 赵园园《猫砂垫子有必要买吗》",
-          "url": "https://zhuanlan.zhihu.com/p/26918584058"
+          "url": "https://zhuanlan.zhihu.com/p/26918584058",
+          "en": {
+            "text": "When comparing three litter mats, the author found that a soft double-layer mat was slow to dry after rinsing. With the sample, consider recording how long the mat takes to dry after emptying and rinsing it and checking for water trapped between the layers.",
+            "sourceLabel": "Zhihu · Zhao Yuanyuan, “Is a Cat Litter Mat Worth Buying?”"
+          }
         }
       ]
     },
@@ -664,24 +902,40 @@
         {
           "text": "买家装入部分洗漱用品后，提手从包身撕脱。",
           "sourceLabel": "Thirty-One Gifts · 同类挂式洗漱包 · 1 星",
-          "url": "https://www.thirtyonegiftshop.com/us/en/product/8161/hanging-traveler-case-stepping-stones#:~:text=Unhappy%20traveler"
+          "url": "https://www.thirtyonegiftshop.com/us/en/product/8161/hanging-traveler-case-stepping-stones#:~:text=Unhappy%20traveler",
+          "en": {
+            "text": "The buyer said the carrying handle tore away after they packed some toiletries.",
+            "sourceLabel": "Thirty-One Gifts · Comparable hanging toiletry bag · 1 star"
+          }
         },
         {
           "text": "买家指出，同类洗漱包有一格只有约 1 英寸深，缺少挡袋或拉链，装东西挂起来时会掉落。",
           "sourceLabel": "Walmart · 同类悬挂洗漱包海军蓝款 · 3 星",
-          "url": "https://www.walmart.com/ip/3753632755#:~:text=Can't%20use%20as%20travel%20hanging%20bag"
+          "url": "https://www.walmart.com/ip/3753632755#:~:text=Can't%20use%20as%20travel%20hanging%20bag",
+          "en": {
+            "text": "The buyer said one compartment in the comparable toiletry bag was only about 1 inch deep. It had no pocket or zipper to hold items in place, so they fell out when the bag was hung up.",
+            "sourceLabel": "Walmart · Comparable hanging toiletry bag, navy blue variant · 3 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "答主分享了把洗漱包挂在酒店、直接从分格取用的经历。可实拍装满后挂起展开、透明口袋取用和挂钩适配。",
           "sourceLabel": "知乎 · 似兰斯馨《有哪些出差好物》",
-          "url": "https://www.zhihu.com/question/616416759/answer/3238964959"
+          "url": "https://www.zhihu.com/question/616416759/answer/3238964959",
+          "en": {
+            "text": "The author describes hanging a toiletry bag at a hotel and accessing items directly from the compartments. Consider filming a fully packed bag hanging open, showing access to the clear pockets, and checking where the hook fits.",
+            "sourceLabel": "Zhihu · Silan Sixin, “What Are Some Useful Items for Business Travel?”"
+          }
         },
         {
           "text": "参考湿毛巾与干用品分开的做法，可试加可擦洗的独立湿区，并在装包晃动后检查相邻分格是否被打湿。",
           "sourceLabel": "知乎 · 悠客行《云朵洗漱包的干湿分离》（品牌文章）",
-          "url": "https://zhuanlan.zhihu.com/p/2105308515355059019"
+          "url": "https://zhuanlan.zhihu.com/p/2105308515355059019",
+          "en": {
+            "text": "Drawing on the idea of keeping wet towels separate from dry items, consider trying a separate wipe-clean wet compartment. Shake the packed bag and check whether adjacent compartments get wet.",
+            "sourceLabel": "Zhihu · Youkexing, “Keeping Wet and Dry Items Separate in the Cloud Toiletry Bag” (brand article)"
+          }
         }
       ]
     },
@@ -708,24 +962,40 @@
         {
           "text": "买家说装过含油卸妆液后，瓶身明显膨胀，瓶中液量也变少。",
           "sourceLabel": "REI · humangear GoToob+ 同类硅胶瓶 · 2 星",
-          "url": "https://www.rei.com/product/131775/humangear-gotoob-large-squeeze-bottle-34-fl-oz-package-of-3#:~:text=Growing%20and%20drinking%20oil"
+          "url": "https://www.rei.com/product/131775/humangear-gotoob-large-squeeze-bottle-34-fl-oz-package-of-3#:~:text=Growing%20and%20drinking%20oil",
+          "en": {
+            "text": "The buyer said the bottle visibly swelled after holding makeup remover that contained oil, and there was less liquid left in the bottle.",
+            "sourceLabel": "REI · humangear GoToob+ comparable silicone bottle · 2 stars"
+          }
         },
         {
           "text": "买家反馈，同类套装的硅胶瓶挤过后会变扁，剩余液量少时很难继续挤出。",
           "sourceLabel": "Walmart · Usmallbee 同类 16 件硅胶分装套装 · 1 星",
-          "url": "https://www.walmart.com/ip/5011428500#:~:text=when%20you%20use%20them%20they%20get%20flat"
+          "url": "https://www.walmart.com/ip/5011428500#:~:text=when%20you%20use%20them%20they%20get%20flat",
+          "en": {
+            "text": "The buyer said the silicone bottles in the comparable set flattened after being squeezed. It was hard to squeeze out the remaining liquid when the bottles were nearly empty.",
+            "sourceLabel": "Walmart · Usmallbee comparable 16-piece silicone travel bottle set · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "作者出差时用分装瓶携带洗护液并反复清洗。可展示瓶口灌装和清洗，验证不同黏度液体的取用与密封。",
           "sourceLabel": "知乎《商务出差必备好物清单》",
-          "url": "https://www.zhihu.com/tardis/zm/art/546761228"
+          "url": "https://www.zhihu.com/tardis/zm/art/546761228",
+          "en": {
+            "text": "The author carries toiletries in travel bottles on business trips and washes the bottles between uses. Consider showing how to fill and clean the bottles and checking how well liquids of different thicknesses dispense and whether the bottles seal.",
+            "sourceLabel": "Zhihu · “Business Travel Essentials Checklist”"
+          }
         },
         {
           "text": "参考分装瓶的独立贴纸设计，可随套附洗发水、护发素和沐浴露的预印标签，并检查淋水及反复挤压后能否清楚辨认。",
           "sourceLabel": "知乎 · KEAN 科安硅胶《硅胶产品—组合分装瓶》（品牌文章）",
-          "url": "https://zhuanlan.zhihu.com/p/412595396"
+          "url": "https://zhuanlan.zhihu.com/p/412595396",
+          "en": {
+            "text": "Use the travel bottle sticker design as a reference. Consider including preprinted labels for shampoo, conditioner, and body wash, then check whether the labels remain legible after getting wet and being squeezed repeatedly.",
+            "sourceLabel": "Zhihu · KEAN Ke'an Silicone, “Silicone Products: Travel Bottle Set” (brand article)"
+          }
         }
       ]
     },
@@ -759,24 +1029,40 @@
         {
           "text": "买家在整体正面的评价中提到，第三次旅行后拉链出问题，品牌随后换货。",
           "sourceLabel": "Modoker 官网 · 同品牌带洗漱包款 · 评价中的负面反馈",
-          "url": "https://www.modoker.com/products/large-garment-bags-for-travel#:~:text=Zipper%20Did%20Not%20Hold%20Up%20after%20three%20trips"
+          "url": "https://www.modoker.com/products/large-garment-bags-for-travel#:~:text=Zipper%20Did%20Not%20Hold%20Up%20after%20three%20trips",
+          "en": {
+            "text": "In an otherwise positive review, the buyer mentioned a zipper problem after their third trip. The brand sent a replacement.",
+            "sourceLabel": "Modoker official website · Variant with a toiletry bag, same brand · Negative feedback within the review"
+          }
         },
         {
           "text": "买家肯定包的实用性，但背带在第一次使用时就断了。",
           "sourceLabel": "Walmart · 同类可转换西装旅行袋 · 4 星评价中的负面反馈",
-          "url": "https://business.walmart.com/ip/5885824816#:~:text=the%20strap%20broke%20upon%20first%20use"
+          "url": "https://business.walmart.com/ip/5885824816#:~:text=the%20strap%20broke%20upon%20first%20use",
+          "en": {
+            "text": "The buyer found the bag practical, but said the shoulder strap broke on the first use.",
+            "sourceLabel": "Walmart · Comparable convertible garment travel bag · Negative feedback within a 4-star review"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "文章指出商务旅行抵达后的衣服褶皱问题。可用同一套西装实拍装包前后的肩线、驳领和裤线。",
           "sourceLabel": "知乎 · SATCHI《男士商旅出差，如何保持形象》（品牌文章）",
-          "url": "https://zhuanlan.zhihu.com/p/566285608"
+          "url": "https://zhuanlan.zhihu.com/p/566285608",
+          "en": {
+            "text": "The article discusses clothing wrinkles on arrival after business travel. Consider photographing the shoulder line, lapels, and trouser creases on the same suit before packing and after unpacking it.",
+            "sourceLabel": "Zhihu · SATCHI, “How Men Can Stay Presentable on Business Trips” (brand article)"
+          }
         },
         {
           "text": "西服护理文章建议抵达后尽快用宽衣架挂好。可验证袋内挂点能否适配不同宽度的西装衣架，并把抵达后取衣悬挂的步骤加入说明。",
           "sourceLabel": "知乎 · 今日先生《如何优雅地携带西服出行》",
-          "url": "https://zhuanlan.zhihu.com/p/389393400"
+          "url": "https://zhuanlan.zhihu.com/p/389393400",
+          "en": {
+            "text": "The suit care article recommends hanging a suit on a wide hanger as soon as possible after arrival. Consider checking whether the bag's internal hanger attachment fits suit hangers of different widths, and show how to unpack and hang garments on arrival.",
+            "sourceLabel": "Zhihu · Jinri Xiansheng, “How to Travel in Style With a Suit”"
+          }
         }
       ]
     },
@@ -802,24 +1088,40 @@
         {
           "text": "买家肯定分区，但反馈肩垫容易沿背带滑动，内衬也会晃动。",
           "sourceLabel": "Abunda 转载 Amazon · MHCNLL 棕色款 · 未标明星级",
-          "url": "https://www.shopabunda.com/products/mhcnll-crossbody-bag-with-anti-theft-rfid-pocket-women-lightweight-water-resistant-purse-fa442452-f221-4417-bc84-411d016868e0#:~:text=the%20strap%20pad%20slides%20all%20over%20the%20strap"
+          "url": "https://www.shopabunda.com/products/mhcnll-crossbody-bag-with-anti-theft-rfid-pocket-women-lightweight-water-resistant-purse-fa442452-f221-4417-bc84-411d016868e0#:~:text=the%20strap%20pad%20slides%20all%20over%20the%20strap",
+          "en": {
+            "text": "The buyer liked the compartments but said the shoulder pad slid easily along the strap and the lining shifted around.",
+            "sourceLabel": "Abunda repost of an Amazon review · MHCNLL brown variant · Star rating unspecified"
+          }
         },
         {
           "text": "买家反馈，同类包的隔层偏窄，往一个袋里装入稍厚的物品后，相邻袋就难放下日常随身用品。",
           "sourceLabel": "Walmart · Travelon Anti-Theft Classic 同类斜挎包 · 1 星",
-          "url": "https://business.walmart.com/ip/33343006#:~:text=When%20you%20put%20something%20in%20one%20narrow%20pocket"
+          "url": "https://business.walmart.com/ip/33343006#:~:text=When%20you%20put%20something%20in%20one%20narrow%20pocket",
+          "en": {
+            "text": "The buyer said the compartments in the comparable bag were narrow. Putting a slightly bulky item in one pocket made it hard to fit everyday essentials in the adjacent pocket.",
+            "sourceLabel": "Walmart · Travelon Anti-Theft Classic comparable crossbody bag · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "答主提到拉链兜里的卡位可收纳证件和卡片。可实拍放取卡片，标出卡位和经验证的 RFID 屏蔽区域。",
           "sourceLabel": "知乎《有没有好的斜挎包推荐》",
-          "url": "https://www.zhihu.com/tardis/bd/ans/3150254677"
+          "url": "https://www.zhihu.com/tardis/bd/ans/3150254677",
+          "en": {
+            "text": "The author mentions using a card slot inside a zippered pocket for IDs and cards. Consider showing how to insert and remove cards and marking the card slots and any verified RFID-shielded areas.",
+            "sourceLabel": "Zhihu · “Any Recommendations for a Good Crossbody Bag?”"
+          }
         },
         {
           "text": "参考斜挎包评测提到的防泼水面料和隐藏式拉链。拿样可对面料、拉链处分别做泼溅检查，拍下内衬有无渗水。",
           "sourceLabel": "知乎 · 科先达forever《星迹潮流机能斜挎包评测》",
-          "url": "https://zhuanlan.zhihu.com/p/2021941702336750968"
+          "url": "https://zhuanlan.zhihu.com/p/2021941702336750968",
+          "en": {
+            "text": "The crossbody bag review mentions water-resistant fabric and a concealed zipper. Consider splash-testing the sample's fabric and zipper separately and photographing the lining to show whether any water got through.",
+            "sourceLabel": "Zhihu · Kexianda forever, “Xingji Technical Crossbody Bag Review”"
+          }
         }
       ]
     },
@@ -845,29 +1147,49 @@
         {
           "text": "有买家反馈，同类 100/180 目双面锉在修指甲时散开。",
           "sourceLabel": "Walmart · HODESunPure 同类款 · 1 星",
-          "url": "https://www.walmart.com/ip/17053760363#:~:text=Poorly%20made%20when%20using%20on%20your%20nails"
+          "url": "https://www.walmart.com/ip/17053760363#:~:text=Poorly%20made%20when%20using%20on%20your%20nails",
+          "en": {
+            "text": "A buyer reported that a comparable double-sided 100/180-grit file came apart while they were filing their nails.",
+            "sourceLabel": "Walmart · HODESunPure comparable model · 1 star"
+          }
         },
         {
           "text": "有买家觉得同类锉条对真甲过粗，锉条的形状也不顺手。",
           "sourceLabel": "Walmart · FILORA 同类款 · 1 星",
-          "url": "https://www.walmart.com/ip/19226458967#:~:text=much%20too%20abrasive%20for%20natural%20nails"
+          "url": "https://www.walmart.com/ip/19226458967#:~:text=much%20too%20abrasive%20for%20natural%20nails",
+          "en": {
+            "text": "A buyer found the comparable file too coarse for natural nails and said its shape made it awkward to use.",
+            "sourceLabel": "Walmart · FILORA comparable model · 1 star"
+          }
         },
         {
           "text": "买家反馈，同类锉条的硬壳包装很难打开，试过剪刀和小刀后才拆开。",
           "sourceLabel": "Walmart · Equate 同类双面锉条 280/320 目 · 2 星",
-          "url": "https://business.walmart.com/ip/15383352476#:~:text=Impossible%20to%20Open"
+          "url": "https://business.walmart.com/ip/15383352476#:~:text=Impossible%20to%20Open",
+          "en": {
+            "text": "The buyer said the rigid packaging on the comparable file was difficult to open. They got it open only after trying scissors and a small knife.",
+            "sourceLabel": "Walmart · Equate comparable double-sided 280/320-grit nail file · 2 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考知乎的分步修磨经验，考虑为天然甲提供 180/240 目组合，在锉面印上目数，附上塑形和精修示意。拿样时对照两面的磨痕并检查砂层是否脱落。",
           "sourceLabel": "知乎 · 浩浩荡荡学物理《手动磨甲最速指南》",
-          "url": "https://zhuanlan.zhihu.com/p/2076597681342919120"
+          "url": "https://zhuanlan.zhihu.com/p/2076597681342919120",
+          "en": {
+            "text": "Drawing on the step-by-step hand-filing guide, consider a 180/240-grit combination for natural nails. Print the grit on each side and include illustrations for shaping and smoothing. On the sample, compare the marks left by each side and check whether the abrasive coating sheds.",
+            "sourceLabel": "Zhihu · Haohao Dangdang Xue Wuli, “A Quick Guide to Filing Nails by Hand”"
+          }
         },
         {
           "text": "美甲门店从业者提到砂条可按人分用。套装可考虑独立小袋，并在包装上标明个人专用，让同一套内的锉条便于分开存放。",
           "sourceLabel": "知乎 · 粵A美甲主理人《美甲店一客一消毒到底在消什么》",
-          "url": "https://zhuanlan.zhihu.com/p/2073426810092646747"
+          "url": "https://zhuanlan.zhihu.com/p/2073426810092646747",
+          "en": {
+            "text": "A nail salon professional notes that files can be assigned to individuals. Consider including individual pouches and marking the files for personal use on the packaging so files from the same set can be stored separately.",
+            "sourceLabel": "Zhihu · Yue A Meijia Zhuliren, “What Do Nail Salons Disinfect Between Clients?”"
+          }
         }
       ],
       "sampleHistory": {
@@ -901,24 +1223,40 @@
         {
           "text": "买家反馈同系列胎压表读数比手边几个仪表高至少 20 PSI，随后申请退款。",
           "sourceLabel": "Walmart · AstroAI 150 PSI 胎压表同系列 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/814680275#:~:text=constantly%20measured%20at%20least%2020psi"
+          "url": "https://www.walmart.com/reviews/product/814680275#:~:text=constantly%20measured%20at%20least%2020psi",
+          "en": {
+            "text": "The buyer said the tire pressure gauge from the same series read at least 20 PSI higher than several other gauges they had, so they requested a refund.",
+            "sourceLabel": "Walmart · AstroAI 150 PSI tire pressure gauge, same series · 1 star"
+          }
         },
         {
           "text": "买家称两件装的包装对电池类型说明不清，拆开后确认需要三颗 LR44，换电不如常见 AA 或 AAA 方便。",
           "sourceLabel": "Walmart · AstroAI 150 PSI 同系列两件装 · 2 星",
-          "url": "https://business.walmart.com/ip/AstroAI-Digital-Tire-Pressure-Gauge-150-PSI-Non-Slip-2-Pieces/741739288#:~:text=They%20are%20LR44"
+          "url": "https://business.walmart.com/ip/AstroAI-Digital-Tire-Pressure-Gauge-150-PSI-Non-Slip-2-Pieces/741739288#:~:text=They%20are%20LR44",
+          "en": {
+            "text": "The buyer said the two-pack's packaging didn't clearly state the battery type. After opening it, they found that the gauge takes three LR44 batteries, which are less convenient to replace than common AA or AAA batteries.",
+            "sourceLabel": "Walmart · AstroAI 150 PSI two-pack, same series · 2 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考数显胎压计设计方案，拿样时在不同压力点比对校准表，并检查温差、低电和重复测量时读数是否稳定。",
           "sourceLabel": "知乎 · 西城微科《数显胎压计设计》",
-          "url": "https://zhuanlan.zhihu.com/p/2077083340725867302"
+          "url": "https://zhuanlan.zhihu.com/p/2077083340725867302",
+          "en": {
+            "text": "Drawing on the digital tire pressure gauge design, compare sample readings with a calibrated reference gauge at several pressures. Check whether readings stay stable as temperature varies, when the battery is low, and across repeated measurements.",
+            "sourceLabel": "Zhihu · Xicheng Weike, “Digital Tire Pressure Gauge Design”"
+          }
         },
         {
           "text": "设计文介绍了气压唤醒、手动开机和自动关机。可实测连续量四轮时每次是否需重新开机或切回 PSI，并在快速上手卡写清按键与背光熄灭时机。",
           "sourceLabel": "知乎 · 西城微科《便携式数显胎压计方案开发设计》",
-          "url": "https://zhuanlan.zhihu.com/p/2107168586099849010"
+          "url": "https://zhuanlan.zhihu.com/p/2107168586099849010",
+          "en": {
+            "text": "The design article describes pressure-activated wake-up, manual power-on, and automatic shutoff. Consider checking all four tires in succession to see whether the gauge needs to be turned back on or reset to PSI each time. Explain the buttons and when the backlight goes out on the quick-start card.",
+            "sourceLabel": "Zhihu · Xicheng Weike, “Developing a Portable Digital Tire Pressure Gauge”"
+          }
         }
       ]
     },
@@ -944,24 +1282,40 @@
         {
           "text": "买家反馈给 RAV4 轮胎从约 32 PSI 补到 35 PSI 时，充气泵运行约两分钟后停机，随后发现车辆保险丝熔断。",
           "sourceLabel": "Walmart · AstroAI 160 PSI 同品牌机型 · 1 星",
-          "url": "https://business.walmart.com/ip/AstroAI-Tire-Inflator-PortableAir-Compressor-160PSI-12V-DC-NO-AC-10Ft-Cord-Integrated-Metal-Structure-LED-Light-Air-Pump-Car-Tires-Bicycles-Motorcycl/1676809283#:~:text=Blew%20my%20car%27s%20fuse"
+          "url": "https://business.walmart.com/ip/AstroAI-Tire-Inflator-PortableAir-Compressor-160PSI-12V-DC-NO-AC-10Ft-Cord-Integrated-Metal-Structure-LED-Light-Air-Pump-Car-Tires-Bicycles-Motorcycl/1676809283#:~:text=Blew%20my%20car%27s%20fuse",
+          "en": {
+            "text": "The buyer said the inflator stopped after running for about two minutes while topping up a RAV4 tire from about 32 PSI to 35 PSI. They then found that the vehicle's fuse had blown.",
+            "sourceLabel": "Walmart · AstroAI 160 PSI model, same brand · 1 star"
+          }
         },
         {
           "text": "买家本想带去泳池或海边给浮具充气，到手才发现要接车辆电源，最后选择退货。",
           "sourceLabel": "Walmart · AstroAI 12 V 100 PSI 黄色同系列 · 1 星",
-          "url": "https://business.walmart.com/ip/Tire-Inflator-100-PSI-Car-Tire-Air-Pump-Portable-Air-Compressor-for-Tires-Yellow-for-Gift/1315822529#:~:text=Wanted%20for%20blow%20up%20floats"
+          "url": "https://business.walmart.com/ip/Tire-Inflator-100-PSI-Car-Tire-Air-Pump-Portable-Air-Compressor-for-Tires-Yellow-for-Gift/1315822529#:~:text=Wanted%20for%20blow%20up%20floats",
+          "en": {
+            "text": "The buyer planned to take the inflator to the pool or beach to inflate floats. When it arrived, they found that it needed vehicle power and decided to return it.",
+            "sourceLabel": "Walmart · AstroAI yellow 12 V 100 PSI model, same series · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考便携泵使用体验，记录补气时间、连续运行时长和冷却间隔，核对电源线与气管能否够到后轮。",
           "sourceLabel": "知乎 · 逸科技《骑记 A1 使用体验》",
-          "url": "https://zhuanlan.zhihu.com/p/672317837"
+          "url": "https://zhuanlan.zhihu.com/p/672317837",
+          "en": {
+            "text": "Drawing on the portable inflator review, record top-up time, continuous runtime, and cooldown intervals. Check whether the power cord and air hose reach the rear tires.",
+            "sourceLabel": "Zhihu · Yi Keji, “Hands-On Review of the Qiji A1”"
+          }
         },
         {
           "text": "作者给多台泵设定相同目标压力，用独立压力表反复记录停机时实测值。可照此在相同起始压力下验证样品自动停机的一致性，并记录停机后的实际压力和过冲。",
           "sourceLabel": "知乎 · 趣野老登《智能充气泵自动启停实测》",
-          "url": "https://zhuanlan.zhihu.com/p/2042174522892313510"
+          "url": "https://zhuanlan.zhihu.com/p/2042174522892313510",
+          "en": {
+            "text": "The author set multiple inflators to the same target pressure and repeatedly measured the pressure at shutoff with a separate gauge. Consider testing the sample's automatic shutoff consistency from the same starting pressure and recording the actual pressure at shutoff and any overshoot.",
+            "sourceLabel": "Zhihu · Quye Laodeng, “Hands-On Testing of Automatic Start and Stop on Smart Tire Inflators”"
+          }
         }
       ]
     },
@@ -987,24 +1341,40 @@
         {
           "text": "买家说宽头塑料门板撬棒第一次使用就折断，后来改用套装里的金属工具完成拆卸。",
           "sourceLabel": "Walmart · GOOACC 同类五件套 · 3 星",
-          "url": "https://www.walmart.com/reviews/product/8657772621#:~:text=The%20big%20plastic%20door%20panel%20tool%20broke"
+          "url": "https://www.walmart.com/reviews/product/8657772621#:~:text=The%20big%20plastic%20door%20panel%20tool%20broke",
+          "en": {
+            "text": "The buyer said the wide plastic door-panel pry tool snapped on the first use. They finished removing the panel with the metal tool from the set.",
+            "sourceLabel": "Walmart · GOOACC comparable five-piece set · 3 stars"
+          }
         },
         {
           "text": "买家认可整体做工，但表示撬头偏厚，实际使用不够顺手。",
           "sourceLabel": "Desertcart · Tresalto 五件套同 ASIN · 未显示单条星级",
-          "url": "https://www.desertcart.us/products/145730150-tresalto-5pcs-car-trim-removal-tool-kit-trim-removal-tools#:~:text=Quality%20is%20good%20but"
+          "url": "https://www.desertcart.us/products/145730150-tresalto-5pcs-car-trim-removal-tool-kit-trim-removal-tools#:~:text=Quality%20is%20good%20but",
+          "en": {
+            "text": "The buyer liked the overall build quality but found that the pry tips were thick and awkward to use.",
+            "sourceLabel": "Desertcart · Tresalto five-piece set, same ASIN · Individual review star rating not shown"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "车主用撬棒将记录仪线材塞进车顶棚缝隙。可实拍窄缝走线，对照撬头厚度和使用前后的内饰表面。",
           "sourceLabel": "知乎《佑途 C2L 行车记录仪安装体验》",
-          "url": "https://www.zhihu.com/tardis/zm/art/573213187"
+          "url": "https://www.zhihu.com/tardis/zm/art/573213187",
+          "en": {
+            "text": "A car owner used a trim tool to tuck a dashcam cable into the headliner gap. Consider filming cable routing through a narrow gap, comparing tool tip thicknesses, and showing the trim before and after use.",
+            "sourceLabel": "Zhihu · “Installing the Youtu C2L Dashcam”"
+          }
         },
         {
           "text": "新捷达拆门板图解先拆内拉手装饰盖，再卸隐藏螺丝和周边卡扣。可随套件附一张示例步骤卡，标注先找隐藏紧固件，再按卡扣位置选合适的撬头。",
           "sourceLabel": "知乎 · 工业零部件《汽车车门面板拆卸图解》",
-          "url": "https://zhuanlan.zhihu.com/p/480485957"
+          "url": "https://zhuanlan.zhihu.com/p/480485957",
+          "en": {
+            "text": "The illustrated guide for the New Jetta starts by removing the interior door handle trim cover, then removes hidden screws and clips around the edge. Consider including an example instruction card that shows how to find hidden fasteners and choose a pry tip based on clip location.",
+            "sourceLabel": "Zhihu · Gongye Lingbujian, “Illustrated Guide to Removing a Car Door Panel”"
+          }
         }
       ]
     },
@@ -1038,29 +1408,49 @@
         {
           "text": "买家起初肯定收纳用途，一年后追评说货斗网已经开始破损。",
           "sourceLabel": "etrailer · Erickson EM01012 同类款 · 一年负面追评",
-          "url": "https://www.etrailer.com/Cargo-Nets/Honda/CR-V/0/EM01012.html#:~:text=Net%20is%20not%20heavy%20enough%20to%20last"
+          "url": "https://www.etrailer.com/Cargo-Nets/Honda/CR-V/0/EM01012.html#:~:text=Net%20is%20not%20heavy%20enough%20to%20last",
+          "en": {
+            "text": "The buyer initially found the truck bed cargo net useful for storage. In a follow-up a year later, they said it had started to show damage.",
+            "sourceLabel": "etrailer · Erickson EM01012 comparable model · Negative one-year follow-up"
+          }
         },
         {
           "text": "买家称第一次用网时角部挂钩就折断，打算换成更结实的挂钩。",
           "sourceLabel": "etrailer · Erickson EM01012 同类平铺网 · 未显示单条星级",
-          "url": "https://www.etrailer.com/Cargo-Nets/Erickson/EM01012.html#:~:text=One%20of%20the%20corner%20hooks%20broke"
+          "url": "https://www.etrailer.com/Cargo-Nets/Erickson/EM01012.html#:~:text=One%20of%20the%20corner%20hooks%20broke",
+          "en": {
+            "text": "The buyer said a corner hook snapped the first time they used the net. They planned to replace it with a sturdier hook.",
+            "sourceLabel": "etrailer · Erickson EM01012 comparable flat cargo net · Individual review star rating not shown"
+          }
         },
         {
           "text": "车主把同 ASIN 的货斗网装回附带收纳袋，表示袋子虽能放进 Maverick 货斗储物格，但空间很紧。",
           "sourceLabel": "MaverickTruckClub · Cakubor 同 ASIN 使用反馈 · 无星级",
-          "url": "https://www.mavericktruckclub.com/forum/threads/found-a-horizontal-truck-bed-cargo-net-that-works-for-the-maverick.24268/#:~:text=but%20it%27s%20a%20tight%20fit"
+          "url": "https://www.mavericktruckclub.com/forum/threads/found-a-horizontal-truck-bed-cargo-net-that-works-for-the-maverick.24268/#:~:text=but%20it%27s%20a%20tight%20fit",
+          "en": {
+            "text": "The truck owner put the same-ASIN truck bed cargo net back in its included storage bag. They said the bag fit in the Maverick's truck bed storage compartment, but it was a tight fit.",
+            "sourceLabel": "MaverickTruckClub · Cakubor user feedback, same ASIN · No star rating"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "文章提到货斗内物品易滑动，网状隔栏取物不便。可用不同挂点实拍平铺网覆盖货物、固定及解开取物的过程。",
           "sourceLabel": "知乎《北美皮卡货斗收纳观察》",
-          "url": "https://zhuanlan.zhihu.com/p/2054253870780616793"
+          "url": "https://zhuanlan.zhihu.com/p/2054253870780616793",
+          "en": {
+            "text": "The article notes that items can slide around in a pickup bed and that a mesh divider can make them harder to reach. Consider photographing the flat net covering and securing cargo at different anchor points, then showing how to unhook it to retrieve the items.",
+            "sourceLabel": "Zhihu · “Observations on Pickup Bed Storage in North America”"
+          }
         },
         {
           "text": "文章指出货斗里的小件也可能在行驶中散落。可测量网面拉紧后的最大网孔，演示小件先装入带盖收纳箱，再按核验过的场景固定。",
           "sourceLabel": "知乎 · 皮卡优品《皮卡车高速行驶中货箱货物散落》",
-          "url": "https://zhuanlan.zhihu.com/p/2091808182582756053"
+          "url": "https://zhuanlan.zhihu.com/p/2091808182582756053",
+          "en": {
+            "text": "The article notes that small items can spill from a pickup bed while driving. Consider measuring the largest mesh opening with the net pulled taut. Show small items going into a lidded container before securing it in a setup that has been tested.",
+            "sourceLabel": "Zhihu · Pika Youpin, “Cargo Spilling From a Pickup Bed at Highway Speeds”"
+          }
         }
       ]
     },
@@ -1087,29 +1477,49 @@
         {
           "text": "买家说塑封袋的两层很难分开，装纸前要花很长时间打开袋口。",
           "sourceLabel": "Walmart · Nuova Letter 3 mil 200 张同规格 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/52073791#:~:text=Not%20so%20happy%20with%20the%20ease%20of%20use"
+          "url": "https://www.walmart.com/reviews/product/52073791#:~:text=Not%20so%20happy%20with%20the%20ease%20of%20use",
+          "en": {
+            "text": "The buyer said the two layers of the laminating pouch were hard to separate and it took a long time to get the pouch open before inserting the paper.",
+            "sourceLabel": "Walmart · Nuova letter-size 3 mil laminating pouches, 200-count, same specs · 1 star"
+          }
         },
         {
           "text": "买家觉得薄纸塑封后容易自己弯折，表示需要垫入两张纸才有想要的挺度；评论未提供膜厚实测数据。",
           "sourceLabel": "Walmart · Nuova Letter 3 mil 200 张同规格 · 1 星",
-          "url": "https://business.walmart.com/ip/Nuova-Premium-Thermal-Laminating-Pouches-9-x-11-5-3-mil-200-Pack/52073791#:~:text=Flimsy"
+          "url": "https://business.walmart.com/ip/Nuova-Premium-Thermal-Laminating-Pouches-9-x-11-5-3-mil-200-Pack/52073791#:~:text=Flimsy",
+          "en": {
+            "text": "The buyer found that thin paper bent easily after lamination and said they needed two sheets to get the stiffness they wanted. The review gave no measurements of the film thickness.",
+            "sourceLabel": "Walmart · Nuova letter-size 3 mil laminating pouches, 200-count, same specs · 1 star"
+          }
         },
         {
           "text": "买家用 Scotch 塑封机试做时出现多处气泡和封口不齐，部分区域无法封合。",
           "sourceLabel": "Walmart · SJPACK Letter 3 mil 同类膜袋 · 1 星",
-          "url": "https://business.walmart.com/ip/SJPACK-3-mil-Thick-Thermal-Laminating-Pouches-8-9-x-11-4-Inches-100-Count/841842930#:~:text=so%20many%20bubbles"
+          "url": "https://business.walmart.com/ip/SJPACK-3-mil-Thick-Thermal-Laminating-Pouches-8-9-x-11-4-Inches-100-Count/841842930#:~:text=so%20many%20bubbles",
+          "en": {
+            "text": "The buyer tried the pouches with a Scotch laminator and found bubbles and uneven seals in several spots. Some areas wouldn't seal at all.",
+            "sourceLabel": "Walmart · SJPACK comparable letter-size 3 mil laminating pouches · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考塑封机选购指南，在商品页写清 Letter 内页尺寸、膜袋外尺寸和厚度，按机器支持档位实测并标清进膜方向。",
           "sourceLabel": "知乎《家用与办公塑封机选购指南》",
-          "url": "https://www.zhihu.com/tardis/bd/art/505777589"
+          "url": "https://www.zhihu.com/tardis/bd/art/505777589",
+          "en": {
+            "text": "Use the laminator buying guide to list the US Letter paper size, the pouch's outer dimensions, and its thickness on the product page. Test the pouches at the machine's supported settings and mark which edge feeds in first.",
+            "sourceLabel": "Zhihu · “Buying Guide to Home and Office Laminators”"
+          }
         },
         {
           "text": "做安静书的作者遇到小卡片在送膜时移位，也发现不同批次静电表现不同。可同批抽样过塑一整张纸和多张小卡，记录送膜及封合后的小卡移位情况。",
           "sourceLabel": "知乎《妈咪圈超热的安静书制作流程》",
-          "url": "https://www.zhihu.com/tardis/zm/art/350206738"
+          "url": "https://www.zhihu.com/tardis/zm/art/350206738",
+          "en": {
+            "text": "The author found that small cards shifted as they fed into the laminator and that static varied by pouch batch. Consider using pouches from the same batch to laminate one full sheet and several small cards, and track card movement during feeding and after sealing.",
+            "sourceLabel": "Zhihu · “How to Make the Quiet Books Popular With Moms”"
+          }
         }
       ]
     },
@@ -1135,29 +1545,49 @@
         {
           "text": "买家称 App 未识别随附的标签卷，并称买到的是仅限中国使用的版本。实际地区版本待核。",
           "sourceLabel": "Desertcart · JADENS D110 同系列 · 未标明星级",
-          "url": "https://www.desertcart.in/products/447487987-jadens-label-maker-machine-with-tape-d110-portable-bluetooth-label#:~:text=No%20lo%20puedo%20utilizar"
+          "url": "https://www.desertcart.in/products/447487987-jadens-label-maker-machine-with-tape-d110-portable-bluetooth-label#:~:text=No%20lo%20puedo%20utilizar",
+          "en": {
+            "text": "The buyer said the app didn't recognize the included label roll and claimed they'd received a version that only works in China. The actual regional version has yet to be verified.",
+            "sourceLabel": "Desertcart · JADENS D110, same series · Star rating unspecified"
+          }
         },
         {
           "text": "买家反馈换新纸卷后难以对齐，首张标签常被浪费；App 预览里的图标实际打印时像素感明显。",
           "sourceLabel": "Woot 转载 Amazon · JADENS D110 同 ASIN · 3 星",
-          "url": "https://home.woot.com/review/B09ZXG1VPJ?filter=3&itemid=ff3d208d-15be-4eb1-8808-b1717d26ee40&offerid=365c9638-d338-4380-867c-1542348935de#:~:text=Handy%20but%20not%20excellent"
+          "url": "https://home.woot.com/review/B09ZXG1VPJ?filter=3&itemid=ff3d208d-15be-4eb1-8808-b1717d26ee40&offerid=365c9638-d338-4380-867c-1542348935de#:~:text=Handy%20but%20not%20excellent",
+          "en": {
+            "text": "The buyer said a new roll was hard to align and the first label was often wasted. Icons shown in the app preview looked visibly pixelated when printed.",
+            "sourceLabel": "Woot repost of an Amazon review · JADENS D110, same ASIN · 3 stars"
+          }
         },
         {
           "text": "买家称仅打印过几张，机盖就无法扣上。卖家随后提供售后，买家上调了评分。",
           "sourceLabel": "Woot 转载 Amazon · JADENS D110 同 ASIN · 更新后 3 星",
-          "url": "https://home.woot.com/review/B09ZXG1VPJ?filter=3&itemid=ff3d208d-15be-4eb1-8808-b1717d26ee40&offerid=365c9638-d338-4380-867c-1542348935de#:~:text=Terrible%20quality%2C%20UPDATE"
+          "url": "https://home.woot.com/review/B09ZXG1VPJ?filter=3&itemid=ff3d208d-15be-4eb1-8808-b1717d26ee40&offerid=365c9638-d338-4380-867c-1542348935de#:~:text=Terrible%20quality%2C%20UPDATE",
+          "en": {
+            "text": "The buyer said the lid wouldn't latch after printing only a few labels. The seller then provided support, and the buyer raised their rating.",
+            "sourceLabel": "Woot repost of an Amazon review · JADENS D110, same ASIN · Updated rating of 3 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "作者用普通热敏标签遇到字迹褪色、背胶老化。可按使用场景测试清晰度和附着力，写明兼容的耗材宽度。",
           "sourceLabel": "知乎 · 梦想是个猪《标签打印机使用体验》",
-          "url": "https://zhuanlan.zhihu.com/p/2100915304079667547"
+          "url": "https://zhuanlan.zhihu.com/p/2100915304079667547",
+          "en": {
+            "text": "The author found that print on standard thermal labels faded and the adhesive deteriorated over time. Consider testing legibility and adhesion in the intended use settings and listing compatible label widths.",
+            "sourceLabel": "Zhihu · Mengxiang Shi Ge Zhu, “Hands-On Label Printer Review”"
+          }
         },
         {
           "text": "文章以同类便携机演示蓝牙连接后做横排、竖排和上传图样。可分别在 iOS、Android 上用随附纸实拍横排单行、竖排和黑白图标，写清哪些模板或图样功能能用。",
           "sourceLabel": "知乎《便携标签打印机选购与操作示例》",
-          "url": "https://zhuanlan.zhihu.com/p/358845517"
+          "url": "https://zhuanlan.zhihu.com/p/358845517",
+          "en": {
+            "text": "The article uses a comparable portable printer to demonstrate horizontal and vertical text and uploaded artwork over Bluetooth. Consider using the included labels to photograph single-line horizontal text, vertical text, and a black-and-white icon printed from iOS and Android. List which template and artwork features work on each platform.",
+            "sourceLabel": "Zhihu · “Portable Label Printer Buying Guide and Examples”"
+          }
         }
       ],
       "importTraits": [
@@ -1186,24 +1616,40 @@
         {
           "text": "买家称笔芯在木杆内部已经断裂，削笔时不停掉芯。",
           "sourceLabel": "Walmart · Crayola 同品牌其他包装 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/2667535735#:~:text=The%20lead%20on%20the%20inside%20is%20broken"
+          "url": "https://www.walmart.com/reviews/product/2667535735#:~:text=The%20lead%20on%20the%20inside%20is%20broken",
+          "en": {
+            "text": "The buyer said the pencil cores were already broken inside the wooden barrels and kept falling out during sharpening.",
+            "sourceLabel": "Walmart · Crayola, same brand, different packaging · 1 star"
+          }
         },
         {
           "text": "买家觉得该套彩铅画出来的颜色不够鲜明。",
           "sourceLabel": "Walmart · Crayola 预削 24 支单盒 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/14940214#:~:text=colors%20are%20not%20sharp%20enough"
+          "url": "https://www.walmart.com/reviews/product/14940214#:~:text=colors%20are%20not%20sharp%20enough",
+          "en": {
+            "text": "The buyer found the colors from this colored pencil set less vivid than they wanted.",
+            "sourceLabel": "Walmart · Crayola single box of 24 presharpened colored pencils · 1 star"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "作者指出笔杆显色与实际颜色可能不同，叠色也受材料影响。可用同一张纸制作真实色卡，并补拍两轮叠色。",
           "sourceLabel": "知乎《常见彩铅品牌选购指南》",
-          "url": "https://www.zhihu.com/tardis/bd/art/500208009"
+          "url": "https://www.zhihu.com/tardis/bd/art/500208009",
+          "en": {
+            "text": "The author notes that pencil barrel colors may differ from the marks on paper and that materials affect how colors layer. Consider making a swatch chart on one sheet of paper and photographing two rounds of layering.",
+            "sourceLabel": "Zhihu · “Buying Guide to Common Colored Pencil Brands”"
+          }
         },
         {
           "text": "作者比较了打印纸、素描纸和细纹彩铅纸，指出纸纹会影响留色。可用同一支笔、相同用力做大面积平涂，展示家用打印纸与细纹画纸上的均匀度差别。",
           "sourceLabel": "知乎问答《零基础如何自学彩铅？》",
-          "url": "https://www.zhihu.com/tardis/bd/ans/649310991"
+          "url": "https://www.zhihu.com/tardis/bd/ans/649310991",
+          "en": {
+            "text": "The author compares printer paper, sketch paper, and fine-grain colored pencil paper and notes that paper texture affects how much pigment it holds. Consider filling a large area with the same pencil and pressure to show how even the color looks on household printer paper and fine-grain drawing paper.",
+            "sourceLabel": "Zhihu Q&A · “How Can a Complete Beginner Learn to Draw With Colored Pencils?”"
+          }
         }
       ],
       "importTraits": [
@@ -1232,24 +1678,40 @@
         {
           "text": "买家称套装的钩针偏小、线偏细，说明也难跟。",
           "sourceLabel": "Walmart · UzecPK 同类企鹅钩针包 · 1 星",
-          "url": "https://www.walmart.com/reviews/product/2901831509#:~:text=The%20hook%20is%20too%20small"
+          "url": "https://www.walmart.com/reviews/product/2901831509#:~:text=The%20hook%20is%20too%20small",
+          "en": {
+            "text": "The buyer said the crochet hook was on the small side, the yarn was thin, and the instructions were hard to follow.",
+            "sourceLabel": "Walmart · UzecPK comparable penguin crochet kit · 1 star"
+          }
         },
         {
           "text": "买家反馈收到的入门钩针包缺少商品页所述的预起针线段，开包后无法按描述直接接着钩。",
           "sourceLabel": "eBay · 无品牌同类钩针包 · 已购反馈无星级",
-          "url": "https://www.ebay.com.au/itm/126628445313#:~:text=None%20of%20the%20yarn%20was%20pre%2Dstarted"
+          "url": "https://www.ebay.com.au/itm/126628445313#:~:text=None%20of%20the%20yarn%20was%20pre%2Dstarted",
+          "en": {
+            "text": "The buyer said the beginner crochet kit arrived without the pre-started stitches described in the listing. They couldn't pick up the project and continue crocheting as described.",
+            "sourceLabel": "eBay · Comparable unbranded crochet kit · Buyer feedback, no star rating"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "参考编织课程整理，把基础针法视频、图解、缩写表和玩偶步骤放到同一页面，让零基础试用者用随包工具完成起针和第一圈。",
           "sourceLabel": "知乎《免费编织教学网站大盘点》",
-          "url": "https://zhuanlan.zhihu.com/p/550657794"
+          "url": "https://zhuanlan.zhihu.com/p/550657794",
+          "en": {
+            "text": "Drawing on the roundup of tutorials, put basic stitch videos, diagrams, a glossary of abbreviations, and steps for crocheting the figures on the same page. Have first-time crocheters try the starting stitches and first round with the tools included in the kit.",
+            "sourceLabel": "Zhihu · “Roundup of Free Knitting and Crochet Tutorial Sites”"
+          }
         },
         {
           "text": "作者分享小挂件新手约需一两天完成，大件更耗时。可让零基础试用者分别记录三款的实际用时，标出适合先完成的入门款，并用试用数据填写包装的预计耗时。",
           "sourceLabel": "知乎 · 钩织爱好者的材料包与用时分享",
-          "url": "https://www.zhihu.com/tardis/bd/art/391092716"
+          "url": "https://www.zhihu.com/tardis/bd/art/391092716",
+          "en": {
+            "text": "The author says a small charm takes a beginner about one or two days and larger projects take longer. Have first-time crocheters time each of the three designs, identify which one is best to start with, and use the trial times to estimate project duration on the packaging.",
+            "sourceLabel": "Zhihu · A Crochet Hobbyist's Notes on Kits and Completion Times"
+          }
         }
       ],
       "importTraits": [
@@ -1286,29 +1748,49 @@
         {
           "text": "用户用紫色丝绸 PLA 打印收纳盒时，发现薄壁层间结合弱，轻压即断。",
           "sourceLabel": "Bambu Lab 社区 · 同类丝绸 PLA 负面实测 · 无星级",
-          "url": "https://forum.bambulab.com/t/layer-adhesion-issues-with-silk-pla-on-x1c-via-ams/117101"
+          "url": "https://forum.bambulab.com/t/layer-adhesion-issues-with-silk-pla-on-x1c-via-ams/117101",
+          "en": {
+            "text": "A user printing a storage box with purple silk PLA found poor layer adhesion in the thin walls. They broke under light pressure.",
+            "sourceLabel": "Bambu Lab Community · Negative hands-on report on comparable silk PLA · No star rating"
+          }
         },
         {
           "text": "用户报告 eSUN 彩虹丝绸 PLA 在持续打印数小时后堵住挤出系统，换用另一种 PLA 后设备恢复正常。",
           "sourceLabel": "3D Printing Stack Exchange · eSUN 彩虹丝绸 PLA 同类材料 · 无星级",
-          "url": "https://3dprinting.stackexchange.com/questions/20022/esun-silk-rainbow-pla-leads-to-nozzle-clogging"
+          "url": "https://3dprinting.stackexchange.com/questions/20022/esun-silk-rainbow-pla-leads-to-nozzle-clogging",
+          "en": {
+            "text": "A user reported that eSUN rainbow silk PLA clogged the extrusion system after several hours of continuous printing. The printer worked normally after they switched to a different PLA.",
+            "sourceLabel": "3D Printing Stack Exchange · eSUN rainbow silk PLA, comparable material · No star rating"
+          }
         },
         {
           "text": "买家称购自 Polymaker Amazon 店铺的 PLA Pro 有几卷绕线不顺，卡住时还扯动了供料干燥箱。",
           "sourceLabel": "Reddit · Polymaker PolyLite PLA Pro 同品牌异配方（含黑色） · 无星级",
-          "url": "https://www.reddit.com/r/polymaker/comments/1lcefsm/badly_wound_spools/"
+          "url": "https://www.reddit.com/r/polymaker/comments/1lcefsm/badly_wound_spools/",
+          "en": {
+            "text": "The buyer said several rolls of PLA Pro from Polymaker's Amazon store were unevenly wound. When the filament jammed, it tugged on the filament dryer feeding the printer.",
+            "sourceLabel": "Reddit · Polymaker PolyLite PLA Pro, same brand, different formulation (including black) · No star rating"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "厂商指南提到丝绸 PLA 的外壁打印偏快会降低光泽，悬垂区也要关注冷却。可用同一模型对比外壁速度，随货附上经样测的起始参数。",
           "sourceLabel": "知乎 · eSUN 易生《PLA 打印指南》（厂商文章）",
-          "url": "https://zhuanlan.zhihu.com/p/1933930900833435959"
+          "url": "https://zhuanlan.zhihu.com/p/1933930900833435959",
+          "en": {
+            "text": "The manufacturer guide notes that printing the outer walls of silk PLA too fast can reduce gloss and that overhangs need attention to cooling. Consider comparing outer-wall speeds on the same model and including starting settings tested on the sample.",
+            "sourceLabel": "Zhihu · eSUN Yisheng, “PLA Printing Guide” (manufacturer article)"
+          }
         },
         {
           "text": "作者用存放较久的普通 PLA 打印小船时观察到拉丝。可把同批耗材开封组与按供应商说明干燥组做同模型对照，再在包装上给出保存和复测建议。",
           "sourceLabel": "知乎《拓竹 P1SC 3D 打印机开箱体验》",
-          "url": "https://www.zhihu.com/tardis/zm/art/684153273"
+          "url": "https://www.zhihu.com/tardis/zm/art/684153273",
+          "en": {
+            "text": "The author observed stringing when printing a small boat with regular PLA that had been stored for a while. Consider printing the same model with two groups of filament from the same batch, one as opened and one dried according to supplier instructions. Include storage and retesting guidance on the packaging.",
+            "sourceLabel": "Zhihu · “Unboxing and Trying the Bambu Lab P1SC 3D Printer”"
+          }
         }
       ]
     },
@@ -1322,24 +1804,40 @@
         {
           "text": "买家反馈用约 15 磅的通勤负载背了一周后，包顶提手开始撕裂并脱离包体。",
           "sourceLabel": "REI · Co-op Commuter Pack 同类款 · 2 星",
-          "url": "https://www.rei.com/product/167619/rei-co-op-commuter-pack?redirect-pup=false#:~:text=Handle%20becomes%20easily%20damaged"
+          "url": "https://www.rei.com/product/167619/rei-co-op-commuter-pack?redirect-pup=false#:~:text=Handle%20becomes%20easily%20damaged",
+          "en": {
+            "text": "The buyer reported that after a week of carrying about 15 pounds on their commute, the backpack's top handle started to tear and pull away from the bag.",
+            "sourceLabel": "REI · Co-op Commuter Pack comparable model · 2 stars"
+          }
         },
         {
           "text": "买家用了两年后反馈，顶部小袋装满会凸进主仓开口，再放入电脑和两侧水瓶后，书本和电脑充电器更难取放。",
           "sourceLabel": "REI · The North Face Recon 同类通勤双肩包 · 3 星",
-          "url": "https://www.rei.com/product/236583/the-north-face-recon-pack-mens?related-style-id=131191#:~:text=If%20the%20top%20pocket%20is%20full"
+          "url": "https://www.rei.com/product/236583/the-north-face-recon-pack-mens?related-style-id=131191#:~:text=If%20the%20top%20pocket%20is%20full",
+          "en": {
+            "text": "After two years of use, the buyer said the small top pocket bulged into the main compartment's opening when full. Once they added a laptop and put water bottles in both side pockets, it was harder to get books and the laptop charger in and out.",
+            "sourceLabel": "REI · The North Face Recon comparable commuter backpack · 3 stars"
+          }
         }
       ],
       "zhihu": [
         {
           "text": "作者关注装入电脑后的肩部压力和通勤快取。可用日常负载测试肩带、提手和电脑隔层，再实拍装包取用。",
           "sourceLabel": "知乎 · SeanIXz《一只适合职场人的通勤包》",
-          "url": "https://zhuanlan.zhihu.com/p/2053491844886091692"
+          "url": "https://zhuanlan.zhihu.com/p/2053491844886091692",
+          "en": {
+            "text": "The author focuses on how much pressure a packed laptop puts on the shoulders and how quickly items can be reached during a commute. Consider checking the shoulder straps, carry handle, and laptop compartment with an everyday load, then filming how items go in and come out.",
+            "sourceLabel": "Zhihu · SeanIXz, “A Commuter Bag for Working Professionals”"
+          }
         },
         {
           "text": "答主提到用有透气孔的独立鞋仓隔开备用鞋与干净衣物。可用鞋袋做对照，验证独立湿脏收纳是否挤占主仓，再决定是否加入首轮样品。",
           "sourceLabel": "知乎 · 洒家大宽《有什么好看的电脑包（双肩包）推荐》",
-          "url": "https://www.zhihu.com/question/61481290/answer/2104493546044657795"
+          "url": "https://www.zhihu.com/question/61481290/answer/2104493546044657795",
+          "en": {
+            "text": "The author describes keeping spare shoes away from clean clothes in a separate ventilated shoe compartment. Compare it with a shoe bag to see how much room separate storage for wet or dirty items takes from the main compartment. Use the result to decide whether to include it in the first sample round.",
+            "sourceLabel": "Zhihu · Saijia Dakuan, “Any Recommendations for a Good-Looking Laptop Backpack?”"
+          }
         }
       ]
     }
