@@ -3,6 +3,11 @@
 (() => {
   'use strict';
   const fps = 24;
+  const archivedShotNames = {
+    '同款视频':'Same-product clip','商品图':'Product image','项目标志片尾':'Project logo end card',
+    '通用演示':'General demonstration','示意画面':'Illustration','卖家产品示意':'Seller product illustration',
+    '同系列异色演示':'Same series, different color','相似款演示':'Similar product demonstration',
+  };
   const ratios = ['16:9', '9:16'];
   const texts = values => [...new Set(values.map(v => typeof v === 'string' ? v.trim() : '').filter(Boolean))];
   const durationOK = n => Number.isInteger(n) && n >= 3 && n <= 30;
@@ -34,7 +39,7 @@
     for (const im of local.images || []) add(im.url, im.label);
     if (!refs.length) add(product.image, product.name);
     return {
-      productId:product.id, platform, entry,
+      productId:product.id, platform, entry, sample:true,
       product:{name: product.name, sku:product.sku, brand:product.brand || '', asin:product.asin, category:product.category, facts:{...product.facts,...local.facts}, topHighlights:top, variant:product.facts?.spec || '',
         info:texts([local.title || brief.title, local.description || brief.desc, product.facts?.material]).join('\n'), highlights},
       images:refs,
@@ -72,20 +77,34 @@
       const bounds=[start,stop-1];start=stop;return bounds;
     });
   }
-  function archiveBoard(ctx, duration, ratio) {
+  function archiveBoard(ctx, duration, ratio, locale) {
     const raw=ctx.film?.shots || [];
     if(!durationOK(duration) || !raw.length) return null;
+    const text=(zh,en)=>locale==='en'?en:zh;
+    const translateLabel=value=>{
+      if(locale!=='en')return value;
+      const label=Object.hasOwn(archivedShotNames,value)?archivedShotNames[value]:window.UII18n?.toEnglish?.(value);
+      return label && !/\p{Script=Han}/u.test(label)?label:value;
+    };
+    const productTitle=locale==='en'&&ctx.sample
+      ? window.UII18n?.productName?.('flow:'+ctx.productId,ctx.product.name)||ctx.product.name
+      : ctx.product.name;
     const ranges=allocate(raw.map(s=>Number(s.seconds)||1),duration*fps);
-    return {title:ctx.product.name,duration,fps,ratio,visualGuide:'商品外观参照所选商品图，保持商品部件和颜色一致。',
-      audioGuide:ctx.film.music || '沿用原片的声音安排。',
+    return {title:productTitle,duration,fps,ratio,
+      visualGuide:text('商品外观参照所选商品图，保持商品部件和颜色一致。','Match the product’s appearance, parts, and colors to the selected reference images.'),
+      audioGuide:ctx.film.music || text('沿用原片的声音安排。','Use the original video’s audio direction.'),
       highlights:[],
-      references:ctx.images.map((im,i)=>({imageIndex:i+1,role:im.label+'，用于核对商品外观。'})),
+      references:ctx.images.map((im,i)=>({imageIndex:i+1,role:text(im.label+'，用于核对商品外观。',
+        'Image '+(i+1)+' verifies the product’s appearance.')})),
       shots:raw.map((s,i)=>{const [startFrame,endFrame]=ranges[i]; const action=s.action||s.title;
-        return {startFrame,endFrame,title:s.title, camera:s.camera||'沿用该原镜的机位与构图。',
-          initialState:'按原镜首帧摆放商品。',action,detail:s.prompt||'按商品参考图核对可见部件和材质。',
-          continuity:'保持当前商品款式与上镜一致。',finalState:'展示本镜动作的结束位置。',
-          caption:s.caption||'无字幕',sound:'沿用全片声音安排。',referenceIndices:[],highlightIndices:[],
-          beats:[{frame:startFrame,action}]};}),acceptance:['核对商品、镜头动作及买家字幕与本版分镜一致。']};
+        return {startFrame,endFrame,title:translateLabel(s.title),camera:s.camera||text('沿用该原镜的机位与构图。','Match the original shot’s camera position and composition.'),
+          initialState:text('按原镜首帧摆放商品。','Place the product as shown in the original opening frame.'),action,
+          detail:s.prompt||text('按商品参考图核对可见部件和材质。','Check the visible parts and materials against the product reference images.'),
+          continuity:text('保持当前商品款式与上镜一致。','Keep the same product variant as in the previous shot.'),
+          finalState:text('展示本镜动作的结束位置。','Show where the action ends in this shot.'),
+          caption:s.caption||text('无字幕','No caption'),sound:text('沿用全片声音安排。','Follow the video’s audio direction.'),
+          referenceIndices:[],highlightIndices:[],beats:[{frame:startFrame,action}]};}),
+      acceptance:[text('核对商品、镜头动作及买家字幕与本版分镜一致。','Verify that the product, action, and on-screen captions match this storyboard.')]};
   }
   function retime(board,duration) {
     const ranges=allocate(board.shots.map(s=>s.endFrame-s.startFrame+1),duration*fps);

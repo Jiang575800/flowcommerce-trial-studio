@@ -47,13 +47,21 @@ window.FCTree=(()=>{
    observer.observe(root,{childList:true,subtree:true});watchedTree=root;
   }
   const group=root.querySelector('.rollout-map .branch-amazon .tree-tactics');
-  if(!group || group.querySelector('[data-vi-promo]'))return;
-  const row=document.createElement('div');row.className='tree-tactic';
-  const label=document.createElement('span');label.textContent='推广视频';
-  const button=document.createElement('button');button.type='button';button.className='tree-config';
-  button.dataset.viPromo='amazon';button.textContent='配置';button.setAttribute('aria-label','配置 Amazon 推广视频');
-  button.addEventListener('click',()=>openVideo(root,'amazon'));
-  row.append(label,button);group.append(row);
+  if(!group)return;
+  let button=group.querySelector('[data-vi-promo]');
+  if(!button){
+   const row=document.createElement('div');row.className='tree-tactic';
+   button=document.createElement('button');button.type='button';button.className='tree-config';
+   button.dataset.viPromo='amazon';button.addEventListener('click',()=>openVideo(root,'amazon'));
+   row.append(document.createElement('span'),button);group.append(row);
+  }
+  const text=(zh,en)=>window.OperationsUI?.L(zh,en)||zh;
+  const title=text('推廣視頻','Promotional video');
+  const caption=text('配置','Configure');
+  if(button.previousElementSibling.textContent!==title)button.previousElementSibling.textContent=title;
+  if(button.textContent!==caption)button.textContent=caption;
+  const name=text('配置 Amazon 推廣視頻','Configure Amazon promotional video');
+  if(button.getAttribute('aria-label')!==name)button.setAttribute('aria-label',name);
  }
  const id=x=>x==='Amazon'?'amazon':'tiktok';
  const platform=x=>x==='amazon'?'Amazon':x==='tiktok'?'TikTok':null;
@@ -156,6 +164,7 @@ window.FCTree=(()=>{
   e.preventDefault();e.stopImmediatePropagation();enter(p.n,b.dataset.config,b.dataset.startModule,r[1],true)
  }
  document.addEventListener('click',clicks,true);
+ document.addEventListener('ui-language-change',decorateVideoTree);
  document.addEventListener('change',()=>{if(onTree())requestAnimationFrame(()=>{if(onTree())replace(rootURL())})},true);
  return {get active(){return active},onTree,openRoot,onRoute,followSelection,routeHash,leafURL,back,openVideo,clear(){active=null;returnMark=null;turn++}}
 })();

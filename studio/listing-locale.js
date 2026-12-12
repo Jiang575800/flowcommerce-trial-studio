@@ -3,6 +3,30 @@
   'use strict';
 
   const dictionary = {
+    '从头演示': 'Reset demo',
+    '跟进状态': 'Follow-up status',
+    '目标 ROI': 'Target ROI',
+    '选择商品': 'Select a product',
+    '选择一款样品，查看达人、广告和账号运营方案。': 'Choose a sample to configure creator partnerships, advertising, or account content.',
+    '选择一款样品，编辑文案和图文，查看分镜与成片。': 'Choose a sample to edit listing copy and images, or review the storyboard and finished video.',
+    '没有匹配的商品。': 'No matching products.',
+    '查看演示商品库': 'Browse sample products',
+    '查看完整 A+，编辑图文后可下载每个模块。': 'Review the complete A+ page, edit the content, and download individual modules.',
+    '在手机宽度下检查三段详情图文。': 'Review the three content sections at mobile width.',
+    '商家给 AI 的提示词': 'Prompt for content generation',
+    '恢复示例': 'Restore sample prompt',
+    '试试追加': 'Add a preset',
+    '离线演示会套用预制英文稿和上方指令。还支持写「首屏标题改为“你的英文标题”」。 其他自由要求会保存，未接入实时生成。': 'The offline demo applies the instructions to a prepared English draft. You can also enter Change first section title to “Your English title”. Additional instructions are saved with the draft.',
+    '离线演示会套用预制英文稿和上方指令。还支持写「标题改为“你的英文标题”」。 其他自由要求会保存，未接入实时生成。': 'The offline demo applies the instructions to a prepared English draft. You can also enter Change title to “Your English title”. Additional instructions are saved with the draft.',
+    '离线演示会套用预制英文稿和上方指令。可在生成后更换照片、调整顺序或图注。 其他自由要求会保存，未接入实时生成。': 'The offline demo applies the instructions to a prepared English draft. You can replace photos and edit the order or captions. Additional instructions are saved with the draft.',
+    '离线演示会套用预制英文稿和上方指令。生成后可逐张开关标注、更换位置和排序。原片已印的字会保留。 其他自由要求会保存，未接入实时生成。': 'The offline demo applies the instructions to a prepared English draft. You can toggle annotations on individual images, reposition them, and reorder the images. Text printed on source images stays visible.',
+    '下载这张图片': 'Download image',
+    '样稿预览': 'Draft preview',
+    '按上方要求生成后，可在这里编辑。': 'Generate from the instructions above to edit the draft here.',
+    '我选的参考商品': 'Selected references',
+    '近一周': 'Past week',
+    '单品累计显示值': 'Displayed cumulative sales',
+    'TikTok Shop 商品卡已售': 'TikTok Shop product card sales',
     '商品信息': 'Product facts',
     '竞品分析': 'Competitors',
     '商品文案': 'Listing copy',
@@ -622,6 +646,10 @@
   };
 
   const patterns = {
+    '{period} · {metric} · {count} 张商品图 · {sections} 个 A+ 模块': '{period} · {metric} · {count} product images · {sections} A+ modules',
+    '{period} · {metric} · {count} 张商品图': '{period} · {metric} · {count} product images',
+    '购买 {count}': '{count} purchases',
+    '{count} 已售': '{count} sold',
     '第 {current} 步，共 {total} 步': 'Step {current} of {total}',
     '第 {current} 步，共 {total} 步　已选 {count} 款': 'Step {current} of {total} · {count} selected',
     '步骤 {current} / {total}': 'Step {current} of {total}',
@@ -700,18 +728,34 @@
 
   const locale = () => window.UII18n?.locale;
   const observed = new WeakSet();
-  // Native handlers continue to receive their original option values and data attributes.
-  function observe(root) {
-    const i18n = window.UII18n;
-    if (!i18n || observed.has(root)) return;
+  let listingRegistered = false;
+  let campaignRegistered = false;
+
+  function register(i18n, entries) {
     const known = window.UIEnglish;
-    const available = Object.entries({...dictionary,...patterns}).filter(([source]) => {
+    const available = Object.entries(entries).filter(([source]) => {
       const key = i18n.toS(i18n.toT(source)).replaceAll('帐','账');
       return !known || !Object.hasOwn(known,key);
     });
     i18n.configure(Object.fromEntries(available));
-    i18n.observe(root);
-    observed.add(root);
+  }
+
+  // Native handlers continue to receive their original option values and data attributes.
+  function observe(root, {campaign = false} = {}) {
+    const i18n = window.UII18n;
+    if (!i18n) return;
+    if (!listingRegistered) {
+      register(i18n, {...dictionary,...patterns});
+      listingRegistered = true;
+    }
+    if (campaign && !campaignRegistered && window.FCCampaignEnglish) {
+      register(i18n, window.FCCampaignEnglish);
+      campaignRegistered = true;
+    }
+    if (!observed.has(root)) {
+      i18n.observe(root);
+      observed.add(root);
+    }
   }
 
   window.FCListingLocale = Object.freeze({observe, english:() => locale()==='en'});

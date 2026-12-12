@@ -8,7 +8,67 @@
   const sessions=new Map(), owners=new WeakMap();
   const esc = value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const active=v=>['submitting','queued','running','processing','pending','downloading'].includes(v?.status);
-  const names={submitting:'正在提交',queued:'排队中',pending:'等待处理',running:'生成中',processing:'生成中',downloading:'正在下载',succeeded:'已生成',failed:'生成失败',unknown:'等待核对任务',cancelled:'已取消',expired:'已过期'};
+  const english=()=>window.UII18n?.locale==='en';
+  const text=(zh,en)=>english()?en:window.UII18n?.translate?.(zh)||zh;
+  const names={
+    submitting:['正在提交','Submitting'],queued:['排队中','Queued'],pending:['等待处理','Pending'],
+    running:['生成中','Generating'],processing:['生成中','Generating'],downloading:['正在下载','Downloading'],
+    succeeded:['已生成','Ready'],failed:['生成失败','Generation failed'],unknown:['等待核对任务','Awaiting verification'],
+    cancelled:['已取消','Cancelled'],expired:['已过期','Expired'],
+  };
+  const messages={
+    '网络中断。重新连接后可继续查询原任务。':'Connection lost. Reconnect to check the existing job.',
+    '视频服务暂时不可用。':'The video service is temporarily unavailable.',
+    '视频服务暂时无法处理请求。':'The video service could not process this request.',
+    '视频服务暂时无法处理该请求。':'The video service could not process this request.',
+    '生成服务尚未配置密钥。':'The video generation service is not configured.',
+    '服务端尚未配置拟光密钥。':'The video generation service is not configured.',
+    '该工作区已更新，请刷新后再提交。':'This workspace has been updated. Refresh before submitting again.',
+    '找不到此版本。':'This version could not be found.',
+    '请求正文过大。':'The request is too large.',
+    '分镜请求过大，请减少素材说明或图片大小。':'Reduce the reference image size or shorten the descriptions and try again.',
+    '分镜尝试失败，草稿已保留。':'Storyboard generation failed. Your draft was kept.',
+    '分镜超过模型输出长度，原稿已保留。':'The storyboard exceeded the model output limit. Your original draft was kept.',
+    '分镜模型没有返回正文。':'The storyboard model did not return any text.',
+    '本机缓存缺失，可续查原任务恢复成片。':'The cached video is missing. Check the existing job to recover it.',
+    '成片缓存暂未完成，可续查原任务。':'The video is still being cached. Check the existing job again shortly.',
+    '同一分镜请求已提交，请稍后刷新草稿。':'This storyboard request has already been submitted. Refresh the draft shortly.',
+    '成片地址尚未返回，可稍后续查。':'The video URL is still pending. Check the existing job again shortly.',
+    '请先保存完整分镜。':'Save the complete storyboard first.',
+    '只能采纳已完成的视频。':'You can adopt a completed video.',
+    '视频工作区不存在。':'This video workspace could not be found.',
+    '目标时长请填写 3–30 之间的整数秒。':'Enter a whole-number duration from 3 to 30 seconds.',
+    '参考图上传未完成。':'The reference image upload did not finish.',
+    '请填写可公开读取的 HTTPS 图片地址。':'Enter a publicly accessible HTTPS image URL.',
+    '最多可添加 9 张商品参考图。':'You can add up to 9 product reference images.',
+    '请先连接视频服务。':'Connect to the video service first.',
+    '正在编写分镜…':'Writing storyboard…',
+    '正在保存分镜…':'Saving storyboard…',
+    '正在提交视频…':'Submitting video…',
+    '正在保存采纳结果…':'Saving selected version…',
+    '正在查询任务…':'Checking job status…',
+    '生成视频前请添加至少一张商品参考图。':'Add at least one product reference image before generating a video.',
+    '请先写下要修改的内容或制作要求。':'Enter revision notes or production requirements first.',
+    '请先确认一份分镜。':'Confirm a storyboard first.',
+    '每张参考图须为 4 MiB 以内的 JPG、PNG 或 WebP。':'Each image must be a JPG, PNG, or WebP of 4 MiB or less.',
+    '读取图片失败。':'Could not read the image.',
+    '镜头数量超过目标帧数。':'There are more shots than frames in the requested duration.',
+    '本轮分镜按服务配置使用参考图说明；生成视频时仍发送所选原图。':'The storyboard uses the reference image descriptions. Video generation still uses the selected original images.',
+    '该分镜通道不支持图片输入，本轮按参考图说明和商品资料编写；生成视频时仍发送所选原图。':'The storyboard service uses image descriptions and product details for this draft. Video generation still uses the selected original images.',
+  };
+  const refreshed=' 已读取其他页面的新版本，请核对后再提交。';
+  function translatedMessage(value){
+    if(!value || !english() || !/\p{Script=Han}/u.test(value))return value||'';
+    if(value.endsWith(refreshed)){
+      const previous=translatedMessage(value.slice(0,-refreshed.length));
+      if(previous)return previous+' The latest workspace version has been loaded. Review it before submitting again.';
+    }
+    return Object.hasOwn(messages,value)?messages[value]:null;
+  }
+  function errorCopy(value){
+    const translated=translatedMessage(value);
+    return {message:translated??'The video service could not complete this request.',source:translated===null?value:''};
+  }
   const format=t=>Number(Number(t).toFixed(2));
   const btn=(action,label,disabled=false,cls='')=>'<button type="button" data-vi-act="'+action+'" class="'+cls+'" '+(disabled?'disabled':'')+'>'+esc(label)+'</button>';
   const input=(label,field,value,rows=2)=>'<label>'+esc(label)+'<textarea data-vi-field="'+field+'" rows="'+rows+'">'+esc(value)+'</textarea></label>';
@@ -37,7 +97,7 @@
     return {key:keyOf(ctx),ctx,state:null,loading:null,views:new Set(),error:'',busy:'',duration:
       Math.max(3,Math.min(30,Math.round(ctx.film?.duration||10))),ratio:M.platformRatio(ctx.platform),
       images:ctx.images.map(im=>({...im})),requirements:'',feedback:'',board:null,source:null,dirty:false,readOnly:false,
-      selected:null,shot:0,targets:[],opened:false,archiveView:false,timer:0};
+      selected:null,shot:0,targets:[],opened:false,archiveView:false,imageUrl:'',referencesOpen:false,timer:0};
   }
   function readDraft(s,draft){
     s.board=draft?.storyboard?M.copy(draft.storyboard):null;
@@ -83,28 +143,58 @@
       schedule(s);
     },6500);
   }
-  function statusText(v){return (names[v?.status]||v?.status||'')+(Number.isFinite(v?.progress)?' · '+v.progress+'%':'');}
+  function statusText(v){
+    const name=Object.hasOwn(names,v?.status)?text(...names[v.status]):v?.status||'';
+    return name+(Number.isFinite(v?.progress)?' · '+v.progress+'%':'');
+  }
   function selected(s){return (s.state?.versions||[]).find(v=>v.id===s.selected);}
-  function archivedTime(s){return s.ctx.film ? format(s.ctx.film.duration)+' 秒' : '';}
+  const imageNumber=i=>text('图 '+i,'Image '+i);
+  const shotNumber=i=>text('镜头 '+i,'Shot '+i);
+  const timeline=(count,duration,ratio)=>text(count+' 镜 · '+duration+' 秒 · '+ratio,
+    count+(count===1?' shot':' shots')+' · '+duration+' s · '+ratio);
   function originalMedia(s){return s.ctx.film?.src || '';}
   function stableUI(s){
     const v=selected(s);
     return s.selected==='original' || !v || v.status!=='succeeded' || !v.mediaUrl;
   }
-  function note(view,value){const box=view.host.querySelector('[data-vi-note]');if(box)box.textContent=value||'';}
-  function renderAll(s){liveViews(s).forEach(v=>render(v,s));}
-  function settings(s){
-    const imgs=s.images.map((im,i)=>'<span class="vi-image"><img src="'+esc(im.url)+'" alt="'+esc(im.label||'商品图 '+(i+1))+'" loading="lazy"><small>图 '+(i+1)+'</small><button type="button" data-vi-remove="'+i+'" aria-label="移除图 '+(i+1)+'">×</button></span>').join('');
-    return '<div class="vi-settings"><label>目标时长（秒）<input data-vi-field="duration" type="number" min="3" max="30" step="1" value="'+esc(s.duration)+'"></label>'+
-      '<label>画幅<select data-vi-field="ratio">'+M.ratios.map(r=>'<option'+attrs(r,s.ratio)+'>'+r+'</option>').join('')+'</select></label></div>'+
-      input('制作要求','requirements',s.requirements)+
-      '<details class="vi-refs"><summary>商品参考图（'+s.images.length+' / 9）</summary><div class="vi-images">'+imgs+'</div>'+
-      s.images.map((im,i)=>input('图 '+(i+1)+' · 画面说明','image.'+i+'.description',im.description||im.label,1)).join('')+
-      '<label>添加商品图<input type="file" multiple data-vi-file accept="image/jpeg,image/png,image/webp"></label>'+
-      '<label>或添加 HTTPS 图片地址<input type="url" data-vi-url placeholder="https://"></label>'+btn('add-url','添加图片')+'</details>';
+  function note(view,value){
+    const box=view.host.querySelector('[data-vi-note]');
+    const details=view.host.querySelector('[data-vi-source-message]');
+    if(!box||!details)return;
+    const {message,source}=errorCopy(value);
+    box.textContent=message;
+    details.hidden=!source;
+    details.style.display=source?'':'none';
+    details.querySelector('p').textContent=source;
   }
-  const shotFields=[['title','镜头标题'],['camera','机位与构图'],['initialState','起始画面'],['action','画面与动作'],
-    ['detail','材质、光线与遮挡'],['continuity','连续性'],['finalState','结束画面'],['caption','画面字幕'],['sound','声音']];
+  function renderAll(s){liveViews(s).forEach(v=>render(v,s));}
+  function referenceLabel(s,im,index){
+    if(!english() || !s.ctx.sample)return im.label || imageNumber(index);
+    const label=im.label;
+    if(label===s.ctx.product.name){
+      return window.UII18n?.productName?.('flow:'+s.ctx.productId,label) || label;
+    }
+    return label==='商品参考图'?imageNumber(index):label||imageNumber(index);
+  }
+  function settings(s){
+    const imgs=s.images.map((im,i)=>'<span class="vi-image"><img src="'+esc(im.url)+'" alt="'+esc(referenceLabel(s,im,i+1))+
+      '" loading="lazy"><small>'+imageNumber(i+1)+'</small><button type="button" data-vi-remove="'+i+
+      '" aria-label="'+text('移除图 '+(i+1),'Remove image '+(i+1))+'">×</button></span>').join('');
+    return '<div class="vi-settings"><label>'+text('目标时长（秒）','Target duration (seconds)')+
+      '<input data-vi-field="duration" type="number" min="3" max="30" step="1" value="'+esc(s.duration)+'"></label>'+
+      '<label>'+text('画幅','Aspect ratio')+'<select data-vi-field="ratio">'+M.ratios.map(r=>'<option'+attrs(r,s.ratio)+'>'+r+'</option>').join('')+'</select></label></div>'+
+      input(text('制作要求','Production requirements'),'requirements',s.requirements)+
+      '<details class="vi-refs"'+(s.referencesOpen?' open':'')+'><summary>'+text('商品参考图','Product reference images')+' ('+s.images.length+' / 9)</summary><div class="vi-images">'+imgs+'</div>'+
+      s.images.map((im,i)=>input(imageNumber(i+1)+' · '+text('画面说明','Description'),'image.'+i+'.description',im.description||referenceLabel(s,im,i+1),1)).join('')+
+      '<label>'+text('添加商品图','Upload product images')+'<input type="file" multiple data-vi-file accept="image/jpeg,image/png,image/webp"></label>'+
+      '<label>'+text('或添加 HTTPS 图片地址','Or add an HTTPS image URL')+'<input type="url" data-vi-url placeholder="https://" value="'+esc(s.imageUrl)+'"></label>'+
+      btn('add-url',text('添加图片','Add image'))+'</details>';
+  }
+  const shotFields=[
+    ['title','镜头标题','Shot title'],['camera','机位与构图','Camera and composition'],['initialState','起始画面','Opening frame'],
+    ['action','画面与动作','Action on screen'],['detail','材质、光线与遮挡','Materials, lighting, and occlusion'],
+    ['continuity','连续性','Continuity'],['finalState','结束画面','Closing frame'],['caption','画面字幕','On-screen caption'],['sound','声音','Sound'],
+  ];
   function shotEditor(s){
     const b=s.board;if(!b?.shots.length)return '';
     s.shot=Math.min(s.shot,b.shots.length-1);
@@ -112,35 +202,54 @@
     const thumb=src?.thumb && s.source==='original' ? src.thumb : s.images[(sh.referenceIndices[0]||1)-1]?.url;
     const tabs=b.shots.map((v,i)=>'<button type="button" class="lc-strip-shot" data-vi-shot="'+i+'" aria-pressed="'+(i===s.shot)+'">'+
       esc(String(i+1).padStart(2,'0'))+' · '+esc(v.title)+'</button>').join('');
-    const timing='<div class="vi-times"><label>起始帧<input data-vi-field="shot.startFrame" type="number" min="0" value="'+sh.startFrame+'"></label><label>结束帧（含）<input data-vi-field="shot.endFrame" type="number" min="0" value="'+sh.endFrame+'"></label></div>';
-    const fields=shotFields.map(([f,label])=>input(label,'shot.'+f,sh[f],f==='title'?1:2)).join('');
-    const beats=sh.beats.map((beat,i)=>'<div class="vi-beat"><label>全片帧号<input type="number" min="0" data-vi-field="beat.'+i+'.frame" value="'+beat.frame+'"></label>'+
-      input('动作节点','beat.'+i+'.action',beat.action)+'<button type="button" data-vi-drop="'+i+'" aria-label="删除动作节点" '+(sh.beats.length<=1?'disabled':'')+'>×</button></div>').join('');
-    return '<section class="vi-shotboard"><header><h3>分镜草稿</h3><span>'+b.shots.length+' 镜 · '+b.duration+' 秒 · '+esc(b.ratio)+'</span></header>'+
-      '<nav class="lc-shot-strip vi-strip" aria-label="选择分镜">'+tabs+'</nav><article class="lc-shot-detail vi-card"><div class="vi-still">'+
-      (thumb?'<img src="'+esc(thumb)+'" alt="商品参考画面">':'')+'<b>镜头 '+(s.shot+1)+'</b><small>'+format(sh.startFrame/24)+'–'+format((sh.endFrame+1)/24)+' 秒</small></div>'+
+    const timing='<div class="vi-times"><label>'+text('起始帧','Start frame')+'<input data-vi-field="shot.startFrame" type="number" min="0" value="'+sh.startFrame+
+      '"></label><label>'+text('结束帧（含）','End frame (inclusive)')+'<input data-vi-field="shot.endFrame" type="number" min="0" value="'+sh.endFrame+'"></label></div>';
+    const fields=shotFields.map(([f,zh,en])=>input(text(zh,en),'shot.'+f,sh[f],f==='title'?1:2)).join('');
+    const beats=sh.beats.map((beat,i)=>'<div class="vi-beat"><label>'+text('全片帧号','Frame number in video')+
+      '<input type="number" min="0" data-vi-field="beat.'+i+'.frame" value="'+beat.frame+'"></label>'+
+      input(text('动作节点','Action beat'),'beat.'+i+'.action',beat.action)+'<button type="button" data-vi-drop="'+i+
+      '" aria-label="'+text('删除动作节点','Remove action beat')+'" '+(sh.beats.length<=1?'disabled':'')+'>×</button></div>').join('');
+    return '<section class="vi-shotboard"><header><h3>'+text('分镜草稿','Storyboard draft')+'</h3><span>'+esc(timeline(b.shots.length,b.duration,b.ratio))+'</span></header>'+
+      '<nav class="lc-shot-strip vi-strip" aria-label="'+text('选择分镜','Choose a shot')+'">'+tabs+'</nav><article class="lc-shot-detail vi-card"><div class="vi-still">'+
+      (thumb?'<img src="'+esc(thumb)+'" alt="'+text('商品参考画面','Product reference frame')+'">':'')+'<b>'+shotNumber(s.shot+1)+
+      '</b><small>'+format(sh.startFrame/24)+'–'+format((sh.endFrame+1)/24)+text(' 秒',' s')+'</small></div>'+
       '<div class="lc-shot-copy vi-copy">'+fields+timing+
-      '<div class="vi-indices"><label>参考图编号（逗号分隔）<input data-vi-field="shot.referenceIndices" value="'+esc(sh.referenceIndices.join(', '))+'"></label>'+
-      '<label>卖点编号（逗号分隔）<input data-vi-field="shot.highlightIndices" value="'+esc(sh.highlightIndices.join(', '))+'"></label></div>'+
-      '<details class="vi-beats"><summary>动作节点（'+sh.beats.length+'）</summary>'+beats+btn('add-beat','添加动作节点')+'</details></div></article>'+
-      '<details><summary>整片设定与验收</summary>'+input('片名','board.title',b.title,1)+input('画面设定','board.visualGuide',b.visualGuide)+input('声音设定','board.audioGuide',b.audioGuide)+
-      input('验收画面（每行一项）','board.acceptance',b.acceptance.join('\n'))+
-      b.highlights.map((h,i)=>input('卖点 '+(i+1),'highlight.'+i+'.claim',h.claim,1)+input('验收依据','highlight.'+i+'.evidence',h.evidence)).join('')+
-      b.references.map((r,i)=>input('图 '+r.imageIndex+' 的用途','reference.'+i+'.role',r.role,1)).join('')+'</details></section>';
+      '<div class="vi-indices"><label>'+text('参考图编号（逗号分隔）','Reference image numbers (comma-separated)')+
+      '<input data-vi-field="shot.referenceIndices" value="'+esc(sh.referenceIndices.join(', '))+'"></label>'+
+      '<label>'+text('卖点编号（逗号分隔）','Selling point numbers (comma-separated)')+
+      '<input data-vi-field="shot.highlightIndices" value="'+esc(sh.highlightIndices.join(', '))+'"></label></div>'+
+      '<details class="vi-beats"><summary>'+text('动作节点','Action beats')+' ('+sh.beats.length+')</summary>'+
+      beats+btn('add-beat',text('添加动作节点','Add action beat'))+'</details></div></article>'+
+      '<details><summary>'+text('整片设定与验收','Video direction and acceptance criteria')+'</summary>'+
+      input(text('片名','Video title'),'board.title',b.title,1)+input(text('画面设定','Visual direction'),'board.visualGuide',b.visualGuide)+
+      input(text('声音设定','Audio direction'),'board.audioGuide',b.audioGuide)+
+      input(text('验收画面（每行一项）','Acceptance criteria (one per line)'),'board.acceptance',b.acceptance.join('\n'))+
+      b.highlights.map((h,i)=>input(text('卖点 '+(i+1),'Selling point '+(i+1)),'highlight.'+i+'.claim',h.claim,1)+
+        input(text('验收依据','Supporting evidence'),'highlight.'+i+'.evidence',h.evidence)).join('')+
+      b.references.map((r,i)=>input(text('图 '+r.imageIndex+' 的用途','Purpose of image '+r.imageIndex),'reference.'+i+'.role',r.role,1)).join('')+'</details></section>';
   }
   function result(s,mode){
     const versions=s.state?.versions||[],v=selected(s);
     if(!versions.length && !originalMedia(s))return '';
     const own=!!v?.mediaUrl && v.status==='succeeded';
-    const choice='<label>视频版本<select data-vi-field="selected">'+(originalMedia(s)?'<option value="original"'+attrs(s.selected,'original')+'>原始成片'+(s.state?.adoptedId==='original'?' · 已采纳':'')+'</option>':'')+
-      versions.map((version,i)=>'<option value="'+esc(version.id)+'"'+attrs(version.id,s.selected)+'>版本 '+(i+(originalMedia(s)?2:1))+' · '+esc(statusText(version))+(version.id===s.state.adoptedId?' · 已采纳':'')+'</option>').join('')+'</select></label>';
+    const adopted=' · '+text('已采纳','Adopted');
+    const choice='<label>'+text('视频版本','Video version')+'<select data-vi-field="selected">'+(originalMedia(s)?'<option value="original"'+
+      attrs(s.selected,'original')+'>'+text('原始成片','Original video')+(s.state?.adoptedId==='original'?adopted:'')+'</option>':'')+
+      versions.map((version,i)=>'<option value="'+esc(version.id)+'"'+attrs(version.id,s.selected)+'>'+text('版本 ','Version ')+
+        (i+(originalMedia(s)?2:1))+' · '+esc(statusText(version))+(version.id===s.state.adoptedId?adopted:'')+'</option>').join('')+'</select></label>';
     const src=own?v.mediaUrl:(!v&&(mode==='standalone'||mode==='film-fallback')?originalMedia(s):'');
+    const error=v?.error?errorCopy(v.error):null;
     return '<section class="vi-version">'+choice+(src?'<video controls playsinline preload="metadata" src="'+esc(src)+'"></video>':'')+
-      (v?'<p role="status" data-vi-progress="'+esc(v.id)+'">'+esc(statusText(v))+'</p>':'')+(v?.error?'<p class="vi-error">'+esc(v.error)+'</p>':'')+
-      '<div class="vi-actions">'+(own||src?'<a download href="'+esc(own?(v.downloadUrl||v.mediaUrl):src)+'">下载 MP4</a>':'')+
-      (v && !own?btn('refresh','查询原任务',!!s.busy):'')+
-      ((own||(!v&&originalMedia(s)))?btn('adopt',s.selected===s.state?.adoptedId?'已采纳':'采纳此版',!!s.busy||!s.state||s.selected===s.state?.adoptedId):'')+
-      ((v?.storyboard || (!v && s.ctx.film?.shots?.length))?btn('version-edit','查看并修改本版分镜',!!s.busy):'')+'</div></section>';
+      (v?'<p role="status" data-vi-progress="'+esc(v.id)+'">'+esc(statusText(v))+'</p>':'')+
+      (error?'<p class="vi-error">'+esc(error.message)+'</p>'+(error.source?sourceMessage(error.source):''):'')+
+      '<div class="vi-actions">'+(own||src?'<a download href="'+esc(own?(v.downloadUrl||v.mediaUrl):src)+'">'+text('下载 MP4','Download MP4')+'</a>':'')+
+      (v && !own?btn('refresh',text('查询原任务','Check existing job'),!!s.busy):'')+
+      ((own||(!v&&originalMedia(s)))?btn('adopt',s.selected===s.state?.adoptedId?text('已采纳','Adopted'):text('采纳此版','Adopt this version'),
+        !!s.busy||!s.state||s.selected===s.state?.adoptedId):'')+
+      ((v?.storyboard || (!v && s.ctx.film?.shots?.length))?btn('version-edit',text('查看并修改本版分镜','Edit this version’s storyboard'),!!s.busy):'')+'</div></section>';
+  }
+  function sourceMessage(value,attributes=''){
+    return '<details '+attributes+(value?'':' hidden')+'><summary>'+text('查看原始消息','View original message')+'</summary><p lang="zh">'+esc(value)+'</p></details>';
   }
   function render(view,s){
     const {host,mode}=view;
@@ -154,23 +263,31 @@
     const disabled=!!s.busy || !s.state;
     const label=s.busy || (s.state?.configured===false?'生成服务尚未配置密钥。':'');
     const base=s.board || selected(s)?.storyboard || s.ctx.film?.shots?.length || s.ctx.legacyNotes;
-    host.innerHTML='<header class="vi-head"><h3>'+(mode==='story'?'分镜制作':mode==='film'?'视频版本':'视频制作')+'</h3>'+
-      '<div class="vi-actions">'+(mode==='story' && s.board && hasNative?btn('archive',s.archiveView?'返回分镜草稿':'查看原片分镜',!!s.busy):'')+
-      (edit?'':btn('open',base?'修改分镜或视频':'制作新视频'))+'</div></header>'+
+    const heading=mode==='story'?text('分镜制作','Storyboard editing'):mode==='film'?text('视频版本','Video versions'):text('视频制作','Video production');
+    const imageNote=s.state?.draft?.imageInputNote;
+    host.innerHTML='<header class="vi-head"><h3>'+heading+'</h3>'+
+      '<div class="vi-actions">'+(mode==='story' && s.board && hasNative?btn('archive',s.archiveView?text('返回分镜草稿','Back to storyboard draft'):
+        text('查看原片分镜','View original storyboard'),!!s.busy):'')+
+      (edit?'':btn('open',base?text('修改分镜或视频','Edit storyboard or video'):text('制作新视频','Create a video')))+'</div></header>'+
       (mode!=='story'?result(s,mode==='film' && !view.native?.querySelector('video')?'film-fallback':mode):'')+
       (edit?'<fieldset class="vi-editor" '+(s.busy?'disabled':'')+'>'+settings(s)+
-        (base?input('对这一版的评价或修改要求','feedback',s.feedback):'')+
-        (s.board?'<details class="vi-targets"><summary>限定要修订的镜头</summary>'+s.board.shots.map((sh,i)=>'<label><input type="checkbox" data-vi-target="'+(i+1)+'" '+(s.targets.includes(i+1)?'checked':'')+'>镜头 '+(i+1)+' · '+esc(sh.title)+'</label>').join('')+'</details>':'')+
-        (s.state?.draft?.imageInputNote?'<p class="vi-note">'+esc(s.state.draft.imageInputNote)+'</p>':'')+
-        '<div class="vi-actions">'+btn('write',base?'按要求修订分镜':'生成分镜',disabled,'primary')+
-        (s.ctx.film?.shots?.length&&!s.board?btn('manual','直接编辑现有分镜',disabled):'')+'</div>'+
-        shotEditor(s)+(s.board?'<div class="vi-actions">'+btn('save','保存分镜',disabled)+btn('generate','生成这版视频',disabled||s.state?.versions?.some(active),'primary')+'</div>':'')+
+        (base?input(text('对这一版的评价或修改要求','Feedback or revision requests'),'feedback',s.feedback):'')+
+        (s.board?'<details class="vi-targets"><summary>'+text('限定要修订的镜头','Choose shots to revise')+'</summary>'+
+         s.board.shots.map((sh,i)=>'<label><input type="checkbox" data-vi-target="'+(i+1)+'" '+(s.targets.includes(i+1)?'checked':'')+'>'+
+           shotNumber(i+1)+' · '+esc(sh.title)+'</label>').join('')+'</details>':'')+
+        (imageNote?'<p class="vi-note">'+esc(translatedMessage(imageNote)||imageNote)+'</p>':'')+
+        '<div class="vi-actions">'+btn('write',base?text('按要求修订分镜','Revise storyboard'):text('生成分镜','Generate storyboard'),disabled,'primary')+
+        (s.ctx.film?.shots?.length&&!s.board?btn('manual',text('直接编辑现有分镜','Edit the original storyboard'),disabled):'')+'</div>'+
+        shotEditor(s)+(s.board?'<div class="vi-actions">'+btn('save',text('保存分镜','Save storyboard'),disabled)+
+          btn('generate',text('生成这版视频','Generate this video'),disabled||s.state?.versions?.some(active),'primary')+'</div>':'')+
         '</fieldset>':'')+
       (mode==='story'&&s.state?.versions?.length?result(s,mode):'')+
-      '<p class="vi-note" role="status" aria-live="polite" data-vi-note>'+esc(s.error||label)+'</p>'+
-      (!s.state&&!s.loading?btn('retry','重新连接'):'');
+      '<p class="vi-note" role="status" aria-live="polite" data-vi-note></p>'+sourceMessage('','data-vi-source-message')+
+      (!s.state&&!s.loading?btn('retry',text('重新连接','Reconnect')):'');
+    note(view,s.error||label);
   }
   function bindValue(target,s){
+    if(target.hasAttribute('data-vi-url')){s.imageUrl=target.value;return;}
     const f=target.dataset.viField;if(!f)return;
     const v=target.value, path=f.split('.'), shot=s.board?.shots[s.shot];
     if(f==='duration'){s.duration=v===''?NaN:Number(v);s.dirty=true;return;}
@@ -226,7 +343,7 @@
       const data=await api(s,path,body);
       key?.clear();setState(s,data,path==='/draft'||path==='/storyboard');return data;
     }catch(error){
-      if(error.status===409){setState(s,await api(s));error.message+=' 已读取其他页面的新版本，请核对后再提交。';}
+      if(error.status===409){setState(s,await api(s));error.message+=refreshed;}
       if(error.status>=400 && error.status<500 && error.status!==409 && error.status!==429)key?.clear();
       throw error;
     }
@@ -255,7 +372,7 @@
         s.images=s.ctx.images.map(im=>({...im}));
         s.duration=Math.max(3,Math.min(30,Math.round(s.ctx.film.duration)));s.ratio=M.platformRatio(s.ctx.platform);
       }
-      s.board=M.archiveBoard({...s.ctx,images:s.images},s.duration,s.ratio);
+      s.board=M.archiveBoard({...s.ctx,images:s.images},s.duration,s.ratio,english()?'en':undefined);
       s.shot=0;s.targets=[];s.dirty=true;return renderAll(s);
     }
     if(action==='version-edit'){
@@ -269,7 +386,7 @@
       const url=view.host.querySelector('[data-vi-url]').value.trim();
       if(!/^https:\/\//i.test(url))throw Error('请填写可公开读取的 HTTPS 图片地址。');
       if(s.images.length>=9)throw Error('最多可添加 9 张商品参考图。');
-      s.images.push({url,label:'商品参考图'});updateRefs(s);s.dirty=true;return renderAll(s);
+      s.images.push({url,label:'商品参考图'});s.imageUrl='';updateRefs(s);s.dirty=true;return renderAll(s);
     }
     if(!s.state)throw Error('请先连接视频服务。');
     const labels={write:'正在编写分镜…',save:'正在保存分镜…',generate:'正在提交视频…',adopt:'正在保存采纳结果…',refresh:'正在查询任务…'};
@@ -317,10 +434,13 @@
     const prev=owners.get(container);
     if(prev?.host.isConnected&&prev.key===key&&prev.mode===mode&&prev.native===native)return;
     prev?.host.remove();
-    const host=document.createElement('section');host.className='vi-panel';host.dataset.viEntry=ctx.entry;
+    const host=document.createElement('section');host.className='vi-panel';host.dataset.viEntry=ctx.entry;host.dataset.noI18n='';
     const view={host,mode,native,key};owners.set(container,view);s.views.add(view);container.append(host);styles(host);
     const onerror=error=>{s.error=error.message;note(view,s.error);};
     host.addEventListener('input',e=>bindValue(e.target,s));
+    host.addEventListener('toggle',e=>{
+      if(e.target.isConnected&&e.target.matches('.vi-refs'))s.referencesOpen=e.target.open;
+    },true);
     host.addEventListener('change',async e=>{
       try{
         if(e.target.hasAttribute('data-vi-target')){
@@ -365,5 +485,6 @@
       }
     }catch{/* Archived media remains playable if the service is unavailable. */}
   }
+  document.addEventListener('ui-language-change',()=>{for(const session of sessions.values())renderAll(session);});
   window.FCVideoIteration=Object.freeze({mount,preview});
 })();

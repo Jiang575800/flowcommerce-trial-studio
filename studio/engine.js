@@ -461,7 +461,7 @@ function imageLabel(value){
  return listingEnglish()&&/\p{Script=Han}/u.test(label)?'Product image':label;
 }
 const pic=(id,cls='',alt='',eager=false)=>src(id)?`<img class="${h(cls)}" src="${h(src(id))}" alt="${h(imageLabel(alt||aname(id)))}" ${eager?'loading="eager" decoding="sync" fetchpriority="high"':'loading="lazy" decoding="async"'}>`:'';
-const photoBtn=(id,cls='',alt='')=>`<button type="button" data-act="zoom" data-id="${h(id)}" aria-label="查看大图 · ${h(imageLabel(alt||aname(id)))}" class="thumbbtn">${pic(id,cls,alt)}</button>`;
+const photoBtn=(id,cls='',alt='')=>`<button type="button" data-act="zoom" data-id="${h(id)}" ${alt?'data-photo-label="'+h(imageLabel(alt))+'"':''} aria-label="查看大图 · ${h(imageLabel(alt||aname(id)))}" class="thumbbtn">${pic(id,cls,alt)}</button>`;
 const button=(act,label,cls='',extra='')=>`<button type="button" data-act="${act}" class="${cls}" ${extra}>${h(label)}</button>`;
 const attr=(key,v)=>'data-'+key+'="'+h(v)+'"';
 const safeWeb=url=>{try{const u=new URL(url);return u.protocol==='https:'?u.href:''}catch{return ''}};
@@ -1708,7 +1708,7 @@ async function pmMakeCreators(p){
  c.origin=mode==='live'?'实时 GPT':'离线草稿';
 }
 function pmCreatorTerms(c){
- const rows=[['合作形式',pmCreatorModes().find(([key])=>key===c.type)?.[1]],['活动日期',c.start+' 至 '+c.end]];
+ const rows=[['合作形式',pmCreatorModes().find(([key])=>key===c.type)?.[1]],['活动日期',c.start+(listingEnglish()?' to ':' 至 ')+c.end]];
  if(c.type!=='sponsored'&&c.rate!=='')rows.push(['佣金率',c.rate+'%']);
  if(c.type==='affiliate')rows.push(['佣金预算上限',promoMoney(Number(c.cap))]);
  if(['flat','sponsored','external'].includes(c.type))rows.push(['固定费用 / 人',promoMoney(Number(c.fee))]);
@@ -2596,11 +2596,12 @@ if(st===6&&(!sameProduct()||d.videoIntent==='skip'))d.video='skip';
 function photoLibrary(){
  modal('原始商品照片',`<div class="media-grid">${S.photos.map(id=>`<div class="media-card">${photoBtn(id)}<div class="media-cap">${h(aname(id))}<span class="small">${h(asset(id).kind)}</span></div></div>`).join('')}</div>`);
 }
-function currentOverlayZoom(id){
+function currentOverlayZoom(id,label){
  if(!src(id))return;
  const old=$('#dialog').open?($('#dialog').classList.contains('buyer-dialog')?'buyer':$('#dialogTitle').textContent==='原始商品照片'?'photos':''):'';
+ const title=listingEnglish()&&B.assets[id]?label||imageLabel(aname(id)):aname(id);
  $('#dialog').classList.remove('buyer-dialog');
- modal(aname(id),`<img class="fullimg" src="${h(src(id))}" alt="${h(aname(id))}">${old?'<div class="block-gap">'+button(old==='buyer'?'fullBuyer':'allPhotos',old==='buyer'?'返回买家预览':'返回照片','quiet')+'</div>':''}`);
+ modal(title,`<img class="fullimg" src="${h(src(id))}" alt="${h(title)}">${old?'<div class="block-gap">'+button(old==='buyer'?'fullBuyer':'allPhotos',old==='buyer'?'返回买家预览':'返回照片','quiet')+'</div>':''}`);
 }
 document.addEventListener('click',async event=>{
  const el=event.target.closest('[data-act]');if(!el||el.disabled||busy)return;
@@ -2652,7 +2653,7 @@ if(act==='generate'&&case25()&&d.stage===1){
  if(act==='modRewrite')return guarded(()=>rewriteModule(i));
  if(act==='modImage')return guarded(()=>moduleImage(i));
  if(act==='useModImage'){const m=d.aplus[i];if(m.candidate&&!m.locked){m.image=m.candidate;m.candidate='';save();keepView();toast('已采用模块配图')}return}
- if(act==='zoom'){currentOverlayZoom(id);return}
+ if(act==='zoom'){currentOverlayZoom(id,el.dataset.photoLabel);return}
  if(act==='allPhotos')return photoLibrary();
  if(act==='selectMedia'){viewMedia=id;refreshBuyer();return}
  if(act==='showBullets'){showAll=!showAll;refreshBuyer();return}
@@ -3219,7 +3220,10 @@ function updateA(root,d,i){
 
 
 function adapt(x,tt,step,prompt){
- const orig=x.prompts[Number(tt)][step-2],q=prompt.replace(orig,'').trim(),v=base(x,tt),title=q.match(/(?:题目|标题|标题改成|标题改为|标题写成|标题用|标题写|标题设为|标题换成)\s*[：:为]?\s*[「“"《]([^」”"》\n]+)[」”"》]/);
+ const orig=x.prompts[Number(tt)][step-2],q=prompt.replace(orig,'').trim(),v=base(x,tt);
+ const title=q.match(/(?:题目|标题|标题改成|标题改为|标题写成|标题用|标题写|标题设为|标题换成)\s*[：:为]?\s*[「“"《]([^」”"》\n]+)[」”"》]/)
+  ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*[“"]([^”"\n]+)[”"]/i)
+  ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*‘([^’\n]+)’/i);
  if(step===2){
   const out=v.copy;
   if(/精简标题|短标题|标题短|简短标题|标题精简|标题再短/.test(q))out.title=x.tt.title;
@@ -3242,12 +3246,14 @@ function adapt(x,tt,step,prompt){
   let count=q.match(/(?:只要|只留|保留|只做)\s*([3456三四五六])\s*张/);if(count)out.length=Number(count[1])||'零一二三四五六'.indexOf(count[1]);
   return out
  }
- const out=v.rich;if(/浅色|白底|白色背景|留白版/.test(q))out.look='paper';
- if(/深色|深底|深背景/.test(q))out.look='ink';
- if(/图在左|图片放左|左图右文/.test(q))out.left=true;
- if(/图在右|图片放右|右图左文/.test(q))out.left=false;
+ const out=v.rich;
+ const presetLines=new Set(q.split('\n').map(line=>line.trim().toLowerCase().replace(/\.$/,'')));
+ if(/浅色|白底|白色背景|留白版/.test(q)||presetLines.has('white background'))out.look='paper';
+ if(/深色|深底|深背景/.test(q)||presetLines.has('dark background'))out.look='ink';
+ if(/图在左|图片放左|左图右文/.test(q)||presetLines.has('image on the left'))out.left=true;
+ if(/图在右|图片放右|右图左文/.test(q)||presetLines.has('image on the right'))out.left=false;
  if(title)out.rows[0].t=title[1];
- if(/精简说明|只留小标题/.test(q))out.rows.slice(1).forEach(a=>a.b='');return out
+ if(/精简说明|只留小标题/.test(q)||presetLines.has('shorten the copy'))out.rows.slice(1).forEach(a=>a.b='');return out
 }
 const range=n=>Array.from({length:n},(_,i)=>i), serif=[1,2,3,4,6,8,10,12,13,14,15,16,24];
 function mix(hex,f=.89){return '#'+hex.slice(1).match(/../g).map(k=>Math.round(parseInt(k,16)*(1-f)+255*f).toString(16).padStart(2,'0')).join('')}
@@ -3449,13 +3455,32 @@ function sync(){
 }
 function refs(){
  const item=x(),r=item.ref[S.channel],selected=pickedRefs();
- return '<details class="v130-proof"><summary>样稿参考了什么<span>'+h(r.map(a=>a.short).join('　/　'))+'</span></summary><div class="v130-evidence"><p>'+h(item.why[idx()])+'</p><div class="v130-examples">'+r.map(a=>'<div>'+photoBtn(a.img,'',a.short)+'<div><b>'+h(a.short)+'</b><small>'+h(a.period+' · '+a.metric+' · '+a.photos+' 张商品图'+(a.aplus?' · '+a.aplus+' 个 A+ 模块':''))+'</small>'+link(a.url,'原商品页 ↗')+'</div></div>').join('')+'</div><p class="small">样稿依据存档编写。竞品页后来勾选的商品供对照，离线演示不会根据新链接重写。</p></div></details>'+(selected.length?'<details class="v130-proof"><summary>我选的参考商品 · '+selected.length+'</summary><div class="v130-examples">'+selected.map(v=>'<div>'+(v.pictures?.[0]?photoBtn(v.pictures[0]):'')+'<div>'+h(v.title||v.short)+'<br>'+link(v.url,'查看商品 ↗')+'</div></div>').join('')+'</div></details>':'');
+ const title=a=>listingEnglish()?referenceTitle(a):a.short;
+ const original=item.why[idx()],englishNote=window.FCCampaignReferenceNotes?.[item.n]?.[idx()];
+ const evidence=listingEnglish()&&!englishNote
+  ?'<details lang="zh-Hans" data-user-content><summary lang="en">Original reference notes</summary><p>'+h(original)+'</p></details>'
+  :'<p>'+h(listingEnglish()?englishNote:original)+'</p>';
+ const metrics=a=>listingEnglish()
+  ?[listingCopy(a.period),listingCopy(a.metric),a.photos+' product images',a.aplus?a.aplus+' A+ modules':''].filter(Boolean).join(' · ')
+  :a.period+' · '+a.metric+' · '+a.photos+' 张商品图'+(a.aplus?' · '+a.aplus+' 个 A+ 模块':'');
+ return '<details class="v130-proof"><summary>样稿参考了什么<span>'+h(r.map(title).join(listingEnglish()?' / ':'　/　'))+'</span></summary><div class="v130-evidence">'+evidence+
+ '<div class="v130-examples">'+r.map(a=>'<div>'+photoBtn(a.img,'',title(a))+'<div><b>'+h(title(a))+'</b><small>'+h(metrics(a))+'</small>'+link(a.url,'原商品页 ↗')+'</div></div>').join('')+
+ '</div><p class="small">样稿依据存档编写。竞品页后来勾选的商品供对照，离线演示不会根据新链接重写。</p></div></details>'+
+ (selected.length?'<details class="v130-proof"><summary>我选的参考商品 · '+selected.length+'</summary><div class="v130-examples">'+selected.map(v=>'<div>'+(v.pictures?.[0]?photoBtn(v.pictures[0]):'')+'<div><span data-user-content>'+h(v.title||v.short)+'</span><br>'+link(v.url,'查看商品 ↗')+'</div></div>').join('')+'</div></details>':'');
 }
+function promptCopy(st,value) {
+ if(st!==4||!api.materials()||!listingEnglish())return value;
+ const original=x().prompts[idx()][st-2],translated=window.FCCampaignRichPrompts?.[x().n-1]?.[idx()];
+ if(!translated)return value;
+ const copy=value===original||value.startsWith(original+'\n')?translated+value.slice(original.length):value;
+ return copy.replace(/\n(白色背景|深色背景|精简说明|图在左|图在右)。(?=\n|$)/g,(_,line)=>'\n'+listingCopy(line)+'.');
+}
+
 function prompt(st){
- const current=read(),presets=st===2?(tt()?['规格放在开头','用途优先']:['精简标题','只留三条卖点','精简描述']):st===3?(tt()?['副图不加字','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]:['副图不加字','只留规格','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]):tt()?['白色背景','深色背景','精简说明']:['白色背景','深色背景','图在左','图在右'];
- if(!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(current.p[st-2])+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+refs();
+ const current=read(),copy=promptCopy(st,current.p[st-2]),presets=st===2?(tt()?['规格放在开头','用途优先']:['精简标题','只留三条卖点','精简描述']):st===3?(tt()?['副图不加字','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]:['副图不加字','只留规格','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]):tt()?['白色背景','深色背景','精简说明']:['白色背景','深色背景','图在左','图在右'];
+ if(!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+refs();
  const tip=st===2?'还支持写「标题改为“你的英文标题”」。':st===3?(tt()?'可在生成后更换照片、调整顺序或图注。':'生成后可逐张开关标注、更换位置和排序。原片已印的字会保留。'):'还支持写「首屏标题改为“你的英文标题”」。';
- return '<section class="panel v130-request"><div class="panelhead"><h2><label for="v130-prompt">商家给 AI 的提示词</label></h2>'+btn('reset','恢复示例')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(current.p[st-2])+'</textarea><div class="v130-help"><span>试试追加</span>'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div><p class="small">离线演示会套用预制英文稿和上方指令。'+tip+' 其他自由要求会保存，未接入实时生成。</p></section>'+refs()+(x().note?'<p class="v130-note">'+h(x().note)+'</p>':'')
+ return '<section class="panel v130-request"><div class="panelhead"><h2><label for="v130-prompt">商家给 AI 的提示词</label></h2>'+btn('reset','恢复示例')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help"><span>试试追加</span>'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div><p class="small">离线演示会套用预制英文稿和上方指令。'+tip+' 其他自由要求会保存，未接入实时生成。</p></section>'+refs()+(x().note?'<p class="v130-note">'+h(x().note)+'</p>':'')
 }
 function resultHeader(st){
  return '<div class="v130-hd"><h2>'+h(st===2?'英文文案':st===3?'商品相册':tt()?'手机详情图文':'A+ 展示效果')+'</h2><div>'+(st===2?btn('text','下载文案'):'')+btn('regen','重新生成')+'</div></div>'
@@ -3616,9 +3641,10 @@ document.addEventListener('click',async ev=>{
  }
  if(a==='reset'||a==='append'){
    const input=$('#v130-prompt');if(!input)return;
-   if(a==='reset')input.value=x().prompts[idx()][st-2];
-   else if(!input.value.includes('\n'+z+'。'))input.value=input.value.trim()+'\n'+z+'。';
-   input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();return;
+   const previous=w.p[st-2];
+   const hasPreset=previous.split('\n').some(line=>line===z+'。'||line===listingCopy(z)+'.');
+   const next=a==='reset'?x().prompts[idx()][st-2]:hasPreset?previous:previous.trim()+'\n'+z+'。';
+   w.p[st-2]=next;input.value=promptCopy(st,next);sync();renderIndex();soon();input.focus();return;
  }
  if(a==='regen')return generate(st);
  if(a==='redo'){closeModal();return generate(i,true)}
@@ -3679,6 +3705,29 @@ const item=()=>V130.byID[S.catalog25],plan=()=>PLANS140[item().n],tt=()=>isTikTo
 const num=v=>{let n=promoNum(v);return n!==null&&n>=0?n:null},rd=n=>Math.round((n+Number.EPSILON)*100)/100;
 const list=pmTokens,br='\n',full=()=>W130.data().copy.title||item().name;
 const pack=()=>[S.f.brand,plan().english].filter(Boolean).join(' '),product=()=>item().name;
+const englishSample=()=>listingEnglish()?window.FCCampaignSamples?.[Number(item().n)-1]:null;
+const sampleRights='仅限约定账号自然发布。广告、剪辑和跨平台复用需另外确认。';
+const campaignProduct=()=>listingEnglish()?plan().english:product();
+const topicFor=(value,i)=>englishSample()&&value===plan().ideas[i].topic?plan().ideas[i].am:value;
+const shotFor=(value,i)=>englishSample()&&value===(tt()?plan().ideas[i].shoot:plan().ideas[i].amazonShot)?plan().ideas[i].brief:value;
+const asUser=value=>'<span data-user-content>'+h(value)+'</span>';
+function campaignValue(key,value) {
+ if(!englishSample()||typeof value!=='string')return value;
+ const q=plan(),en=englishSample();
+ if(key==='audience'&&value===q.audience)return en.audience;
+ if(key==='position'&&value===q.position)return en.position;
+ if(key==='goal'&&value===q.request)return en.request;
+ if(key==='objective'&&value===q.test[+tt()])return en.test[+tt()];
+ if(key==='rights'&&value===sampleRights)return listingCopy(value);
+ if(key==='adName'&&value===(tt()?'GMV':'SP')+' · '+(S.f.sku||'Demo')+' · '+product())return value.slice(0,-product().length)+campaignProduct();
+ const entry=key.match(/^calendar\.entries\.(\d+)\.(topic|shot|format)$/);
+ if(!entry)return value;
+ const i=Number(entry[1]);
+ if(entry[2]==='topic')return topicFor(value,i);
+ if(entry[2]==='shot')return shotFor(value,i);
+ return value===kinds()[i]?listingCopy(value):value;
+}
+
 const btn=(type,label,cl='quiet',n='')=>'<button type="button" class="'+cl+'" data-p140="'+type+'" data-n="'+h(n)+'">'+h(label)+'</button>';
 const box=(label,inner,op=false)=>'<details class="p14-fold" '+(op?'open':'')+'><summary>'+h(label)+'</summary><div>'+inner+'</div></details>';
 const note=s=>'<p class="p14-note">'+h(s)+'</p>',warn=s=>'<p class="p14-warn" role="status">'+h(s)+'</p>';
@@ -3688,10 +3737,10 @@ const stat=(a)=>'<dl class="p14-stats">'+a.map(([key,v])=>'<div><dt>'+h(key)+'</
 const statusNames=['待沟通','已沟通','已确认合作','已寄样','已交付'],permissions=['未授权','已核验广告授权','已到期或撤销'];
 const kinds=()=>tt()?['商品演示','细节近拍','买家问答']:['场景图文','对照实测','选购问答'];
 const docs=(key,lbl)=>promoLinkDoc(key,lbl+' ↗');
-const asins=()=>{const seen=new Set([item().asin,api.product().asin]),output=[];for(let r of [...pickedRefs(),...item().ref.amazon]){let id=pmAsin(r.url)||(/^[A-Z0-9]{10}$/.test(r.id)?r.id:'');if(id&&!seen.has(id)){seen.add(id);output.push({id,name:r.short||r.indexTitle||r.title||id,url:'https://www.amazon.com/dp/'+id})}}return output};
+const asins=()=>{const seen=new Set([item().asin,api.product().asin]),output=[];for(let r of [...pickedRefs(),...item().ref.amazon]){let id=pmAsin(r.url)||(/^[A-Z0-9]{10}$/.test(r.id)?r.id:'');if(id&&!seen.has(id)){seen.add(id);output.push({id,name:referenceTitle(r)||r.indexTitle||id,url:'https://www.amazon.com/dp/'+id})}}return output};
 const profiles=['Erin','Jamie','Noel','Sage','Robin','Alex','Sky','Cameron','Finley','Casey','Morgan','Sam','Jordan','Avery','Riley','Terry','Taylor','Drew','Shannon','Jules','Emery','Sidney','Chris','Parker','Ash'];
 const profile=(i)=>profiles[(item().n-1+i*9+(tt()?6:0))%profiles.length];
-const name=i=>(currentPromotion()?.people?.[i]?.handle?.trim()||profile(i))+' · '+plan().ideas[i].niche;
+const name=i=>(currentPromotion()?.people?.[i]?.handle?.trim()||profile(i))+' · '+(englishSample()?.niches[i]||plan().ideas[i].niche);
 const isCC=()=>!tt()&&state().route==='cc';
 function state(){
  const d=D(),slot=promotionSlot();
@@ -3705,13 +3754,13 @@ function state(){
  const rows=q.ideas.map((r,i)=>({date:when([0,2,5][i]),topic:r.topic,hook:am?r.am:r.tt,shot:am?r.amazonShot:r.shoot,body:r.brief,end:r.end,format:kinds()[i],published:false,link:''}));
  d[slot]={edition:140,tab:d.promotion?.tab||d.promotionTab||'home',audience:q.audience,goal:q.request,position:q.position,productId:am?api.product().asin:'',landing:'',cost:q.cost,profit:margin?.toFixed(2)??'',share:String(share),
    ccStart:when(),start:when(),days:'7',daily:String(+q.daily+(am?0:8)),bid:q.bid,roi:roi===null?'':String(roi),cvr:'8',mode:'keyword',match:'精准匹配',terms:q.kw.replaceAll(';',br),neg:q.neg.replaceAll(';',br),targets:[asins()[0]?.id].filter(Boolean),custom:'',adName:(am?'SP':'GMV')+' · '+(S.f.sku||'Demo')+' · '+product(),objective:q.test[+tt()],media:[0,1],post:'',
-   route:am?'fee':'target',rate:q.rate,fee:s?String(25+5*Math.ceil(s/5)):'',cap:'5000',period:'30',sample:'1',due:when(14),rights:'仅限约定账号自然发布。广告、剪辑和跨平台复用需另外确认。',people:q.ideas.map((r,i)=>({chosen:i===0,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false})),ccDraft:null,ccSign:'',calendar:{entries:rows,start:when(),focus:'',next:[]},reports:{kind:'ads',sets:{}},note:'',adsNotes:'',calendarNotes:'',creatorNotes:''};
+   route:am?'fee':'target',rate:q.rate,fee:s?String(25+5*Math.ceil(s/5)):'',cap:'5000',period:'30',sample:'1',due:when(14),rights:sampleRights,people:q.ideas.map((r,i)=>({chosen:i===0,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false})),ccDraft:null,ccSign:'',calendar:{entries:rows,start:when(),focus:'',next:[]},reports:{kind:'ads',sets:{}},note:'',adsNotes:'',calendarNotes:'',creatorNotes:''};
  return d[slot];
 }
 function get(path){if(path==='price')return offer().price;return path.split('.').reduce((a,k)=>a[k],state())}
 function put(path,v){if(path==='price'){offer().price=v;return}let a=path.split('.'),k=a.pop(),obj=a.reduce((o,part)=>o[part],state());obj[k]=v}
 function ctrl(key,title,o={}){
- const attrs='data-f140="'+h(key)+'" '+(o.attrs||''),val=(o.val??get(key))??'',type=o.type||'text',ch=o.options;
+ const attrs='data-f140="'+h(key)+'" '+(o.attrs||''),val=campaignValue(key,(o.val??get(key))??''),type=o.type||'text',ch=o.options;
  const el=ch?'<select '+attrs+'>'+ch.map((r,i)=>{const [v,t]=Array.isArray(r)?r:[String(i),r];return option(String(v),t,String(val))}).join('')+'</select>':o.rows?area(attrs,val,o.rows):input(attrs,val,o.ph||'',type);
  return field(title,el,!!o.wide);
 }
@@ -3723,7 +3772,7 @@ const identity=()=>tt()?'TikTok Shop':'Amazon';
 const method=()=>tt()?'Product GMV Max':'Sponsored Products';
 const isActive=id=>tt()?!!id.trim()&&/^\d+$/.test(id.trim()):/^[A-Z0-9]{10}$/i.test(id.trim());
 const pinned=()=>tt()?'Shop 商品 ID':'自有 ASIN';
-const titleLine=()=>'<div class="p14-product"><canvas data-hero140 aria-label="当前商品主图"></canvas><div><strong>'+h(product())+'</strong><span>'+h([S.f.brand,S.f.sku,usd(price()),item().mock141!=null&&W130.data().gallery[0].p===item().mock141?'AI 白底候选图':''].filter(Boolean).join('　·　'))+'</span></div>'+button('nav','查看商品页','plain',attr('i','7'))+'</div>';
+const titleLine=()=>'<div class="p14-product"><canvas data-hero140 aria-label="当前商品主图"></canvas><div><strong>'+h(campaignProduct())+'</strong><span>'+h([S.f.brand,S.f.sku,usd(price()),item().mock141!=null&&W130.data().gallery[0].p===item().mock141?'AI 白底候选图':''].filter(Boolean).join('　·　'))+'</span></div>'+button('nav','查看商品页','plain',attr('i','7'))+'</div>';
 function calc(){
  const p=state(),s=price(),cost=num(p.cost),g=num(p.profit),share=num(p.share),rate=num(p.rate);
  if(!s||cost===null||g===null||share===null||share>100||(share>0&&(rate===null||rate>100)))return {};
@@ -3738,11 +3787,11 @@ function figures(){
 }
 function home(){
  const p=state(),q=plan();
- return '<div class="p14-lead"><canvas data-hero140 aria-label="当前商品主图"></canvas><div><div class="p14-meta">'+h([S.f.brand,S.f.sku,item().mock141!=null&&W130.data().gallery[0].p===item().mock141?'AI 白底候选图':''].filter(Boolean).join('　/　'))+'</div><h2>'+h(product())+'</h2><p>'+h(full())+'</p>'+button('nav','查看商品页','plain',attr('i','7'))+'</div></div>'+
+ return '<div class="p14-lead"><canvas data-hero140 aria-label="当前商品主图"></canvas><div><div class="p14-meta">'+h([S.f.brand,S.f.sku,item().mock141!=null&&W130.data().gallery[0].p===item().mock141?'AI 白底候选图':''].filter(Boolean).join('　/　'))+'</div><h2>'+h(campaignProduct())+'</h2><p data-user-content>'+h(full())+'</p>'+button('nav','查看商品页','plain',attr('i','7'))+'</div></div>'+
  block('这次推广给谁看',grid([ctrl('audience','目标买家',{rows:2}),ctrl('goal','商家要求',{rows:2})])+note('商家要求会保存在方案里，供达人和自营账号拍摄时核对。'))+
  block('每卖一件，能花多少广告费',grid([money('price','售价（与上架同步，USD）'),money('cost','货品、履约及平台费 / 单（USD）'),money('profit','希望保留的利润 / 单（USD）'),pct('rate','佣金率（%）'),pct('share','预计计佣订单占比（%）'),money('daily','广告日预算（USD）')],3)+'<div id="p14-finance" aria-live="polite">'+figures()+'</div>','<span class="p14-meta">可修改的演示假设</span>')+
  box('填写真实投放前要核对的资料',grid([ctrl('productId',pinned(),{ph:tt()?'填写已上架的店铺商品编号':'填写自己的 10 位 ASIN'}),ctrl('landing','商品页链接',{ph:'https://…'})])+note('示例商品编号只用来核对资料。实际推广前需确认店铺、商品可售状态、库存和账号资格。')+note(q.risk))+
- box('本周准备做什么',pmSummary([['合作内容',p.calendar.entries[0].topic],['广告形式',method()],['账号定位',p.position],['复盘重点',tt()?'核对自然成交与广告费，查看扣除佣金和退款后的利润。':'按搜索词看订单与实际花费，复核高花费无订单的词。']])) 
+ box('本周准备做什么',pmSummary([['合作内容',topicFor(p.calendar.entries[0].topic,0)],['广告形式',method()],['账号定位',campaignValue('position',p.position)],['复盘重点',tt()?'核对自然成交与广告费，查看扣除佣金和退款后的利润。':'按搜索词看订单与实际花费，复核高花费无订单的词。']]))
 }
 function chosen(){return state().people.map((p,i)=>p.chosen?i:null).filter(i=>i!==null)}
 function allowed(r){return +r.stage===4&&+r.license===1&&tiktokURL(r.url)&&!!r.expiry&&r.expiry>=when()&&r.expiry>=(state().start||when())}
@@ -3771,17 +3820,17 @@ function signature(){const p=state();return JSON.stringify([p.fee,p.rate,p.sampl
 function staleInvite(p){return (p.invite!==null||p.brief!==null||p.ccDraft!=null)&&p.sign!==signature()}
 function perPerson(i){
  const p=state(),a=p.people[i],r=plan().ideas[i],key='people.'+i+'.',tag=tt()?'带商品链接的短视频':'站外原创内容';
- return '<article class="p14-person"><header><h3>'+h(name(i))+'</h3><span class="p14-meta">'+tag+'　·　'+h(statusNames[+a.stage])+'</span></header>'+note(tt()?r.shoot:r.amazonShot)+
+ return '<article class="p14-person"><header><h3 data-user-content>'+h(name(i))+'</h3><span class="p14-meta">'+tag+'　·　'+h(statusNames[+a.stage])+'</span></header>'+note(shotFor(tt()?r.shoot:r.amazonShot,i))+
  grid([ctrl(key+'handle','称呼或账号',{ph:profile(i)+'（模拟）'}),ctrl(key+'stage','跟进状态',{options:statusNames})])+
  '<div class="p14-stale">'+(staleInvite(a)?warn('合作条件已改，请核对手动修改的内容。'):'')+'</div>'+
  ctrl(key+'invite','英文邀约',{rows:7,val:outreach(i,'invite')})+
- box('拍摄任务与使用范围',ctrl(key+'brief','英文拍摄任务书',{rows:8,val:outreach(i,'brief')})+note(p.rights))+
+ box('拍摄任务与使用范围',ctrl(key+'brief','英文拍摄任务书',{rows:8,val:outreach(i,'brief')})+'<p class="p14-note" data-user-content>'+h(campaignValue('rights',p.rights))+'</p>')+
  box('交付链接与广告授权',grid([ctrl(key+'url',tt()?'TikTok 原帖链接':'发布链接',{ph:'https://…'}),ctrl(key+'license','广告使用权',{options:permissions}),date(key+'expiry','授权截止日'),ctrl(key+'memo','凭据或跟进备注',{ph:'如合同编号或约定范围'})])+note(tt()?'仅已交付、已核验广告权限且覆盖测试期的有效视频链接，可加入广告备选。需在平台复核授权。':'单独记录是否已取得广告使用权。Sponsored Products 方案使用商品详情页。'),+a.stage===4)+
  '<div class="p14-row">'+btn('copyInvite','复制邀约','quiet',i)+((a.invite!==null||a.brief!==null)?btn('resetInvite','恢复按条件生成的底稿','plain',i):'')+'</div></article>'
 }
 function creators(){
  const p=state(),q=plan(),cc=isCC();
- const pick=q.ideas.map((r,i)=>'<label class="p14-candidate"><input type="checkbox" data-c140="people.'+i+'.chosen" '+(p.people[i].chosen?'checked':'')+'><span><b>'+h(name(i))+'</b><span>'+h(r.topic)+'</span><small>'+h(tt()?r.tt:r.am)+'</small></span></label>').join('');
+ const pick=q.ideas.map((r,i)=>'<label class="p14-candidate"><input type="checkbox" data-c140="people.'+i+'.chosen" '+(p.people[i].chosen?'checked':'')+'><span><b data-user-content>'+h(name(i))+'</b><span>'+h(topicFor(r.topic,i))+'</span><small>'+h(tt()?r.tt:r.am)+'</small></span></label>').join('');
  let input=tt()?[pct('rate','成交佣金（%）')]:[money('fee','每位约稿费（USD）')];
  let cond=cc?grid([money('cap','佣金预算上限（USD）'),pct('rate','奖励佣金（%）'),money('period','活动天数',{attrs:'min="30" max="365" step="1"'}),date('ccStart','活动开始日')]):grid([...input,money('sample','每人寄样数',{attrs:'min="0" step="1"'}),date('due','期望交稿日')],3);
  return titleLine()+block('合作方式',tt()?'<b>TikTok Shop Affiliate · 定向合作</b>'+note('在联盟中心按受众、同类带货内容和成交记录筛人。确认样品和交稿方式后，再向选中的达人发出邀请。'):ctrl('route','选择合作方式',{options:[['fee','站外定向约稿 · 按条付费'],['cc','Creator Connections · 按成交奖励']]}),docs(tt()?'collab':'affiliate',tt()?'联盟合作说明':'美国站品牌合作说明'))+
@@ -3814,7 +3863,10 @@ function adFigures(){
   if(p.mode==='product'&&list(p.custom).some(x=>!/^[A-Z0-9]{10}$/i.test(x)))alerts.push('格式不符的 ASIN 已排除。');
  }
  if(!isActive(p.productId))alerts.push('待补充有效的'+pinned()+'，可先下载策划稿。');
- return stat([['观察期预算估算',usd(test)],...extra])+note((p.start?p.start+' 至 '+endDate()+'。':'')+'日预算乘观察天数仅用于规划，不代表平台实际扣款上限。'+(tt()?'上方成交额按预算用满计算，含自然成交。':'可承受 CPC 按每单可用广告费乘预估点击转化率估算，向下取整到美分。'))+(alerts.length?warn(alerts.join(' ')):'')
+ const period=p.start?(listingEnglish()?p.start+' to '+endDate()+'. ':p.start+' 至 '+endDate()+'。'):'';
+ const budgetHint=listingCopy('日预算乘观察天数仅用于规划，不代表平台实际扣款上限。');
+ const estimateHint=listingCopy(tt()?'上方成交额按预算用满计算，含自然成交。':'可承受 CPC 按每单可用广告费乘预估点击转化率估算，向下取整到美分。');
+ return stat([['观察期预算估算',usd(test)],...extra])+note(period+budgetHint+(listingEnglish()?' ':'')+estimateHint)+(alerts.length?warn(alerts.map(listingCopy).join(' ')):'')
 }
 function targeting(){
  const p=state(),q=plan();
@@ -3824,7 +3876,7 @@ function targeting(){
 }
 function assets(){
  const p=state(),rows=p.calendar.entries;
- const opts=rows.map((r,i)=>'<div>'+tick('media',r.topic,p.media.includes(i),' value="'+i+'"')+'<small>'+h(r.hook)+'</small></div>').join('');
+ const opts=rows.map((r,i)=>'<div>'+tick('media',topicFor(r.topic,i),p.media.includes(i),' value="'+i+'"')+'<small>'+h(r.hook)+'</small></div>').join('');
  const acts=chosen().map(i=>{const r=p.people[i],ok=mediaOK(r);return tick('people.'+i+'.use',name(i)+'　·　'+(ok?'已记录授权，加入备选':'待交付或授权未覆盖观察期'),r.use&&ok,ok?'':' disabled')}).join('');
  return note('商品卡随商品准备。下面勾选的是自营待拍题目，发布并关联商品后才有原帖。平台从合资格的素材中优化展示。')+
  '<div class="p14-media">'+opts+'</div>'+ctrl('post','自有、已获投放许可的 TikTok 原帖（可选）',{ph:'https://www.tiktok.com/@…/video/…'})+
@@ -3838,17 +3890,21 @@ function ads(){
  '<div id="p14-adfig" aria-live="polite">'+adFigures()+'</div>',docs(tt()?'gmv':'amazonAds','官方设置说明'))+
  block(tt()?'商品与素材':'选择定向对象',tt()?assets():targeting(),tt()?docs('rights','授权方式'):'')+
  block('投放前核对',ctrl('objective','本轮想验证什么',{rows:2})+
- note(tt()?'在 Ads Manager 核对店铺授权和已有活动，选择本商品、目标 ROI、日预算和排期。复盘时核对自然成交、退款与佣金。':'核对广告资格、商品在售状态和库存。在广告后台选 Sponsored Products，核对价格、定向和预算后再提交。')+ctrl('adsNotes','给投手的备注',{rows:2})+note('商家要求　'+p.goal)+'<div class="p14-row">'+btn('adsReport','查看复盘','quiet')+'</div>')
+ note(tt()?'在 Ads Manager 核对店铺授权和已有活动，选择本商品、目标 ROI、日预算和排期。复盘时核对自然成交、退款与佣金。':'核对广告资格、商品在售状态和库存。在广告后台选 Sponsored Products，核对价格、定向和预算后再提交。')+ctrl('adsNotes','给投手的备注',{rows:2})+'<p class="p14-note">商家要求　'+asUser(campaignValue('goal',p.goal))+'</p>'+'<div class="p14-row">'+btn('adsReport','查看复盘','quiet')+'</div>')
+}
+function scheduleCount(){
+ const entries=state().calendar.entries,published=entries.filter(r=>r.published).length;
+ return listingEnglish()?entries.length+' planned · '+published+' published':entries.length+' 条计划　·　已发布 '+published+' 条';
 }
 function calendar(){
- const p=state(),q=plan(),entries=p.calendar.entries;
+ const p=state(),entries=p.calendar.entries;
  const actions=entries.map((r,i)=>{
   const key='calendar.entries.'+i+'.';
-  return '<article class="p14-post"><div class="p14-stamp"><small>'+h(r.date||'日期待定')+'</small><b>'+h(r.format)+'</b></div><div><div class="p14-posthead"><h3>'+h(r.topic)+'</h3>'+tick(key+'published','已发布',r.published)+'</div><p lang="en" class="p14-line">'+h(r.hook)+'</p><p>'+h(r.shot)+'</p><p class="p14-end" lang="en">'+h(r.end)+'</p>'+
+  return '<article class="p14-post"><div class="p14-stamp"><small>'+h(r.date||'日期待定')+'</small><b data-user-content>'+h(campaignValue(key+'format',r.format))+'</b></div><div><div class="p14-posthead"><h3 data-user-content>'+h(topicFor(r.topic,i))+'</h3>'+tick(key+'published','已发布',r.published)+'</div><p lang="en" class="p14-line" data-user-content>'+h(r.hook)+'</p><p data-user-content>'+h(shotFor(r.shot,i))+'</p><p class="p14-end" lang="en" data-user-content>'+h(r.end)+'</p>'+
    box('编辑日期、文案与拍法',grid([date(key+'date','计划日期'),ctrl(key+'format','内容形式'),ctrl(key+'topic','选题'),ctrl(key+'hook',tt()?'英文开场':'英文标题')])+ctrl(key+'shot','怎么拍',{rows:2})+ctrl(key+'body','英文制作要求',{rows:2})+ctrl(key+'end','结尾引导')+ctrl(key+'link',tt()?'发布后的帖子链接':'对应内容的跟踪链接',{ph:'https://…'}))+'</div></article>'
  }).join('');
  return titleLine()+block('账号定位',grid([ctrl('position','持续讲什么',{rows:2}),ctrl('audience','主要给谁看',{rows:2})])+note(tt()?'首周用同一商品回答三个具体问题。发布前绑定可用账号，添加对应 Shop 商品链接，并检查审核结果。':'在品牌自己的站外账号发布。若账号符合条件，可为每篇内容单独建 Amazon Attribution 跟踪链接，区分各自带来的商品点击和购买。'),docs(tt()?'posts':'attribution',tt()?'商品链接说明':'Amazon Attribution'))+
- block('首周排期',note('商家要求　'+p.goal)+actions+'<div class="p14-schedule">'+date('calendar.start','调整首日')+btn('reschedule','按首日重新排期','quiet')+'</div>'+note('重新排期会按第 1、3、6 天更新日期，保留对文字的修改。'),'<span class="p14-meta">3 条计划　·　已发布 '+entries.filter(r=>r.published).length+' 条</span>')+
+ block('首周排期','<p class="p14-note">商家要求　'+asUser(campaignValue('goal',p.goal))+'</p>'+actions+'<div class="p14-schedule">'+date('calendar.start','调整首日')+btn('reschedule','按首日重新排期','quiet')+'</div>'+note('重新排期会按第 1、3、6 天更新日期，保留对文字的修改。'),'<span class="p14-meta">'+scheduleCount()+'</span>')+
  block('下周备选',p.calendar.next.map((r,i)=>'<div class="p14-queue"><div><b>'+h(r.topic)+'</b>'+note(r.date+'　·　'+r.shot)+'</div>'+btn('unqueue','移除','plain',i)+'</div>').join('')+(p.calendar.next.length?'':note('从「数据复盘」里的内容报表选一条加入下周，再补充要改的地方。'))+ctrl('calendarNotes','下一轮要验证的事',{rows:2})+'<div class="p14-row">'+btn('contentReport','查看内容复盘','quiet')+'</div>')
 }
 function columns(k){
@@ -3911,7 +3967,14 @@ function reports(){
  const p=state(),k=p.reports.kind,a=dataSet(k),cols=columns(k).filter(([key])=>a.rows.some(o=>o[key]!=null));
  const types=ctrl('reports.kind','选择报表',{options:['ads','creators','content'].map(k=>[k,reportLabel(k)])});
  const tools='<div class="p14-row"><label class="file-action">导入 CSV<input class="visually-hidden" id="pmReportFile" type="file" accept=".csv,.tsv,text/csv"></label>'+btn('template','下载模板','plain')+(a.demo?'':btn('example','切回模拟数据','plain'))+'</div>';
- const rows=a.rows.map((r,i)=>'<tr>'+cols.map(([key])=>'<td>'+h(r[key]==null?'—':['spend','sales'].includes(key)?usd(r[key]):r[key])+'</td>').join('')+'<td>'+(k==='content'?btn('queue',state().calendar.next.some(e=>e.topic===r.label)?'已加入下周':'加入下周选题','plain',i):h(decision(k,r)))+'</td></tr>').join('');
+ const rows=a.rows.map((r,i)=>'<tr>'+cols.map(([key])=>{
+  let value=r[key];
+  if(key==='label'&&a.demo){
+   if(k==='content')value=topicFor(value,i);
+   if(k==='ads'&&tt())value=campaignProduct();
+  }
+  return '<td'+(key==='label'?' data-user-content':'')+'>'+h(value==null?'—':['spend','sales'].includes(key)?usd(value):value)+'</td>';
+ }).join('')+'<td>'+(k==='content'?btn('queue',state().calendar.next.some(e=>e.topic===r.label)?'已加入下周':'加入下周选题','plain',i):h(decision(k,r)))+'</td></tr>').join('');
  const table='<div class="pm-scroll"><table class="pm-report"><thead><tr>'+cols.map(c=>'<th scope="col">'+h(c[1])+'</th>').join('')+'<th>下一步</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
  return titleLine()+'<div class="p14-filter">'+types+tools+'</div>'+
  block('表现明细',note(reminder(k))+(a.rows.length?stat(totalsFor(k,a.rows))+table:note('当前未选投放目标或合作人选。请先选择，也可以导入报表。'))+(k==='ads'&&a.rows.length?ledger(a):'')+ctrl('note','复盘记录',{rows:2})+(k==='ads'&&tt()?docs('gmvReport','GMV Max 归因口径'):''),'<span class="p14-source">'+h(a.source)+'</span>')
@@ -4010,7 +4073,7 @@ document.addEventListener('change',ev=>{
   if(c==='targets'||c==='media'){const p=state(),v=c==='media'?Number(el.value):el.value;p[c]=pmChangeSet(p[c],v,el.checked)}
   else put(c,el.checked);
   if(c.endsWith('.chosen')&&!el.checked)state().people[+c.split('.')[1]].use=false;
-  if(c.endsWith('.published')){const x=$('#body .p14-block:nth-of-type(2) header .p14-meta');if(x)x.textContent='3 条计划　·　已发布 '+state().calendar.entries.filter(r=>r.published).length+' 条';save();return}
+  if(c.endsWith('.published')){const x=$('#body .p14-block:nth-of-type(2) header .p14-meta');if(x)x.textContent=scheduleCount();save();return}
   if(c==='targets'||c==='media'||c.endsWith('.use')){save();update();return}
   focusRefresh();return
  }

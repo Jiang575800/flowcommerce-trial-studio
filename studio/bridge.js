@@ -2,8 +2,9 @@
 'use strict';
 const list=window.FCproducts, I=()=>window.Integration, $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const listingEnglish=()=>I()?.route==='fc-listing' && window.FCListingLocale?.english();
-const listingText=(zh,en)=>listingEnglish()?en:zh;
+const editorEnglish=()=>inStudio() && window.FCListingLocale?.english();
+const editorText=(zh,en)=>editorEnglish()?en:zh;
+const productName=p=>window.UII18n?.productName('flow:'+p.id,p.name)||p.name;
 const byN=n=>list.find(p=>p.n===Number(n)),match=p=>p?.demo&&list.find(q=>q.id===p.flowId||p.id==='flow:'+q.id||(p.source==='flow'&&q.id===p.sourceId));
 const promos=['home','creators','ads','calendar','reports'],inStudio=()=>['fc-promotion','fc-listing','fc-materials'].includes(I()?.route);
 const loading=new Map(),loaded=new Set(),summaries=new Map();
@@ -31,7 +32,7 @@ function isolate(){
  }})
 }
 function platformUI(){
- return '<div class="fc-platform" aria-label="'+listingText('销售平台','Sales platform')+'">'+['amazon','tiktok'].map(p=>`<button data-channel="${p}" aria-pressed="${platform===p}">${p==='amazon'?'Amazon':'TikTok Shop'}</button>`).join('')+'</div>'
+ return '<div class="fc-platform" aria-label="'+editorText('销售平台','Sales platform')+'">'+['amazon','tiktok'].map(p=>`<button data-channel="${p}" aria-pressed="${platform===p}">${p==='amazon'?'Amazon':'TikTok Shop'}</button>`).join('')+'</div>'
 }
 function chooseUI(){
  const promo=I().route==='fc-promotion';
@@ -95,7 +96,7 @@ function sync(st){
  const sel=promo?st.tab:st.stage;
  const labels=promo?['推广设置','达人合作','广告投放',platform==='tiktok'?'自营账号运营':'站外账号运营','数据复盘']:['商品信息','竞品分析','商品文案','商品图片',platform==='amazon'?'A+ 图文':'详情图文',platform==='amazon'?'视频分镜':'竖屏分镜','视频成片','详情页预览'];
  const items=promo?promos:asset?[2,3,4,5,6,7]:[0,1,2,3,4,5,6,7];
- const title=product.name;
+ const title=productName(product);
  const leaf=FCTree.active;
  buyerVideoObserver?.disconnect();
  if(!promo && window.FCVideoIteration && st.stage>=5){
@@ -115,10 +116,10 @@ function sync(st){
    FCVideoIteration.mount(body,ctx,mode,native);
    if(st.stage===5){
     for(const field of native?.querySelectorAll('[data-shot], [data-act="shotUp"], [data-act="shotDown"]')||[])field.disabled=true;
-    $s('#primary').textContent='下一步 · 视频成片';
-    $s('#intro').textContent='查看原片分镜，或按商品卖点与制作要求修改下一版。';
+    $s('#primary').textContent=editorText('下一步 · 视频成片','Next · Finished video');
+    $s('#intro').textContent=editorText('查看原片分镜，或按商品卖点与制作要求修改下一版。','Review the original storyboard or revise it using the product highlights and production requirements.');
    }else{
-    $s('#intro').textContent='查看成片、反馈或采纳当前版本。';
+    $s('#intro').textContent=editorText('查看成片、反馈或采纳当前版本。','Watch the finished video, give feedback, or adopt this version.');
    }
   }
  }
@@ -127,7 +128,10 @@ function sync(st){
  if(leaf){
   const tag=leaf.platform==='Amazon'?'Amazon':'TikTok Shop';
   const playing=leaf.module==='video';
-  const toolbar=`<div class="fc-leaf-head"><button type="button" data-tree-back>← 返回推广方式导图</button><div><img src="${esc(product.image)}" alt=""><span><strong>${esc(title)}</strong><small>${esc(product.sku)} · ${tag} · ${esc(leaf.title)}</small></span></div></div>${playing?'<nav class="fc-steps" aria-label="视频生产">'+leaf.steps.map(x=>'<button data-step="'+x+'" aria-current="'+(x===sel?'step':'false')+'">'+(x===5?'视频分镜':'视频成片')+'</button>').join('')+'</nav>':''}`;
+  const method=window.UII18n?.translate(leaf.title)||leaf.title;
+  const videoTabs=playing?`<nav class="fc-steps" aria-label="${editorText('视频生产','Video production')}">${leaf.steps.map(x=>
+   `<button data-step="${x}" aria-current="${x===sel?'step':'false'}">${x===5?editorText('视频分镜','Storyboard'):editorText('视频成片','Finished video')}</button>`).join('')}</nav>`:'';
+  const toolbar=`<div class="fc-leaf-head"><button type="button" data-tree-back>← ${editorText('返回推广方式导图','Back to promotion map')}</button><div><img src="${esc(product.image)}" alt=""><span><strong>${esc(title)}</strong><small>${esc(product.sku)} · ${tag} · ${esc(method)}</small></span></div></div>${videoTabs}`;
   if(hero._html!==toolbar||!hero.querySelector('[data-tree-back]')){hero.innerHTML=toolbar;hero._html=toolbar}
   panel.dataset.leafStep=String(sel);
   if(leaf.steps.includes(sel))saveUrl(FCTree.leafURL(leaf,sel));updateLeafFooter();saveSummary();return
@@ -150,7 +154,7 @@ async function ensureEngine(){
  if(engine)return;
  panel.innerHTML=window.FCmarkup;
  listingObserver=new MutationObserver(decorateListing);
- engine=window.FCmount(isolate(),window.FCsampleData,{product:()=>product,top:focusEditor,materials,sync,listingEnglish});
+ engine=window.FCmount(isolate(),window.FCsampleData,{product:()=>product,top:focusEditor,materials,sync,listingEnglish:editorEnglish});
  const primary=$s('#primary');if(primary)new MutationObserver(()=>{if(FCTree.active&&visible)updateLeafFooter()}).observe(primary,{characterData:true,childList:true,subtree:true});
 }
 async function activate(p,m,step){
@@ -160,8 +164,8 @@ async function activate(p,m,step){
  if(visible)saveSummary();
  engine?.leave();const ticket=++seq;
  entering=true;visible=false;
- const name=window.UII18n?.productName('flow:'+p.id,p.name)||p.name;
- hero.innerHTML='<div class="fc-status">'+(listingEnglish()?'Loading '+esc(name)+'…':'正在整理 '+esc(p.name)+' 的商品资料…')+'</div>';panel.hidden=true;
+ const name=productName(p);
+ hero.innerHTML='<div class="fc-status">'+(editorEnglish()?'Loading '+esc(name)+'…':'正在整理 '+esc(p.name)+' 的商品资料…')+'</div>';panel.hidden=true;
  try{
   const did=I().current()?.flowId===p.id&&I().db().context?.market==='US'||I().select('flow:'+p.id,'US');
   if(!did)throw Error('无法选中这件商品，请返回样品库重试。');
@@ -208,8 +212,9 @@ function navigate(){
  document.body.classList.toggle('fc-edit',inStudio());host.hidden=!inStudio();
  const listing=I().route==='fc-listing';
  host.toggleAttribute('data-product-listing',listing);
- panel.parentElement.toggleAttribute('data-no-i18n',!listing);
- if(listing)window.FCListingLocale?.observe(shadow);
+ const editorRoute=inStudio();
+ panel.parentElement.toggleAttribute('data-no-i18n',!editorRoute);
+ if(editorRoute)window.FCListingLocale?.observe(shadow,{campaign:!listing});
  if(I().route!=='fc-listing')document.body.classList.remove('fc-merchant-listing');
  FCTree.onRoute();
  if(inStudio())requestAnimationFrame(()=>{const active=$('#subnav .area-tabs [aria-selected=true]');if(active){const el=active.parentElement;if(el.scrollWidth>el.clientWidth)el.scrollLeft=active.offsetLeft-el.offsetLeft-60}});
@@ -248,7 +253,7 @@ function attach(){
  attaching=true;host=document.createElement('section');host.id='fc-content';host.hidden=true;host.dataset.noI18n='';$('#content').append(host);
  shadow=host.attachShadow({mode:'open'});
  const styles=Promise.all([css('base.css'),css('theme.css'),css('product-workspace.css'),css('listing-research-view.css'),css('listing-content-view.css'),
-  script('product-workspace.js'),script('listing-locale.js'),script('listing-picker.js'),script('listing-merchant-view.js'),script('listing-research-view.js'),script('listing-content-view.js')]);
+  script('product-workspace.js'),script('listing-locale.js'),script('campaign-locale.js'),script('listing-picker.js'),script('listing-merchant-view.js'),script('listing-research-view.js'),script('listing-content-view.js')]);
  hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
  const frame=document.createElement('div');frame.className='fc-studio-frame';frame.dataset.noI18n='';frame.append(hero,panel);shadow.append(frame);
  shadow.addEventListener('change',e=>{if(e.target.id==='lp-category'){category=e.target.value;renderCards()}});
@@ -295,11 +300,11 @@ function handle(e){
   return engine.promoGo(materials()?recentTab.get(key())||'home':'home')
  }
  if('restart'in d){
-  const modal=document.createElement('dialog');modal.className='fc-confirm';const resetTitle=I().route==='fc-listing'?listingText('重置商品草稿','Reset product drafts'):'从头演示';
-  const question=resetTitle+listingText('？','?');
-  const name=window.UII18n?.productName('flow:'+product.id,product.name)||product.name;
-  const reason=listingEnglish()?`Restore default facts, listing copy, and promotion drafts for ${name} on both platforms.`:`将还原「${product.name}」两个平台的资料、文案和推广草稿，其他商品保持原样。`;
-  modal.innerHTML=`<form method="dialog"><h2>${question}</h2><p>${esc(reason)}</p><div><button value="no">${listingText('取消','Cancel')}</button><button class="primary" value="yes">${resetTitle}</button></div></form>`;
+  const modal=document.createElement('dialog');modal.className='fc-confirm';const resetTitle=I().route==='fc-listing'?editorText('重置商品草稿','Reset product drafts'):editorText('从头演示','Reset demo');
+  const question=resetTitle+editorText('？','?');
+  const name=productName(product);
+  const reason=editorEnglish()?`Restore default facts, listing copy, and promotion drafts for ${name} on both platforms.`:`将还原「${product.name}」两个平台的资料、文案和推广草稿，其他商品保持原样。`;
+  modal.innerHTML=`<form method="dialog"><h2>${question}</h2><p>${esc(reason)}</p><div><button value="no">${editorText('取消','Cancel')}</button><button class="primary" value="yes">${resetTitle}</button></div></form>`;
   shadow.append(modal);modal.onclose=async()=>{modal.remove();if(modal.returnValue==='yes'){
   for(const m of ['amazon','tiktok']){summaries.delete(product.id+'-'+m);try{localStorage.removeItem('fc-handoff.'+product.id+'-'+m)}catch{}
   returnTo.delete(key(product,m));recentTab.delete(key(product,m));recentMaterial.delete(key(product,m))
@@ -318,15 +323,15 @@ document.addEventListener('click',e=>{
 function updateLeafFooter(){
  const leaf=FCTree.active,actions=$s('.actions'),primary=$s('#primary');if(!actions||!primary)return;
  if(!actions.querySelector('[data-tree-done]')){
-  const end=document.createElement('button');end.type='button';end.dataset.treeDone='';end.className='primary';end.textContent='完成并返回导图';actions.append(end);
+  const end=document.createElement('button');end.type='button';end.dataset.treeDone='';end.className='primary';end.textContent=editorText('完成并返回导图','Done and back to the map');actions.append(end);
  }
- const txt=primary.textContent||'';
- const finished=leaf&&locationState&&!locationState.busy&&locationState.stage===leaf.steps.at(-1)&&(/^(下一步|查看商品页|全屏预览)/.test(txt));
+ const txt=window.UII18n?.source(primary)||primary.textContent||'';
+ const finished=leaf&&locationState&&!locationState.busy&&locationState.stage===leaf.steps.at(-1)&&/^(下一步|查看商品页|全屏预览|Next|View product page|Full-screen preview)/.test(txt);
  panel.classList.toggle('fc-leaf-finished',!!finished);
 }
 document.addEventListener('integration-route-change',navigate);
 document.addEventListener('ui-language-change',()=>{
- if(!ready||I().route!=='fc-listing'||host.hidden||entering)return;
+ if(!ready||!inStudio()||host.hidden||entering)return;
  if(!visible){chooseUI();return;}
  if(!engine.isBusy())engine.refresh();
 });
