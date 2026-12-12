@@ -15,6 +15,12 @@ export function createMonitorData(window) {
     'flow:p5':'22866','flow:p6':'21872','flow:p7':'23377','flow:p8':'23351',
   };
   const I=()=>window.Integration, M=()=>window.MonitorV3, C=()=>window.MonitorConnect, O=()=>window.Operations;
+  const L=(zh,en)=>window.UII18n?.locale==='en'?en:zh;
+  function productLabel(product) {
+    const archived = product.sourceKey==='original' && window.DemoEntities?.products[product.id];
+    if(archived && window.UII18n?.locale==='en')return archived[1];
+    return window.UII18n?.productName?.(product.id,product.name) || product.name;
+  }
   const known=n=>n!==null&&n!==undefined&&n!==''&&Number.isFinite(Number(n));
   const real=r=>r&&!['public','demo'].includes(r.mode)&&r.sourceKey!=='public'&&r.sourceKey!=='original'&&r.simulation!==true&&r.metadata?.mode!=='public'&&r.demo!==true&&r.metadata?.demo!==true&&r.metadata?.mode!=='demo'&&!String(r.sourceType||'').startsWith('demo')&&!String(r.id||'').startsWith('demo:');
   const shift=(date,n)=>new Date(Date.parse(date+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
@@ -156,10 +162,10 @@ export function createMonitorData(window) {
     const base={productId,mode:'demo',demo:true,sourceType:'generated-demo'};
     if(kind==='risks'){
       const scenarios=[
-        {type:'store',eventType:'platform-notice',notice:'演示店铺收到商品资料补充提醒。'},
-        {type:'delisted',eventType:'delisted',notice:'演示商品链接暂时下架，等待复核。'},
-        {type:'keywords',eventType:'keyword-change',notice:'演示商品的页面关键词有变动。',
-          evidence:{before:{keywords:'规格参数、使用说明'},after:{keywords:'规格参数、包装清单'}}},
+        {type:'store',eventType:'platform-notice',notice:'演示店铺收到商品资料补充提醒。',noticeEn:'The demo store received a request for additional product information.'},
+        {type:'delisted',eventType:'delisted',notice:'演示商品链接暂时下架，等待复核。',noticeEn:'The demo listing was temporarily removed pending review.'},
+        {type:'keywords',eventType:'keyword-change',notice:'演示商品的页面关键词有变动。',noticeEn:'The demo listing keywords changed.',
+          evidence:{before:{keywords:'规格参数、使用说明',keywordsEn:'Specifications, usage instructions'},after:{keywords:'规格参数、包装清单',keywordsEn:'Specifications, package contents'}}},
       ];
       const first=pick(scenarios.length);
       return Array.from({length:1+pick(2)},(_,index)=>({...base,...scenarios[(first+index)%scenarios.length],
@@ -175,6 +181,7 @@ export function createMonitorData(window) {
           platform:index===2?'TikTok':'Amazon',competitor:'竞品 '+(index+1),currency:'USD',
           start:date(start),end:date(start+1+pick(3)),
           content:index===2?'安排短视频商品展示。':`活动期间价格下调 ${discount}%。`,
+          contentEn:index===2?'A short product demo video was scheduled.':`The price was reduced by ${discount}% during the promotion.`,
           ...(index===2?{}:{originalPrice,price:Math.round(originalPrice*(100-discount))/100})};
       });
     }
@@ -191,7 +198,7 @@ export function createMonitorData(window) {
     const pick=demonstrationRandom('variants:'+productId);
     const colorPairs=[['black','grey'],['white','blue'],['grey','beige'],['black','navy']];
     const colors=colorPairs[pick(colorPairs.length)];
-    const variants=colors.flatMap(color=>['标准款','组合装'].map((size,index)=>{
+    const variants=colors.flatMap(color=>[L('标准款','Standard'),L('组合装','Bundle')].map((size,index)=>{
       const id='demo-variant:'+productId+':'+color+':'+index;
       return {variant:{id,color,size,demo:true},metrics:{units:10+pick(110)},
         inventory:[{warehouseId:'demo-warehouse',observedAt:period.end,available:5+pick(175),demo:true}]};
@@ -327,19 +334,21 @@ export function createMonitorData(window) {
     const threshold=prefs?.dropThreshold>0&&prefs.dropThreshold<=100?prefs.dropThreshold:30;
     const beforeStart=shift(v.end,1-2*days),split=shift(v.end,1-days),recent=daily.filter(x=>x.date>=split&&x.date<=v.end),prior=daily.filter(x=>x.date>=beforeStart&&x.date<split);
     const result={productId:productId(),source:selected,mode:selected==='live'?'live':publicTrades?'public':'demo',demo:!publicTrades&&selected==='original',period:{start:v.start,end:v.end},at:r.metadata?.updatedAt||null,anomalies:[],recommendations:[],checks:[]};
-    if(recent.length!==days||prior.length!==days||new Set([...prior,...recent].map(r=>r.date)).size!==days*2){result.conclusion='当前期间不足 '+(2*days)+' 个完整交易日';return result;}
+    if(recent.length!==days||prior.length!==days||new Set([...prior,...recent].map(r=>r.date)).size!==days*2){result.conclusion=L('当前期间不足 '+(2*days)+' 个完整交易日','This period has fewer than '+(2*days)+' complete trading days.');return result;}
     const metricKeys=['units','orders','revenue'];
     const extra=metricRows();
     if(extra.length){const visits=new Map();for(const row of extra){const day=row.date||row.start;if((row.start||day)!==(row.end||day))continue;const group=visits.get(day)||[];group.push(row);visits.set(day,group);}for(const row of daily){if(visits.has(row.date))row.visits=sum(visits.get(row.date),'visits');}if(daily.some(row=>known(row.visits)))metricKeys.push('visits');}
     for(const metric of metricKeys){const total=publicTrades&&metric==='revenue'?publicMoneySum:sum,current=total(recent,metric),baseline=total(prior,metric);result.anomalies.push({metric,current,baseline,dropPercent:known(current)&&baseline>0?(baseline-current)/baseline*100:null,status:known(current)&&baseline>0&&current<baseline*(1-threshold/100)?'drop':'observed',period:{start:split,end:v.end},baselinePeriod:{start:beforeStart,end:shift(split,-1)}});}
     const u=result.anomalies.find(a=>a.metric==='units');
-    if(!known(u?.current)||!known(u?.baseline)||u.baseline===0){result.conclusion='销量基准不足，暂不计算涨跌';return result;}
-    else{const change=(u.current-u.baseline)/u.baseline*100;result.conclusion=`${r.metadata.retailSample?'UCI 历史销量 · ':''}近 ${days} 天销量 ${Math.abs(change).toFixed(1)}% ${change<0?'下降':'增长'}`;}
+    if(!known(u?.current)||!known(u?.baseline)||u.baseline===0){result.conclusion=L('销量基准不足，暂不计算涨跌','There is not enough baseline sales data to calculate a change.');return result;}
+    else{const change=(u.current-u.baseline)/u.baseline*100;const percent=Math.abs(change).toFixed(1)+'%';
+      result.conclusion=L(`${r.metadata.retailSample?'UCI 历史销量 · ':''}近 ${days} 天销量 ${percent} ${change<0?'下降':'增长'}`,
+        `${r.metadata.retailSample?'UCI historical sales · ':''}Units sold ${change<0?'decreased':'increased'} ${percent} over the last ${days} days.`);}
     const concurrent=records('activities').filter(a=>a.start&&a.end&&a.start.slice(0,10)<=v.end&&a.end.slice(0,10)>=split);
-    if(publicTrades)result.recommendations=[{text:'对照相邻时段的开票件数和冲销记录，核查这次变化。'}];
-    else if(u?.status==='drop')result.recommendations=[{text:'先检查销量下降的颜色与尺码，再核对可售库存。'},{text:concurrent.length?'同期存在竞品活动，可结合商品价格继续核对。':'核对同期竞品活动及商品链接变更。'}];
-    else result.recommendations=[{text:'继续观察表现稳定的颜色与尺码，并关注库存变化。'}];
+    if(publicTrades)result.recommendations=[{text:L('对照相邻时段的开票件数和冲销记录，核查这次变化。','Compare invoiced units and cancellations with the adjacent period to check this change.')}];
+    else if(u?.status==='drop')result.recommendations=[{text:L('先检查销量下降的颜色与尺码，再核对可售库存。','Check which colors and sizes saw lower sales, then review available stock.')},{text:concurrent.length?L('同期存在竞品活动，可结合商品价格继续核对。','Competitor promotions overlapped this period. Compare the listing prices as well.'):L('核对同期竞品活动及商品链接变更。','Check competitor promotions and listing changes during the same period.')}];
+    else result.recommendations=[{text:L('继续观察表现稳定的颜色与尺码，并关注库存变化。','Keep tracking the colors and sizes with steady sales and monitor stock changes.')}];
     return result;
   }
-  return {variantReport,localLiveReport,syncWorkspaceProduct,init,source,meta,state,productId,catalog,records,report,metricRows,rankings,status,chooseSource,selectProduct,setView,refresh,analyze,options,sum,publicReport,publicDaily};
+  return {productLabel,variantReport,localLiveReport,syncWorkspaceProduct,init,source,meta,state,productId,catalog,records,report,metricRows,rankings,status,chooseSource,selectProduct,setView,refresh,analyze,options,sum,publicReport,publicDaily};
 }

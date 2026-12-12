@@ -36,6 +36,10 @@ test('展示证据只提供样品依据、演示分和已有来源', async () =>
 test('选品依据提供买家反馈、知乎建议与政策说明的英文版本', async () => {
   const data = await (await request('/static-demo/evidence.json')).json();
   const products = Object.values(data.products);
+  for (const item of products) {
+    assert.ok(item.en?.reason?.trim() && item.en?.risk?.trim());
+    assert.doesNotMatch(item.en.reason + item.en.risk, /\p{Script=Han}/u);
+  }
   const reviews = products.flatMap(item => item.buyerFeedback);
   const suggestions = products.flatMap(item => item.zhihu);
   const policies = [...data.exportSupport, ...Object.values(data.destinationMarkets).flatMap(market => market.policies)];
@@ -70,6 +74,13 @@ test('共享目录与上架、投流资料都能读取，旧售价和历史指�
 
 test('供货报价保留已核实的规格，同时提供 26 款比价样例', async () => {
   const quotes = await (await request('/static-demo/supplier-quotes.json')).json();
+  for (const item of Object.values(quotes).flat()) {
+    for (const field of ['supplier', 'officialSku', 'title', 'unit', 'snapshotUnit', 'packageSize', 'variantNote', 'sourceNote', 'snapshotNote', 'productLabel', 'shopLabel']) {
+      if (!item[field]) continue;
+      assert.ok(item.en?.[field]?.trim(), item.supplier + ' 缺少英文 ' + field);
+      assert.doesNotMatch(item.en[field], /\p{Script=Han}/u);
+    }
+  }
   const shelf = quotes[1].find(quote => quote.quoteOrigin === 'manual');
   const sleeve = quotes[21].find(quote => quote.quoteOrigin === 'manual');
   assert.deepEqual([shelf?.listedPrice, shelf?.packageSize, sleeve?.listedPrice, sleeve?.packageSize],

@@ -7,7 +7,7 @@ host.id='flow-guide'
 const ui=host.attachShadow({mode:'open'})
 ui.innerHTML=`<link rel="stylesheet" href="studio/guided/dock.css"><div class="dock folded"><div id="stage">
 <div id="target" aria-hidden="true" hidden></div><div id="bubble" aria-hidden="true" hidden></div>
-<button id="launch" hidden><span data-icon="spark"></span>操作助手</button></div>
+<button id="launch" hidden><span data-icon="spark"></span><span data-launch-label>操作助手</span></button></div>
 <aside id="panel" aria-label="操作助手">
 <header>
 <div id="brand"><span class="mark" data-icon="spark"></span><h1>操作助手</h1></div>
@@ -26,6 +26,14 @@ ui.innerHTML=`<link rel="stylesheet" href="studio/guided/dock.css"><div class="d
 </div>`
 const $=s=>ui.querySelector(s)
 const frame=$('#stage')
+function localizeLauncher(){
+  const label=window.OperationsUI?.L('操作助手','Workflow guide') || '操作助手'
+  $('[data-launch-label]').textContent=label
+  $('#brand h1').textContent=label
+  $('#panel').setAttribute('aria-label',label)
+}
+document.addEventListener('ui-language-change',localizeLauncher)
+localizeLauncher()
 
 const panel=$('#panel'),history=[],undoStack=[]
 const wait=ms=>new Promise(r=>setTimeout(r,ms))

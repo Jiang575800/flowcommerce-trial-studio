@@ -1,5 +1,5 @@
 import { calculateCost, calculateSnapshotCost, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
-import {createCostDraft, mountQuickCost} from './quick-cost.mjs';
+import {costUnit, createCostDraft, mountQuickCost} from './quick-cost.mjs';
 
 const format = new Intl.NumberFormat('zh-CN');
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
@@ -7,7 +7,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
 })[char]);
 const rootAsset = path => new URL('../' + path, import.meta.url).href;
-const number = value => Number.isFinite(value) ? format.format(value) : '待核';
+const number = value => Number.isFinite(value) ? format.format(value) : text('待核', 'Pending');
 
 function link(url, label, className = '') {
   try {
@@ -163,8 +163,9 @@ function selectionResearch(entry, destination) {
 
 function selectionEvidence(entry, score, destination) {
   if (!entry) return `<p class="hint">${text('选品依据待补。', 'Selection evidence is pending.')}</p>`;
-  const reason = `<p lang="zh-Hans">${esc(entry.reason)}</p>`;
-  const nextSteps = `${selectionResearch(entry, destination)}<p class="hint"><strong>${text('拿样前核对', 'Check before ordering samples')}</strong> <span lang="zh-Hans">${esc(entry.risk)}</span></p>`;
+  const copy = evidenceCopy(entry);
+  const reason = `<p lang="${copy.lang}">${esc(copy.reason)}</p>`;
+  const nextSteps = `${selectionResearch(entry, destination)}<p class="hint"><strong>${text('拿样前核对', 'Check before ordering samples')}</strong> <span lang="${copy.lang}">${esc(copy.risk)}</span></p>`;
   if (score === null) return `${reason}<p class="hint">${text('演示样品 · 待评分', 'Demo sample · Score pending')}</p>${nextSteps}`;
   const factors = evidence.weightLabels.map((label, index) =>
     `<li><span>${esc(text(label, i18n.toEnglish(label)))}</span><meter min="0" max="100" value="${entry.factors[index]}"></meter><span>${entry.factors[index]} / 100</span></li>`).join('');
@@ -301,30 +302,32 @@ function staticOffers(records) {
   return records.map((record, index) => {
     const verified = hasVerifiedTiers(record);
     const reference = calculateSnapshotCost(record, record.referenceQuantity);
-    const unit = (verified ? record.unit : record.snapshotUnit) || '件';
+    const copy = evidenceCopy(record);
+    const unit = costUnit((verified ? copy.unit : copy.snapshotUnit) || '件', text);
     const manual = record.quoteOrigin === 'manual' && Boolean(reference);
-    const steps = verified ? record.tiers.map(tier => `${number(tier.minQty)} ${unit}起 ${money.format(tier.price)}`) : [];
+    const steps = verified ? record.tiers.map(tier => text(`${number(tier.minQty)} ${unit}起 ${money.format(tier.price)}`, `${money.format(tier.price)} from ${number(tier.minQty)} ${unit}`)) : [];
     const itemPrice = Number.isFinite(record.detailListedPrice) && record.detailListedPrice !== record.listedPrice
-      ? `官方商详商品级价格 ${money.format(record.detailListedPrice)}，规格与阶梯对应关系待核。` : '';
+      ? text(`官方商详商品级价格 ${money.format(record.detailListedPrice)}，规格与阶梯对应关系待核。`,
+        `The product page lists ${money.format(record.detailListedPrice)}. Confirm the price for this specification and order tier.`) : '';
     return {
-      id:`reference-${index}`, supplier:record.supplier, preferred:manual,
-      spec:record.officialSku || record.title, date:record.checkedAt,
+      id:`reference-${index}`, supplier:copy.supplier, preferred:manual,
+      spec:copy.officialSku || copy.title, date:record.checkedAt,
       price:verified ? record.tiers[0].price : record.listedPrice,
-      displayUnit:verified ? record.unit : record.snapshotUnit || record.unit,
-      priceKind:manual ? '核实价' : verified ? '阶梯价' : record.priceLabel?.includes('参考') ? '参考价' : Number.isFinite(record.listedPrice) ? '挂牌价' : '待询价',
-      detail:[record.packageSize, ...steps, record.variantNote, itemPrice, record.sourceNote, reference && record.snapshotNote].filter(Boolean).join(' · '),
+      displayUnit:verified ? copy.unit : copy.snapshotUnit || copy.unit,
+      priceKind:manual ? text('核实价', 'Verified price') : verified ? text('阶梯价', 'Tier price') : record.priceLabel?.includes('参考') ? text('参考价', 'Reference price') : Number.isFinite(record.listedPrice) ? text('挂牌价', 'Listed price') : text('待询价', 'Request a quote'),
+      detail:[...new Set([copy.packageSize, ...steps, copy.variantNote, itemPrice, copy.sourceNote, reference && copy.snapshotNote].filter(Boolean))].join(' · '),
       minimum:verified ? record.tiers[0].minQty : record.minimum,
       quantityLimit:verified ? record.tiers.at(-1).minQty : record.referenceQuantity,
       exactQuantity:reference ? record.referenceQuantity : null, referencePrice:reference?.unitPrice,
       unit, selectable:verified || Boolean(reference),
-      sources:link(record.productUrl, record.productLabel || '1688 商品页') +
-        link(record.shopUrl, record.shopLabel || '1688 店铺') + link(record.priceSourceUrl, '价格出处'),
+      sources:link(record.productUrl, copy.productLabel || text('1688 商品页', '1688 product page')) +
+        link(record.shopUrl, copy.shopLabel || text('1688 店铺', '1688 store')) + link(record.priceSourceUrl, text('价格出处', 'Price source')),
       priceAt:qty => (verified ? calculateCost(record, qty) : calculateSnapshotCost(record, qty))?.unitPrice ?? null,
       describe:(_, price) => price == null ? (reference
-        ? `该挂牌回执仅适用于 ${number(record.referenceQuantity)} ${unit}，当前数量需重新核价。`
-        : `当前数量未达到起订量 ${number(record.tiers[0].minQty)} ${unit}。`)
-        : manual ? `按已核对的 ${number(record.referenceQuantity)} ${unit}供应价试算。税运另计。`
-        : reference ? '按已记录的挂牌规格和查询数量试算，实际下单前请核价。' : '已按首批数量匹配阶梯报价。',
+        ? text(`该挂牌回执仅适用于 ${number(record.referenceQuantity)} ${unit}，当前数量需重新核价。`, `This quote covers ${number(record.referenceQuantity)} ${unit}. Confirm pricing for this quantity.`)
+        : text(`当前数量未达到起订量 ${number(record.tiers[0].minQty)} ${unit}。`, `Minimum order: ${number(record.tiers[0].minQty)} ${unit}.`))
+        : manual ? text(`按已核对的 ${number(record.referenceQuantity)} ${unit}供应价试算。税运另计。`, `Estimate based on the verified quote for ${number(record.referenceQuantity)} ${unit}. Taxes and shipping are separate.`)
+        : reference ? text('按已记录的挂牌规格和查询数量试算，实际下单前请核价。', 'Estimate uses the listed specification and quoted quantity. Confirm pricing before you order.') : text('已按首批数量匹配阶梯报价。', 'The quote tier matches the first-batch quantity.'),
     };
   }).sort((a, b) => Number(b.preferred) - Number(a.preferred));
 }
@@ -332,26 +335,30 @@ function staticOffers(records) {
 function nativeOffers(product, project) {
   // The trial engine indexes recorded offers after its built-in price scenarios.
   const offset = product.offers?.length || 0;
-  return (project.quotes || []).map((offer, index) => ({
-    id:`native-${index + offset}`, supplier:offer.name, spec:offer.source, date:offer.checkedAt, sources:link(offer.url, '原始报价'),
-    price:offer.low, displayUnit:'件', priceKind:offer.onlyQty ? '查询价' : '录入价',
-    detail:offer.bulk ? `${number(offer.bulk)} 件起 ${money.format(offer.high)} / 件` : '',
-    unit:'件', minimum:offer.moq, quantityLimit:offer.onlyQty || offer.bulk || offer.moq,
-    exactQuantity:offer.onlyQty, referencePrice:offer.onlyQty && offer.onlyQty >= offer.moq ? offer.low : null, selectable:true,
-    priceAt:qty => !Number.isSafeInteger(qty) || qty < offer.moq || (offer.onlyQty && qty !== offer.onlyQty)
-      ? null : offer.bulk && qty >= offer.bulk ? offer.high : offer.low,
-    describe:(_, price) => price == null ? (offer.onlyQty
-      ? `该回执仅适用于 ${number(offer.onlyQty)} 件，当前数量需重新核价。`
-      : `当前数量未达到起订量 ${number(offer.moq)} 件。`)
-      : `${offer.source || '已录入的供应商报价'} · 已按首批数量匹配采购单价。`,
-  }));
+  return (project.quotes || []).map((offer, index) => {
+    const source = offer.source?.replace(/^(商家录入|1688 实时挂牌)(?= · )/,
+      label => label === '商家录入' ? text(label, 'Merchant-entered quote') : text(label, '1688 live listing'));
+    return {
+      id:`native-${index + offset}`, supplier:offer.name, spec:source, date:offer.checkedAt, sources:link(offer.url, text('原始报价', 'Original quote')),
+      price:offer.low, displayUnit:costUnit('件', text), priceKind:offer.onlyQty ? text('查询价', 'Quoted price') : text('录入价', 'Entered price'),
+      detail:offer.bulk ? text(`${number(offer.bulk)} 件起 ${money.format(offer.high)} / 件`, `${money.format(offer.high)} per unit from ${number(offer.bulk)} units`) : '',
+      unit:costUnit('件', text), minimum:offer.moq, quantityLimit:offer.onlyQty || offer.bulk || offer.moq,
+      exactQuantity:offer.onlyQty, referencePrice:offer.onlyQty && offer.onlyQty >= offer.moq ? offer.low : null, selectable:true,
+      priceAt:qty => !Number.isSafeInteger(qty) || qty < offer.moq || (offer.onlyQty && qty !== offer.onlyQty)
+        ? null : offer.bulk && qty >= offer.bulk ? offer.high : offer.low,
+      describe:(_, price) => price == null ? (offer.onlyQty
+        ? text(`该回执仅适用于 ${number(offer.onlyQty)} 件，当前数量需重新核价。`, `This quote covers ${number(offer.onlyQty)} units. Confirm pricing for this quantity.`)
+        : text(`当前数量未达到起订量 ${number(offer.moq)} 件。`, `Minimum order: ${number(offer.moq)} units.`))
+        : `${source || text('已录入的供应商报价', 'Supplier quote on file')} · ${text('已按首批数量匹配采购单价。', 'The purchase price matches the first-batch quantity.')}`,
+    };
+  });
 }
 
 function offerCard(offer) {
   const unit = offer.displayUnit?.split(/[（(]/)[0].trim();
   const price = Number.isFinite(offer.price) ? money.format(offer.price) : '—';
   const quantity = offer.exactQuantity || offer.minimum;
-  const basis = Number.isFinite(quantity) ? `${offer.exactQuantity ? '询价量' : '起订'} ${number(quantity)}${unit ? ' '+unit : ''}` : '';
+  const basis = Number.isFinite(quantity) ? `${offer.exactQuantity ? text('询价量', 'Quoted quantity') : text('起订', 'Minimum order')} ${number(quantity)}${unit ? ' '+unit : ''}` : '';
   const info = `<span class="quote-supplier"><strong>${esc(offer.supplier)}</strong><small>${esc(offer.spec)}</small></span>
     <span class="quote-amount"><b>${esc(price)}</b><small>${unit ? '/ '+esc(unit) : esc(offer.priceKind)}</small></span>`;
   const meta = [unit && offer.priceKind, basis, offer.date].filter(Boolean);
@@ -360,7 +367,7 @@ function offerCard(offer) {
       : `<div class="quick-quote-pending">${info}</div>`}
     <div class="quote-meta">${meta.map(value => `<span>${esc(value)}</span>`).join('')}</div>
     ${offer.sources ? `<div class="static-actions quick-quote-links">${offer.sources}</div>` : ''}
-    ${offer.detail ? `<details><summary>核价明细</summary><p class="hint">${esc(offer.detail)}</p></details>` : ''}
+    ${offer.detail ? `<details><summary>${text('核价明细', 'Quote details')}</summary><p class="hint">${esc(offer.detail)}</p></details>` : ''}
   </article>`;
 }
 
@@ -376,8 +383,9 @@ function mountBatchComparison() {
     batchComparison = document.createElement('details');
     batchComparison.className = 'ops sourcing-v6 quick-batch-comparison';
     batchComparison.setAttribute('data-no-i18n', '');
-    batchComparison.innerHTML = '<summary>批次货源比较与录入</summary><div data-batch-comparison-content></div>';
+    batchComparison.innerHTML = '<summary></summary><div data-batch-comparison-content></div>';
   }
+  batchComparison.firstElementChild.textContent = text('批次货源比较与录入', 'Compare and enter batch quotes');
   const status = sourcing.querySelector(':scope > .compact-capital');
   const details = batchComparison.querySelector('[data-batch-comparison-content]');
   details.replaceChildren(...[status, matrix].filter(Boolean));
@@ -392,17 +400,17 @@ function renderQuoteIndex(area) {
     panel.className = 'supplier-index';
     panel.setAttribute('data-supplier-index', '');
     panel.setAttribute('data-no-i18n', '');
-    panel.setAttribute('aria-label', '采购报价索引');
     const heading = area.querySelector(':scope > .head');
     if (heading) heading.after(panel); else area.prepend(panel);
   }
+  panel.setAttribute('aria-label', text('采购报价索引', 'Supplier quotes by product'));
   const active = sample()?.n;
   const records = samples.filter(product => quotes[product.n]?.length);
   const markup = '<div class="supplier-index-list">' + records.map(product => {
     const total = quotes[product.n].length;
     return `<button type="button" data-supplier-product="${product.n}" aria-pressed="${active === product.n}">
       <img src="${esc(rootAsset(product.image))}" alt="" width="38" height="38" loading="lazy">
-      <span><strong>${esc(product.name)}</strong><small>${total} 条报价</small></span></button>`;
+      <span><strong>${esc(sampleName(product))}</strong><small>${text(`${total} 条报价`, `${total} ${total === 1 ? 'quote' : 'quotes'}`)}</small></span></button>`;
   }).join('') + '</div>';
   if (panel.markup !== markup) {
     panel.innerHTML = markup;
@@ -442,10 +450,14 @@ function renderCost() {
     costDrafts.set(scope, draft);
   }
   let view = area.querySelector('[data-quick-cost]');
-  if (view?.dataset.quickCost !== scope) {
+  const openDetails = view?.dataset.quickCost === scope && view.dataset.quickCostLocale !== i18n.locale
+    ? [...view.querySelectorAll('details')].map(details => details.open)
+    : [];
+  if (view?.dataset.quickCost !== scope || view?.dataset.quickCostLocale !== i18n.locale) {
     view?.remove();
     view = document.createElement('section');
     view.dataset.quickCost = scope;
+    view.dataset.quickCostLocale = i18n.locale;
     view.className = 'panel quick-cost';
     view.setAttribute('aria-labelledby', 'quick-cost-heading');
     view.setAttribute('data-no-i18n', '');
@@ -454,13 +466,14 @@ function renderCost() {
       raw = document.createElement('section');
       raw.className = 'quick-raw';
       raw.setAttribute('aria-labelledby', 'supplier-records-heading');
-      raw.innerHTML = '<h2 id="supplier-records-heading">报价与录入</h2>';
+      raw.innerHTML = '<h2 id="supplier-records-heading" data-no-i18n></h2>';
       original.before(raw);
       raw.append(original);
     }
+    raw.firstElementChild.textContent = text('报价与录入', 'Manage supplier quotes');
     raw.before(view);
     view.render = mountQuickCost(view, {
-      currency, draft,
+      currency, draft, text,
       save:values => {
         try { localStorage.setItem(key, JSON.stringify(values)); return true; }
         catch { return false; }
@@ -480,10 +493,13 @@ function renderCost() {
     const applicable = offers.find(offer => offer.selectable && offer.priceAt(Number(draft.qty)) !== null);
     draft.selected = (currentNative || applicable || offers.find(offer => offer.selectable))?.id ?? '';
   }
-  const placeholder = !active || quotes ? '暂无来源报价，当前按自定单价试算。'
-    : quotesFailed ? '报价暂时未能读取，可重新打开此页。' : '正在读取供应商报价…';
+  const placeholder = !active || quotes ? text('暂无来源报价，当前按自定单价试算。', 'No supplier quotes are available. Enter a custom unit price to estimate costs.')
+    : quotesFailed ? text('报价暂时未能读取，可重新打开此页。', 'Could not load supplier quotes. Reopen this page to retry.') : text('正在读取供应商报价…', 'Loading supplier quotes…');
   const cards = offers.map(offerCard).join('');
   view.render(offers, cards ? '<div class="quick-quotes">' + cards + '</div>' : `<p class="hint" role="status">${placeholder}</p>`);
+  if (openDetails.length) view.querySelectorAll('details').forEach((details, index) => {
+    details.open = Boolean(openDetails[index]);
+  });
 }
 
 function loadMonitor() {
@@ -507,7 +523,7 @@ function loadMonitor() {
   }).catch(() => {
     monitor = null;
     script.remove();
-    app.notify('监控样例加载失败，重新打开监控页可重试。');
+    app.notify(text('监控样例加载失败，重新打开监控页可重试。', 'Could not load sample monitoring data. Reopen the overview to retry.'));
   });
 }
 

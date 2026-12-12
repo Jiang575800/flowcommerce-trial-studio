@@ -14,7 +14,14 @@
       "sourceNote": "2026-12-09 核对 1688 官方找货回执与商品详情。详情页为商品级单价，详情与找货回执均未提供该规格的完整阶梯价。",
       "variantNote": "挂牌标题标明硅胶分装瓶套装，每套件数、各瓶容量与计价单位待核。",
       "detailListedPrice": 25.8,
-      "officialSku": "两色组合（紫咖）、两色组合（黑白）、四色组合、真空瓶套装"
+      "officialSku": "两色组合（紫咖）、两色组合（黑白）、四色组合、真空瓶套装",
+      "en": {
+        "supplier": "Shenzhen Zhuanshu Shidai Technology Co., Ltd.",
+        "title": "Squeezable silicone travel toiletry bottle set",
+        "officialSku": "Two-color sets (purple and coffee brown or black and white), four-color set, or airless bottle set",
+        "sourceNote": "Checked the 1688 sourcing response and product page on 2026-12-09. The page lists a product-level price. Neither source provides a complete tier schedule for this option.",
+        "variantNote": "The listing describes a silicone travel bottle set. Confirm the item count, individual bottle capacities, and pricing unit."
+      }
     }
   ],
   "21": [
@@ -40,7 +47,19 @@
       "snapshotNote": "按人工核实的同规格、同采购数量单价试算。",
       "quoteOrigin": "manual",
       "packageSize": "100 张塑封袋 / 套",
-      "priceLabel": "人工核实价"
+      "priceLabel": "人工核实价",
+      "en": {
+        "supplier": "Yixing Wangzhe Laminating Co., Ltd.",
+        "title": "229 × 292 mm thermal laminating pouches",
+        "officialSku": "Letter, 229 × 292 mm, 3 mil, 100 pouches, white bag or box",
+        "unit": "set",
+        "snapshotUnit": "set",
+        "packageSize": "100 laminating pouches per set",
+        "variantNote": "100 laminating pouches per set",
+        "shopLabel": "Alibaba.com store",
+        "sourceNote": "Checked the public 1688 transaction page on 2026-12-10. The same SKU is a set of 100 3-mil pouches at CNY 19.40 per set, with a two-set minimum and stock covering 100 sets. The 200-pouch sample corresponds to two sets. Taxes and shipping still need verification.",
+        "snapshotNote": "Estimate uses the manually verified price for the same specification and purchase quantity."
+      }
     }
   ],
   "2": [
@@ -61,7 +80,16 @@
       "officialSku": "静电款-炫彩月牙 宽45cm*长1米（多拍米数连续）",
       "skuId": "6087927986017",
       "snapshotUnit": "米（45 cm 宽）",
-      "snapshotNote": "按所查 SKU 的单米规格试算 100 米。月牙花色与所选商品可能不同；商品详情的 ¥0.85 没有关联到本 SKU。"
+      "snapshotNote": "按所查 SKU 的单米规格试算 100 米。月牙花色与所选商品可能不同；商品详情的 ¥0.85 没有关联到本 SKU。",
+      "en": {
+        "supplier": "Zhejiang Haolan Film Technology Co., Ltd.",
+        "title": "Adhesive-free frosted window privacy film",
+        "officialSku": "Static-cling iridescent crescent, 45 cm × 1 m, supplied as a continuous roll for multiple meters",
+        "snapshotUnit": "m (45 cm wide)",
+        "sourceNote": "Checked the 1688 sourcing response and product page on 2026-12-09. The page lists a product-level price. Neither source provides a complete tier schedule for this option.",
+        "variantNote": "The listing describes adhesive-free, translucent frosted film. Check the static-cling method, roll width and length, and pricing unit.",
+        "snapshotNote": "The estimate uses the quoted one-meter option for 100 m. The crescent pattern may differ from the sample. The CNY 0.85 product-level price is unlinked to this SKU."
+      }
     },
     {
       "status": "lead",
@@ -76,7 +104,15 @@
       "shopUrl": "https://qr.1688.com/s/OizWvCuA",
       "shopLabel": "1688 店铺",
       "sourceNote": "凡菲官网公布的 1688 店铺入口。此供应商与上方挂牌分别核对，规格和阶梯价待核。",
-      "variantNote": "先确认无胶工艺、卷宽、卷长与膜面图案。"
+      "variantNote": "先确认无胶工艺、卷宽、卷长与膜面图案。",
+      "en": {
+        "supplier": "Wenzhou Deke Home Decoration Materials Co., Ltd. (FancyFix supplier)",
+        "title": "FancyFix static-cling privacy film, independent supplier",
+        "productLabel": "Manufacturer information",
+        "shopLabel": "1688 store",
+        "sourceNote": "FancyFix publishes this 1688 store link. This source was checked independently of the listing above. Specification and tier prices still need verification.",
+        "variantNote": "Confirm the adhesive-free installation method, roll width and length, and film pattern."
+      }
     }
   ],
   "1": [
@@ -97,7 +133,16 @@
       "officialSku": "原木色两件套 套装",
       "skuId": "6019552370893",
       "snapshotUnit": "套（2 件）",
-      "snapshotNote": "¥20.50 对应原木色两件套；本页的 Amazon 样品为四件组。两件套只可作为替代货源参考。"
+      "snapshotNote": "¥20.50 对应原木色两件套；本页的 Amazon 样品为四件组。两件套只可作为替代货源参考。",
+      "en": {
+        "supplier": "Caoxian Lusheng Crafts Co., Ltd.",
+        "title": "Wall-mounted wooden floating shelves",
+        "officialSku": "Natural wood, two-piece set",
+        "snapshotUnit": "set (2 pieces)",
+        "sourceNote": "Checked the 1688 sourcing response and product page on 2026-12-09. The page lists a product-level price. Neither source provides a complete tier schedule for this option.",
+        "variantNote": "The listing describes wooden floating shelves. Board count, dimensions, mounting hardware, and pricing unit are pending verification.",
+        "snapshotNote": "CNY 20.50 is for the natural-wood two-piece set. The Amazon sample is a four-piece set. Use this quote as a reference for an alternative source."
+      }
     },
     {
       "status": "lead",
@@ -118,7 +163,18 @@
       "priceLabel": "人工核实价",
       "variantNote": "4 块置物架 / 套",
       "sourceNote": "2026-12-10 核对 1688 公开交易页面。同款 SKU 原木色四件套，常规 SKU 挂牌 42 元/套，10 套起批，页面显示库存可覆盖 100 套。板材细分尺寸、配件及税运仍需核对。",
-      "snapshotNote": "按人工核实的同规格、同采购数量单价试算。"
+      "snapshotNote": "按人工核实的同规格、同采购数量单价试算。",
+      "en": {
+        "supplier": "Caoxian Lusheng Crafts Co., Ltd.",
+        "title": "Wall-mounted wooden floating shelves",
+        "officialSku": "Natural wood, four-piece floating shelf set",
+        "unit": "set",
+        "snapshotUnit": "set",
+        "packageSize": "4 shelves per set",
+        "variantNote": "4 shelves per set",
+        "sourceNote": "Checked the public 1688 transaction page on 2026-12-10. The matching natural-wood four-piece SKU lists CNY 42 per set, a 10-set minimum, and stock covering 100 sets. Board dimensions, accessories, taxes, and shipping still need verification.",
+        "snapshotNote": "Estimate uses the manually verified price for the same specification and purchase quantity."
+      }
     }
   ],
   "8": [
@@ -137,7 +193,14 @@
       "variantNote": "挂牌标题标明瓦楞纸猫抓板，兼有直板和波浪款描述。所选形状、尺寸和计价单位待核。",
       "detailListedPrice": 1.5,
       "officialSku": "长方形波浪 猫爪板",
-      "skuId": "5098121768901"
+      "skuId": "5098121768901",
+      "en": {
+        "supplier": "Suqian Didi Pet Products Co., Ltd.",
+        "title": "Corrugated cardboard cat scratcher",
+        "officialSku": "Rectangular wave cat scratcher",
+        "sourceNote": "Checked the 1688 sourcing response and product page on 2026-12-09. The page lists a product-level price. Neither source provides a complete tier schedule for this option.",
+        "variantNote": "The listing describes corrugated cardboard scratchers and mentions both flat and wave designs. Confirm the selected shape, dimensions, and pricing unit."
+      }
     },
     {
       "status": "lead",
@@ -154,7 +217,16 @@
       "shopLabel": "1688 店铺",
       "priceSourceUrl": "https://m.gys.cn/maomaowanju/5232357366.html",
       "sourceNote": "厂家公开批发 100 个起订、定制 500 个起订。供应商网单档标价独立于 1688 店铺价格。",
-      "variantNote": "将纸板尺寸、楞型及每个销售包装实际含量与样品核对。"
+      "variantNote": "将纸板尺寸、楞型及每个销售包装实际含量与样品核对。",
+      "en": {
+        "supplier": "Qingdao Maohaizi Pet Products Co., Ltd.",
+        "title": "Corrugated cardboard cat scratcher, independent supplier",
+        "unit": "piece",
+        "productLabel": "Manufacturer product page",
+        "shopLabel": "1688 store",
+        "sourceNote": "The manufacturer lists a 100-piece wholesale minimum and 500-piece custom-order minimum. The supplier directory price is separate from the 1688 store price.",
+        "variantNote": "Compare cardboard dimensions, flute type, and contents per retail pack with the sample."
+      }
     }
   ]
 }

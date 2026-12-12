@@ -21,6 +21,60 @@
 
 
   const L = (zh, en) => window.OperationsUI.L(zh, en);
+  const isEnglish = () => window.UII18n?.locale === 'en';
+  const trialLocations = {
+    'WH-SZ':['深圳备货仓','Shenzhen stocking warehouse'],
+    'WH-LA':['洛杉矶履约仓','Los Angeles fulfillment warehouse']
+  };
+  const trialSuppliers = {
+    'PO-1001':['汇森家居供货中心','Huisen Home Supply Center'],
+    'PO-1002':['青禾生活用品','Qinghe Household Goods'],
+    'PO-1003':['远帆包装用品','Yuanfan Packaging Supplies']
+  };
+  const trialSpecs = {
+    '胡桃木':'Walnut', '原木':'Natural wood', '磨砂':'Frosted', '黑色':'Black',
+    '米白':'Off-white', '牛皮色':'Kraft brown', '雾蓝':'Mist blue', '透明':'Clear',
+    '四件套':'Set of four', '标准款':'Standard'
+  };
+  const trialReasons = {
+    '期初盘点':'Opening stock count', '包装复核':'Packaging review', '外观检验':'Visual inspection',
+    receipt:'Purchase receipt', 'inspection:saleable':'Inspection passed',
+    'inspection:damaged':'Damaged on inspection', reserve:'Stock reserved', shipment:'Shipped',
+    'transfer-out':'Transfer dispatched', 'transfer-in':'Transfer received', return:'Return received'
+  };
+  function trialName(entries, record, value, generated) {
+    const translation = entries[record?.id];
+    return isEnglish() && generated && translation && translation[0] === value ? translation[1] : value;
+  }
+  function warehouseName(model, id) {
+    const warehouse = model.locations.get(id);
+    return trialName(trialLocations, warehouse, warehouse?.name, model.s.warehouseBook?.id === 'trial');
+  }
+  function variantSpecs(variant, fields) {
+    const localize = isEnglish() && variant.sourceType === 'simulation';
+    return fields.map(field => {
+      const value = variant[field];
+      return localize && Object.hasOwn(trialSpecs, value) ? trialSpecs[value] : value;
+    }).filter(Boolean);
+  }
+  function archiveName(product) {
+    return isEnglish() ? window.DemoEntities?.products[product.id]?.[1] || product.name : product.name;
+  }
+  function localizeOptions(root, model) {
+    if (!isEnglish()) return;
+    for (const select of root.querySelectorAll('select[name]')) {
+      for (const option of select.options) {
+        if (['warehouse','warehouseId','from','to'].includes(select.name)) {
+          const name = warehouseName(model, option.value);
+          if (name) option.textContent = name;
+        } else if (['variant','variantId'].includes(select.name)) {
+          const variant = model.variants.get(option.value);
+          if (variant?.sourceType === 'simulation' && !variant.unspecified)
+            option.textContent = [variant.sku, variantSpecs(variant,['size','color']).join(' / ')].filter(Boolean).join(' · ');
+        }
+      }
+    }
+  }
   const number = n => n == null ? '—' : new Intl.NumberFormat(window.UII18n?.locale || 'zh-Hans').format(n);
   const node = (tag, cls, text) => {
     const el = document.createElement(tag);
@@ -175,7 +229,7 @@
     }
     select.setAttribute('aria-label',L('快照商品','Snapshot product'));
     select.append(option('',L('全部商品','All products')));
-    for(const {product} of rollups)select.append(option(product.id,product.name));
+    for(const {product} of rollups)select.append(option(product.id,archiveName(product)));
     heading.append(select);card.append(heading);
     const info=node('p','wh-archive-note'),body=node('div','wh-archive-content');
     card.append(info,body);
@@ -197,7 +251,7 @@
         stats.append(group);
       }
       const table=node('table','wh-archive-table');
-      table.setAttribute('aria-label',product?.name || L('各商品庫存','Stock by product'));
+      table.setAttribute('aria-label',product ? archiveName(product) : L('各商品庫存','Stock by product'));
       const head=node('thead'), labels=node('tr');
       for (const text of [selected?L('規格','Variant'):L('商品','Product'),...metricNames]) {
         const col=node('th','',text);col.scope='col';labels.append(col);
@@ -211,7 +265,7 @@
         if(selected) {
           const variant=variants.get(row.variantId);
           const specs=[colors[variant.color] || variant.color,variant.size].filter(Boolean);
-          id.append(node('b','',specs.join(' · ') || product.name));
+          id.append(node('b','',specs.join(' · ') || archiveName(product)));
           if(variant.color && Object.hasOwn(colors,variant.color)){
             const swatch=node('i','wh-swatch');
             swatch.dataset.color=variant.color;swatch.setAttribute('aria-hidden','true');
@@ -219,7 +273,8 @@
           }
           if(variant.sku)id.title=variant.sku;
         } else {
-          const open=action(row.product.name,null,()=>{
+          const name=archiveName(row.product);
+          const open=action(name,null,()=>{
             archiveProduct=row.product.id;
             for(const entry of select.options)entry.selected=entry.value===archiveProduct;
             pagerKeys.delete('archive-stock:'+archiveProduct);
@@ -227,7 +282,7 @@
             draw();
             (select.parentElement?.querySelector('.unified-select-trigger') || select).focus();
           },'wh-archive-product');
-          open.setAttribute('aria-label',L('查看規格','View variants')+' · '+row.product.name);
+          open.setAttribute('aria-label',L('查看規格','View variants')+' · '+name);
           id.append(open,node('small','',new Set(row.rows.map(r=>r.variantId)).size+' SKU'));
         }
         tr.append(id);
@@ -273,12 +328,13 @@
             row.append(image);
           }
           const details = node('div','wh-identity');
-          const link = node('a','',offer.supplier);
+          const copy = isEnglish() ? offer.en : null;
+          const link = node('a','',copy?.supplier || offer.supplier);
           link.href = offer.productUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
           const stamp = node('time','',offer.checkedAt); stamp.dateTime = offer.checkedAt;
           const source = node('small','wh-supply-source');
           source.append(link, stamp);
-          details.append(node('strong','',offer.officialSku),source);
+          details.append(node('strong','',copy?.officialSku || offer.officialSku),source);
           const units = offer.unit === '套' ? L('套','sets') : offer.unit;
           const available = node('div','wh-supply-amount');
           available.append(node('b','','≥ ' + number(offer.availableAtLeast)),node('small','',units));
@@ -410,8 +466,9 @@
       const cells=[...row.children],card=node('article','wh-stock-row');
       const first=node('div','wh-stock-id'), mark=node('span','wh-mark');mark.append(icon('barcode'));
       const id=node('div','wh-identity'),product=cells[0].firstChild?.textContent || v.productId;
-      id.append(node('strong','',product),node('small','',[v.sku,v.color,v.size,w.name].filter(Boolean).join(' · ')));
-      const attributes=[v.size,v.color,w.name].filter(Boolean).join(' · ');
+      const location=warehouseName(m,w.id);
+      id.append(node('strong','',product),node('small','',[v.sku,...variantSpecs(v,['color','size']),location].filter(Boolean).join(' · ')));
+      const attributes=[...variantSpecs(v,['size','color']),location].filter(Boolean).join(' · ');
       first.append(mark,id);
       const units=node('div','wh-stock-units'),policy=m.policies.get(key);
       const badge=node('span','wh-badge',!b.known?statusText():b.available===0?L('缺貨','Out of stock'):b.available<(policy?.safety||0)?L('低庫存','Low stock'):L('可售','Available'));
@@ -458,8 +515,9 @@
     const article=node('article','wh-doc-entry'), head=node('div','wh-doc-heading');
     const mark=node('span','wh-mark');mark.append(icon(kind));
     const info=node('div','wh-identity');info.append(node('strong','',rec.id));
-    const subtitle=kind==='purchase'?rec.supplier:kind==='outbound'||kind==='return'?rec.orderId:
-      [m.locations.get(rec.from)?.name,m.locations.get(rec.to)?.name].filter(Boolean).join(' → ');
+    const subtitle=kind==='purchase'?trialName(trialSuppliers,rec,rec.supplier,rec.sourceType==='simulation'):
+      kind==='outbound'||kind==='return'?rec.orderId:
+      [warehouseName(m,rec.from),warehouseName(m,rec.to)].filter(Boolean).join(' → ');
     if(subtitle)info.append(node('span','',subtitle));
     const statusCell = row.children[kind==='return'?1:2];
     const status=kind==='return'?(statusCell?.textContent.split(' / ').slice(1).join(' / ')||rec.status):statusCell?.firstChild?.textContent||rec.status;
@@ -477,7 +535,7 @@
       progressList.append(entry);
     }
     article.append(progressList);
-    const location=m.locations.get(rec.warehouseId)?.name;
+    const location=warehouseName(m,rec.warehouseId);
     const when=rec.eta||rec.date;const meta=[location,when,rec.tracking].filter(Boolean);
     if(meta.length)article.append(node('p','wh-metadata',meta.join(' · ')));
     const actions=group(L('單據操作','Document actions'));
@@ -521,8 +579,11 @@
     const dkeys=[['onHand','在庫','On hand'],...segments.filter(([key])=>key!=='available')];
     for(const rec of records) {
       const item=node('article','wh-timeline-row'),mark=node('span','wh-mark');mark.append(icon('ledger'));
-      const id=node('div','wh-identity');id.append(node('strong','',m.variants.get(rec.variantId)?.sku||rec.variantId),node('span','',m.locations.get(rec.warehouseId)?.name||rec.warehouseId));
-      const info=node('div','wh-ledger-meta'); info.append(node('b','',rec.reason),node('small','',[rec.actor,rec.at].filter(Boolean).join(' · ')));
+      const id=node('div','wh-identity');id.append(node('strong','',m.variants.get(rec.variantId)?.sku||rec.variantId),node('span','',warehouseName(m,rec.warehouseId)||rec.warehouseId));
+      const demoEnglish=isEnglish() && rec.sourceType==='simulation';
+      const reason=demoEnglish && Object.hasOwn(trialReasons,rec.reason) ? trialReasons[rec.reason] : rec.reason;
+      const actor=demoEnglish && rec.actor==='仓储组' ? 'Warehouse team' : rec.actor;
+      const info=node('div','wh-ledger-meta'); info.append(node('b','',reason),node('small','',[actor,rec.at].filter(Boolean).join(' · ')));
       info.append(node('small','',[rec.id,rec.documentId].filter(Boolean).join(' · ')));
       const values=node('div','wh-deltas');
       for(const [key,zh,en] of dkeys){const n=rec.delta[key];if(n){const tag=node('span','wh-change',L(zh,en)+' '+(n>0?'+':'')+number(n));tag.dataset.sign=n>0?'plus':'minus';values.append(tag);}}
@@ -540,7 +601,7 @@
     const t={local:['本地倉','Local'],overseas:['海外倉','Overseas'],platform:['平台倉','Platform']};
     for(const w of m.s.warehouses){
       const item=node('article','wh-location'),id=node('div','wh-identity'),mark=node('span','wh-mark');
-      mark.append(icon('warehouse'));id.append(node('strong','',w.name),node('small','',(t[w.type]?L(...t[w.type]):w.type||'')+' · '+w.id));
+      mark.append(icon('warehouse'));id.append(node('strong','',warehouseName(m,w.id)),node('small','',(t[w.type]?L(...t[w.type]):w.type||'')+' · '+w.id));
       const r=m.warehouses.get(w.id);
       item.append(mark,id,fact(L('已核實在庫','Verified units'),number(r.known?r.units:null)));locations.append(item);
     }
@@ -556,7 +617,7 @@
       const item=node('article','wh-variant'), mark=node('span','wh-mark');mark.append(icon('barcode'));
       const first=node('div','wh-identity');first.append(node('strong','',v.sku),node('span','',row.children[0].querySelector('small')?.textContent || v.productId),node('small','',v.id));
       const raw=row.children[2]?.textContent.split(' / ').at(-1);
-      const badges=node('div','wh-specs');for(const spec of [v.size,v.color,raw].filter(Boolean))badges.append(node('span','wh-badge',spec));
+      const badges=node('div','wh-specs');for(const spec of [...variantSpecs(v,['size','color']),raw].filter(Boolean))badges.append(node('span','wh-badge',spec));
       item.append(mark,first,badges);list.append(item);entries.push(item);
     });}
     if(!entries.length)list.append(empty(L('尚無商品變體','No variants yet'),'barcode'));
@@ -624,6 +685,7 @@
     }else if(active==='documents')documents(body,after,m);
     else if(active==='ledger')ledger(body,after,m);
     else if(active==='variants')locationPanels(body,after,m);
+    localizeOptions(shell,m);
     page.replaceChildren(shell);
     if(returnFocus) {
       const target=Array.from(shell.querySelectorAll('[data-op]')).find(b=>b.dataset.op===returnFocus.op&&b.dataset[returnFocus.key]===returnFocus.value&&b.classList.contains(returnFocus.cls));

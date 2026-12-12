@@ -2,6 +2,7 @@
 window.FlowMonitorPeers = (() => {
   'use strict';
   const escape = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const productName = p => window.FlowMonitorData?.productLabel?.(p) || window.UII18n?.productName?.(p.id,p.name) || p.name;
   const en = () => (window.UII18n?.locale || '').startsWith('en');
   const text = (zh,english) => en() ? english : window.UII18n?.translate?.(zh) || zh;
   function verifiedKey(item) {
@@ -52,9 +53,9 @@ window.FlowMonitorPeers = (() => {
   }
   function render({subject, market, platform, metric, subjects, verified, usReference=false}) {
     const {peers} = snapshot(subject, {market,platform,verified,usReference});
-    const subjectText = subject && (window.UII18n?.productName?.(subject.id,subject.name) || subject.name);
+    const subjectText = subject && (productName(subject));
     const picker = subjects?.length ? '<label class="fc-peer-subject"><span>'+text('对照商品','Compare product')+'</span><select data-fc-peer-subject>'+
-      (!subject?'<option value="">'+text('选择商品','Choose a product')+'</option>':'') + subjects.map(p=>'<option value="'+escape(p.id)+'" '+(p.id===subject?.id?'selected':'')+'>'+escape(window.UII18n?.productName?.(p.id,p.name)||p.name)+'</option>').join('')+'</select></label>' : '';
+      (!subject?'<option value="">'+text('选择商品','Choose a product')+'</option>':'') + subjects.map(p=>'<option value="'+escape(p.id)+'" '+(p.id===subject?.id?'selected':'')+'>'+escape(productName(p))+'</option>').join('')+'</select></label>' : '';
     const header = '<header class="fc-peer-header"><div><h2>'+text('同类竞品','Comparable products')+'</h2>'+
       (!picker && subjectText ? '<p>'+escape(subjectText)+'</p>':'')+'</div>'+picker+'</header>';
     if (!peers.length) {

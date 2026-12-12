@@ -243,7 +243,11 @@
       ],
       "importTraits": [
         "wood_shelf"
-      ]
+      ],
+      "en": {
+        "reason": "Show staggered installations and displays in different rooms. Use the first sample to check installation steps and hardware.",
+        "risk": "Before comparing the three- and four-piece sets, check shelf dimensions, wood, hardware, and carton volume. Test load capacity with the actual shelves and wall conditions."
+      }
     },
     "2": {
       "asin": "B083TBNCT6",
@@ -311,7 +315,11 @@
             "sourceLabel": "Zhihu · Zhuangxiu Dayi She, “Privacy Film for Bathroom Windows”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Film adhesive-free installation and light transmission under different lighting, then compare privacy with a frosted film of the same size.",
+        "risk": "Rainbow and silver-line frosted films differ in pattern and privacy. Check roll width and length, static-cling installation, and visibility at night."
+      }
     },
     "3": {
       "asin": "B0BHN38BHX",
@@ -370,7 +378,11 @@
             "sourceLabel": "Zhihu Column · “How to Choose Wall Art”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Show how to insert photos and switch from tabletop to wall display, then compare arrangements for the nine-piece set.",
+        "risk": "Check how the back is secured, the glazing material, the frame opening, and the protective packaging."
+      }
     },
     "4": {
       "asin": "B07569ZT5K",
@@ -429,7 +441,11 @@
             "sourceLabel": "Zhihu · Yao Weiming, “A Guide to Washing and Caring for Different Fabrics”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Show the fabric and colors on different sofas. Both covers are the same size.",
+        "risk": "Confirm whether the quote is for one cover or a pair. Check color variation, zipper quality, shrinkage, and whether inserts are included."
+      }
     },
     "5": {
       "asin": "B0C3VY1LJT",
@@ -496,7 +512,11 @@
             "sourceLabel": "Zhihu Column · “2020 Buying Guide for Clothes-Drying Rods”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Film installation and removal without drilling, and check which window widths the adjustable rod fits.",
+        "risk": "Tension and decorative rods use different mounts. Check load capacity, diameter, hardware, and two-pack pricing separately."
+      }
     },
     "6": {
       "asin": "B071LDMFSS",
@@ -555,7 +575,11 @@
             "sourceLabel": "Zhihu Column · “30 No-Drill Home Storage Essentials”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Show the length of one strand and how much area the whole set covers.",
+        "risk": "Measure each strand, check leaf density, shedding, and odor on opening, and confirm whether pricing is per strand or per set."
+      }
     },
     "7": {
       "asin": "B0BYD7KFFQ",
@@ -625,7 +649,11 @@
       ],
       "importTraits": [
         "possible_ac_adapter"
-      ]
+      ],
+      "en": {
+        "reason": "Film water flow, cleaning, and filter replacement. Compare capacity and included accessories.",
+        "risk": "The two models have different capacities and filters. Test noise, power requirements, and leaks, and check availability of replacement filters."
+      }
     },
     "8": {
       "asin": "B0C2Y97NXH",
@@ -693,7 +721,11 @@
             "sourceLabel": "Zhihu Column · “What to Do When Your Cat Tears Up the House”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Show what comes in the box and how to swap the five inserts. Check the fit on a sample.",
+        "risk": "Confirm box dimensions, insert count, and the mix of curved and flat inserts. Check pricing per insert and per set, and estimate freight using the packed dimensions."
+      }
     },
     "9": {
       "asin": "B09WDDGP2V",
@@ -752,7 +784,11 @@
             "sourceLabel": "Zhihu Column · “How to Give a Cat a Full Life”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Show how the perch mounts to a window and folds away. Compare mounting methods and space required.",
+        "risk": "Check glass requirements, suction-cup grip, and load over time. Confirm whether both products include the bed surface and screws."
+      }
     },
     "10": {
       "asin": "B0BWFGX6GF",
@@ -811,7 +847,11 @@
             "sourceLabel": "Zhihu · HUANGCHUYING, “Which Material Is Best for Cat Bowls?”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Show placement, the tilt angle, and how the bowl comes apart for cleaning. Use the first sample to check dimensions and packaging.",
+        "risk": "Check capacity, stand stability, and packaging that protects the ceramic. Health claims require separate evidence."
+      }
     },
     "11": {
       "asin": "B0BCR2YTCL",
@@ -870,7 +910,11 @@
             "sourceLabel": "Zhihu · Zhao Yuanyuan, “Is a Cat Litter Mat Worth Buying?”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Use the same litter grain size to film how litter scatters, collects, and washes out for a fair comparison.",
+        "risk": "Check usable coverage, thickness, rolled shipping volume, grip when wet, and whether liquid leaks through."
+      }
     },
     "12": {
       "asin": "B08JTPNQP1",
@@ -937,7 +981,11 @@
             "sourceLabel": "Zhihu · Youkexing, “Keeping Wet and Dry Items Separate in the Cloud Toiletry Bag” (brand article)"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Pack typical bottles and jars, then film the bag hanging open to check the compartments and access.",
+        "risk": "The comparable bag targets different users and has a different interior. Check fabric, opening, hook load, and closed dimensions before requesting a quote."
+      }
     },
     "13": {
       "asin": "B0BR15BWFM",
@@ -997,7 +1045,11 @@
             "sourceLabel": "Zhihu · KEAN Ke'an Silicone, “Silicone Products: Travel Bottle Set” (brand article)"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Show how the kit works for travel by checking bottle capacity, cap seals, and how the full set packs away.",
+        "risk": "Compare contents and pricing units for the 16-piece kit, single bottles, and four-packs. Check cap seals and bottle capacity on a sample."
+      }
     },
     "14": {
       "asin": "B07K6DKPTS",
@@ -1064,7 +1116,11 @@
             "sourceLabel": "Zhihu · Jinri Xiansheng, “How to Travel in Style With a Suit”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Film how the bag folds, carries on the shoulder, and opens with a suit inside.",
+        "risk": "Measure the internal hanging length and packed dimensions. Test the zipper and strap, and check for wrinkling. Check cabin baggage limits with each airline."
+      }
     },
     "15": {
       "asin": "B07L9QG8JT",
@@ -1123,7 +1179,11 @@
             "sourceLabel": "Zhihu · Kexianda forever, “Xingji Technical Crossbody Bag Review”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Show how everyday items fit, how the strap adjusts, and how to access the pockets.",
+        "risk": "Confirm which pockets are claimed to block RFID and test them. Check fabric water resistance, zipper durability, and strap strength."
+      }
     },
     "16": {
       "asin": "B01MRTO9BB",
@@ -1199,6 +1259,10 @@
         "reviews": 61957,
         "purchaseSignal": 10000,
         "source": "https://www.amazon.com/dp/B07FQMXB55"
+      },
+      "en": {
+        "reason": "Film each filing step on the same nail sample. Use grit and pack size to explain intended uses.",
+        "risk": "The two products differ in grit and shape. Check grit markings, wear, abrasive shedding, and pack count."
       }
     },
     "17": {
@@ -1258,7 +1322,11 @@
             "sourceLabel": "Zhihu · Xicheng Weike, “Developing a Portable Digital Tire Pressure Gauge”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Film how to attach the gauge to a tire valve, read it, and use the display at night. See whether it saves time.",
+        "risk": "Use a calibrated gauge to check accuracy and repeatability. Confirm valve fit and included batteries."
+      }
     },
     "18": {
       "asin": "B07QR4Q42L",
@@ -1317,7 +1385,11 @@
             "sourceLabel": "Zhihu · Quye Laodeng, “Hands-On Testing of Automatic Start and Stop on Smart Tire Inflators”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Start at a fixed tire pressure and film inflation time, the display reading, and use at night.",
+        "risk": "Check the power connector, wattage, continuous runtime, and shutoff protection. Time inflation on common tires."
+      }
     },
     "19": {
       "asin": "B01L8GHB7O",
@@ -1376,7 +1448,11 @@
             "sourceLabel": "Zhihu · Gongye Lingbujian, “Illustrated Guide to Removing a Car Door Panel”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Use the same trim sample to show where each tool fits and how to remove the trim.",
+        "risk": "Check the tool list, tip thickness, and flexibility. Test for scratches and clip damage on a trim sample."
+      }
     },
     "20": {
       "asin": "B09T2WTXBX",
@@ -1452,7 +1528,11 @@
             "sourceLabel": "Zhihu · Pika Youpin, “Cargo Spilling From a Pickup Bed at Highway Speeds”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Film installation in the truck bed and how items fit. Compare the pocket-style and flat net uses.",
+        "risk": "The designs differ. Check relaxed and stretched dimensions, mounting points, fastener strength, and truck-bed fit. Test load claims separately."
+      }
     },
     "21": {
       "asin": "B01ETS3HGC",
@@ -1521,7 +1601,11 @@
             "sourceLabel": "Zhihu · “How to Make the Quiet Books Popular With Moms”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Test fit and heat sealing with Letter paper. Then compare suppliers using the same specification, thickness, and cost per pouch.",
+        "risk": "Before requesting a quote, check outer dimensions, whether thickness is per side or total, pack count, and sealing temperature. Compare A4 and other thicknesses separately."
+      }
     },
     "22": {
       "asin": "B09ZXG1VPJ",
@@ -1592,7 +1676,11 @@
       ],
       "importTraits": [
         "bluetooth"
-      ]
+      ],
+      "en": {
+        "reason": "Show phone pairing, the first print, and label application. Check how easy it is to get replacement supplies.",
+        "risk": "Check the model, supported label widths, app region compatibility, charging requirements, and label prices."
+      }
     },
     "23": {
       "asin": "B00WX4737Y",
@@ -1654,7 +1742,11 @@
       ],
       "importTraits": [
         "art_material"
-      ]
+      ],
+      "en": {
+        "reason": "Film a color chart, layering, and unboxing to see what the two-box pack offers at its price.",
+        "risk": "Check colors per box, the rate of broken leads, and packaging. Confirm brand authorization and any requirements for the intended users separately."
+      }
     },
     "24": {
       "asin": "B0BZP4FRMR",
@@ -1716,7 +1808,11 @@
       ],
       "importTraits": [
         "craft_kit"
-      ]
+      ],
+      "en": {
+        "reason": "Show what comes in the kit and how to make the first figure. Check whether a beginner can follow the tutorial.",
+        "risk": "Check pattern and material counts, how to access the tutorial, and whether translations are available. Check labeling and intended users for small parts."
+      }
     },
     "25": {
       "asin": "B099JXQN6K",
@@ -1792,7 +1888,11 @@
             "sourceLabel": "Zhihu · “Unboxing and Trying the Bambu Lab P1SC 3D Printer”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Print the same model and photograph its finish to see how the silk purple filament looks.",
+        "risk": "The two filaments differ in color and finish. Check diameter tolerance, net weight, printing temperature, and moisture-resistant sealing."
+      }
     },
     "26": {
       "relation": "catalog_only",
@@ -1839,7 +1939,11 @@
             "sourceLabel": "Zhihu · Saijia Dakuan, “Any Recommendations for a Good-Looking Laptop Backpack?”"
           }
         }
-      ]
+      ],
+      "en": {
+        "reason": "Use the first sample to check everyday carrying capacity, access to compartments, and comfort on a commute.",
+        "risk": "Record the original product link, capacity, materials, weight, pricing unit, and supplier quote before assigning five-factor scores."
+      }
     }
   }
 }

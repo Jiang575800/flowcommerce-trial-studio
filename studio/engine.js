@@ -19,6 +19,12 @@ const FG31=(()=>{
  return {items,box,thumb};
 })();
 
+const listingEnglish=()=>api.listingEnglish?.()===true;
+const listingCopy=value=>listingEnglish()&&typeof value==='string'?window.UII18n.toEnglish(value):value;
+function referenceTitle(ref){
+ const original=ref.short||ref.title||'';
+ return listingEnglish()&&!ref.manual&&ref.title&&!/\p{Script=Han}/u.test(ref.title)?ref.title:original;
+}
 const B=state.bundle;
 const STEPS=[
  ['商品信息','选择商品类型，整理商品资料和照片。'],
@@ -319,12 +325,15 @@ document.addEventListener('keydown',e=>{
 
 function commonControl(key){
  const [id,label,placeholder]=baseSpec[key];const val=offerKeys.includes(id)?offer()[id]||'':S.f[id]||'';
+ const archive=case25();
+ const original={color:archive?.color,material:archive?.material,size:archive?.spec}[id];
+ const shown=val&&val===original?listingCopy(val):val;
  const opts={idType:['UPC','EAN','GTIN','ISBN','JAN'],condition:['New','Used – Like New','Used – Very Good','Used – Good'],fulfillment:['FBA','FBM']};
  const name=label+(id==='price'?' · '+SITES[S.site].cash:'')+(S.exampleFields.includes(id)&&val?' · 演示值':'');
  if(opts[id])return field(name,'<select data-f="'+id+'">'+option('','请选择',val)+opts[id].map(t=>option(t,t,val)).join('')+'</select>');
  if(id==='brief')return field(name,area('data-f="brief" id="merchantBrief" placeholder="'+h(placeholder)+'"',val,3),true);
  const numeric=id==='price'||id==='stock';
- return field(name,input('data-f="'+id+'" '+(numeric?'min="0" step="'+(id==='price'?'.01':'1')+'"':'')+(id==='name'?' required':''),val,placeholder,numeric?'number':'text'));
+ return field(name,input('data-f="'+id+'" '+(numeric?'min="0" step="'+(id==='price'?'.01':'1')+'"':'')+(id==='name'?' required':''),shown,placeholder,numeric?'number':'text'));
 }
 function recordedControl(label){
  const val=fieldValue(label),cn=fieldCN(label);
@@ -447,8 +456,12 @@ async function putAsset(src,name,kind){
 const asset=id=>B.assets[id]||{...(S.assetMeta[id]||{}),src:stored[id]||''};
 const src=id=>asset(id).src||'';
 const aname=id=>asset(id).name||'图片';
-const pic=(id,cls='',alt='',eager=false)=>src(id)?`<img class="${h(cls)}" src="${h(src(id))}" alt="${h(alt||aname(id))}" ${eager?'loading="eager" decoding="sync" fetchpriority="high"':'loading="lazy" decoding="async"'}>`:'';
-const photoBtn=(id,cls='',alt='')=>`<button type="button" data-act="zoom" data-id="${h(id)}" aria-label="查看大图 · ${h(alt||aname(id))}" class="thumbbtn">${pic(id,cls,alt)}</button>`;
+function imageLabel(value){
+ const label=listingCopy(value);
+ return listingEnglish()&&/\p{Script=Han}/u.test(label)?'Product image':label;
+}
+const pic=(id,cls='',alt='',eager=false)=>src(id)?`<img class="${h(cls)}" src="${h(src(id))}" alt="${h(imageLabel(alt||aname(id)))}" ${eager?'loading="eager" decoding="sync" fetchpriority="high"':'loading="lazy" decoding="async"'}>`:'';
+const photoBtn=(id,cls='',alt='')=>`<button type="button" data-act="zoom" data-id="${h(id)}" aria-label="查看大图 · ${h(imageLabel(alt||aname(id)))}" class="thumbbtn">${pic(id,cls,alt)}</button>`;
 const button=(act,label,cls='',extra='')=>`<button type="button" data-act="${act}" class="${cls}" ${extra}>${h(label)}</button>`;
 const attr=(key,v)=>'data-'+key+'="'+h(v)+'"';
 const safeWeb=url=>{try{const u=new URL(url);return u.protocol==='https:'?u.href:''}catch{return ''}};
@@ -1146,7 +1159,7 @@ function ttCard(r){
  const title=r.brand||r.store||(r.catalogItem?'TikTok Shop':'参考商品');
  const photos=r.catalogItem?'':pics.map(p=>'<figure>'+photoBtn(p.id,'',p.caption)+'<figcaption>'+h(p.role)+' · '+h(p.caption)+'</figcaption>'+((r.sampleOrder===10)?'<small>'+h(p.source)+'</small>':'')+'</figure>').join('');
  const attrs=(r.specs||[]).join(' / ');
- return `<article class="refcard tt-ref"><div class="refrow"><input type="checkbox" id="ref-${h(r.id)}" data-ref="${h(r.id)}" aria-label="参考 ${h(r.short||r.title)}" ${sel?'checked':''}>${pics[0]?pic(pics[0].id,'pic',r.short):r.catalogItem?'<span class="pic c25-nopic" aria-label="未收录图片">暂无图</span>':''}<div class="grow"><h3><label for="ref-${h(r.id)}">${h(r.short||r.title)}</label></h3><div class="meta">${h(title)}${r.displayedSold?' · '+h(r.displayedSold):''}</div></div>${link(r.url,'商品页')}</div>${r.catalogItem?moreFor25(r):`<details><summary>查看图片、原文和学习笔记</summary><div class="refbody"><p><strong>原商品标题</strong><br>${h(r.title)}</p>${photos?'<div class="tt-evidence-photos">'+photos+'</div>':''}<p><strong>可参考的做法</strong>　${h(r.insight||'')}</p>${r.evidence?'<p class="small">'+h(r.evidence)+'</p>':''}${attrs?'<p><strong>页面规格</strong>　'+h(attrs)+'</p>':''}${r.description?'<p><strong>商品描述摘记</strong>　'+h(r.description)+'</p>':''}<p class="small">${h(r.metric||'商家提供的参考链接')}${r.evidenceUrl?' '+link(r.evidenceUrl,'已售依据'):''}</p></div></details>`}</article>`;
+ return `<article class="refcard tt-ref"><div class="refrow"><input type="checkbox" id="ref-${h(r.id)}" data-ref="${h(r.id)}" ${r.manual?'data-user-content':''} aria-label="参考 ${h(referenceTitle(r))}" ${sel?'checked':''}>${pics[0]?pic(pics[0].id,'pic',r.short):r.catalogItem?'<span class="pic c25-nopic" aria-label="未收录图片">暂无图</span>':''}<div class="grow"><h3><label for="ref-${h(r.id)}" ${r.manual?'data-user-content':''}>${h(referenceTitle(r))}</label></h3><div class="meta">${h(title)}${r.displayedSold?' · '+h(r.displayedSold):''}</div></div>${link(r.url,'商品页')}</div>${r.catalogItem?moreFor25(r):`<details><summary>查看图片、原文和学习笔记</summary><div class="refbody"><p><strong>原商品标题</strong><br>${h(r.title)}</p>${photos?'<div class="tt-evidence-photos">'+photos+'</div>':''}<p><strong>可参考的做法</strong>　${h(r.insight||'')}</p>${r.evidence?'<p class="small">'+h(r.evidence)+'</p>':''}${attrs?'<p><strong>页面规格</strong>　'+h(attrs)+'</p>':''}${r.description?'<p><strong>商品描述摘记</strong>　'+h(r.description)+'</p>':''}<p class="small">${h(r.metric||'商家提供的参考链接')}${r.evidenceUrl?' '+link(r.evidenceUrl,'已售依据'):''}</p></div></details>`}</article>`;
 }
 function ttResearchPage(){
  const archive=ttBag()&&D().researchSource==='sample';
@@ -1320,7 +1333,7 @@ function ttBuyerHTML(){
 function referenceCard(r){
  const d=D(),selected=d.selected.includes(r.id),pics=r.pictures||[],isArchive=Boolean(r.rank);
  const clip=isArchive?(r.video?`商品图库视频 ${h(r.length)} 秒 · ${link(r.video,'打开原片')}`:'存档中无可核验的商品图库视频。'):'以来源页的可见媒体为准。';
- return `<article class="refcard"><div class="refrow"><input type="checkbox" id="ref-${h(r.id)}" data-ref="${h(r.id)}" aria-label="参考 ${h(r.brand+' '+r.short)}" ${selected?'checked':''}>${pics[0]?pic(pics[0],'pic',r.short):''}<div class="grow"><h3><label for="ref-${h(r.id)}">${h([r.brand,r.short||r.title].filter(Boolean).join(' · '))}</label></h3><div class="meta">${isArchive?'类目榜第 '+r.rank+' 名 · ':''}${h(r.source)} · ${h(r.date)}</div></div>${link(r.url,'商品页')}</div>
+ return `<article class="refcard"><div class="refrow"><input type="checkbox" id="ref-${h(r.id)}" data-ref="${h(r.id)}" ${r.manual?'data-user-content':''} aria-label="参考 ${h(referenceTitle(r))}" ${selected?'checked':''}>${pics[0]?pic(pics[0],'pic',r.short):''}<div class="grow"><h3><label for="ref-${h(r.id)}" ${r.manual?'data-user-content':''}>${h(listingEnglish()?referenceTitle(r):[r.brand,referenceTitle(r)].filter(Boolean).join(' · '))}</label></h3><div class="meta">${isArchive?'类目榜第 '+r.rank+' 名 · ':''}${h(r.source)} · ${h(r.date)}</div></div>${link(r.url,'商品页')}</div>
  ${r.catalogItem?moreFor25(r):`<details><summary>查看标题、卖点和素材</summary><div class="refbody"><p><strong>标题</strong>　${h(r.title)}</p>${isArchive?`<p><strong>卖点</strong>　存档中有 ${r.bulletCount} 条。第一条开头为 <span lang="en">${h(r.bullet)}</span>。</p><p><strong>A+ 图文</strong>　${r.aplus?'存档中可见模块。':'本次存档未核验。'}</p>`:''}
  <p><strong>可学的做法</strong>　${h(r.insight)}</p><p><strong>商品视频</strong>　${clip}</p><p class="small">${h(r.metric)}${r.evidenceUrl?' · '+link(r.evidenceUrl,'证据页面'):''}</p><div class="refpics">${pics.map(x=>photoBtn(x)).join('')}</div></div></details>`}</article>`;
 }
@@ -2824,13 +2837,13 @@ function prepare122(x){
  S.photos122=x.asin;
 }
 function name122(id,x){
- if(id===x.img)return '原款主图';
- return asset(id).shot||aname(id).replace(x.name+' · ','');
+ if(id===x.img)return listingCopy('原款主图');
+ return imageLabel(asset(id).shot||aname(id).replace(x.name+' · ',''));
 }
 const pv122=(id,label,tag='')=>'<button type="button" class="shot122" data-shot-id="'+h(id)+'" title="'+h(label)+'" aria-label="预览'+h(label)+'" aria-pressed="'+String(focus122===id)+'">'+pic(id,'',label)+(tag?'<span>'+h(tag)+'</span>':'')+'</button>';
 function refresh122(){
  const root=$('.c25-photoarea'),x=case25();if(!x||!root)return;
- const opened=[...root.querySelectorAll('details[open]>summary')].map(n=>n.textContent.split(' · ')[0]);
+ const opened=[...root.querySelectorAll('details[open]>summary')].map(n=>(window.UII18n?.source(n)||n.textContent).split(' · ')[0]);
  root.outerHTML=mainPhotos25(x);
  for(const node of document.querySelectorAll('.c25-photoarea details>summary'))if(opened.includes(node.textContent.split(' · ')[0]))node.parentElement.open=true;
 }
@@ -2880,7 +2893,7 @@ function apply122(a,v){
 
 function facts25(x){
  const general=field(x.workingTitle141?'商品名称 · 演示草稿':'商品名称 · 原始英文标题',area('data-f="name" required',S.f.name,3),true)+['brand','sku','color','material'].map(commonControl).join('')+field('尺寸、件数或规格',input('data-f="size"',S.f.size,'按商品或包装填写'))+commonControl('modelNumber');
- const specs=Object.entries(S.specs25).filter(([k])=>!['型号','包装内容','包装规格'].includes(k)).map(([k,v])=>field(k,input('data-spec25="'+h(k)+'"',v))).join('')+commonControl('pack');
+ const specs=Object.entries(S.specs25).filter(([k])=>!['型号','包装内容','包装规格'].includes(k)).map(([k,v])=>field(k,input('data-spec25="'+h(k)+'"',v===x.specs[k]?listingCopy(v):v))).join('')+commonControl('pack');
  const source=isTikTok()?'TikTok Shop · '+x.cat+'（演示类目）':'Amazon · '+x.code+'（建议类目）';
  const tag='<div class="c25-identifier"><div><strong>'+h(x.name)+'</strong><span>'+h(source)+'</span></div>'+'<span>'+h(api.product().sku)+'</span>'+'</div>';
  const basics=formSection('基本资料','<div class="inputgrid">'+general+'</div>');
@@ -4083,6 +4096,12 @@ const F31=(()=>{
   if(!selected.length)return '<p class="small">还没有选择竞品。可以直接按成片生成，或回到竞品分析勾选多款。</p>';
   return '<details class="f31-refs"><summary>已选参考款　'+selected.length+'</summary><p class="small">这些是你勾选的对照商品，未作为本片取景来源的证据。</p><ul>'+selected.map(r=>'<li>'+h(r.short||r.title||r.id)+(safeWeb(r.url)?'　<a href="'+h(r.url)+'" target="_blank" rel="noopener">商品页 ↗</a>':'')+'</li>').join('')+'</ul></details>'
  }
+ function archivedDirection(shot) {
+  const localized=listingCopy(shot.action);
+  if(!listingEnglish()||!/\p{Script=Han}/u.test(localized))return '<p>'+h(localized)+'</p>';
+  const summary=shot.caption&&!/\p{Script=Han}/u.test(shot.caption)?shot.caption.split('\n').filter(Boolean).at(-1):listingCopy(shot.type);
+  return '<p>'+h(summary)+'</p><details data-user-content lang="zh-Hans"><summary lang="en">Original shot direction</summary><p>'+h(shot.action)+'</p></details>';
+ }
  let activeShot=0, shotScope='';
  function story() {
   const w=state(),f=film(),editable=!window.FCVideoIteration && Boolean(w.rows),rows=editable?w.rows:expected();
@@ -4098,7 +4117,7 @@ const F31=(()=>{
   const cards=rows.map((s,i)=>{
    const o=baseRow(s.id);
    const tools=editable?'<div class="lc-shot-tools"><label>时长（秒）<input type="number" step="any" min="0.03" max="120" value="'+seconds(s.frames,f.fps)+'" data-f31-field="duration" data-i="'+i+'"></label>'+btn('up','前移','plain','data-i="'+i+'" '+(!i||o.kind==='endcard'?'disabled':''))+btn('down','后移','plain','data-i="'+i+'" '+(i>=rows.length-2?'disabled':''))+'</div>':'';
-   const fields=editable?'<label>画面与动作<textarea rows="2" data-f31-field="action" data-i="'+i+'" maxlength="1500">'+h(s.action)+'</textarea></label><label>画面字幕<textarea rows="2" data-f31-field="caption" data-i="'+i+'" maxlength="1200">'+h(s.caption)+'</textarea></label>':'<div><h4>画面与动作</h4><p>'+h(s.action)+'</p></div>'+(s.caption?'<div class="lc-script-quote"><h4>画面字幕</h4><p>'+h(s.caption)+'</p></div>':'');
+   const fields=editable?'<label>画面与动作<textarea rows="2" data-f31-field="action" data-i="'+i+'" maxlength="1500">'+h(s.action)+'</textarea></label><label>画面字幕<textarea rows="2" data-f31-field="caption" data-i="'+i+'" maxlength="1200">'+h(s.caption)+'</textarea></label>':'<div><h4>画面与动作</h4>'+archivedDirection({...s,type:o.type})+'</div>'+(s.caption?'<div class="lc-script-quote"><h4>画面字幕</h4><p>'+h(s.caption)+'</p></div>':'');
    return '<article class="lc-shot-detail" data-row31="'+i+'" '+(i!==activeShot?'hidden':'')+'><button class="lc-shot-still" type="button" data-f31="watch" data-i="'+i+'" aria-label="播放原镜 '+o.id+'"><img src="'+h(o.thumb)+'" loading="lazy" alt="原镜 '+o.id+' 截帧"><span>▶ 播放原镜</span></button><div class="lc-shot-copy"><header><strong>镜头 '+String(i+1).padStart(2,'0')+'</strong><span>'+h(o.type)+'</span><span class="f31-time">'+timing[i]+'</span></header>'+fields+tools+'</div></article>';
   }).join('');
   const prompt='<section class="lc-settings" data-lc-panel hidden><label for="f31-request">分镜要求</label><textarea id="f31-request" rows="3" maxlength="4000">'+h(w.request)+'</textarea><div class="f31-tools">'+['动作镜头开场','精简到 5 镜','恢复原片顺序'].map(q=>btn('preset',q,'quiet','data-value="'+q+'"')).join('')+btn('prompt-default','恢复默认')+btn('generate','按要求生成','primary')+'</div>'+refs()+'</section>';
@@ -4109,17 +4128,27 @@ const F31=(()=>{
   rows.forEach((s,i)=>{const o=baseRow(s.id),st=t;t+=s.frames;tab.push([items[S.catalog25].name,api.product().asin,ch(),i+1,seconds(st,f.fps),seconds(t,f.fps),seconds(s.frames,f.fps),s.frames,f.fps,o.type,s.action,s.caption,s.id,seconds(o.start,f.fps),seconds(o.end,f.fps),f.music,w.ran||orderPrompt(),w.ran!==null&&w.request!==w.ran?w.request:''])});
   V130.save(new Blob(['\ufeff'+tab.map(line=>line.map(escCsv).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),api.product().asin+'-'+platform()+'-分镜.csv');
  }
+ function usageNotes(notes){
+  const list=items=>'<ul>'+items.map(item=>'<li>'+h(item)+'</li>').join('')+'</ul>';
+  if(!listingEnglish())return list(notes);
+  const translated=[], originals=[];
+  for(const source of notes){
+   const copy=listingCopy(source);
+   if(/\p{Script=Han}/u.test(copy))originals.push(source);else translated.push(copy);
+  }
+  return list(translated)+(originals.length?'<details data-user-content lang="zh-Hans"><summary lang="en">Original source notes</summary>'+list(originals)+'</details>':'');
+ }
  function video() {
   const w=state(),f=film(),altered=differs(w);
   const included='<label class="lc-film-switch"><input type="checkbox" data-f31-include '+(w.include?'checked':'')+'>在商品详情页展示</label>';
   return '<div class="f31 lc-workspace"><section class="lc-film-board"><div class="lc-film-stage">'+movie(f)+'</div><aside class="lc-film-inspector"><header><span class="lc-status">'+(isVertical(f)?'竖屏':'横屏')+'</span><h2>'+h(isTikTok()?'TikTok Shop':'Amazon')+' 成片</h2></header><dl class="lc-film-spec"><div><dt>时长</dt><dd>'+sample(f.frames,f.fps)+'</dd></div><div><dt>分辨率</dt><dd>'+f.w+' × '+f.h+'</dd></div><div><dt>帧率</dt><dd>'+f.fps+' fps</dd></div></dl>'+included+
    (altered?'<p class="lc-source-note">分镜草稿已经修改，播放器显示原片。</p>':'')+
-   '<div class="lc-film-actions"><a href="'+h(f.file)+'" download>下载 MP4</a>'+btn('goto-story','查看分镜')+(w.rows?btn('export','导出分镜 CSV'):'')+'</div></aside></section><section class="lc-film-credits"><button type="button" data-lc-settings aria-expanded="false">素材与使用范围</button><div data-lc-panel hidden><p>配乐 · '+h(f.music)+'　字幕 · '+h(f.font)+'</p><ul>'+f.limitations.map(q=>'<li>'+h(q)+'</li>').join('')+'</ul></div></section></div>';
+   '<div class="lc-film-actions"><a href="'+h(f.file)+'" download>下载 MP4</a>'+btn('goto-story','查看分镜')+(w.rows?btn('export','导出分镜 CSV'):'')+'</div></aside></section><section class="lc-film-credits"><button type="button" data-lc-settings aria-expanded="false">素材与使用范围</button><div data-lc-panel hidden><p>配乐 · '+h(f.music)+'　字幕 · '+h(f.font)+'</p>'+usageNotes(f.limitations)+'</div></section></div>';
  }
  function refresh(){const w=state(),f=film();if(!w.rows)return;let n=0;document.querySelectorAll('[data-row31]').forEach((el,i)=>{let s=w.rows[i],a=n;n+=s.frames;el.querySelector('.f31-time').textContent=seconds(a,f.fps)+'–'+seconds(n,f.fps)+' 秒'});let el=document.getElementById('f31-total');if(el)el.textContent=w.rows.length+' 镜 · 草稿 '+sample(n,f.fps)+' · 原片 '+sample(f.frames,f.fps)}
  function watch(i){
   const f=film(),o=baseRow((state().rows||expected())[i].id),start=o.start/f.fps,end=o.end/f.fps;
-  modal('成片原镜 '+o.id+'　·　'+o.type,'<div class="f31 f31-watch">'+movie(f,{poster:false})+'<p>'+h(seconds(o.start,f.fps)+'–'+seconds(o.end,f.fps))+' 秒　·　'+h(o.action)+'</p><div class="f31-tools">'+btn('replay','重播这一镜','quiet')+button('close','返回分镜','quiet')+'</div></div>');
+  modal('成片原镜 '+o.id+'　·　'+o.type,'<div class="f31 f31-watch">'+movie(f,{poster:false})+'<p>'+h(seconds(o.start,f.fps)+'–'+seconds(o.end,f.fps))+' 秒</p>'+archivedDirection(o)+'<div class="f31-tools">'+btn('replay','重播这一镜','quiet')+button('close','返回分镜','quiet')+'</div></div>');
   const v=$('#dialogBody video');v.preload='auto';v.dataset.start=start;v.dataset.end=end;v.addEventListener('loadedmetadata',()=>{v.currentTime=start;v.play().catch(()=>{})},{once:true});
   let timer=0;function bound(){if(!v.isConnected||!$('#dialog').open){v.pause();return}if(v.paused)return;if(v.currentTime>=end-.013){v.pause();v.currentTime=Math.max(start,end-1/f.fps);return}timer=requestAnimationFrame(bound)}
   v.addEventListener('play',()=>{cancelAnimationFrame(timer);timer=requestAnimationFrame(bound)});$('#dialog').addEventListener('close',()=>{cancelAnimationFrame(timer);v.pause();v.removeAttribute('src');v.load()},{once:true});

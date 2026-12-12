@@ -2,12 +2,17 @@
 window.FlowMonitorSurface = (() => {
   'use strict';
   const E = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const L = (zh, en) => window.UII18n?.locale === 'en' ? en : window.UII18n?.translate?.(zh) || zh;
+  const locale = () => window.UII18n?.locale || 'zh-CN';
+  const recordText = (record,field) => locale()==='en' && record?.[field+'En'] ? record[field+'En'] : record?.[field];
+  const productName = product => D()?.productLabel?.(product) || window.UII18n?.productName?.(product.id,product.name) || product.name;
+  const riskCount = count => L(`${count} 项风险记录`, `${count} risk record${count === 1 ? '' : 's'}`);
   const ui = { metric: 'units', variantMetric: 'units', activityType: '', peerMetric:'purchases', publicPeerId:'', peerAnchor:null, peerReference:'' };
   const I = () => window.Integration, M = () => window.MonitorV3, C = () => window.MonitorConnect, D = () => window.FlowMonitorData;
   const source = () => D()?.source() || 'live';
   const currentState = () => D()?.state() || M().state;
   const value = n => n !== null && n !== undefined && n !== '' && Number.isFinite(Number(n));
-  const number = (n, decimals = 0) => value(n) ? new Intl.NumberFormat('zh-CN', { maximumFractionDigits: decimals }).format(Number(n)) : '—';
+  const number = (n, decimals = 0) => value(n) ? new Intl.NumberFormat(locale(), { maximumFractionDigits: decimals }).format(Number(n)) : '—';
   const real = row => row && row.demo !== true && row.mode !== 'demo' && row.sourceType !== 'demo';
   const records = key => D() ? D().records(key) : (C()?.records(key) || []).filter(real);
   const pid = () => D() ? D().productId() : M()?.state.product || I()?.current()?.id;
@@ -32,16 +37,16 @@ window.FlowMonitorSurface = (() => {
   const riskRows = () => productRows('risks').filter(r => !['released','false-positive','resolved','closed'].includes((source()==='live'?window.Operations?.data().risks?.find(x => x.monitorRecordId === r.id && x.mode === 'live')?.status:null) || r.status));
   function riskBadge() {
     const count = riskRows().length;
-    return count ? `<button class="fc-risk-badge" ${source()==='live'?'data-mon="risks" data-mode="live"':'data-fc-risks'} aria-label="${count} 项风险记录">${icon('risk')}<span>${count}</span></button>` : '';
+    return count ? `<button class="fc-risk-badge" ${source()==='live'?'data-mon="risks" data-mode="live"':'data-fc-risks'} aria-label="${riskCount(count)}">${icon('risk')}<span>${count}</span></button>` : '';
   }
   function toolbar() {
     const status = D()?.status() || C()?.status?.() || {}, r = report();
     const updated = r?.metadata?.updatedAt;
-    const time = updated && Number.isFinite(Date.parse(updated)) ? new Intl.DateTimeFormat('zh-CN', {hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'}).format(new Date(updated)) : '';
+    const time = updated && Number.isFinite(Date.parse(updated)) ? new Intl.DateTimeFormat(locale(), {hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'}).format(new Date(updated)) : '';
     const isConnected = ['connected','ready','success'].includes(status.connector?.status);
-    const stamp=r?.metadata?.retailSample?'UCI 历史交易':source()==='public'?'公开历史交易':source()==='original'?'原文件内置':time?'更新于 '+time:!isConnected?'未连接':'';
-    const refresh=source()==='live'?button('sync',icon('refresh',status.busy?'fc-spin':'')+'刷新',status.busy?'disabled aria-busy="true"':''):`<button class="fc-button" data-fc-refresh>${icon('refresh')}刷新</button>`;
-    return `<div class="fc-header-actions"><span class="fc-updated">${E(stamp)}</span>${riskBadge()}${refresh}<button class="fc-button fc-source-info" data-fc-source-info title="数据来源" aria-label="数据来源">i</button>${source()==='live'?button('settings',icon('settings'),'class="fc-icon-button" aria-label="监控设置" title="监控设置"'):''}</div>`;
+    const stamp=r?.metadata?.retailSample?L('UCI 历史交易','UCI historical transactions'):source()==='public'?L('公开历史交易','Public historical transactions'):source()==='original'?L('原文件内置','Original file data'):time?L('更新于 '+time,'Updated at '+time):!isConnected?L('未连接','Disconnected'):'';
+    const refresh=source()==='live'?button('sync',icon('refresh',status.busy?'fc-spin':'')+L('刷新','Refresh'),status.busy?'disabled aria-busy="true"':''):`<button class="fc-button" data-fc-refresh>${icon('refresh')}${L('刷新','Refresh')}</button>`;
+    return `<div class="fc-header-actions"><span class="fc-updated">${E(stamp)}</span>${riskBadge()}${refresh}<button class="fc-button fc-source-info" data-fc-source-info title="${L('数据来源','Data source')}" aria-label="${L('数据来源','Data source')}">i</button>${source()==='live'?button('settings',icon('settings'),`class="fc-icon-button" aria-label="${L('监控设置','Monitoring settings')}" title="${L('监控设置','Monitoring settings')}"`):''}</div>`;
   }
   function sparkline(rows, key) {
     const entries = rows.map(row => row[key]);
@@ -55,10 +60,10 @@ window.FlowMonitorSurface = (() => {
     const summary = r?.summary || {}, metricRows=D()?.metricRows()||M()?.rows()||[], totals=r?.scopeSelectionRequired?{}:M()?.sum(metricRows)||{};
     const currency = (r?.currencies || []).length === 1 ? r.currencies[0] : '';
     const cards = [
-      ['units', '销量', summary.units, '件'],
-      ['orders', '订单', summary.orders, '单'],
-      ['revenue', '销售额', currency ? summary.revenue : null, retailCharts && currency==='GBP' ? '英镑' : currency],
-      retailCharts?['cancelledUnits','冲销件数',summary.cancelledUnits,'件']:['visits', '访问量', totals.visits, '次']
+      ['units', L('销量','Units sold'), summary.units, L('件','units')],
+      ['orders', L('订单','Orders'), summary.orders, L('单','orders')],
+      ['revenue', L('销售额','Sales revenue'), currency ? summary.revenue : null, retailCharts && currency==='GBP' ? L('英镑','GBP') : currency],
+      retailCharts?['cancelledUnits',L('冲销件数','Cancelled units'),summary.cancelledUnits,L('件','units')]:['visits', L('访问量','Visits'), totals.visits, L('次','visits')]
     ];
     return `<div class="fc-kpis">${cards.map(([key, label, n, unit]) => `<article class="fc-kpi"><div class="fc-kpi-label">${label}<span>${E(unit)}</span></div><div class="fc-kpi-value">${number(n, key === 'revenue' ? 2 : 0)}</div>${sparkline(r?.daily || [], key)}</article>`).join('')}</div>`;
   }
@@ -85,23 +90,24 @@ window.FlowMonitorSurface = (() => {
         days.reduce((sum,row)=>sum+row.units,0) : null;
     });
     const change = totals[0]>0 && totals[1]!==null ? (totals[1]/totals[0]-1)*100 : null;
-    const comparison = change===null ? '对比数据不足' :
-      '观察周较前 7 天' + (change>=0 ? '增长 ' : '下降 ') + number(Math.abs(change),1) + '%';
+    const comparison = change===null ? L('对比数据不足','Insufficient data for comparison') :
+      L('观察周较前 7 天' + (change>=0 ? '增长 ' : '下降 ') + number(Math.abs(change),1) + '%',
+        (change>=0 ? 'Up ' : 'Down ') + number(Math.abs(change),1) + '% from the previous 7 days');
     const cards = weeks.map(({start,end},i)=>
-      `<div><dt>${['前 7 天','观察周','后 7 天'][i]}<small><time datetime="${start}">${start.slice(5)}</time> 至 <time datetime="${end}">${end.slice(5)}</time></small></dt>
-        <dd>${totals[i]===null ? '数据不足' : number(totals[i])+' 件'}</dd></div>`).join('');
+      `<div><dt>${[L('前 7 天','Previous 7 days'),L('观察周','Review week'),L('后 7 天','Following 7 days')][i]}<small><time datetime="${start}">${start.slice(5)}</time> ${L('至','to')} <time datetime="${end}">${end.slice(5)}</time></small></dt>
+        <dd>${totals[i]===null ? L('数据不足','Insufficient data') : number(totals[i])+L(' 件',' units')}</dd></div>`).join('');
     return `<section class="fc-card fc-public-activity" aria-labelledby="fc-activity-review-title">
-      <div class="fc-card-heading"><h2 id="fc-activity-review-title">活动复盘</h2>
-        <button type="button" class="fc-button" data-fc-activity-range>查看这三周</button></div>
+      <div class="fc-card-heading"><h2 id="fc-activity-review-title">${L('活动复盘','Activity review')}</h2>
+        <button type="button" class="fc-button" data-fc-activity-range>${L('查看这三周','View these three weeks')}</button></div>
       <dl>${cards}</dl><p><strong>${comparison}</strong></p>
-      <p class="fc-source-small">UCI Online Retail · 2011 年开票销量</p>
+      <p class="fc-source-small">${L('UCI Online Retail · 2011 年开票销量','UCI Online Retail · Invoiced units, 2011')}</p>
     </section>`;
   }
   function trend(r, activity) {
     const rows = dailyValues(r), numbers = rows.filter(p => value(p.value));
     const width = 800, height = 260, left = 52, right = 18, top = 16, bottom = 36, plotHeight = height - top - bottom;
     const grid = [0,1,2,3,4].map(i => `<line x1="${left}" x2="${width-right}" y1="${top+plotHeight*i/4}" y2="${top+plotHeight*i/4}" stroke="#edf0ee"/>`).join('');
-    if (!numbers.length) return `<div class="fc-trend-empty"><svg viewBox="0 0 800 260" aria-hidden="true">${grid}</svg><div>${empty('暂无销售数据',source()==='live'?button('settings','连接店铺','class="fc-primary"'):'')}</div></div>`;
+    if (!numbers.length) return `<div class="fc-trend-empty"><svg viewBox="0 0 800 260" aria-hidden="true">${grid}</svg><div>${empty(L('暂无销售数据','No sales data'),source()==='live'?button('settings',L('连接店铺','Connect a store'),'class="fc-primary"'):'')}</div></div>`;
     const max = Math.max(1, ...numbers.map(p => Number(p.value))) * 1.12;
     const first = Date.parse(rows[0].date), last = Date.parse(rows.at(-1).date), span = Math.max(86400000,last-first);
     const x = date => left+(Date.parse(date)-first)*(width-left-right)/span, y = n => top+plotHeight*(1-Number(n)/max);
@@ -112,26 +118,26 @@ window.FlowMonitorSurface = (() => {
     const end = start && rows.findLast(row=>row.date>=activity.start && row.date<=activity.end);
     const band = start && end ? `<rect class="fc-public-activity-band" x="${Math.max(left,x(start.date)-5)}" y="${top}"
       width="${Math.min(width-right,x(end.date)+5)-Math.max(left,x(start.date)-5)}" height="${plotHeight}">
-      <title>观察周 · ${activity.start} 至 ${activity.end}</title></rect>` : '';
-    const name={units:'销量',revenue:'销售额',visits:'访问量',cancelledValue:'冲销金额'}[ui.metric];
-    return `<div class="fc-trend-plot"><svg viewBox="0 0 800 260" role="img" aria-label="${name}趋势，${E(rows[0].date)}至${E(rows.at(-1).date)}">${band}${grid}${[0,1,2,3,4].map(i=>`<text x="${left-10}" y="${top+plotHeight*i/4+4}" text-anchor="end">${number(max*(1-i/4))}</text>`).join('')}${ticks.map(p=>`<text x="${x(p.date)}" y="249" text-anchor="middle">${E(p.date.slice(5))}</text>`).join('')}<path d="${path}" fill="none" stroke="#395a3e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${numbers.map(row=>`<circle cx="${x(row.date)}" cy="${y(row.value)}" r="4.5" fill="#c4f041" stroke="#395a3e" tabindex="0" data-fc-point="${E(row.date)} · ${name} ${number(row.value,ui.metric==='revenue'?2:0)}" aria-label="${E(row.date)} ${name} ${number(row.value,2)}"><title>${E(row.date)} · ${number(row.value,2)}</title></circle>`).join('')}</svg><output class="fc-chart-tooltip" aria-live="polite"></output>${band?'<p class="fc-public-activity-legend">浅橙色为观察周</p>':''}</div>`;
+      <title>${L('观察周','Review week')} · ${activity.start} — ${activity.end}</title></rect>` : '';
+    const name={units:L('销量','Units sold'),revenue:L('销售额','Sales revenue'),visits:L('访问量','Visits'),cancelledValue:L('冲销金额','Cancellation value')}[ui.metric];
+    return `<div class="fc-trend-plot"><svg viewBox="0 0 800 260" role="img" aria-label="${E(L(name+'趋势',name+' trend'))} · ${E(rows[0].date)} — ${E(rows.at(-1).date)}">${band}${grid}${[0,1,2,3,4].map(i=>`<text x="${left-10}" y="${top+plotHeight*i/4+4}" text-anchor="end">${number(max*(1-i/4))}</text>`).join('')}${ticks.map(p=>`<text x="${x(p.date)}" y="249" text-anchor="middle">${E(p.date.slice(5))}</text>`).join('')}<path d="${path}" fill="none" stroke="#395a3e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${numbers.map(row=>`<circle cx="${x(row.date)}" cy="${y(row.value)}" r="4.5" fill="#c4f041" stroke="#395a3e" tabindex="0" data-fc-point="${E(row.date)} · ${name} ${number(row.value,ui.metric==='revenue'?2:0)}" aria-label="${E(row.date)} ${name} ${number(row.value,2)}"><title>${E(row.date)} · ${number(row.value,2)}</title></circle>`).join('')}</svg><output class="fc-chart-tooltip" aria-live="polite"></output>${band?`<p class="fc-public-activity-legend">${L('浅橙色为观察周','The shaded area marks the review week')}</p>`:''}</div>`;
   }
   function risks() {
     const risks = riskRows(), status = D()?.status() || C()?.status?.() || {};
     const riskConnected = source()==='original' || status.connector?.notificationsConnected === true || status.connector?.riskFeedConnected === true;
     const categories = [
-      ['store','店铺通知',r=>['shop','store','platform-notice','account-warning'].includes(r.type)||['store-warning','account-warning','platform-notice'].includes(r.eventType)],
-      ['box','商品下架',r=>['delisted','delisting','delisting-warning','listing-warning'].includes(r.eventType)||r.type==='delisted'],
-      ['key','关键词变动',r=>r.type==='keywords'||r.eventType==='keyword-change']
+      ['store',L('店铺通知','Store notices'),r=>['shop','store','platform-notice','account-warning'].includes(r.type)||['store-warning','account-warning','platform-notice'].includes(r.eventType)],
+      ['box',L('商品下架','Listing removals'),r=>['delisted','delisting','delisting-warning','listing-warning'].includes(r.eventType)||r.type==='delisted'],
+      ['key',L('关键词变动','Keyword changes'),r=>r.type==='keywords'||r.eventType==='keyword-change']
     ];
     const total = risks.length;
-    const demonstration=source()==='original'?'<span class="fc-source-small">演示记录</span>':'';
-    const action=source()==='live'?button('risks','处理风险','data-mode="live" class="fc-risk-action"'):'<button class="fc-button fc-risk-action" data-fc-risks>查看记录</button>';
-    return `<section class="fc-card fc-risk-card"><div class="fc-card-heading"><h2>风险监控</h2>${demonstration}${total ? `<span class="fc-count fc-count-alert">${total}</span>`:''}</div><div class="fc-risk-chart"><div class="fc-risk-ring ${total?'has-risk':''}" role="img" aria-label="${total ? total+' 项风险记录' : riskConnected ? '暂无已收到的风险通知' : '风险数据未连接'}"><strong>${total || (riskConnected?'0':'—')}</strong><span>${total?'待处理':'风险'}</span></div><div class="fc-risk-categories">${categories.map(([key,label,predicate])=>{const count=risks.filter(predicate).length;return `<div>${icon(key)}<span>${label}</span><b class="${count?'fc-risk-number':''}">${count|| (riskConnected?'0':'—')}</b></div>`;}).join('')}</div></div>${total ? action : `<div class="fc-card-foot">${riskConnected?'暂无通知':'等待数据连接'}</div>`}</section>`;
+    const demonstration=source()==='original'?`<span class="fc-source-small">${L('演示记录','Demo records')}</span>`:'';
+    const action=source()==='live'?button('risks',L('处理风险','Review risks'),'data-mode="live" class="fc-risk-action"'):`<button class="fc-button fc-risk-action" data-fc-risks>${L('查看记录','View records')}</button>`;
+    return `<section class="fc-card fc-risk-card"><div class="fc-card-heading"><h2>${L('风险监控','Risk monitoring')}</h2>${demonstration}${total ? `<span class="fc-count fc-count-alert">${total}</span>`:''}</div><div class="fc-risk-chart"><div class="fc-risk-ring ${total?'has-risk':''}" role="img" aria-label="${total ? riskCount(total) : riskConnected ? L('暂无已收到的风险通知','No risk notices received') : L('风险数据未连接','Risk data is disconnected')}"><strong>${total || (riskConnected?'0':'—')}</strong><span>${total?L('待处理','Pending'):L('风险','Risks')}</span></div><div class="fc-risk-categories">${categories.map(([key,label,predicate])=>{const count=risks.filter(predicate).length;return `<div>${icon(key)}<span>${label}</span><b class="${count?'fc-risk-number':''}">${count|| (riskConnected?'0':'—')}</b></div>`;}).join('')}</div></div>${total ? action : `<div class="fc-card-foot">${riskConnected?L('暂无通知','No notices'):L('等待数据连接','Waiting for a connection')}</div>`}</section>`;
   }
   function transactionCard(r){
     const s=r?.summary||{},gross=Number(s.revenue)||0,cancel=Number(s.cancelledValue)||0,pct=gross+cancel>0?gross/(gross+cancel)*100:0;
-    return `<section class="fc-card fc-risk-card fc-transaction-card"><div class="fc-card-heading"><h2>交易构成</h2><span class="fc-updated">英镑（GBP）</span></div><div class="fc-transaction-visual"><div class="fc-transaction-ring" style="background:conic-gradient(#b5d86e 0 ${pct}%,#e9ceaa ${pct}% 100%)" role="img" aria-label="销售额 ${number(gross,2)}，冲销金额 ${number(cancel,2)}"><div>${icon('chart')}</div></div><div><span>净开票额</span><strong>${number(s.netRevenue,2)}</strong></div></div><div class="fc-transaction-values"><div><i></i><span>销售额</span><b>${number(s.revenue,2)}</b></div><div><i></i><span>冲销金额</span><b>${number(s.cancelledValue,2)}</b></div><div><span>冲销件数</span><b>${number(s.cancelledUnits)}</b></div></div></section>`;
+    return `<section class="fc-card fc-risk-card fc-transaction-card"><div class="fc-card-heading"><h2>${L('交易构成','Transaction breakdown')}</h2><span class="fc-updated">${L('英镑（GBP）','British pounds (GBP)')}</span></div><div class="fc-transaction-visual"><div class="fc-transaction-ring" style="background:conic-gradient(#b5d86e 0 ${pct}%,#e9ceaa ${pct}% 100%)" role="img" aria-label="${L('销售额','Sales revenue')} ${number(gross,2)} · ${L('冲销金额','Cancellation value')} ${number(cancel,2)}"><div>${icon('chart')}</div></div><div><span>${L('净开票额','Net invoiced revenue')}</span><strong>${number(s.netRevenue,2)}</strong></div></div><div class="fc-transaction-values"><div><i></i><span>${L('销售额','Sales revenue')}</span><b>${number(s.revenue,2)}</b></div><div><i></i><span>${L('冲销金额','Cancellation value')}</span><b>${number(s.cancelledValue,2)}</b></div><div><span>${L('冲销件数','Cancelled units')}</span><b>${number(s.cancelledUnits)}</b></div></div></section>`;
   }
   function modelInput(r) {
     const days=(r?.daily || []).slice(-90);
@@ -141,8 +147,8 @@ window.FlowMonitorSurface = (() => {
     return complete?days.map(row=>row.units):null;
   }
   function modelButton(r) {
-    if(!modelInput(r))return '<p>近邻检测需要至少 14 天连续的每日销量。</p>';
-    return '<button type="button" class="fc-button" data-fc-model>检测最后一天的销量异常</button><p role="status" data-fc-result>仅向同源服务发送最多 90 天的每日销量。</p>';
+    if(!modelInput(r))return `<p>${L('近邻检测需要至少 14 天连续的每日销量。','The nearest-neighbor check needs at least 14 consecutive days of daily sales.')}</p>`;
+    return `<button type="button" class="fc-button" data-fc-model>${L('检测最后一天的销量异常','Check the latest day for unusual sales')}</button><p role="status" data-fc-result>${L('仅向同源服务发送最多 90 天的每日销量。','Sends up to 90 days of daily sales to the same-origin service.')}</p>`;
   }
   async function runModel(button) {
     const output=button.parentElement.querySelector('[data-fc-result]');
@@ -156,31 +162,32 @@ window.FlowMonitorSurface = (() => {
       });
       if(!response.ok)throw Error('diagnosis unavailable');
       const {data}=await response.json();
-      output.textContent='近邻检测 · 与此前 '+data.historyDays+' 天比较，最后一天销量'+
-        (data.unusual?'偏离历史分布':'未见显著偏离')+'。近邻距离 '+number(data.score,2)+'，阈值 '+number(data.threshold,2)+'。';
+      output.textContent=L('近邻检测 · 与此前 '+data.historyDays+' 天比较，最后一天销量'+
+        (data.unusual?'偏离历史分布':'未见显著偏离')+'。近邻距离 '+number(data.score,2)+'，阈值 '+number(data.threshold,2)+'。',
+        `Nearest-neighbor check · The latest day's sales ${data.unusual?'were unusual':'were within the expected range'} compared with the preceding ${data.historyDays} days. Distance ${number(data.score,2)}, threshold ${number(data.threshold,2)}.`);
     }catch{
-      output.textContent='近邻服务暂不可用，仍可查看本地变化分析。';
+      output.textContent=L('近邻服务暂不可用，仍可查看本地变化分析。','The nearest-neighbor service is unavailable. Local trend analysis is still available.');
     }finally{button.disabled=false;}
   }
   function diagnosis(r) {
     const d = source()==='live'?(C()?.getDiagnosis?.() || productRows('diagnoses').at(-1)):D()?.analyze();
     const eligible = d && (source()!=='live'||real(d)) && (!d.productId || d.productId===pid());
-    const title = eligible && d.conclusion ? d.conclusion : '暂无诊断结果';
+    const title = eligible && d.conclusion ? d.conclusion : L('暂无诊断结果','No diagnostic results');
     const list = eligible ? (d.recommendations || []).slice(0,3) : [];
-    const control=source()==='live'?button('diagnose','分析',r?'':'disabled title="有监控数据后可分析"'):'<button class="fc-button" data-fc-analysis>查看分析</button>';
-    return `<section class="fc-card fc-diagnosis"><div class="fc-card-heading"><h2>${icon('diagnosis')}${source()==='live'?'智能诊断':'变化分析'}</h2>${control}</div>${eligible?`<div class="fc-diagnosis-result"><strong>${E(title)}</strong>${list.length?`<div class="fc-actions-grid">${list.map((item,i)=>`<div>${icon('check')}<span>${E(item.action && item.action!=='open-existing-workbench' ? item.action : item.text || '查看诊断')}</span></div>`).join('')}</div>`:''}</div>`:`<div class="fc-diagnosis-empty">${['销量变化','竞品动态','商品状态','市场趋势'].map(label=>`<span>${icon('chart')}${label}<i></i></span>`).join('')}</div>`}</section>`;
+    const control=source()==='live'?button('diagnose',L('分析','Analyze'),r?'':`disabled title="${L('有监控数据后可分析','Analysis requires monitoring data')}"`):`<button class="fc-button" data-fc-analysis>${L('查看分析','View analysis')}</button>`;
+    return `<section class="fc-card fc-diagnosis"><div class="fc-card-heading"><h2>${icon('diagnosis')}${source()==='live'?L('智能诊断','Smart diagnostics'):L('变化分析','Trend analysis')}</h2>${control}</div>${eligible?`<div class="fc-diagnosis-result"><strong>${E(title)}</strong>${list.length?`<div class="fc-actions-grid">${list.map((item,i)=>`<div>${icon('check')}<span>${E(item.action && item.action!=='open-existing-workbench' ? item.action : item.text || L('查看诊断','View diagnostics'))}</span></div>`).join('')}</div>`:''}</div>`:`<div class="fc-diagnosis-empty">${[L('销量变化','Sales changes'),L('竞品动态','Competitor updates'),L('商品状态','Product status'),L('市场趋势','Market trends')].map(label=>`<span>${icon('chart')}${label}<i></i></span>`).join('')}</div>`}</section>`;
   }
   function scopeSelectors(r) {
     if(source()!=='live')return '';
     const view=C()?.view() || {};
-    return [['availableScopes','data-mon-scope','reportScope','流量来源'],['availableSalesScopes','data-mon-sales-scope','salesScope','销售来源']].map(([key,attribute,current,title]) => (r?.[key]||[]).filter(s=>s.id).length>1 ? `<label class="fc-scope-control">${title}<select ${attribute}><option value="">选择来源</option>${r[key].filter(s=>s.id).map(s=>`<option value="${E(s.id)}" ${view[current]===s.id?'selected':''}>${E([s.source,s.platform,s.currency].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>`:'').join('');
+    return [['availableScopes','data-mon-scope','reportScope',L('流量来源','Traffic source')],['availableSalesScopes','data-mon-sales-scope','salesScope',L('销售来源','Sales source')]].map(([key,attribute,current,title]) => (r?.[key]||[]).filter(s=>s.id).length>1 ? `<label class="fc-scope-control">${title}<select ${attribute}><option value="">${L('选择来源','Select a source')}</option>${r[key].filter(s=>s.id).map(s=>`<option value="${E(s.id)}" ${view[current]===s.id?'selected':''}>${E([s.source,s.platform,s.currency].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>`:'').join('');
   }
   function diagnosisDetail(r, d) {
     const anomalies=(d?.anomalies||r?.anomalies || []).filter(a=>source()!=='live'||a.demo!==true), causes=d?.report?.ranked_causes || [], checks=d?.checks || [];
-    const labels={units:'销量',orders:'订单',revenue:'销售额',visits:'访问量',impressions:'曝光',spend:'广告花费',ad_spend:'广告花费'};
-    const metrics=anomalies.slice(0,4).map(a=>{const max=Math.max(Number(a.current)||0,Number(a.baseline)||0,1);return `<article class="fc-diagnostic-metric"><div>${E(labels[a.metric]||a.metric)}<b>${value(a.dropPercent)?number(a.dropPercent,1)+'%':'—'}</b></div><strong>${number(a.current,2)}</strong><div class="fc-compare-bar"><span>当前</span><i style="width:${value(a.current)?Math.max(0,Number(a.current)/max)*72:0}%"></i><b>${number(a.current,2)}</b></div><div class="fc-compare-bar fc-baseline"><span>基准</span><i style="width:${value(a.baseline)?Math.max(0,Number(a.baseline)/max)*72:0}%"></i><b>${number(a.baseline,2)}</b></div></article>`;}).join('');
-    const checkNames=['竞品活动','推广变化','商品链接','关键词','平台通知','市场趋势'];
-    return `<div class="fc-diagnostic-body">${d?.conclusion?`<p class="fc-diagnostic-conclusion">${E(d.conclusion)}</p>`:''}${metrics?`<div class="fc-diagnostic-metrics">${metrics}</div>`:empty('暂无可分析的数据')}${checks.length?`<div class="fc-check-grid">${checkNames.map((name,i)=>{const status=checks[i]?.status, observed=['observed','confirmed','ok','normal'].includes(status);return `<div class="${observed?'has-evidence':''}" title="${E(checks[i]?.text||'暂无数据')}">${icon(observed?'check':'chart')}<span>${name}</span><b>${observed?'已检查':'—'}</b></div>`;}).join('')}</div>`:''}${causes.length?`<h3>可能原因</h3><div class="fc-cause-bars">${causes.slice(0,4).map(c=>`<div><span>${E(c.label)}</span><i><b style="width:${Math.max(0,Math.min(100,Number(c.score)||0))}%"></b></i><strong title="证据评分">${number(c.score)} / 100</strong></div>`).join('')}</div>`:''}${d?.recommendations?.length?`<h3>调整建议</h3><div class="fc-actions-grid">${d.recommendations.slice(0,3).map(x=>`<div>${icon('check')}<span>${E(x.text||x.action)}</span></div>`).join('')}</div>`:''}</div>`;
+    const labels={units:L('销量','Units sold'),orders:L('订单','Orders'),revenue:L('销售额','Sales revenue'),visits:L('访问量','Visits'),impressions:L('曝光','Impressions'),spend:L('广告花费','Ad spend'),ad_spend:L('广告花费','Ad spend')};
+    const metrics=anomalies.slice(0,4).map(a=>{const max=Math.max(Number(a.current)||0,Number(a.baseline)||0,1);return `<article class="fc-diagnostic-metric"><div>${E(labels[a.metric]||a.metric)}<b>${value(a.dropPercent)?number(a.dropPercent,1)+'%':'—'}</b></div><strong>${number(a.current,2)}</strong><div class="fc-compare-bar"><span>${L('当前','Current')}</span><i style="width:${value(a.current)?Math.max(0,Number(a.current)/max)*72:0}%"></i><b>${number(a.current,2)}</b></div><div class="fc-compare-bar fc-baseline"><span>${L('基准','Baseline')}</span><i style="width:${value(a.baseline)?Math.max(0,Number(a.baseline)/max)*72:0}%"></i><b>${number(a.baseline,2)}</b></div></article>`;}).join('');
+    const checkNames=[L('竞品活动','Competitor activity'),L('推广变化','Campaign changes'),L('商品链接','Listing link'),L('关键词','Keywords'),L('平台通知','Platform notices'),L('市场趋势','Market trends')];
+    return `<div class="fc-diagnostic-body">${d?.conclusion?`<p class="fc-diagnostic-conclusion">${E(d.conclusion)}</p>`:''}${metrics?`<div class="fc-diagnostic-metrics">${metrics}</div>`:empty(L('暂无可分析的数据','No data to analyze'))}${checks.length?`<div class="fc-check-grid">${checkNames.map((name,i)=>{const status=checks[i]?.status, observed=['observed','confirmed','ok','normal'].includes(status);return `<div class="${observed?'has-evidence':''}" title="${E(checks[i]?.text||L('暂无数据','No data'))}">${icon(observed?'check':'chart')}<span>${name}</span><b>${observed?L('已检查','Checked'):'—'}</b></div>`;}).join('')}</div>`:''}${causes.length?`<h3>${L('可能原因','Possible causes')}</h3><div class="fc-cause-bars">${causes.slice(0,4).map(c=>`<div><span>${E(c.label)}</span><i><b style="width:${Math.max(0,Math.min(100,Number(c.score)||0))}%"></b></i><strong title="${L('证据评分','Evidence score')}">${number(c.score)} / 100</strong></div>`).join('')}</div>`:''}${d?.recommendations?.length?`<h3>${L('调整建议','Recommendations')}</h3><div class="fc-actions-grid">${d.recommendations.slice(0,3).map(x=>`<div>${icon('check')}<span>${E(x.text||x.action)}</span></div>`).join('')}</div>`:''}</div>`;
   }
   function peerContext(){
     const app=I(), market=app.db?.()?.context?.market || 'US';
@@ -199,6 +206,11 @@ window.FlowMonitorSurface = (() => {
     const scopeKey=JSON.stringify([sourceId,subject?.id,market,platform]);
     return {subject, subjects, market, platform, verified, scopeKey, usReference:ui.peerReference===scopeKey, metric:ui.peerMetric};
   }
+  function activityName(row) {
+    const name = row.competitor || L('竞品活动','Competitor activity');
+    const number = /^(?:Demo competitor|竞品)\s*(\d+)$/i.exec(name)?.[1];
+    return source()==='original' && number ? L('竞品 '+number,'Competitor '+number) : name;
+  }
   function html() {
     if(!I() || !M())return '<section class="monitor-v3 fc-monitor"></section>';
     D()?.syncWorkspaceProduct?.();
@@ -211,31 +223,31 @@ window.FlowMonitorSurface = (() => {
     if(retailCharts&&ui.metric==='visits')ui.metric='units';
     if(!retailCharts&&ui.metric==='cancelledValue')ui.metric='units';
     const activityWindow=sample?D().meta('original').period:state;
-    const activities=productRows('activities').filter(a=>(!ui.activityType||a.type===ui.activityType)&&(state.platform==='all'||a.platform===state.platform)&&(!a.start||a.start.slice(0,10)<=activityWindow.end)&&(!a.end||a.end.slice(0,10)>=activityWindow.start)).sort((a,b)=>String(a.start||a.checkedAt||'').localeCompare(String(b.start||b.checkedAt||''))).map(a=>source()==='original'?{...a,competitor:(a.competitor||'').replace(/^Demo competitor\s*/i,'竞品 ')}:a);
+    const activities=productRows('activities').filter(a=>(!ui.activityType||a.type===ui.activityType)&&(state.platform==='all'||a.platform===state.platform)&&(!a.start||a.start.slice(0,10)<=activityWindow.end)&&(!a.end||a.end.slice(0,10)>=activityWindow.start)).sort((a,b)=>String(a.start||a.checkedAt||'').localeCompare(String(b.start||b.checkedAt||''))).map(a=>source()==='original'?{...a,competitor:activityName(a)}:a);
     const waitingForSources = window.FCStaticDemo && !D();
-    const sourceOptions = waitingForSources ? '<option>监控数据尚未就绪</option>' :
-      [['original','原页面数据'],['public','公开零售数据'],['live','我的店铺']]
+    const sourceOptions = waitingForSources ? `<option>${L('监控数据尚未就绪','Monitoring data is loading')}</option>` :
+      [['original',L('原页面数据','Original page data')],['public',L('公开零售数据','Public retail data')],['live',L('我的店铺','My store')]]
         .map(([id,name])=>`<option value="${id}" ${source()===id?'selected':''}>${name}</option>`).join('');
-    const sourcePicker = `<label class="fc-source-picker"><span class="fc-sr-only">数据来源</span><select data-fc-source aria-label="数据来源"${waitingForSources ? ' disabled' : ''}>${sourceOptions}</select></label>`;
-    const productPicker=`<label><span class="${isPublic?'fc-source-small':'fc-sr-only'}">${isPublic?'历史交易商品':'商品'}</span><select data-analytics="product" aria-label="${isPublic?'历史交易商品':'监控商品'}">${!current?'<option value="">选择商品</option>':''}${available.map(p=>`<option value="${E(p.id)}" ${p.originalName ? 'title="'+E(p.originalName)+'"' : ''} ${p.id===pid()?'selected':''}>${E(isPublic?p.name:(window.UII18n?.productName(p.id,p.name)||p.name))}</option>`).join('')}</select></label>`;
-    const platformLabel=sample?'竞品平台':'平台';
-    const platformPicker=isPublic||!platforms.length?'':`<label><span class="fc-sr-only">${platformLabel}</span><select data-analytics="platform" aria-label="${platformLabel}"><option value="all" ${state.platform==='all'?'selected':''}>${sample?'全部竞品平台':'全部平台'}</option>${platforms.map(p=>`<option value="${E(p)}" ${p===state.platform?'selected':''}>${E(p)}</option>`).join('')}</select></label>`;
+    const sourcePicker = `<label class="fc-source-picker"><span class="fc-sr-only">${L('数据来源','Data source')}</span><select data-fc-source aria-label="${L('数据来源','Data source')}"${waitingForSources ? ' disabled' : ''}>${sourceOptions}</select></label>`;
+    const productPicker=`<label><span class="${isPublic?'fc-source-small':'fc-sr-only'}">${isPublic?L('历史交易商品','Historical retail product'):L('商品','Product')}</span><select data-analytics="product" aria-label="${isPublic?L('历史交易商品','Historical retail product'):L('监控商品','Monitored product')}">${!current?`<option value="">${L('选择商品','Choose a product')}</option>`:''}${available.map(p=>`<option value="${E(p.id)}" ${p.originalName && locale()!=='en' ? 'title="'+E(p.originalName)+'"' : ''} ${p.id===pid()?'selected':''}>${E(isPublic?(p.id==='all'?L('全部商品','All products'):L(p.name,p.originalName || p.name)):productName(p))}</option>`).join('')}</select></label>`;
+    const platformLabel=sample?L('竞品平台','Competitor platform'):L('平台','Platform');
+    const platformPicker=isPublic||!platforms.length?'':`<label><span class="fc-sr-only">${platformLabel}</span><select data-analytics="platform" aria-label="${platformLabel}"><option value="all" ${state.platform==='all'?'selected':''}>${sample?L('全部竞品平台','All competitor platforms'):L('全部平台','All platforms')}</option>${platforms.map(p=>`<option value="${E(p)}" ${p===state.platform?'selected':''}>${E(p)}</option>`).join('')}</select></label>`;
     const activity = isPublic ? retailReviewPeriod : null;
     const currencies=r?.availableCurrencies||r?.currencies||[];
-    const currencyPicker=currencies.length>1?`<label><span class="fc-sr-only">币种</span><select data-analytics="currency" aria-label="币种"><option value="auto" ${state.currency==='auto'?'selected':''}>选择币种</option>${currencies.map(c=>`<option value="${E(c)}" ${state.currency===c?'selected':''}>${E(c)}</option>`).join('')}</select></label>`:'';
+    const currencyPicker=currencies.length>1?`<label><span class="fc-sr-only">${L('币种','Currency')}</span><select data-analytics="currency" aria-label="${L('币种','Currency')}"><option value="auto" ${state.currency==='auto'?'selected':''}>${L('选择币种','Choose a currency')}</option>${currencies.map(c=>`<option value="${E(c)}" ${state.currency===c?'selected':''}>${E(c)}</option>`).join('')}</select></label>`:'';
     const period=meta.period||{};
     const periodChoices=[7,30,90].filter(days=>!period.start||days<=Math.round((Date.parse(period.end)-Date.parse(period.start))/86400000)+1);
-    const dates=`<div class="fc-date-controls"><div class="fc-segmented" role="group" aria-label="日期范围">${periodChoices.map(days=>`<button data-analytics-period="${days}" aria-pressed="${state.period===days}">${days} 天</button>`).join('')}</div><div class="fc-date-range"><input type="date" aria-label="开始日期" data-analytics="start" value="${E(state.start)}" ${period.start?`min="${E(period.start)}"`:''} max="${E(state.end)}"><span>至</span><input type="date" aria-label="结束日期" data-analytics="end" value="${E(state.end)}" min="${E(state.start)}" ${period.end?`max="${E(period.end)}"`:''}></div></div>`;
-    const metrics=[['units','销量'],['revenue','销售额'],retailCharts?['cancelledValue','冲销']:['visits','访问量']];
-    const exportButton=r?`<button class="fc-button fc-icon-button" data-fc-export aria-label="导出当前数据" title="导出当前数据">${icon('download')}</button>`:'';
+    const dates=`<div class="fc-date-controls"><div class="fc-segmented" role="group" aria-label="${L('日期范围','Date range')}">${periodChoices.map(days=>`<button data-analytics-period="${days}" aria-pressed="${state.period===days}">${L(days+' 天',days+' days')}</button>`).join('')}</div><div class="fc-date-range"><input type="date" aria-label="${L('开始日期','Start date')}" data-analytics="start" value="${E(state.start)}" ${period.start?`min="${E(period.start)}"`:''} max="${E(state.end)}"><span>${L('至','to')}</span><input type="date" aria-label="${L('结束日期','End date')}" data-analytics="end" value="${E(state.end)}" min="${E(state.start)}" ${period.end?`max="${E(period.end)}"`:''}></div></div>`;
+    const metrics=[['units',L('销量','Units sold')],['revenue',L('销售额','Sales revenue')],retailCharts?['cancelledValue',L('冲销','Cancellations')]:['visits',L('访问量','Visits')]];
+    const exportButton=r?`<button class="fc-button fc-icon-button" data-fc-export aria-label="${L('导出当前数据','Export current data')}" title="${L('导出当前数据','Export current data')}">${icon('download')}</button>`:'';
     const peerPanel=window.FlowMonitorPeers?.render(comparison) || '';
     const archiveOnly=source()==='original'&&!r;
-    const demoRecords=sample?'<span class="fc-source-small">演示记录</span>':'';
-    const activitySection=sample || activities.length || ui.activityType || source()==='live' ? `<div class="fc-section-title"><h2>${source()==='original'?'原快照活动记录':'竞品动态'}</h2>${demoRecords}<div class="fc-segmented" role="group" aria-label="竞品活动类型">${[['','全部'],['coupon','优惠券'],['discount','折扣'],['creator','达人']].map(([key,label])=>`<button data-fc-activity-type="${key}" aria-pressed="${ui.activityType===key}">${label}</button>`).join('')}</div></div>${window.FlowMonitorCharts?.activities(activities,activityWindow)||empty('暂无竞品活动')}` : '';
-    const details=isPublic || archiveOnly ? '' : `<div class="fc-section-title"><h2>商品规格表现</h2>${demoRecords}</div>
-      ${window.FlowMonitorCharts?.variants(sample?D().variantReport(r):r,{metric:ui.variantMetric})||empty('暂无变体数据')}${activitySection}`;
-    const attribution=retailCharts?'<a href="https://archive.ics.uci.edu/dataset/352/online%2Bretail" target="_blank" rel="noopener noreferrer">UCI Online Retail</a><span>· Daqing Chen · 2010–2011</span><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>':source()==='original'?'<span>原文件监控快照</span>':'<span>店铺与本地业务记录</span>';
-    return `<section class="monitor-v3 fc-monitor" data-no-i18n aria-label="经营监控" data-fc-active-source="${E(source())}"><header class="fc-page-heading"><div><span class="fc-eyebrow">经营数据</span><h1>监控概览</h1></div>${toolbar()}</header><div class="fc-filters"><div class="fc-context-filters">${sourcePicker}${productPicker}${platformPicker}${currencyPicker}${scopeSelectors(r)}</div>${archiveOnly?'':dates}</div>${status.error&&hasData?'<div class="fc-retry-bar" role="status">刷新失败，保留上次数据<button data-mon="sync">重试</button></div>':''}${archiveOnly?'':`${activity ? activityComparison(r, activity) : ''}${kpis(r,retailCharts)}<div class="fc-overview-grid${sample?' fc-retail-with-risk':''}"><section class="fc-card fc-trend-card"><div class="fc-card-heading"><h2>销售趋势</h2><div class="fc-segmented" role="group" aria-label="趋势指标">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div></div>${trend(r, activity)}</section>${isPublic?transactionCard(r):risks()}${sample?transactionCard(r):''}</div>`}${peerPanel}${archiveOnly?'<p class="fc-source-small">所选商品暂无自有销量快照。</p>':diagnosis(r)}${details}<footer class="fc-source-caption">${attribution}${exportButton}<button data-fc-source-info>数据来源</button></footer></section>`;
+    const demoRecords=sample?`<span class="fc-source-small">${L('演示记录','Demo records')}</span>`:'';
+    const activitySection=sample || activities.length || ui.activityType || source()==='live' ? `<div class="fc-section-title"><h2>${source()==='original'?L('原快照活动记录','Original activity records'):L('竞品动态','Competitor updates')}</h2>${demoRecords}<div class="fc-segmented" role="group" aria-label="${L('竞品活动类型','Competitor activity type')}">${[['',L('全部','All')],['coupon',L('优惠券','Coupon')],['discount',L('折扣','Discount')],['creator',L('达人','Creator')]].map(([key,label])=>`<button data-fc-activity-type="${key}" aria-pressed="${ui.activityType===key}">${label}</button>`).join('')}</div></div>${window.FlowMonitorCharts?.activities(activities,activityWindow)||empty(L('暂无竞品活动','No competitor activity'))}` : '';
+    const details=isPublic || archiveOnly ? '' : `<div class="fc-section-title"><h2>${L('商品规格表现','Variant performance')}</h2>${demoRecords}</div>
+      ${window.FlowMonitorCharts?.variants(sample?D().variantReport(r):r,{metric:ui.variantMetric})||empty(L('暂无变体数据','No variant data'))}${activitySection}`;
+    const attribution=retailCharts?'<a href="https://archive.ics.uci.edu/dataset/352/online%2Bretail" target="_blank" rel="noopener noreferrer">UCI Online Retail</a><span>· Daqing Chen · 2010–2011</span><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>':source()==='original'?`<span>${L('原文件监控快照','Original monitoring snapshot')}</span>`:`<span>${L('店铺与本地业务记录','Store and local records')}</span>`;
+    return `<section class="monitor-v3 fc-monitor" data-no-i18n aria-label="${L('经营监控','Business monitoring')}" data-fc-active-source="${E(source())}"><header class="fc-page-heading"><div><span class="fc-eyebrow">${L('经营数据','Business data')}</span><h1>${L('监控概览','Monitoring overview')}</h1></div>${toolbar()}</header><div class="fc-filters"><div class="fc-context-filters">${sourcePicker}${productPicker}${platformPicker}${currencyPicker}${scopeSelectors(r)}</div>${archiveOnly?'':dates}</div>${status.error&&hasData?`<div class="fc-retry-bar" role="status">${L('刷新失败，保留上次数据','Refresh failed. Showing the last available data.')}<button data-mon="sync">${L('重试','Retry')}</button></div>`:''}${archiveOnly?'':`${activity ? activityComparison(r, activity) : ''}${kpis(r,retailCharts)}<div class="fc-overview-grid${sample?' fc-retail-with-risk':''}"><section class="fc-card fc-trend-card"><div class="fc-card-heading"><h2>${L('销售趋势','Sales trend')}</h2><div class="fc-segmented" role="group" aria-label="${L('趋势指标','Trend metric')}">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div></div>${trend(r, activity)}</section>${isPublic?transactionCard(r):risks()}${sample?transactionCard(r):''}</div>`}${peerPanel}${archiveOnly?`<p class="fc-source-small">${L('所选商品暂无自有销量快照。','No sales snapshot is available for this product.')}</p>`:diagnosis(r)}${details}<footer class="fc-source-caption">${attribution}${exportButton}<button data-fc-source-info>${L('数据来源','Data source')}</button></footer></section>`;
   }
   function refresh(){if(I()?.route==='monitor')window.OperationsUI?.mount();}
   let returnFocus=null;
@@ -243,27 +255,27 @@ window.FlowMonitorSurface = (() => {
     let dialog=document.querySelector('#fc-data-dialog');
     if(!dialog){dialog=document.createElement('dialog');dialog.id='fc-data-dialog';dialog.className='fc-data-dialog';dialog.setAttribute('data-no-i18n','');dialog.addEventListener('close',()=>{if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});});document.body.append(dialog);}
     returnFocus=from||document.activeElement;
-    dialog.innerHTML=`<header><h2 id="fc-data-dialog-title">${E(title)}</h2><button data-fc-close-dialog aria-label="关闭">×</button></header><div class="fc-data-dialog-body">${body}</div>`;
+    dialog.innerHTML=`<header><h2 id="fc-data-dialog-title">${E(title)}</h2><button data-fc-close-dialog aria-label="${L('关闭','Close')}">×</button></header><div class="fc-data-dialog-body">${body}</div>`;
     dialog.setAttribute('aria-labelledby','fc-data-dialog-title');
     if(!dialog.open)dialog.showModal();dialog.querySelector('button')?.focus();
   }
   function sourceInfo(from){
     const m=D()?.meta()||{},r=report(),sample=r?.metadata?.retailSample;
     const isRetail=source()==='public'||Boolean(sample);
-    const rows=isRetail?[['来源','UCI Online Retail · Daqing Chen'],['原始记录',number(m.sourceRows)+' 条'],['可用日期',`${m.period.start} — ${m.period.end}`],['计算口径','商品销量与销售额取正向交易；取消记录单列为冲销。全店订单按原发票去重。'],['数据范围','公开交易不含访问量、颜色尺码、库存、店铺活动与平台警告。']]:source()==='original'?[['来源','最初页面的商品目录与此前页面保存的监控快照'],['记录性质','随原文件提供的模拟经营记录'],['日期',`${m.period?.start||'—'} — ${m.period?.end||'—'}`],['数据范围','销量、订单、颜色尺码、库存、流量、竞品活动及风险记录']]:[['来源','已连接接口与原页面保存的业务记录'],['连接',C()?.status()?.connector?.status==='connected'?'已连接':'查看监控设置'],['数据口径','按平台、商品和日期读取；不同币种不合并。']];
-    if(sample)rows.splice(1,0,['UCI 商品',`${sample.sku} · ${sample.name}`],
-      ['交易图表','采用独立抽取的 UCI 商品交易，按原日期和英镑汇总。'],
-      ['演示记录','风险、规格和活动来自原快照或补充的模拟记录。']);
-    dataModal('数据来源',`<dl class="fc-source-facts">${rows.map(([name,text])=>`<div><dt>${E(name)}</dt><dd>${E(text)}</dd></div>`).join('')}</dl>${isRetail?'<p class="fc-source-license"><a href="https://doi.org/10.24432/C5BW33" target="_blank" rel="noopener noreferrer">数据原文与引用</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p><p class="fc-source-small">已按商品、日期汇总并过滤邮费及调整项；金额为 GBP，冲销金额不代表已结算退款。未导出客户标识。</p>':''}`,from);
+    const rows=isRetail?[[L('来源','Source'),'UCI Online Retail · Daqing Chen'],[L('原始记录','Source records'),number(m.sourceRows)+L(' 条',' records')],[L('可用日期','Available dates'),`${m.period.start} — ${m.period.end}`],[L('计算口径','Calculation method'),L('商品销量与销售额取正向交易；取消记录单列为冲销。全店订单按原发票去重。','Units sold and sales revenue use positive transactions. Cancellations are reported separately. Store-wide order counts are deduplicated by original invoice.')],[L('数据范围','Coverage'),L('公开交易不含访问量、颜色尺码、库存、店铺活动与平台警告。','Public transactions exclude traffic, variants, stock, store activity, and platform warnings.')]]:source()==='original'?[[L('来源','Source'),L('最初页面的商品目录与此前页面保存的监控快照','Product catalog and saved monitoring snapshots from the original page')],[L('记录性质','Record type'),L('随原文件提供的模拟经营记录','Simulated business records from the original file')],[L('日期','Dates'),`${m.period?.start||'—'} — ${m.period?.end||'—'}`],[L('数据范围','Coverage'),L('销量、订单、颜色尺码、库存、流量、竞品活动及风险记录','Units sold, orders, variants, stock, traffic, competitor activity, and risk records')]]:[[L('来源','Source'),L('已连接接口与原页面保存的业务记录','Connected interfaces and business records saved on the original page')],[L('连接','Connection'),C()?.status()?.connector?.status==='connected'?L('已连接','Connected'):L('查看监控设置','See monitoring settings')],[L('数据口径','Data method'),L('按平台、商品和日期读取；不同币种不合并。','Data is scoped by platform, product, and dates. Currencies are reported separately.')]];
+    if(sample)rows.splice(1,0,[L('UCI 商品','UCI product'),`${sample.sku} · ${sample.name}`],
+      [L('交易图表','Transaction charts'),L('采用独立抽取的 UCI 商品交易，按原日期和英镑汇总。','Charts use independently sampled UCI product transactions, aggregated by their original dates in GBP.')],
+      [L('演示记录','Demo records'),L('风险、规格和活动来自原快照或补充的模拟记录。','Risk, variant, and activity data come from the original snapshot or supplemental demo records.')]);
+    dataModal(L('数据来源','Data source'),`<dl class="fc-source-facts">${rows.map(([name,text])=>`<div><dt>${E(name)}</dt><dd>${E(text)}</dd></div>`).join('')}</dl>${isRetail?`<p class="fc-source-license"><a href="https://doi.org/10.24432/C5BW33" target="_blank" rel="noopener noreferrer">${L('数据原文与引用','Dataset and citation')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p><p class="fc-source-small">${L('已按商品、日期汇总并过滤邮费及调整项；金额为 GBP，冲销金额不代表已结算退款。未导出客户标识。','Aggregates are by product and date and exclude postage and adjustments. Amounts are in GBP. Cancellation amounts are not settled refunds. Customer IDs are excluded from exports.')}</p>`:''}`,from);
   }
   function showRisks(from){
-    const titles={'keyword-change':'关键词变化','delisting-warning':'下架提醒','listing-warning':'商品提醒','store-warning':'店铺提醒','account-warning':'账户提醒','platform-notice':'平台通知'};
-    dataModal('风险记录',riskRows().map(row=>`<article class="fc-record-card"><header>${icon('risk')}<h3>${E(titles[row.eventType]||row.eventType||'风险记录')}</h3><span>${E(row.platform||'')}</span></header><div class="fc-record-time">${E(String(row.noticeAt||row.updatedAt||'').slice(0,16).replace('T',' '))}</div>${row.evidence?.before?.keywords?`<div class="fc-record-change"><div><span>变更前</span><p>${E(row.evidence.before.keywords)}</p></div><div><span>变更后</span><p>${E(row.evidence.after?.keywords||'—')}</p></div></div>`:`<p>${E(row.notice||row.description||'暂无补充记录')}</p>`}</article>`).join('')||empty('暂无风险记录'),from);
+    const titles={delisted:L('商品下架','Listing removal'),'keyword-change':L('关键词变化','Keyword change'),'delisting-warning':L('下架提醒','Listing removal warning'),'listing-warning':L('商品提醒','Product alert'),'store-warning':L('店铺提醒','Store alert'),'account-warning':L('账户提醒','Account alert'),'platform-notice':L('平台通知','Platform notices')};
+    dataModal(L('风险记录','Risk records'),riskRows().map(row=>`<article class="fc-record-card"><header>${icon('risk')}<h3>${E(titles[row.eventType]||row.eventType||L('风险记录','Risk records'))}</h3><span>${E(row.platform||'')}</span></header><div class="fc-record-time">${E(String(row.noticeAt||row.updatedAt||'').slice(0,16).replace('T',' '))}</div>${row.evidence?.before?.keywords?`<div class="fc-record-change"><div><span>${L('变更前','Before')}</span><p>${E(recordText(row.evidence.before,'keywords'))}</p></div><div><span>${L('变更后','After')}</span><p>${E(recordText(row.evidence.after,'keywords')||'—')}</p></div></div>`:`<p>${E(recordText(row,'notice')||row.description||L('暂无补充记录','No additional record'))}</p>`}</article>`).join('')||empty(L('暂无风险记录','No risk records')),from);
   }
   function showActivity(id,from){
     const row=productRows('activities').find(a=>a.id===id);if(!row)return;
-    const name=(row.competitor||'竞品活动').replace(/^Demo competitor\s*/i,'竞品 ');
-    dataModal(name,`<div class="fc-activity-detail-meta"><span>${E(row.platform||'')}</span><span>${E(String(row.start||'').slice(0,10))} — ${E(String(row.end||'').slice(0,10))}</span></div><p class="fc-activity-content">${E(row.content||row.promotionChange||'暂无活动说明')}</p>${value(row.price)?`<div class="fc-activity-prices"><div><span>原价</span><strong>${number(row.originalPrice,2)}</strong></div><div><span>活动价 · ${E(row.currency||'')}</span><strong>${number(row.price,2)}</strong></div></div>`:''}<p class="fc-source-small">${row.sourceType==='generated-demo'?'演示活动记录':'原页面保存的活动记录'}</p>`,from);
+    const name=activityName(row);
+    dataModal(name,`<div class="fc-activity-detail-meta"><span>${E(row.platform||'')}</span><span>${E(String(row.start||'').slice(0,10))} — ${E(String(row.end||'').slice(0,10))}</span></div><p class="fc-activity-content">${E(recordText(row,'content')||row.promotionChange||L('暂无活动说明','No activity description'))}</p>${value(row.price)?`<div class="fc-activity-prices"><div><span>${L('原价','Original price')}</span><strong>${number(row.originalPrice,2)}</strong></div><div><span>${L('活动价','Promotional price')} · ${E(row.currency||'')}</span><strong>${number(row.price,2)}</strong></div></div>`:''}<p class="fc-source-small">${row.sourceType==='generated-demo'?L('演示活动记录','Demo activity record'):L('原页面保存的活动记录','Activity saved on the original page')}</p>`,from);
   }
   function exportCurrent(){
     const r=report();if(!r)return;
@@ -282,7 +294,7 @@ window.FlowMonitorSurface = (() => {
     const info=e.target.closest('[data-fc-source-info]');if(info){sourceInfo(info);return;}
     const risk=e.target.closest('[data-fc-risks]');if(risk){showRisks(risk);return;}
     const model=e.target.closest('[data-fc-model]');if(model){await runModel(model);return;}
-    const analysis=e.target.closest('[data-fc-analysis]');if(analysis){dataModal('变化分析',modelButton(report())+diagnosisDetail(report(),D()?.analyze()),analysis);return;}
+    const analysis=e.target.closest('[data-fc-analysis]');if(analysis){dataModal(L('变化分析','Trend analysis'),modelButton(report())+diagnosisDetail(report(),D()?.analyze()),analysis);return;}
     if(e.target.closest('[data-fc-refresh]')){await D()?.refresh();refresh();return;}
     const reference=e.target.closest('.fc-peer-panel [data-fc-peer-reference]');
     if(reference){
@@ -329,6 +341,7 @@ window.FlowMonitorSurface = (() => {
     await changeView({[key]:target.value});
   });
   for(const event of ['pointerover','focusin'])document.addEventListener(event,e=>{const target=e.target.closest?.('[data-fc-point]');if(target){const out=target.closest('.fc-trend-plot')?.querySelector('output');if(out)out.textContent=target.dataset.fcPoint;}});
+  document.addEventListener('ui-language-change',refresh);
   document.addEventListener('integration-route-change',()=>{document.body.classList.toggle('fc-monitor-route',I()?.route==='monitor');if(I()?.route==='monitor')refresh();});
   return {modelButton,html,toolbar,riskBadge,refresh,diagnosisDetail,ui};
 })();
