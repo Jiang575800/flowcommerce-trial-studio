@@ -152,3 +152,11 @@ body.fc-monitor-route #monitor-inapp-alert,body.fc-monitor-route .analytics-sour
 @media (max-width: 490px) {
   .fc-monitor .fc-public-activity dl { grid-template-columns: 1fr; }
 }
+
+@media (min-width:761px) {
+  .fc-retail-with-risk > .fc-risk-card:not(.fc-transaction-card) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+}

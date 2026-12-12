@@ -39,7 +39,7 @@ window.FlowMonitorSurface = (() => {
     const updated = r?.metadata?.updatedAt;
     const time = updated && Number.isFinite(Date.parse(updated)) ? new Intl.DateTimeFormat('zh-CN', {hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'}).format(new Date(updated)) : '';
     const isConnected = ['connected','ready','success'].includes(status.connector?.status);
-    const stamp=source()==='public'?'公开历史交易':source()==='original'?'原文件内置':time?'更新于 '+time:!isConnected?'未连接':'';
+    const stamp=r?.metadata?.retailSample?'UCI 历史交易':source()==='public'?'公开历史交易':source()==='original'?'原文件内置':time?'更新于 '+time:!isConnected?'未连接':'';
     const refresh=source()==='live'?button('sync',icon('refresh',status.busy?'fc-spin':'')+'刷新',status.busy?'disabled aria-busy="true"':''):`<button class="fc-button" data-fc-refresh>${icon('refresh')}刷新</button>`;
     return `<div class="fc-header-actions"><span class="fc-updated">${E(stamp)}</span>${riskBadge()}${refresh}<button class="fc-button fc-source-info" data-fc-source-info title="数据来源" aria-label="数据来源">i</button>${source()==='live'?button('settings',icon('settings'),'class="fc-icon-button" aria-label="监控设置" title="监控设置"'):''}</div>`;
   }
@@ -51,14 +51,14 @@ window.FlowMonitorSurface = (() => {
     entries.forEach((n, idx) => { if (!value(n)) { on = false; return; } path += `${on ? 'L' : 'M'}${idx * 112 / Math.max(1, entries.length - 1)},${30 - (Number(n) - min) * 25 / (max - min || 1)} `; on = true; });
     return `<svg class="fc-sparkline" viewBox="0 0 116 34" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
   }
-  function kpis(r) {
+  function kpis(r,retailCharts) {
     const summary = r?.summary || {}, metricRows=D()?.metricRows()||M()?.rows()||[], totals=r?.scopeSelectionRequired?{}:M()?.sum(metricRows)||{};
     const currency = (r?.currencies || []).length === 1 ? r.currencies[0] : '';
     const cards = [
       ['units', '销量', summary.units, '件'],
       ['orders', '订单', summary.orders, '单'],
-      ['revenue', '销售额', currency ? summary.revenue : null, source()==='public' && currency==='GBP' ? '英镑' : currency],
-      source()==='public'?['cancelledUnits','冲销件数',summary.cancelledUnits,'件']:['visits', '访问量', totals.visits, '次']
+      ['revenue', '销售额', currency ? summary.revenue : null, retailCharts && currency==='GBP' ? '英镑' : currency],
+      retailCharts?['cancelledUnits','冲销件数',summary.cancelledUnits,'件']:['visits', '访问量', totals.visits, '次']
     ];
     return `<div class="fc-kpis">${cards.map(([key, label, n, unit]) => `<article class="fc-kpi"><div class="fc-kpi-label">${label}<span>${E(unit)}</span></div><div class="fc-kpi-value">${number(n, key === 'revenue' ? 2 : 0)}</div>${sparkline(r?.daily || [], key)}</article>`).join('')}</div>`;
   }
@@ -125,8 +125,9 @@ window.FlowMonitorSurface = (() => {
       ['key','关键词变动',r=>r.type==='keywords'||r.eventType==='keyword-change']
     ];
     const total = risks.length;
+    const demonstration=source()==='original'?'<span class="fc-source-small">演示记录</span>':'';
     const action=source()==='live'?button('risks','处理风险','data-mode="live" class="fc-risk-action"'):'<button class="fc-button fc-risk-action" data-fc-risks>查看记录</button>';
-    return `<section class="fc-card fc-risk-card"><div class="fc-card-heading"><h2>风险监控</h2>${total ? `<span class="fc-count fc-count-alert">${total}</span>`:''}</div><div class="fc-risk-chart"><div class="fc-risk-ring ${total?'has-risk':''}" role="img" aria-label="${total ? total+' 项风险记录' : riskConnected ? '暂无已收到的风险通知' : '风险数据未连接'}"><strong>${total || (riskConnected?'0':'—')}</strong><span>${total?'待处理':'风险'}</span></div><div class="fc-risk-categories">${categories.map(([key,label,predicate])=>{const count=risks.filter(predicate).length;return `<div>${icon(key)}<span>${label}</span><b class="${count?'fc-risk-number':''}">${count|| (riskConnected?'0':'—')}</b></div>`;}).join('')}</div></div>${total ? action : `<div class="fc-card-foot">${riskConnected?'暂无通知':'等待数据连接'}</div>`}</section>`;
+    return `<section class="fc-card fc-risk-card"><div class="fc-card-heading"><h2>风险监控</h2>${demonstration}${total ? `<span class="fc-count fc-count-alert">${total}</span>`:''}</div><div class="fc-risk-chart"><div class="fc-risk-ring ${total?'has-risk':''}" role="img" aria-label="${total ? total+' 项风险记录' : riskConnected ? '暂无已收到的风险通知' : '风险数据未连接'}"><strong>${total || (riskConnected?'0':'—')}</strong><span>${total?'待处理':'风险'}</span></div><div class="fc-risk-categories">${categories.map(([key,label,predicate])=>{const count=risks.filter(predicate).length;return `<div>${icon(key)}<span>${label}</span><b class="${count?'fc-risk-number':''}">${count|| (riskConnected?'0':'—')}</b></div>`;}).join('')}</div></div>${total ? action : `<div class="fc-card-foot">${riskConnected?'暂无通知':'等待数据连接'}</div>`}</section>`;
   }
   function transactionCard(r){
     const s=r?.summary||{},gross=Number(s.revenue)||0,cancel=Number(s.cancelledValue)||0,pct=gross+cancel>0?gross/(gross+cancel)*100:0;
@@ -205,30 +206,36 @@ window.FlowMonitorSurface = (() => {
     const r=report(), state=currentState(), available=D()?.catalog()||I().catalog().filter(p=>!p.demo), meta=D()?.meta()||{};
     const platforms=[...new Set([...productRows('metrics'),...productRows('sales'),...(window.FlowMonitorPeers?.snapshot(comparison.subject,{...comparison,platform:'all'}).peers || [])].map(x=>x.platform).filter(Boolean))];
     const current=available.find(p=>p.id===pid()), status=D()?.status()||C()?.status?.()||{}, hasData=!!r?.daily?.length, isPublic=source()==='public';
-    if(isPublic&&ui.metric==='visits')ui.metric='units';
-    if(!isPublic&&ui.metric==='cancelledValue')ui.metric='units';
-    const activities=productRows('activities').filter(a=>(!ui.activityType||a.type===ui.activityType)&&(state.platform==='all'||a.platform===state.platform)&&(!a.start||a.start.slice(0,10)<=state.end)&&(!a.end||a.end.slice(0,10)>=state.start)).sort((a,b)=>String(a.start||a.checkedAt||'').localeCompare(String(b.start||b.checkedAt||''))).map(a=>source()==='original'?{...a,competitor:(a.competitor||'').replace(/^Demo competitor\s*/i,'竞品 ')}:a);
+    const sample=r?.metadata?.retailSample;
+    const retailCharts=isPublic||Boolean(sample);
+    if(retailCharts&&ui.metric==='visits')ui.metric='units';
+    if(!retailCharts&&ui.metric==='cancelledValue')ui.metric='units';
+    const activityWindow=sample?D().meta('original').period:state;
+    const activities=productRows('activities').filter(a=>(!ui.activityType||a.type===ui.activityType)&&(state.platform==='all'||a.platform===state.platform)&&(!a.start||a.start.slice(0,10)<=activityWindow.end)&&(!a.end||a.end.slice(0,10)>=activityWindow.start)).sort((a,b)=>String(a.start||a.checkedAt||'').localeCompare(String(b.start||b.checkedAt||''))).map(a=>source()==='original'?{...a,competitor:(a.competitor||'').replace(/^Demo competitor\s*/i,'竞品 ')}:a);
     const waitingForSources = window.FCStaticDemo && !D();
     const sourceOptions = waitingForSources ? '<option>监控数据尚未就绪</option>' :
       [['original','原页面数据'],['public','公开零售数据'],['live','我的店铺']]
         .map(([id,name])=>`<option value="${id}" ${source()===id?'selected':''}>${name}</option>`).join('');
     const sourcePicker = `<label class="fc-source-picker"><span class="fc-sr-only">数据来源</span><select data-fc-source aria-label="数据来源"${waitingForSources ? ' disabled' : ''}>${sourceOptions}</select></label>`;
     const productPicker=`<label><span class="${isPublic?'fc-source-small':'fc-sr-only'}">${isPublic?'历史交易商品':'商品'}</span><select data-analytics="product" aria-label="${isPublic?'历史交易商品':'监控商品'}">${!current?'<option value="">选择商品</option>':''}${available.map(p=>`<option value="${E(p.id)}" ${p.originalName ? 'title="'+E(p.originalName)+'"' : ''} ${p.id===pid()?'selected':''}>${E(isPublic?p.name:(window.UII18n?.productName(p.id,p.name)||p.name))}</option>`).join('')}</select></label>`;
-    const platformPicker=isPublic||!platforms.length?'':`<label><span class="fc-sr-only">平台</span><select data-analytics="platform" aria-label="平台"><option value="all" ${state.platform==='all'?'selected':''}>全部平台</option>${platforms.map(p=>`<option value="${E(p)}" ${p===state.platform?'selected':''}>${E(p)}</option>`).join('')}</select></label>`;
+    const platformLabel=sample?'竞品平台':'平台';
+    const platformPicker=isPublic||!platforms.length?'':`<label><span class="fc-sr-only">${platformLabel}</span><select data-analytics="platform" aria-label="${platformLabel}"><option value="all" ${state.platform==='all'?'selected':''}>${sample?'全部竞品平台':'全部平台'}</option>${platforms.map(p=>`<option value="${E(p)}" ${p===state.platform?'selected':''}>${E(p)}</option>`).join('')}</select></label>`;
     const activity = isPublic ? retailReviewPeriod : null;
     const currencies=r?.availableCurrencies||r?.currencies||[];
     const currencyPicker=currencies.length>1?`<label><span class="fc-sr-only">币种</span><select data-analytics="currency" aria-label="币种"><option value="auto" ${state.currency==='auto'?'selected':''}>选择币种</option>${currencies.map(c=>`<option value="${E(c)}" ${state.currency===c?'selected':''}>${E(c)}</option>`).join('')}</select></label>`:'';
     const period=meta.period||{};
     const periodChoices=[7,30,90].filter(days=>!period.start||days<=Math.round((Date.parse(period.end)-Date.parse(period.start))/86400000)+1);
     const dates=`<div class="fc-date-controls"><div class="fc-segmented" role="group" aria-label="日期范围">${periodChoices.map(days=>`<button data-analytics-period="${days}" aria-pressed="${state.period===days}">${days} 天</button>`).join('')}</div><div class="fc-date-range"><input type="date" aria-label="开始日期" data-analytics="start" value="${E(state.start)}" ${period.start?`min="${E(period.start)}"`:''} max="${E(state.end)}"><span>至</span><input type="date" aria-label="结束日期" data-analytics="end" value="${E(state.end)}" min="${E(state.start)}" ${period.end?`max="${E(period.end)}"`:''}></div></div>`;
-    const metrics=[['units','销量'],['revenue','销售额'],isPublic?['cancelledValue','冲销']:['visits','访问量']];
+    const metrics=[['units','销量'],['revenue','销售额'],retailCharts?['cancelledValue','冲销']:['visits','访问量']];
     const exportButton=r?`<button class="fc-button fc-icon-button" data-fc-export aria-label="导出当前数据" title="导出当前数据">${icon('download')}</button>`:'';
     const peerPanel=window.FlowMonitorPeers?.render(comparison) || '';
     const archiveOnly=source()==='original'&&!r;
-    const activitySection=activities.length || ui.activityType || source()==='live' ? `<div class="fc-section-title"><h2>${source()==='original'?'原快照活动记录':'竞品动态'}</h2><div class="fc-segmented" role="group" aria-label="竞品活动类型">${[['','全部'],['coupon','优惠券'],['discount','折扣'],['creator','达人']].map(([key,label])=>`<button data-fc-activity-type="${key}" aria-pressed="${ui.activityType===key}">${label}</button>`).join('')}</div></div>${window.FlowMonitorCharts?.activities(activities,{start:state.start,end:state.end})||empty('暂无竞品活动')}` : '';
-    const details=isPublic || archiveOnly ? '' : `<div class="fc-section-title"><h2>商品规格表现</h2></div>${window.FlowMonitorCharts?.variants(r,{metric:ui.variantMetric})||empty('暂无变体数据')}${activitySection}`;
-    const attribution=isPublic?'<a href="https://archive.ics.uci.edu/dataset/352/online%2Bretail" target="_blank" rel="noopener noreferrer">UCI Online Retail</a><span>· Daqing Chen · 2010–2011</span><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>':source()==='original'?'<span>原文件监控快照</span>':'<span>店铺与本地业务记录</span>';
-    return `<section class="monitor-v3 fc-monitor" data-no-i18n aria-label="经营监控" data-fc-active-source="${E(source())}"><header class="fc-page-heading"><div><span class="fc-eyebrow">经营数据</span><h1>监控概览</h1></div>${toolbar()}</header><div class="fc-filters"><div class="fc-context-filters">${sourcePicker}${productPicker}${platformPicker}${currencyPicker}${scopeSelectors(r)}</div>${archiveOnly?'':dates}</div>${status.error&&hasData?'<div class="fc-retry-bar" role="status">刷新失败，保留上次数据<button data-mon="sync">重试</button></div>':''}${archiveOnly?'':`${activity ? activityComparison(r, activity) : ''}${kpis(r)}<div class="fc-overview-grid"><section class="fc-card fc-trend-card"><div class="fc-card-heading"><h2>销售趋势</h2><div class="fc-segmented" role="group" aria-label="趋势指标">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div></div>${trend(r, activity)}</section>${isPublic?transactionCard(r):risks()}</div>`}${peerPanel}${archiveOnly?'<p class="fc-source-small">所选商品暂无自有销量快照。</p>':diagnosis(r)}${details}<footer class="fc-source-caption">${attribution}${exportButton}<button data-fc-source-info>数据来源</button></footer></section>`;
+    const demoRecords=sample?'<span class="fc-source-small">演示记录</span>':'';
+    const activitySection=sample || activities.length || ui.activityType || source()==='live' ? `<div class="fc-section-title"><h2>${source()==='original'?'原快照活动记录':'竞品动态'}</h2>${demoRecords}<div class="fc-segmented" role="group" aria-label="竞品活动类型">${[['','全部'],['coupon','优惠券'],['discount','折扣'],['creator','达人']].map(([key,label])=>`<button data-fc-activity-type="${key}" aria-pressed="${ui.activityType===key}">${label}</button>`).join('')}</div></div>${window.FlowMonitorCharts?.activities(activities,activityWindow)||empty('暂无竞品活动')}` : '';
+    const details=isPublic || archiveOnly ? '' : `<div class="fc-section-title"><h2>商品规格表现</h2>${demoRecords}</div>
+      ${window.FlowMonitorCharts?.variants(sample?D().variantReport(r):r,{metric:ui.variantMetric})||empty('暂无变体数据')}${activitySection}`;
+    const attribution=retailCharts?'<a href="https://archive.ics.uci.edu/dataset/352/online%2Bretail" target="_blank" rel="noopener noreferrer">UCI Online Retail</a><span>· Daqing Chen · 2010–2011</span><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>':source()==='original'?'<span>原文件监控快照</span>':'<span>店铺与本地业务记录</span>';
+    return `<section class="monitor-v3 fc-monitor" data-no-i18n aria-label="经营监控" data-fc-active-source="${E(source())}"><header class="fc-page-heading"><div><span class="fc-eyebrow">经营数据</span><h1>监控概览</h1></div>${toolbar()}</header><div class="fc-filters"><div class="fc-context-filters">${sourcePicker}${productPicker}${platformPicker}${currencyPicker}${scopeSelectors(r)}</div>${archiveOnly?'':dates}</div>${status.error&&hasData?'<div class="fc-retry-bar" role="status">刷新失败，保留上次数据<button data-mon="sync">重试</button></div>':''}${archiveOnly?'':`${activity ? activityComparison(r, activity) : ''}${kpis(r,retailCharts)}<div class="fc-overview-grid${sample?' fc-retail-with-risk':''}"><section class="fc-card fc-trend-card"><div class="fc-card-heading"><h2>销售趋势</h2><div class="fc-segmented" role="group" aria-label="趋势指标">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div></div>${trend(r, activity)}</section>${isPublic?transactionCard(r):risks()}${sample?transactionCard(r):''}</div>`}${peerPanel}${archiveOnly?'<p class="fc-source-small">所选商品暂无自有销量快照。</p>':diagnosis(r)}${details}<footer class="fc-source-caption">${attribution}${exportButton}<button data-fc-source-info>数据来源</button></footer></section>`;
   }
   function refresh(){if(I()?.route==='monitor')window.OperationsUI?.mount();}
   let returnFocus=null;
@@ -241,9 +248,13 @@ window.FlowMonitorSurface = (() => {
     if(!dialog.open)dialog.showModal();dialog.querySelector('button')?.focus();
   }
   function sourceInfo(from){
-    const m=D()?.meta()||{},r=report();
-    const rows=source()==='public'?[['来源','UCI Online Retail · Daqing Chen'],['原始记录',number(m.sourceRows)+' 条'],['可用日期',`${m.period.start} — ${m.period.end}`],['计算口径','商品销量与销售额取正向交易；取消记录单列为冲销。全店订单按原发票去重。'],['数据范围','公开交易不含访问量、颜色尺码、库存、店铺活动与平台警告。']]:source()==='original'?[['来源','最初页面的商品目录与此前页面保存的监控快照'],['记录性质','随原文件提供的模拟经营记录'],['日期',`${m.period?.start||'—'} — ${m.period?.end||'—'}`],['数据范围','销量、订单、颜色尺码、库存、流量、竞品活动及风险记录']]:[['来源','已连接接口与原页面保存的业务记录'],['连接',C()?.status()?.connector?.status==='connected'?'已连接':'查看监控设置'],['数据口径','按平台、商品和日期读取；不同币种不合并。']];
-    dataModal('数据来源',`<dl class="fc-source-facts">${rows.map(([name,text])=>`<div><dt>${E(name)}</dt><dd>${E(text)}</dd></div>`).join('')}</dl>${source()==='public'?'<p class="fc-source-license"><a href="https://doi.org/10.24432/C5BW33" target="_blank" rel="noopener noreferrer">数据原文与引用</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p><p class="fc-source-small">已按商品、日期汇总并过滤邮费及调整项；金额为 GBP，冲销金额不代表已结算退款。未导出客户标识。</p>':''}`,from);
+    const m=D()?.meta()||{},r=report(),sample=r?.metadata?.retailSample;
+    const isRetail=source()==='public'||Boolean(sample);
+    const rows=isRetail?[['来源','UCI Online Retail · Daqing Chen'],['原始记录',number(m.sourceRows)+' 条'],['可用日期',`${m.period.start} — ${m.period.end}`],['计算口径','商品销量与销售额取正向交易；取消记录单列为冲销。全店订单按原发票去重。'],['数据范围','公开交易不含访问量、颜色尺码、库存、店铺活动与平台警告。']]:source()==='original'?[['来源','最初页面的商品目录与此前页面保存的监控快照'],['记录性质','随原文件提供的模拟经营记录'],['日期',`${m.period?.start||'—'} — ${m.period?.end||'—'}`],['数据范围','销量、订单、颜色尺码、库存、流量、竞品活动及风险记录']]:[['来源','已连接接口与原页面保存的业务记录'],['连接',C()?.status()?.connector?.status==='connected'?'已连接':'查看监控设置'],['数据口径','按平台、商品和日期读取；不同币种不合并。']];
+    if(sample)rows.splice(1,0,['UCI 商品',`${sample.sku} · ${sample.name}`],
+      ['交易图表','采用独立抽取的 UCI 商品交易，按原日期和英镑汇总。'],
+      ['演示记录','风险、规格和活动来自原快照或补充的模拟记录。']);
+    dataModal('数据来源',`<dl class="fc-source-facts">${rows.map(([name,text])=>`<div><dt>${E(name)}</dt><dd>${E(text)}</dd></div>`).join('')}</dl>${isRetail?'<p class="fc-source-license"><a href="https://doi.org/10.24432/C5BW33" target="_blank" rel="noopener noreferrer">数据原文与引用</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p><p class="fc-source-small">已按商品、日期汇总并过滤邮费及调整项；金额为 GBP，冲销金额不代表已结算退款。未导出客户标识。</p>':''}`,from);
   }
   function showRisks(from){
     const titles={'keyword-change':'关键词变化','delisting-warning':'下架提醒','listing-warning':'商品提醒','store-warning':'店铺提醒','account-warning':'账户提醒','platform-notice':'平台通知'};
@@ -252,7 +263,7 @@ window.FlowMonitorSurface = (() => {
   function showActivity(id,from){
     const row=productRows('activities').find(a=>a.id===id);if(!row)return;
     const name=(row.competitor||'竞品活动').replace(/^Demo competitor\s*/i,'竞品 ');
-    dataModal(name,`<div class="fc-activity-detail-meta"><span>${E(row.platform||'')}</span><span>${E(String(row.start||'').slice(0,10))} — ${E(String(row.end||'').slice(0,10))}</span></div><p class="fc-activity-content">${E(row.content||row.promotionChange||'暂无活动说明')}</p>${value(row.price)?`<div class="fc-activity-prices"><div><span>原价</span><strong>${number(row.originalPrice,2)}</strong></div><div><span>活动价 · ${E(row.currency||'')}</span><strong>${number(row.price,2)}</strong></div></div>`:''}<p class="fc-source-small">原页面保存的活动记录</p>`,from);
+    dataModal(name,`<div class="fc-activity-detail-meta"><span>${E(row.platform||'')}</span><span>${E(String(row.start||'').slice(0,10))} — ${E(String(row.end||'').slice(0,10))}</span></div><p class="fc-activity-content">${E(row.content||row.promotionChange||'暂无活动说明')}</p>${value(row.price)?`<div class="fc-activity-prices"><div><span>原价</span><strong>${number(row.originalPrice,2)}</strong></div><div><span>活动价 · ${E(row.currency||'')}</span><strong>${number(row.price,2)}</strong></div></div>`:''}<p class="fc-source-small">${row.sourceType==='generated-demo'?'演示活动记录':'原页面保存的活动记录'}</p>`,from);
   }
   function exportCurrent(){
     const r=report();if(!r)return;

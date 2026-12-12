@@ -45,7 +45,7 @@ async function dashboard() {
 
 test('embedded example and UCI source totals, filters, chart output and privacy', async () => {
   const {context,model,page,data} = await dashboard();
-  const example = model.report();
+  const example = context.FlowOriginalData.report();
   assert.deepEqual([example.summary.units,example.summary.orders,example.summary.revenue,example.summary.visits,example.variants.length],
     [994,166,20844.6,7504,12]);
   assert.match(page.html(), /data-fc-active-source="original"/);
@@ -70,7 +70,8 @@ test('embedded example and UCI source totals, filters, chart output and privacy'
   await model.setView({start:'2011-11-25'});
   assert.equal(model.analyze().anomalies.length,0);
   model.chooseSource('original');
-  assert.equal(model.report().summary.units,994);
+  assert.equal(model.report().metadata.retailSample.productId,'trial:shirt');
+  assert.equal(model.variantReport().variants.length,12);
   model.chooseSource('public');
   assert.equal(model.state().start,'2011-11-25');
   assert.equal(model.productId(),first.id);
@@ -238,13 +239,58 @@ test('竞品随工作台商品和平台隔离，公开历史交易不会变成�
   assert.equal(model.productId(),samples[0].id);
   assert.match(html,/2023-09/);
   assert.match(html,/amazon\.com\/dp\//);
-  assert.equal(model.report(),null);
+  const firstReport=model.report();
+  const seen=new Set();
+  for(const product of [...samples,...context.FlowOriginalData.products()]){
+    await model.selectProduct(product.id);
+    const report=model.report();
+    const sample=report?.metadata.retailSample;
+    assert.ok(sample,product.id);
+    assert.equal(sample.productId,product.id);
+    assert.equal(report.currencies[0],'GBP');
+    assert.deepEqual(report.daily,model.publicReport({productId:sample.sourceProductId,start:'2011-11-01',end:'2011-11-30'}).daily);
+    assert.ok(report.daily.filter(row=>row.orders>0).length>=14);
+    const rendered=page.html();
+    assert.match(rendered,/data-fc-active-source="original"/);
+    assert.doesNotMatch(rendered,/随机交易样本|fc-random-retail-note/);
+    assert.match(rendered,/风险监控/);
+    assert.match(rendered,/变化分析/);
+    assert.match(rendered,/商品规格表现/);
+    assert.match(rendered,/原快照活动记录/);
+    assert.match(rendered,/演示记录/);
+    assert.match(rendered,/fc-heatmap/);
+    assert.match(rendered,/fc-timeline-row/);
+    assert.ok(model.records('risks').length);
+    assert.ok(model.records('activities').length);
+    assert.ok(model.variantReport().variants.length);
+    const comparison=model.analyze();
+    assert.equal(comparison.mode,'public');
+    const lastWeek=report.daily.slice(-7).reduce((sum,row)=>sum+row.units,0);
+    assert.equal(comparison.anomalies.find(row=>row.metric==='units').current,lastWeek);
+    assert.match(rendered,/fc-transaction-card/);
+    assert.match(rendered,/fc-trend-plot/);
+    assert.ok(rendered.indexOf('fc-trend-plot') < rendered.indexOf('data-fc-peer-area'));
+    const expectedPeers=peers.snapshot(product,{market:'US',platform:'all'}).peers;
+    assert.ok(expectedPeers.every(peer=>rendered.includes(peer.sourceUrl)));
+    assert.doesNotMatch(rendered,/fc-activity-review-title|商品交易图表|value="reference"/);
+    seen.add(sample.sourceProductId);
+  }
+  assert.equal(seen.size,38);
+  await model.selectProduct(samples[0].id);
+  assert.deepEqual(model.report(),firstReport);
+  await model.setView({start:'2011-11-24',period:7,platform:'Amazon'});
+  assert.deepEqual(model.report().daily,firstReport.daily.slice(-7));
+  await model.refresh();
+  assert.deepEqual(model.report().daily,firstReport.daily.slice(-7));
   await model.selectProduct(samples[1].id);
   assert.equal(active.id,samples[1].id);
   const firstPeer=peers.snapshot(samples[0],{market:'US',platform:'all'}).peers[0];
   assert.ok(!page.html().includes(firstPeer.sourceUrl));
   await model.selectProduct('trial:shirt');
-  assert.equal(model.report().summary.units,994);
+  assert.equal(model.report().metadata.retailSample.productId,'trial:shirt');
+  assert.equal(model.records('risks')[0].id,'demo-risk:shirt-keywords');
+  assert.equal(model.variantReport().variants.length,12);
+  assert.equal(model.state().start,'2011-11-24');
   assert.match(page.html(),/宽松棉 T 恤/);
   assert.equal(model.productId(),'trial:shirt','archived selection persists across a redraw');
   await model.setView({platform:'TikTok'});
@@ -254,6 +300,9 @@ test('竞品随工作台商品和平台隔离，公开历史交易不会变成�
   assert.equal(ref.requestedScope.market,'SG');
   assert.equal(ref.market,'US');
   model.chooseSource('public');
+  assert.equal(model.state().start,'2011-11-01');
+  assert.equal(model.report().metadata.retailSample,undefined);
+  assert.doesNotMatch(page.html(),/商品规格表现|原快照活动记录|风险监控/);
   await model.selectProduct(model.catalog()[1].id);
   html=page.html();
   assert.match(html,/历史交易商品/);
