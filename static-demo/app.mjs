@@ -514,7 +514,9 @@ function renderCost() {
     draft.selected = currentNative.id;
   }
   draft.lastNative = currentNative?.id ?? '';
-  if (draft.selected !== 'manual' && !offers.some(offer => offer.selectable && offer.id === draft.selected)) {
+  const waitingForSavedQuote = active && !quotes && !quotesFailed &&
+    typeof draft.selected === 'string' && draft.selected.startsWith('reference-');
+  if (!waitingForSavedQuote && draft.selected !== 'manual' && !offers.some(offer => offer.selectable && offer.id === draft.selected)) {
     const defaults = offers.filter(offer => offer.selectable && !offer.estimateNote);
     const applicable = defaults.find(offer => offer.priceAt(Number(draft.qty)) !== null);
     draft.selected = (currentNative || applicable || defaults[0])?.id ?? '';

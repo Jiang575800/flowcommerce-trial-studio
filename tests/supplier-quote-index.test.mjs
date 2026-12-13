@@ -70,3 +70,34 @@ test('成本页恢复当前批次商品，避免沿用批次外的旧选择', ()
   render();
   assert.deepEqual(calls, [['select', 'flow:bag', 'US'], ['show', 'cost', 'trial']]);
 });
+
+test('批次切换卡省略未选报价占位，并保留实际已选供应商', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const start = html.indexOf('function sourceTabs(');
+  assert.ok(start >= 0);
+  const render = runInNewContext(html.slice(start, html.indexOf('\n function enhance()', start)) + '\nsourceTabs', {
+    activeProduct:() => 'bag', O:{product:pid => ({sku:pid})},
+    L:chinese => chinese, P:pid => ({bed:'窗挂猫吊床', bag:'旅行分装瓶'})[pid], E:String,
+    btn:(action, content, attrs) => `<button data-action="${action}" ${attrs || ''}>${content}</button>`,
+  });
+  const markup = render({productIds:['bed', 'bag'], snapshots:{bed:{quote:{supplier:'途锦'}, costComplete:false}}});
+  assert.doesNotMatch(markup, /未選報價|未选报价|No quote selected/);
+  assert.match(markup, /窗挂猫吊床<small>已選來源：途锦 · 資料待補<\/small>/);
+  assert.match(markup, /aria-pressed="true"[^>]*><span>旅行分装瓶<\/span>/);
+});
+
+test('刷新时保留已保存的挂牌价选择，直到该商品的报价加载完成', () => {
+  const start = source.indexOf('  const currentNative =');
+  const end = source.indexOf('  const placeholder =', start);
+  assert.ok(start >= 0 && end > start);
+  const draft = {selected:'reference-1', qty:100};
+  const render = (quotes, offers) => runInNewContext(source.slice(start, end), {
+    native:[], project:{}, draft, active:{n:12}, quotes, quotesFailed:false, offers,
+  });
+  render(undefined, []);
+  assert.equal(draft.selected, 'reference-1');
+  render({12:[{}, {}]}, [{id:'reference-1', selectable:true}]);
+  assert.equal(draft.selected, 'reference-1');
+  render({12:[]}, []);
+  assert.equal(draft.selected, '');
+});
