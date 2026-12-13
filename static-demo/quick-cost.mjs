@@ -149,8 +149,10 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
     set('unitPrice', Number.isFinite(unitPrice) ? `${yuan.format(unitPrice)} / ${unit}` : text('待核', 'Pending verification'));
     outputs.get('unitPrice').previousElementSibling.textContent = custom ? text('自定试算单价', 'Custom unit cost') : estimated ? text('参考采购单价', 'Reference unit cost') : text('采购单价', 'Purchase price');
     view.querySelector('.quick-manual').classList.toggle('is-current',custom);
-    if (estimated) {
-      const minimum = qty < active.minimum ? text(` · 低于起订量 ${count.format(active.minimum)} ${shortUnit}`, ` · Below the minimum order of ${count.format(active.minimum)} ${shortUnit}`) : '';
+    const minimum = qty < active?.minimum ? text(` · 低于起订量 ${count.format(active.minimum)} ${shortUnit}`, ` · Below the minimum order of ${count.format(active.minimum)} ${shortUnit}`) : '';
+    if (active?.estimateNote) {
+      set('quote-note', active.estimateNote + minimum);
+    } else if (estimated) {
       set('quote-note', text(`${count.format(active.exactQuantity)} ${shortUnit}报价 · 当前数量待核价${minimum}`, `Quote for ${count.format(active.exactQuantity)} ${shortUnit} · Confirm pricing for this quantity${minimum}`));
     } else {
       set('quote-note', unitPrice == null ? active?.describe(qty, unitPrice) || text('待补报价', 'Enter a supplier offer') : '');
@@ -181,7 +183,7 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
       if (!offer) return;
       draft.selected = offer.id;
       if (offer.exactQuantity) draft.qty = offer.exactQuantity;
-      else if (offer.minimum > Number(draft.qty)) draft.qty = offer.minimum;
+      else if (!offer.estimateNote && offer.minimum > Number(draft.qty)) draft.qty = offer.minimum;
       saved.textContent = '';
       update();
     }

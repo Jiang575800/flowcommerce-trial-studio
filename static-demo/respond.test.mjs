@@ -75,6 +75,13 @@ test('共享目录与上架、投流资料都能读取，旧售价和历史指�
 test('供货报价保留已核实的规格，同时提供 26 款比价样例', async () => {
   const quotes = await (await request('/static-demo/supplier-quotes.json')).json();
   for (const item of Object.values(quotes).flat()) {
+    if (item.offerId && item.quoteOrigin !== 'manual') {
+      // 第三方报价的供应商名称与 SKU 保留原文，方便在 1688 核对同一规格。
+      assert.equal(item.status, 'lead');
+      assert.ok(item.en?.sourceNote?.includes('Listed SKU price'));
+      assert.doesNotMatch(item.en.sourceNote, /\p{Script=Han}/u);
+      continue;
+    }
     for (const field of ['supplier', 'officialSku', 'title', 'unit', 'snapshotUnit', 'packageSize', 'variantNote', 'sourceNote', 'snapshotNote', 'productLabel', 'shopLabel']) {
       if (!item[field]) continue;
       assert.ok(item.en?.[field]?.trim(), item.supplier + ' 缺少英文 ' + field);
@@ -107,11 +114,20 @@ test('供货报价保留已核实的规格，同时提供 26 款比价样例', a
 test('货源索引来自可追溯的商品报价，可供量只用于供应商的库存下界', async () => {
   const quotes = await (await request('/static-demo/supplier-quotes.json')).json();
   const {FCproducts} = await script('/studio/catalog.js');
-  assert.equal(Object.keys(quotes).length, 5);
-  assert.equal(Object.values(quotes).flat().length, 8);
+  assert.equal(Object.keys(quotes).length, FCproducts.length);
   const availability = [];
   for (const [n, rows] of Object.entries(quotes)) {
     assert.ok(FCproducts.some(product => product.n === Number(n)));
+    const found = rows.filter(item => item.offerId);
+    assert.equal(found.length, 3);
+    assert.equal(new Set(found.map(item => item.supplier)).size, 3);
+    for (const item of found) {
+      const productUrl = new URL(item.productUrl);
+      assert.equal(productUrl.origin + productUrl.pathname, `https://detail.1688.com/offer/${item.offerId}.html`);
+      assert.match(String(item.skuId), /^\d+$/);
+      assert.ok(Number.isFinite(item.listedPrice) && item.listedPrice > 0);
+      assert.equal(item.tiers, undefined);
+    }
     for (const record of rows) {
       assert.match(record.productUrl, /^https:\/\//);
       if (record.availableAtLeast == null) continue;

@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+import {runInNewContext} from 'node:vm';
+
+const source = await readFile(new URL('../static-demo/app.mjs', import.meta.url), 'utf8');
+const start = source.indexOf('function renderQuoteIndex(');
+assert.ok(start >= 0);
+const renderSource = source.slice(start, source.indexOf('\nfunction renderCost(', start));
+
+function quoteIndex() {
+  const samples = Array.from({length: 26}, (_, n) => ({n, id:`sample-${n}`, name:`样品 ${n}`, image:`studio/${n}.jpg`}));
+  const catalog = samples.map(sample => ({id:`flow:${sample.id}`, flowId:sample.id, name:sample.name}));
+  catalog.push({id:'merchant:custom', name:'自有商品'});
+  const quotes = Object.fromEntries(samples.map(({n}) => [n, [{}, {}, {}]]));
+  let batch;
+  let panel;
+  const area = {
+    querySelector: selector => selector === '[data-supplier-index]' ? panel : null,
+    prepend: element => { panel = element; },
+  };
+  const document = {createElement: () => ({setAttribute() {}, remove: () => { panel = null; }})};
+  const app = {catalog: () => catalog, current: () => catalog[2]};
+  const window = {Operations:{activeBatch: () => batch}};
+  const render = runInNewContext(renderSource + '\nrenderQuoteIndex', {
+    app, document, window, quotes, samples, sample:() => samples[2],
+    text:value => value, i18n:{productName:(_, fallback) => fallback},
+    esc:String, rootAsset:String, sampleName:product => product.name,
+  });
+  return ids => {
+    batch = ids && {productIds:ids};
+    render(area);
+    return panel?.innerHTML;
+  };
+}
+
+test('报价索引按当前批次顺序列出所有已选商品，包括尚无预录报价的商品', () => {
+  const render = quoteIndex();
+  const markup = render(['flow:sample-24', 'flow:sample-2', 'merchant:custom']);
+  const items = Array.from(markup.matchAll(/<strong>(.*?)<\/strong>/g), match => match[1]);
+  assert.deepEqual(items, ['样品 24', '样品 2', '自有商品']);
+  assert.match(markup, /aria-pressed="true"[^>]*>\s*(?:<img[^>]*>\s*)?<span><strong>样品 2/);
+});
+
+test('切换到单选或清空批次时移除报价索引', () => {
+  const render = quoteIndex();
+  assert.equal(render(['flow:sample-2']), undefined);
+  assert.ok(render(['flow:sample-2', 'flow:sample-24']));
+  assert.equal(render(['flow:sample-2']), undefined);
+  assert.equal(render([]), undefined);
+  assert.equal(render(null), undefined);
+});
+
+test('成本页恢复当前批次商品，避免沿用批次外的旧选择', () => {
+  const calls = [];
+  const batch = {productIds:['flow:frame', 'flow:bag']};
+  const app = {
+    current: () => ({id:'flow:unselected'}),
+    select: (id, market) => { calls.push(['select', id, market]); return true; },
+    show: (...args) => calls.push(['show', ...args]),
+    bridge:{a:{current:() => ({market:'US', platform:'Amazon'}), summary:() => ({project:{}, product:{}})}},
+  };
+  const costStart = source.indexOf('function renderCost()');
+  const draftStart = source.indexOf('  const currency =', costStart);
+  const render = runInNewContext(source.slice(costStart, draftStart) + '}\nrenderCost', {
+    app, root:{querySelector:() => ({querySelector:() => ({closest:() => ({})})})},
+    window:{Operations:{activeBatch:() => batch}, CompactUI:{activeProduct:() => 'flow:bag'}},
+    renderQuoteIndex() {}, mountBatchComparison() {},
+  });
+  render();
+  assert.deepEqual(calls, [['select', 'flow:bag', 'US'], ['show', 'cost', 'trial']]);
+});

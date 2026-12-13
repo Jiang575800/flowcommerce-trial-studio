@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quickCost, quickQuote} from './logic.mjs';
-import {createCostDraft} from './quick-cost.mjs';
+import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+import {calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, quickCost, quickQuote} from './logic.mjs';
+import {costUnit, createCostDraft} from './quick-cost.mjs';
 
 const assumptions = {
   qty:100, retail:24.99, fx:7.1, freight:14, pack:2,
@@ -61,4 +63,34 @@ test('未填采购草稿可先试算，已存的空值和零值保持原样', ()
   assert.deepEqual([restored.manualUnit,restored.manualPrice,restored.qty,restored.retail,restored.fee,restored.rebate],
     ['包','',30,'',0,'']);
   assert.deepEqual(project, {retail:'',freight:0,quotes:[]});
+});
+
+test('未核计价单位的 1688 SKU 挂牌价可切换试算，仍标为参考价', async () => {
+  const source = await readFile(new URL('./app.mjs', import.meta.url), 'utf8');
+  const start = source.indexOf('function staticOffers(');
+  assert.ok(start >= 0);
+  const staticOffers = runInNewContext(source.slice(start, source.indexOf('\nfunction nativeOffers(', start)) + '\nstaticOffers', {
+    calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, costUnit,
+    evidenceCopy:record => record, text:chinese => chinese, link:() => '', number:String, money:{format:String},
+  });
+  const origin = {
+    status:'lead', productUrl:'https://detail.1688.com/offer/1088032089772.html',
+    skuId:'12345', officialSku:'8×10 英寸相框', minimum:1,
+  };
+  const [first, second, pending] = staticOffers([
+    {...origin, supplier:'甲', listedPrice:9},
+    {...origin, supplier:'乙', listedPrice:46, unit:'套', skuId:'67890'},
+    {...origin, supplier:'丙'},
+  ]);
+  assert.equal(first.selectable, true);
+  assert.equal(second.selectable, true);
+  assert.equal(pending.selectable, false);
+  assert.equal(first.unit, '采购单位');
+  assert.equal(second.unit, '套');
+  assert.match(first.estimateNote, /计价单位待核/);
+  assert.equal(first.priceAt(100), null);
+  assert.ok(first.exactQuantity == null);
+  assert.deepEqual(quickQuote(first, 100), {unitPrice:9, estimated:true});
+  assert.deepEqual(quickQuote(second, 100), {unitPrice:46, estimated:true});
+  assert.equal(quickCost(quickQuote(second, 100).unitPrice, assumptions).capital - quickCost(quickQuote(first, 100).unitPrice, assumptions).capital, 3700);
 });

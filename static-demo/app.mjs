@@ -1,4 +1,4 @@
-import { calculateCost, calculateSnapshotCost, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
+import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
 import {costUnit, createCostDraft, mountQuickCost} from './quick-cost.mjs';
 
 const format = new Intl.NumberFormat('zh-CN');
@@ -126,7 +126,7 @@ window.FCStaticHold = id => {
 };
 
 function evidenceCopy(item) {
-  if (i18n.locale === 'en' && item.en) return {...item.en, lang:'en'};
+  if (i18n.locale === 'en' && item.en) return {...item, ...item.en, lang:'en'};
   return {...item, lang:'zh-Hans'};
 }
 
@@ -303,7 +303,13 @@ function staticOffers(records) {
     const verified = hasVerifiedTiers(record);
     const reference = calculateSnapshotCost(record, record.referenceQuantity);
     const copy = evidenceCopy(record);
-    const unit = costUnit((verified ? copy.unit : copy.snapshotUnit) || '件', text);
+    const listing = !verified && !reference && record.status === 'lead' && record.skuId
+      ? costFromUnitPrice(record.listedPrice, 1) : null;
+    const displayUnit = verified ? copy.unit : copy.snapshotUnit || copy.unit;
+    const unit = displayUnit ? costUnit(displayUnit, text) : text('采购单位', 'purchase unit');
+    const estimateNote = listing && (displayUnit
+      ? text('按 SKU 挂牌价试算。实际阶梯价和运费待核。', 'Estimate based on the SKU listing price. Confirm tier pricing and shipping.')
+      : text('计价单位待核。按 SKU 挂牌价试算，阶梯价和运费待核。', 'Estimate based on the SKU listing price. Confirm the pricing unit, tier pricing, and shipping.'));
     const manual = record.quoteOrigin === 'manual' && Boolean(reference);
     const steps = verified ? record.tiers.map(tier => text(`${number(tier.minQty)} ${unit}起 ${money.format(tier.price)}`, `${money.format(tier.price)} from ${number(tier.minQty)} ${unit}`)) : [];
     const itemPrice = Number.isFinite(record.detailListedPrice) && record.detailListedPrice !== record.listedPrice
@@ -313,13 +319,13 @@ function staticOffers(records) {
       id:`reference-${index}`, supplier:copy.supplier, preferred:manual,
       spec:copy.officialSku || copy.title, date:record.checkedAt,
       price:verified ? record.tiers[0].price : record.listedPrice,
-      displayUnit:verified ? copy.unit : copy.snapshotUnit || copy.unit,
+      displayUnit,
       priceKind:manual ? text('核实价', 'Verified price') : verified ? text('阶梯价', 'Tier price') : record.priceLabel?.includes('参考') ? text('参考价', 'Reference price') : Number.isFinite(record.listedPrice) ? text('挂牌价', 'Listed price') : text('待询价', 'Request a quote'),
       detail:[...new Set([copy.packageSize, ...steps, copy.variantNote, itemPrice, copy.sourceNote, reference && copy.snapshotNote].filter(Boolean))].join(' · '),
       minimum:verified ? record.tiers[0].minQty : record.minimum,
       quantityLimit:verified ? record.tiers.at(-1).minQty : record.referenceQuantity,
-      exactQuantity:reference ? record.referenceQuantity : null, referencePrice:reference?.unitPrice,
-      unit, selectable:verified || Boolean(reference),
+      exactQuantity:reference ? record.referenceQuantity : null, referencePrice:reference?.unitPrice ?? listing?.unitPrice,
+      unit, estimateNote, selectable:verified || Boolean(reference || listing),
       sources:link(record.productUrl, copy.productLabel || text('1688 商品页', '1688 product page')) +
         link(record.shopUrl, copy.shopLabel || text('1688 店铺', '1688 store')) + link(record.priceSourceUrl, text('价格出处', 'Price source')),
       priceAt:qty => (verified ? calculateCost(record, qty) : calculateSnapshotCost(record, qty))?.unitPrice ?? null,
@@ -393,8 +399,15 @@ function mountBatchComparison() {
 }
 
 function renderQuoteIndex(area) {
-  if (!area || !quotes) return;
+  if (!area) return;
   let panel = area.querySelector('[data-supplier-index]');
+  const ids = window.Operations.activeBatch()?.productIds || [];
+  const catalog = app.catalog();
+  const selected = ids.map(id => catalog.find(product => product.id === id)).filter(Boolean);
+  if (selected.length < 2) {
+    panel?.remove();
+    return;
+  }
   if (!panel) {
     panel = document.createElement('section');
     panel.className = 'supplier-index';
@@ -403,14 +416,18 @@ function renderQuoteIndex(area) {
     const heading = area.querySelector(':scope > .head');
     if (heading) heading.after(panel); else area.prepend(panel);
   }
-  panel.setAttribute('aria-label', text('采购报价索引', 'Supplier quotes by product'));
-  const active = sample()?.n;
-  const records = samples.filter(product => quotes[product.n]?.length);
-  const markup = '<div class="supplier-index-list">' + records.map(product => {
-    const total = quotes[product.n].length;
-    return `<button type="button" data-supplier-product="${product.n}" aria-pressed="${active === product.n}">
-      <img src="${esc(rootAsset(product.image))}" alt="" width="38" height="38" loading="lazy">
-      <span><strong>${esc(sampleName(product))}</strong><small>${text(`${total} 条报价`, `${total} ${total === 1 ? 'quote' : 'quotes'}`)}</small></span></button>`;
+  panel.setAttribute('aria-label', text('切换已选商品', 'Switch selected products'));
+  const active = app.current()?.id;
+  const markup = '<div class="supplier-index-list">' + selected.map(product => {
+    const entry = samples.find(item => item.id === product.flowId);
+    const name = entry ? sampleName(entry) : i18n.productName(product.id, product.name);
+    const image = entry?.image ? rootAsset(entry.image) : product.image;
+    const total = quotes?.[entry?.n]?.length || 0;
+    const count = total ? text(`${total} 条报价`, `${total} ${total === 1 ? 'quote' : 'quotes'}`)
+      : text('暂无预录报价', 'No saved catalog quotes');
+    return `<button type="button" data-supplier-product="${esc(product.id)}" aria-pressed="${active === product.id}">
+      ${image ? `<img src="${esc(image)}" alt="" width="38" height="38" loading="lazy">` : ''}
+      <span><strong>${esc(name)}</strong>${quotes ? `<small>${esc(count)}</small>` : ''}</span></button>`;
   }).join('') + '</div>';
   if (panel.markup !== markup) {
     panel.innerHTML = markup;
@@ -424,6 +441,14 @@ function renderCost() {
   renderQuoteIndex(area);
   const original = area?.querySelector('#qty')?.closest('.grid');
   if (!original) return;
+  const batch = window.Operations.activeBatch();
+  if (batch?.productIds.length && !batch.productIds.includes(selected?.id)) {
+    const activeId = window.CompactUI.activeProduct(batch);
+    if (activeId && app.select(activeId, app.bridge.a.current().market)) {
+      app.show('cost', 'trial');
+      return;
+    }
+  }
   if (!selected) {
     const initial = samples.find(item => quotes?.[item.n]?.some(row => row.quoteOrigin === 'manual')
       && app.catalog().some(entry => entry.id === 'flow:' + item.id));
@@ -490,8 +515,9 @@ function renderCost() {
   }
   draft.lastNative = currentNative?.id ?? '';
   if (draft.selected !== 'manual' && !offers.some(offer => offer.selectable && offer.id === draft.selected)) {
-    const applicable = offers.find(offer => offer.selectable && offer.priceAt(Number(draft.qty)) !== null);
-    draft.selected = (currentNative || applicable || offers.find(offer => offer.selectable))?.id ?? '';
+    const defaults = offers.filter(offer => offer.selectable && !offer.estimateNote);
+    const applicable = defaults.find(offer => offer.priceAt(Number(draft.qty)) !== null);
+    draft.selected = (currentNative || applicable || defaults[0])?.id ?? '';
   }
   const placeholder = !active || quotes ? text('暂无来源报价，当前按自定单价试算。', 'No supplier quotes are available. Enter a custom unit price to estimate costs.')
     : quotesFailed ? text('报价暂时未能读取，可重新打开此页。', 'Could not load supplier quotes. Reopen this page to retry.') : text('正在读取供应商报价…', 'Loading supplier quotes…');
@@ -577,14 +603,17 @@ function refreshRoute() {
 }
 let evidenceRequest, quotesRequest, evidenceFailed = false, quotesFailed = false;
 
-root.addEventListener('click', event => {
+root.addEventListener('click', async event => {
   const quoteProduct = event.target.closest('button[data-supplier-product]');
   if (quoteProduct) {
-    const product = samples.find(item => item.n === Number(quoteProduct.dataset.supplierProduct));
-    if (product && product.id !== app.current()?.flowId && app.select('flow:' + product.id, app.bridge.a.current().market)) {
-      app.show('cost', 'trial');
-      root.querySelector('[data-supplier-product="' + product.n + '"]')?.focus({preventScroll:true});
-    }
+    const id = quoteProduct.dataset.supplierProduct;
+    if (id === app.current()?.id && id === window.CompactUI.activeProduct()) return;
+    await window.CompactUI.switchProduct(id);
+    requestAnimationFrame(() => {
+      if (app.route === 'cost' && app.current()?.id === id) {
+        root.querySelector(`[data-supplier-product="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+      }
+    });
     return;
   }
   const button = event.target.closest('button[data-static-view], button[data-static-confirm], button[data-static-close]');
