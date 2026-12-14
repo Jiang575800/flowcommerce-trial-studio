@@ -1,0 +1,796 @@
+{
+  "scope": {
+    "product": "demo-B08JTPNQP1",
+    "sku": "FC-12",
+    "original_asin": "B08NC27SNG",
+    "platform": "amazon",
+    "entry": "listing",
+    "market": "US",
+    "language": "en",
+    "duration_ms": 20000,
+    "aspect_ratio": "16:9"
+  },
+  "provenance": {
+    "story": "按两条已剪辑成片和剪辑记录整理。切点取自剪辑，镜内拍点为看图整理的约数。非模型调用历史。",
+    "revision": "商家修改意见为历次要求的合并表述，非单次实发请求。",
+    "video": "两条 MP4 已内嵌英文字幕和配乐。按播放时间定位。V2 为可变帧率。",
+    "references": "不补造参考图。reference_ids 为空仅表示本次回填未绑定额外参考图，保留现有商品相册。",
+    "unit": "film.shots 的 start 和 end 为成片秒数，区间左闭右开。source_storyboard 的拍点和字幕时间为镜内毫秒。它是成片对应分镜，非整秒生成请求。"
+  },
+  "versions": [
+    {
+      "version": "V1",
+      "parent_version": null,
+      "film": {
+        "src": "media/V1.mp4",
+        "sha256": "dabd285e741bf77c2e700c09ef8208de1c540e812bbb0066313a31a1eb25024f",
+        "shots": [
+          {
+            "shot_id": "S1",
+            "start": 0.0,
+            "end": 4.0,
+            "title": "将洗漱包放上台面",
+            "action": "手带着洗漱包向下移动。包底接触台面，手扶稳包身。手松开，向右上方离开。保留完整正面和提带。",
+            "camera": "稳定近景，手从右上方入画。",
+            "caption": "Vorspack Travel Toiletry Bag"
+          },
+          {
+            "shot_id": "S2",
+            "start": 4.0,
+            "end": 7.0,
+            "title": "小件放入内侧拉链网袋",
+            "action": "将白色小盒对准袋口。沿网袋内侧向下放入。指尖松开，手向上离开。透过网面看到小盒留在袋内。",
+            "camera": "固定近景，视线正对内侧网袋。",
+            "caption": "A zip pocket for small essentials"
+          },
+          {
+            "shot_id": "S3",
+            "start": 7.0,
+            "end": 11.0,
+            "title": "将旅行瓶竖直插入中间网袋",
+            "action": "瓶底朝下对准中间网袋。直向下插入，网面包住瓶身。指尖轻压瓶盖，放稳后松开。手撤离，三个瓶盖并排可见。",
+            "camera": "略高的斜俯近景。",
+            "caption": "Three mesh pockets for travel bottles"
+          },
+          {
+            "shot_id": "S4",
+            "start": 11.0,
+            "end": 13.5,
+            "title": "俯看主仓和剃须刀",
+            "action": "切到俯拍，交代主仓内物品的相对位置。保持视线在横放的剃须刀和三只小瓶上。留出收纳结果的阅读时间。",
+            "camera": "转为正上方俯拍，视线覆盖主仓。",
+            "caption": "Room for a shaver, too"
+          },
+          {
+            "shot_id": "S5",
+            "start": 13.5,
+            "end": 16.5,
+            "title": "握住侧提带，抬起一端",
+            "action": "手从上方伸向棕色短提带。手指穿入提带，拇指贴住外侧。握紧提带，先拉起靠近手的一端。包身斜起，镜头保留握持处和棕色包角。",
+            "camera": "斜侧近景，聚焦握持位置和包角。",
+            "caption": ""
+          },
+          {
+            "shot_id": "S6",
+            "start": 16.5,
+            "end": 20.0,
+            "title": "利用侧提带挂放",
+            "action": "竖直包身向下进入画面，手将棕色侧提带套到墙钩上。墙钩承接重量，手松开提带。手撤出，包身轻微摆动。包身渐稳，保留挂放结果和左侧两行文案。",
+            "camera": "中近景稍拉开，构图稳定收束。",
+            "caption": "Hang it up.\nSave space."
+          }
+        ]
+      },
+      "source_storyboard": {
+        "title": "Vorspack 中号黑色洗漱包",
+        "global_visual": "横屏 16:9。自然暖光浴室，米色台面、白色毛巾。黑色包身配棕色侧提带、拉链饰片与包角。用品和墙钩均为场景道具。画面内保留原有英文字幕。",
+        "shots": [
+          {
+            "shot_id": "S1",
+            "duration_ms": 4000,
+            "title": "将洗漱包放上台面",
+            "goal": "先看清包身外形、大小和棕色细节。",
+            "scene": "暖色浴室洗手台，左后方有白毛巾。",
+            "composition": "正面略俯，侧提带朝左，前袋和棕色包角面向镜头。",
+            "camera": "稳定近景，手从右上方入画。",
+            "initial_state": "手托住闭合洗漱包上部，包底悬在台面上方。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "手带着洗漱包向下移动。"
+              },
+              {
+                "at_ms": 950,
+                "action": "包底接触台面，手扶稳包身。"
+              },
+              {
+                "at_ms": 2050,
+                "action": "手松开，向右上方离开。"
+              },
+              {
+                "at_ms": 2700,
+                "action": "保留完整正面和提带。"
+              }
+            ],
+            "final_state": "包稳放在台面，手已撤出。",
+            "continuity": "从整包外观切入已打开的主仓。",
+            "fact_ids": [
+              "12-F01",
+              "12-F21"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "不增加推近或缩放效果。"
+            ],
+            "acceptance": [
+              "看清整体轮廓，片名保留到切镜。"
+            ]
+          },
+          {
+            "shot_id": "S2",
+            "duration_ms": 3000,
+            "title": "小件放入内侧拉链网袋",
+            "goal": "让观众看清小件收在哪里。",
+            "scene": "打开的主仓内部。",
+            "composition": "长网袋居中，能看见网面、袋口和拉头。",
+            "camera": "固定近景，视线正对内侧网袋。",
+            "initial_state": "手指捏着白色小盒，位于长网袋开口处。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "将白色小盒对准袋口。"
+              },
+              {
+                "at_ms": 650,
+                "action": "沿网袋内侧向下放入。"
+              },
+              {
+                "at_ms": 1650,
+                "action": "指尖松开，手向上离开。"
+              },
+              {
+                "at_ms": 2350,
+                "action": "透过网面看到小盒留在袋内。"
+              }
+            ],
+            "final_state": "小盒落在内侧网袋中。",
+            "continuity": "切到同一主仓另一侧的小网袋。",
+            "fact_ids": [
+              "12-F20",
+              "12-F09"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "不把内侧长网袋写成外部前袋。"
+            ],
+            "acceptance": [
+              "能看清小盒经过袋口，未额外展示拉合动作。"
+            ]
+          },
+          {
+            "shot_id": "S3",
+            "duration_ms": 4000,
+            "title": "将旅行瓶竖直插入中间网袋",
+            "goal": "展示三个小网袋分开放置旅行瓶。",
+            "scene": "打开的主仓，左右网袋中各有一瓶。",
+            "composition": "中间网袋口清晰，前方可见横放的剃须刀。",
+            "camera": "略高的斜俯近景。",
+            "initial_state": "手捏棕色瓶盖，琥珀色小瓶直立在中间空袋上方。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "瓶底朝下对准中间网袋。"
+              },
+              {
+                "at_ms": 850,
+                "action": "直向下插入，网面包住瓶身。"
+              },
+              {
+                "at_ms": 2000,
+                "action": "指尖轻压瓶盖，放稳后松开。"
+              },
+              {
+                "at_ms": 3150,
+                "action": "手撤离，三个瓶盖并排可见。"
+              }
+            ],
+            "final_state": "三只小瓶分别直立在三个网袋中。",
+            "continuity": "下一镜从上方展示收纳后的整体布局。",
+            "fact_ids": [
+              "12-H05",
+              "12-F04",
+              "12-F08"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "小瓶不横放，不穿过袋壁。"
+            ],
+            "acceptance": [
+              "中央瓶进入中间网袋，每袋一瓶。"
+            ]
+          },
+          {
+            "shot_id": "S4",
+            "duration_ms": 2500,
+            "title": "俯看主仓和剃须刀",
+            "goal": "说明分开收纳小瓶后，主仓仍容得下剃须刀。",
+            "scene": "米色台面上的打开洗漱包。",
+            "composition": "三个瓶盖在一侧，剃须刀横放在中央，浅色长条物在其旁。",
+            "camera": "转为正上方俯拍，视线覆盖主仓。",
+            "initial_state": "旅行瓶和剃须刀都已收好。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "切到俯拍，交代主仓内物品的相对位置。"
+              },
+              {
+                "at_ms": 900,
+                "action": "保持视线在横放的剃须刀和三只小瓶上。"
+              },
+              {
+                "at_ms": 1850,
+                "action": "留出收纳结果的阅读时间。"
+              }
+            ],
+            "final_state": "主仓仍然打开，物品保持原位。",
+            "continuity": "下一镜直接切到已经闭合的包，无拉链特写。",
+            "fact_ids": [
+              "12-H04",
+              "12-F03",
+              "12-F07"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "不把剃须刀和旅行瓶写成赠品。"
+            ],
+            "acceptance": [
+              "三只瓶盖、剃须刀和包的内沿都可辨认。"
+            ]
+          },
+          {
+            "shot_id": "S5",
+            "duration_ms": 3000,
+            "title": "握住侧提带，抬起一端",
+            "goal": "展示手抓侧提带时的握法。",
+            "scene": "米色洗手台，左侧白瓷盆，背后是浅色墙砖。",
+            "composition": "棕色短提带位于画面左侧，包体向右延伸，浅灰袖手入画。",
+            "camera": "斜侧近景，聚焦握持位置和包角。",
+            "initial_state": "包身闭合，横放在台面。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "手从上方伸向棕色短提带。"
+              },
+              {
+                "at_ms": 650,
+                "action": "手指穿入提带，拇指贴住外侧。"
+              },
+              {
+                "at_ms": 1350,
+                "action": "握紧提带，先拉起靠近手的一端。"
+              },
+              {
+                "at_ms": 2150,
+                "action": "包身斜起，镜头保留握持处和棕色包角。"
+              }
+            ],
+            "final_state": "包身仍在倾斜，尚未完整提离台面就切镜。",
+            "continuity": "直接切至墙上挂放动作。",
+            "fact_ids": [
+              "12-F13",
+              "12-F21"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "保持同一只手握住同一根侧提带。"
+            ],
+            "acceptance": [
+              "握法和提带受力清楚，切镜时包仍在画面内。"
+            ]
+          },
+          {
+            "shot_id": "S6",
+            "duration_ms": 3500,
+            "title": "利用侧提带挂放",
+            "goal": "展示挂放后释放洗手台空间的效果。",
+            "scene": "浅色浴室墙面有固定的金属挂钩，台面在下方。",
+            "composition": "包身竖直，位于画面偏右侧，左侧留给英文文案。",
+            "camera": "中近景稍拉开，构图稳定收束。",
+            "initial_state": "棕色侧提带朝上，包身竖直进入画面。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "竖直包身向下进入画面，手将棕色侧提带套到墙钩上。"
+              },
+              {
+                "at_ms": 650,
+                "action": "墙钩承接重量，手松开提带。"
+              },
+              {
+                "at_ms": 1050,
+                "action": "手撤出，包身轻微摆动。"
+              },
+              {
+                "at_ms": 1900,
+                "action": "包身渐稳，保留挂放结果和左侧两行文案。"
+              }
+            ],
+            "final_state": "包通过提带挂在墙上，洗手台空出。",
+            "continuity": "在挂放结果上结束。",
+            "fact_ids": [
+              "12-F13",
+              "12-F18"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "墙钩属于场景，不是包自带的挂钩。"
+            ],
+            "acceptance": [
+              "包身自然垂直，结尾两行英文完整可读。"
+            ]
+          }
+        ],
+        "subtitles": [
+          {
+            "cue_id": "C1",
+            "shot_id": "S1",
+            "in_ms": 300,
+            "out_ms": 4000,
+            "text": "Vorspack Travel Toiletry Bag"
+          },
+          {
+            "cue_id": "C2",
+            "shot_id": "S2",
+            "in_ms": 140,
+            "out_ms": 2850,
+            "text": "A zip pocket for small essentials"
+          },
+          {
+            "cue_id": "C3",
+            "shot_id": "S3",
+            "in_ms": 190,
+            "out_ms": 3840,
+            "text": "Three mesh pockets for travel bottles"
+          },
+          {
+            "cue_id": "C4",
+            "shot_id": "S4",
+            "in_ms": 170,
+            "out_ms": 2390,
+            "text": "Room for a shaver, too"
+          },
+          {
+            "cue_id": "C5",
+            "shot_id": "S6",
+            "in_ms": 680,
+            "out_ms": 3500,
+            "text": "Hang it up."
+          },
+          {
+            "cue_id": "C6",
+            "shot_id": "S6",
+            "in_ms": 1040,
+            "out_ms": 3500,
+            "text": "Save space."
+          }
+        ],
+        "warnings": []
+      },
+      "suggested_thumb_ms": {
+        "S1": 3160,
+        "S2": 5100,
+        "S3": 8240,
+        "S4": 12200,
+        "S5": 15900,
+        "S6": 18800
+      }
+    },
+    {
+      "version": "V2",
+      "parent_version": "V1",
+      "film": {
+        "src": "media/V2.mp4",
+        "sha256": "bddcfd70e01a2f089debecc8599552586e0879adac4b197dded2b3561aba0ba3",
+        "shots": [
+          {
+            "shot_id": "S1",
+            "start": 0.0,
+            "end": 4.0,
+            "title": "将洗漱包放上台面",
+            "action": "手带着洗漱包向下移动。包底接触台面，手扶稳包身。手松开，向右上方离开。保留完整正面和提带。",
+            "camera": "稳定近景，手从右上方入画。",
+            "caption": "Vorspack Travel Toiletry Bag"
+          },
+          {
+            "shot_id": "S2",
+            "start": 4.0,
+            "end": 7.0,
+            "title": "小件放入内侧拉链网袋",
+            "action": "将白色小盒对准袋口。沿网袋内侧向下放入。指尖松开，手向上离开。透过网面看到小盒留在袋内。",
+            "camera": "固定近景，视线正对内侧网袋。",
+            "caption": "A zip pocket for small essentials"
+          },
+          {
+            "shot_id": "S3",
+            "start": 7.0,
+            "end": 11.0,
+            "title": "将旅行瓶竖直插入中间网袋",
+            "action": "瓶底朝下对准中间网袋。直向下插入，网面包住瓶身。指尖轻压瓶盖，放稳后松开。手撤离，三个瓶盖并排可见。",
+            "camera": "略高的斜俯近景。",
+            "caption": "Three mesh pockets for travel bottles"
+          },
+          {
+            "shot_id": "S4",
+            "start": 11.0,
+            "end": 13.5,
+            "title": "俯看主仓和剃须刀",
+            "action": "切到俯拍，交代主仓内物品的相对位置。保持视线在横放的剃须刀和三只小瓶上。留出收纳结果的阅读时间。",
+            "camera": "转为正上方俯拍，视线覆盖主仓。",
+            "caption": "Room for a shaver, too"
+          },
+          {
+            "shot_id": "S5",
+            "start": 13.5,
+            "end": 16.5,
+            "title": "转直包身，整包拎出画面",
+            "action": "短暂展示静置的包，手还没有进入画面。浅灰袖的手伸入，勾住棕色侧提带并握紧。提带拉紧，左端开始抬起，右下包角仍压在台面上。以右下包角为支点继续转动，提带升至包身上方。包身接近竖直，窄端仍与台面接触。顺势向上提，包底与台面拉开间隙。保持竖直上提的势头，最后一个包角刚越过上沿即切镜。",
+            "camera": "斜侧近景，取景随动作带到包底，保留向上出画的空间。",
+            "caption": ""
+          },
+          {
+            "shot_id": "S6",
+            "start": 16.5,
+            "end": 20.0,
+            "title": "利用侧提带挂放",
+            "action": "竖直包身向下进入画面，手将棕色侧提带套到墙钩上。墙钩承接重量，手松开提带。手撤出，包身轻微摆动。包身渐稳，保留挂放结果和左侧两行文案。",
+            "camera": "中近景稍拉开，构图稳定收束。",
+            "caption": "Hang it up.\nSave space."
+          }
+        ]
+      },
+      "source_storyboard": {
+        "title": "Vorspack 中号黑色洗漱包",
+        "global_visual": "横屏 16:9。自然暖光浴室，米色台面、白色毛巾。黑色包身配棕色侧提带、拉链饰片与包角。用品和墙钩均为场景道具。画面内保留原有英文字幕。",
+        "shots": [
+          {
+            "shot_id": "S1",
+            "duration_ms": 4000,
+            "title": "将洗漱包放上台面",
+            "goal": "先看清包身外形、大小和棕色细节。",
+            "scene": "暖色浴室洗手台，左后方有白毛巾。",
+            "composition": "正面略俯，侧提带朝左，前袋和棕色包角面向镜头。",
+            "camera": "稳定近景，手从右上方入画。",
+            "initial_state": "手托住闭合洗漱包上部，包底悬在台面上方。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "手带着洗漱包向下移动。"
+              },
+              {
+                "at_ms": 950,
+                "action": "包底接触台面，手扶稳包身。"
+              },
+              {
+                "at_ms": 2050,
+                "action": "手松开，向右上方离开。"
+              },
+              {
+                "at_ms": 2700,
+                "action": "保留完整正面和提带。"
+              }
+            ],
+            "final_state": "包稳放在台面，手已撤出。",
+            "continuity": "从整包外观切入已打开的主仓。",
+            "fact_ids": [
+              "12-F01",
+              "12-F21"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "不增加推近或缩放效果。"
+            ],
+            "acceptance": [
+              "看清整体轮廓，片名保留到切镜。"
+            ]
+          },
+          {
+            "shot_id": "S2",
+            "duration_ms": 3000,
+            "title": "小件放入内侧拉链网袋",
+            "goal": "让观众看清小件收在哪里。",
+            "scene": "打开的主仓内部。",
+            "composition": "长网袋居中，能看见网面、袋口和拉头。",
+            "camera": "固定近景，视线正对内侧网袋。",
+            "initial_state": "手指捏着白色小盒，位于长网袋开口处。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "将白色小盒对准袋口。"
+              },
+              {
+                "at_ms": 650,
+                "action": "沿网袋内侧向下放入。"
+              },
+              {
+                "at_ms": 1650,
+                "action": "指尖松开，手向上离开。"
+              },
+              {
+                "at_ms": 2350,
+                "action": "透过网面看到小盒留在袋内。"
+              }
+            ],
+            "final_state": "小盒落在内侧网袋中。",
+            "continuity": "切到同一主仓另一侧的小网袋。",
+            "fact_ids": [
+              "12-F20",
+              "12-F09"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "不把内侧长网袋写成外部前袋。"
+            ],
+            "acceptance": [
+              "能看清小盒经过袋口，未额外展示拉合动作。"
+            ]
+          },
+          {
+            "shot_id": "S3",
+            "duration_ms": 4000,
+            "title": "将旅行瓶竖直插入中间网袋",
+            "goal": "展示三个小网袋分开放置旅行瓶。",
+            "scene": "打开的主仓，左右网袋中各有一瓶。",
+            "composition": "中间网袋口清晰，前方可见横放的剃须刀。",
+            "camera": "略高的斜俯近景。",
+            "initial_state": "手捏棕色瓶盖，琥珀色小瓶直立在中间空袋上方。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "瓶底朝下对准中间网袋。"
+              },
+              {
+                "at_ms": 850,
+                "action": "直向下插入，网面包住瓶身。"
+              },
+              {
+                "at_ms": 2000,
+                "action": "指尖轻压瓶盖，放稳后松开。"
+              },
+              {
+                "at_ms": 3150,
+                "action": "手撤离，三个瓶盖并排可见。"
+              }
+            ],
+            "final_state": "三只小瓶分别直立在三个网袋中。",
+            "continuity": "下一镜从上方展示收纳后的整体布局。",
+            "fact_ids": [
+              "12-H05",
+              "12-F04",
+              "12-F08"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "小瓶不横放，不穿过袋壁。"
+            ],
+            "acceptance": [
+              "中央瓶进入中间网袋，每袋一瓶。"
+            ]
+          },
+          {
+            "shot_id": "S4",
+            "duration_ms": 2500,
+            "title": "俯看主仓和剃须刀",
+            "goal": "说明分开收纳小瓶后，主仓仍容得下剃须刀。",
+            "scene": "米色台面上的打开洗漱包。",
+            "composition": "三个瓶盖在一侧，剃须刀横放在中央，浅色长条物在其旁。",
+            "camera": "转为正上方俯拍，视线覆盖主仓。",
+            "initial_state": "旅行瓶和剃须刀都已收好。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "切到俯拍，交代主仓内物品的相对位置。"
+              },
+              {
+                "at_ms": 900,
+                "action": "保持视线在横放的剃须刀和三只小瓶上。"
+              },
+              {
+                "at_ms": 1850,
+                "action": "留出收纳结果的阅读时间。"
+              }
+            ],
+            "final_state": "主仓仍然打开，物品保持原位。",
+            "continuity": "下一镜直接切到已经闭合的包，无拉链特写。",
+            "fact_ids": [
+              "12-H04",
+              "12-F03",
+              "12-F07"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "不把剃须刀和旅行瓶写成赠品。"
+            ],
+            "acceptance": [
+              "三只瓶盖、剃须刀和包的内沿都可辨认。"
+            ]
+          },
+          {
+            "shot_id": "S5",
+            "duration_ms": 3000,
+            "title": "转直包身，整包拎出画面",
+            "goal": "将从台面提包到挂墙的动作连贯起来。",
+            "scene": "米色洗手台，左侧白瓷盆，背后是浅色墙砖。",
+            "composition": "保留斜侧近景，先看清棕色短提带，再看右下包角与台面的接触。",
+            "camera": "斜侧近景，取景随动作带到包底，保留向上出画的空间。",
+            "initial_state": "包身闭合，横放在台面。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "短暂展示静置的包，手还没有进入画面。"
+              },
+              {
+                "at_ms": 220,
+                "action": "浅灰袖的手伸入，勾住棕色侧提带并握紧。"
+              },
+              {
+                "at_ms": 850,
+                "action": "提带拉紧，左端开始抬起，右下包角仍压在台面上。"
+              },
+              {
+                "at_ms": 1500,
+                "action": "以右下包角为支点继续转动，提带升至包身上方。"
+              },
+              {
+                "at_ms": 2110,
+                "action": "包身接近竖直，窄端仍与台面接触。"
+              },
+              {
+                "at_ms": 2400,
+                "action": "顺势向上提，包底与台面拉开间隙。"
+              },
+              {
+                "at_ms": 2730,
+                "action": "保持竖直上提的势头，最后一个包角刚越过上沿即切镜。"
+              }
+            ],
+            "final_state": "整包刚好离开画面，随即切到挂墙。",
+            "continuity": "接原有挂墙镜头，同一根提带承重。",
+            "fact_ids": [
+              "12-F13",
+              "12-F21"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "倾斜时不能整包悬空。",
+              "手始终抓牢侧提带，出画后不留停顿。"
+            ],
+            "acceptance": [
+              "先转直再离台，握稳后提起更利落，最后一角刚出画即切。"
+            ]
+          },
+          {
+            "shot_id": "S6",
+            "duration_ms": 3500,
+            "title": "利用侧提带挂放",
+            "goal": "展示挂放后释放洗手台空间的效果。",
+            "scene": "浅色浴室墙面有固定的金属挂钩，台面在下方。",
+            "composition": "包身竖直，位于画面偏右侧，左侧留给英文文案。",
+            "camera": "中近景稍拉开，构图稳定收束。",
+            "initial_state": "棕色侧提带朝上，包身竖直进入画面。",
+            "beats": [
+              {
+                "at_ms": 0,
+                "action": "竖直包身向下进入画面，手将棕色侧提带套到墙钩上。"
+              },
+              {
+                "at_ms": 650,
+                "action": "墙钩承接重量，手松开提带。"
+              },
+              {
+                "at_ms": 1050,
+                "action": "手撤出，包身轻微摆动。"
+              },
+              {
+                "at_ms": 1900,
+                "action": "包身渐稳，保留挂放结果和左侧两行文案。"
+              }
+            ],
+            "final_state": "包通过提带挂在墙上，洗手台空出。",
+            "continuity": "在挂放结果上结束。",
+            "fact_ids": [
+              "12-F13",
+              "12-F18"
+            ],
+            "reference_ids": [],
+            "join_next": "free",
+            "constraints": [
+              "墙钩属于场景，不是包自带的挂钩。"
+            ],
+            "acceptance": [
+              "包身自然垂直，结尾两行英文完整可读。"
+            ]
+          }
+        ],
+        "subtitles": [
+          {
+            "cue_id": "C1",
+            "shot_id": "S1",
+            "in_ms": 300,
+            "out_ms": 4000,
+            "text": "Vorspack Travel Toiletry Bag"
+          },
+          {
+            "cue_id": "C2",
+            "shot_id": "S2",
+            "in_ms": 140,
+            "out_ms": 2850,
+            "text": "A zip pocket for small essentials"
+          },
+          {
+            "cue_id": "C3",
+            "shot_id": "S3",
+            "in_ms": 190,
+            "out_ms": 3840,
+            "text": "Three mesh pockets for travel bottles"
+          },
+          {
+            "cue_id": "C4",
+            "shot_id": "S4",
+            "in_ms": 170,
+            "out_ms": 2390,
+            "text": "Room for a shaver, too"
+          },
+          {
+            "cue_id": "C5",
+            "shot_id": "S6",
+            "in_ms": 680,
+            "out_ms": 3500,
+            "text": "Hang it up."
+          },
+          {
+            "cue_id": "C6",
+            "shot_id": "S6",
+            "in_ms": 1040,
+            "out_ms": 3500,
+            "text": "Save space."
+          }
+        ],
+        "warnings": []
+      },
+      "suggested_thumb_ms": {
+        "S1": 3160,
+        "S2": 5100,
+        "S3": 8240,
+        "S4": 12200,
+        "S5": 16040,
+        "S6": 18800
+      }
+    }
+  ],
+  "revision": {
+    "from_version": "V1",
+    "to_version": "V2",
+    "target_shot_ids": [
+      "S5"
+    ],
+    "interval_ms": [
+      13500,
+      16500
+    ],
+    "feedback": "提包那一镜，别只抬起一头就切走。保留现在的近景，手握稳棕色侧提带后，拎得再利落一点。先让右下包角贴住台面，等包身转直再整包提起，最后一个包角刚出画就接挂墙。这个镜头仍然是 3 秒，其他镜头、字幕和音乐都不变。",
+    "summary": "只调整提包动作。V1 斜提一端就切镜，V2 先转直再整包拎出画面，接原挂墙镜头。",
+    "visual_direction": "保留洗手台斜侧近景。短暂静置，灰袖的手握住棕色侧提带，左侧受力抬起，右下角贴台为支点。包身转直后再快速整体上提，包底离台且有清晰间隙。最后一角刚出画立即切到原挂墙镜头。不要斜着悬空、抛包或在出画后停顿。",
+    "editorial_note": "V2 已完成末段出画补全及轻微提速。握稳后加快约 10%，约 0.22 秒放在手入画前。不要再次处理成片。"
+  }
+}
