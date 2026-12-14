@@ -1,7 +1,7 @@
 (() => {
   'use strict'
   const L=window.FCVideoLab
-  const {btn,t,esc:e,seconds:sec,media,clean,image,check,pad,box,select,render,change,dialog,toast}=L
+  const {btn,t,esc:e,seconds:sec,media,clean,image,check,pad,box,select}=L
   const byId=(v,id)=>v.state.boards.find(b=>b.board_id===id)
   const shotLabel=(s,i)=>pad(i)+' '+clean(s.title)
   const labels={
@@ -105,7 +105,7 @@
   }
   function finished(v){
     const f=film(v),s=v.state
-    const plan=`<details class="vl-card" data-open="making" ${v.making||!f?'open':''}><summary>${t('制作新版本','Produce another version')}</summary><div class="vl-content">${production(v)}</div></details>`
+    const plan=`<details class="vl-card" data-open="making" ${v.making||!f?'open':''}><summary>${t('视频制作计划','Production plan')}</summary><div class="vl-content">${production(v)}</div></details>`
     if(!f)return plan+jobs(v)
     const shots=source(v,f),adopted=f.id===s.adopted
     return `<section class="vl-card vl-split vl-film">
@@ -137,7 +137,7 @@
       root.querySelector('[data-duration]').textContent=(Math.round(video.duration*100)/100).toFixed(2)+' s'
       if(v.seekTo)video.currentTime=v.seekTo
     }
-    video.onerror=()=>toast(v,t('无法播放此视频，请检查文件。','This video is unavailable. Check the file.'))
+    video.onerror=()=>L.toast(v,t('无法播放此视频，请检查文件。','This video is unavailable. Check the file.'))
     video.ontimeupdate=()=>{
       const at=video.currentTime
       v.seekTo=at
@@ -156,7 +156,7 @@
     const time=v.mark??Math.round(v.host.querySelector('video').currentTime*1000)
     const body={board_id:f.board||f.id,at_ms:time,shot_ids:v.marked||[],feedback:v.comment.trim()}
     if(f.board&&v.state.draft&&!confirm(t('从此成片对应的分镜继续？当前草稿将被替换。','Continue from the source storyboard and replace the current draft?')))return
-    await change(v,'feedback',{body,id:f.id})
+    await L.change(v,'feedback',{body,id:f.id})
     if(f.board)L.use(v,L.load(v,f.board))
     const d=v.edit
     const shots=source(v,f)
@@ -174,7 +174,7 @@
   }
   function sourceView(v,f){
     const b=byId(v,f.board)
-    dialog(v,`<h3>${e(version(v,f))} · ${t('对应分镜','Source storyboard')} · ${f.duration.toFixed(2)} s</h3>
+    L.dialog(v,`<h3>${e(version(v,f))} · ${t('对应分镜','Source storyboard')} · ${f.duration.toFixed(2)} s</h3>
       ${source(v,f).map((s,i)=>`<article>${image(s.thumb)}<div><b>${pad(i)}　${e(clean(s.title))} · ${s.start.toFixed(2)}–${s.end.toFixed(2)} s</b>
         <p>${e(s.action)}</p><p>${e(s.caption)}</p>
         ${b?`<details><summary>${t('镜头详情','Details')}</summary><p>${[s.scene,s.camera,s.composition,s.initial_state,s.final_state,s.continuity].map(e).join('\n')}</p></details>`:''}</div></article>`).join('')}`)
@@ -198,7 +198,7 @@
       }
       case 'feedback':return feedback(v,f)
       case 'adopt':
-        await change(v,'adopt',{id:f.id,confirmed:true})
+        await L.change(v,'adopt',{id:f.id,confirmed:true})
         break
       case 'make':{
         const block=v.host.querySelector('[data-open=making]')
@@ -210,7 +210,7 @@
       case 'res':case 'trial':v[a]=id;v.changed=true;break
       case 'force':v.force=L.toggle(v.force||[],active.creative.shots[Number(id)].shot_id);v.changed=true;break
       case 'plan':
-        await change(v,'plan',{confirmation:s.approved.confirmation_id,shot:v.trial,
+        await L.change(v,'plan',{confirmation:s.approved.confirmation_id,shot:v.trial,
           options:{model:v.model,resolution:v.res,force_shot_ids:v.trial?[]:v.force||[]}})
         v.changed=false
         break
@@ -218,7 +218,7 @@
         const count=s.plan.model_calls
         if(!confirm(count?t('将提交 '+count+' 次视频生成请求，按服务商实际用量计费。确认提交？','Submit '+count+' paid generation requests? Charges depend on usage.'):
           t('使用可复用片段合成视频？','Assemble from reusable clips?')))return
-        await change(v,'submit',{authorized:true,key:L.key(),id:s.plan.plan_id})
+        await L.change(v,'submit',{authorized:true,key:L.key(),id:s.plan.plan_id})
         break
       }
       case 'retry':case 'reconcile':{
@@ -227,17 +227,17 @@
         if(a==='retry'){
           const units=r.parts.filter(p=>p.retry===(stage==='units'?'generate':stage)).map(p=>p.id)
           if(!confirm(stage==='units'?t('重新生成失败的片段将产生费用，确认提交？','Regenerating failed clips incurs charges. Continue?'):t('继续处理已有任务？','Resume this job?')))return
-          await change(v,a,{...order,retry:{stage,unit_ids:units}})
+          await L.change(v,a,{...order,retry:{stage,unit_ids:units}})
         }else{
           const task=prompt(t('请输入服务商已确认的订单号以恢复查询。','Enter the confirmed provider order number to resume.'))
           if(!task)return
-          await change(v,a,{...order,attempt:r.parts[stage].check,task})
+          await L.change(v,a,{...order,attempt:r.parts[stage].check,task})
         }
         break
       }
       default:return
     }
-    render(v)
+    L.render(v)
   }
   Object.assign(L,{finished,player,filmAction,source,position})
 })()

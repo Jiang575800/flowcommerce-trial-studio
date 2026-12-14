@@ -81,6 +81,11 @@ window.FCPromotionPreview = (() => {
     if(m==='video' && window.FCVideoLab){
       const platform=p==='Amazon'?'amazon':'tiktok', product=s.context().product;
       const ctx=FCVideoIterationModel.sampleContext(product,platform,'promotion');
+      if(!ctx.film&&p==='Amazon'&&!window.FCsampleData){
+        const load=el('script');load.src='studio/data.js';
+        load.onload=()=>{if(s.active===p+':video'&&window.FCsampleData)paintPanel(s)};
+        document.head.append(load);
+      }
       if(ctx.film || (p==='TikTok'&&data)){
         film(s.panel,ctx.film||data.film,product.name);
         const video=s.panel.querySelector('video');
@@ -162,7 +167,7 @@ window.FCPromotionPreview = (() => {
     const context=s.context();
     const host=s.root.querySelector('.rollout-summary');
     if(!context.active || context.key!==s.key || !host) {release();return;}
-    const keys=selected(s.root); if(!keys.length){release();return;}
+    const keys=s.videoPlatform?[s.videoPlatform+':video']:selected(s.root); if(!keys.length){release();return;}
     const sig=JSON.stringify([keys,window.UII18n?.locale,context.product?.id]);
     if(s.host!==host){
       s.clearMedia?.();
@@ -173,7 +178,7 @@ window.FCPromotionPreview = (() => {
     host.classList.toggle('fc-show-results', !s.root.querySelector('.rollout-map [data-native-method]:checked'));
     if(s.sig!==sig || !s.view?.isConnected) {s.sig=sig;draw(s,keys);}
   }
-  function open(root,context,{reveal=true}={}) {
+  function open(root,context,{reveal=true,videoPlatform}={}) {
     if(!context().active) return;
     if(live && (live.root!==root || live.key!==context().key)) release();
     if(!root.querySelector('link[data-fc-preview-style]')){
@@ -185,6 +190,7 @@ window.FCPromotionPreview = (() => {
       live={root, context, key:context().key, active:null, slide:0, observer:new MutationObserver(queue)};
       root.addEventListener('change',queue,true); live.observer.observe(root,{childList:true,subtree:true});
     }
+    live.videoPlatform=videoPlatform;
     sync();
     if(live && firstOpen && reveal){
       live.buttons.get(live.active)?.focus({preventScroll:true});

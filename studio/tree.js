@@ -54,13 +54,15 @@ window.FCTree=(()=>{
    button=document.createElement('button');button.type='button';button.className='tree-config';
    button.dataset.viPromo='amazon';button.addEventListener('click',()=>openVideo(root,'amazon'));
    if(window.FCVideoLab){
-    const choice=document.createElement('input');choice.type='checkbox';choice.dataset.treeModule='Amazon:video';
-    choice.setAttribute('aria-label','Amazon · '+(window.OperationsUI?.L('推广视频','Promotional video')||'推广视频'));
-    row.append(choice);
+    const view=document.createElement('button');view.type='button';view.className='tree-config';
+    view.dataset.vlView='';view.onclick=()=>preview(view,'Amazon');row.append(view);
+    row.style.gridTemplateColumns='minmax(0,1fr) auto auto';view.style.order='1';button.style.order='2';
    }
    row.append(document.createElement('span'),button);group.append(row);
   }
   const text=(zh,en)=>window.OperationsUI?.L(zh,en)||zh;
+  const view=button.parentNode.querySelector('[data-vl-view]');
+  if(view&&view.textContent!==text('預覽','Preview'))view.textContent=text('預覽','Preview');
   const title=text('推廣視頻','Promotional video');
   const caption=text('配置','Configure');
   if(button.previousElementSibling.textContent!==title)button.previousElementSibling.textContent=title;
@@ -139,7 +141,7 @@ window.FCTree=(()=>{
   return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='studio/'+path;
    el.onload=resolve;el.onerror=()=>{el.remove();reject(new Error(path))};document.head.append(el)})
  }
- async function preview(button){
+ async function preview(button,videoPlatform){
   const root=button.getRootNode(),context=previewContext(),ticket=++previewRequest;
   const scroller=document.querySelector('#content'),startTop=scroller?.scrollTop;
   const status=()=>root.querySelector('#batch-status');
@@ -152,7 +154,7 @@ window.FCTree=(()=>{
    await previewLoad;
    if(ticket!==previewRequest||!previewContext().active||previewContext().key!==context.key)return;
    if(status())status().textContent='';
-   window.FCPromotionPreview.open(root,previewContext,{reveal:!scroller||Math.abs(scroller.scrollTop-startTop)<1});
+   window.FCPromotionPreview.open(root,previewContext,{videoPlatform,reveal:!scroller||Math.abs(scroller.scrollTop-startTop)<1});
   }catch(error){if(ticket===previewRequest&&status())status().textContent=label('未能读取本地成品，请检查示例资源是否齐全。','The saved examples could not be opened. Check the local preview files.')}
  }
  function clicks(e){

@@ -255,8 +255,17 @@
     painters[active](body,d);
     if(window.FCVideoIteration && (active==='video'||active==='promotion')){
       const ctx=FCVideoIterationModel.merchantContext(p,d,active==='video'?'listing':'promotion',imageFor);
-      if(window.FCVideoLab)body.replaceChildren();
-      else if(active==='video')shortNote(body.querySelector(':scope>.listing-note'),'可上传已有成片，或根据商品资料生成新版。','Upload an existing film or create a new one from your product information.');
+      if(window.FCVideoLab&&active==='video'){
+        const saved=body.querySelector('video');
+        const upload=body.querySelector('[data-listing-film]')?.closest('label');
+        const previous=body.querySelector('[data-listing="download-film"]');
+        const library=body.querySelector('[name="film-asset"]')?.closest('label');
+        const use=body.querySelector('[data-listing="use-film"]');
+        const group=create('details','lm-film-assets');
+        group.append(create('summary','',text('选择或上传已有成片','Select or upload existing video')));
+        group.append(...[library,use,upload].filter(Boolean));
+        body.replaceChildren(...[saved,previous,group].filter(Boolean));
+      }else if(active==='video')shortNote(body.querySelector(':scope>.listing-note'),'可上传已有成片，或根据商品资料生成新版。','Upload an existing film or create a new one from your product information.');
       FCVideoIteration.mount(body,ctx,'standalone');
     }
   }

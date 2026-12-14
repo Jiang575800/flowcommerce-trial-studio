@@ -281,6 +281,9 @@ function attach(){
 function handle(e){
  const a=e.target.closest('button');if(!a)return;
  const d=a.dataset;
+ if(window.FCVideoLab&&visible&&locationState?.area==='listing'&&locationState.stage===6&&a.id==='primary'){
+  e.preventDefault();e.stopImmediatePropagation();return FCTree.active?FCTree.back():engine.go(7);
+ }
  if(window.FCVideoIteration && visible && locationState?.area==='listing' && locationState.stage===5){
   if(a.id==='primary'){e.preventDefault();e.stopImmediatePropagation();return window.FCVideoLab?FCVideoLab.footer($s('#body'),'confirm'):engine.go(6);}
   if(a.matches('[data-f31="generate"],[data-f31="preset"],[data-act="resetStory"],[data-lc-settings]')){

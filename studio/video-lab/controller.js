@@ -12,6 +12,7 @@
     LOCKED:['请先解锁并保存分镜。','Unlock the shot and save first.'],
     TRIAL_SCOPE:['锁定或必须连拍的镜头无法单独试片。','Locked or joined shots cannot be tested separately.'],
     LOCK_CONFLICT:['需要重新生成的片段包含锁定镜头，请核对分组。','A group requires regenerating locked shots. Review the grouping.'],
+    PLAN_INFEASIBLE:['请核对片段时长、连拍要求和参考图数量，或更换制作服务。','Check duration, grouping and reference limits or choose another service.'],
     DURATION:['请调整未锁定镜头的时长，生成方案按整秒保存。','Adjust an unlocked shot using whole seconds.'],
     IN_USE:['此图片已关联镜头，请先在镜头中取消选择。','Remove this image from the linked shots first.'],
     STALE_IMAGE:['图片版本已变更，请核对商品相册。','Check the updated photos in the album.'],
@@ -236,6 +237,26 @@
       if(ev.target.dataset.review!==undefined)v.comment=ev.target.value
     })
   }
+  // Only compact the floating guide while it overlaps this screen's action bar.
+  function avoidOverlap(v){
+    const guide=document.getElementById('flow-guide')?.shadowRoot
+    const launch=guide?.querySelector('#launch')
+    if(!launch||!v.host.isConnected)return
+    const style=document.createElement('style')
+    style.textContent='#launch{bottom:98px;right:14px;padding:12px} #launch [data-launch-label]{display:none}'
+    guide.append(style)
+    launch.setAttribute('aria-label',t('操作助手','Assistant'))
+    const watch=new ResizeObserver(()=>{
+      if(!v.host.isConnected){watch.disconnect();style.remove();return}
+      style.disabled=!v.host.getClientRects().length
+    })
+    watch.observe(v.host)
+    const stop=new MutationObserver(()=>{
+      if(v.host.isConnected)return
+      watch.disconnect();stop.disconnect();style.remove()
+    })
+    stop.observe(v.host.parentElement,{childList:true})
+  }
   function mount(container,ctx,mode,native){
     const old=views.get(container)
     const scope=identity(ctx)
@@ -281,6 +302,7 @@
       if(v.edit.review)v.ai=true
       wire(v)
       render(v)
+      if(!standalone)avoidOverlap(v)
     })().catch(()=>{
       host.textContent=t('视频资料读取失败，请刷新重试。','Could not open the video. Refresh to try again.')
     })
@@ -293,7 +315,11 @@
       const s=await request(identity(ctx),'state',{film:L.film(ctx)})
       if(video.dataset.vlPreview!==token||!video.isConnected)return
       const choice=[...s.videos,...s.archive].find(f=>f.id===(s.adopted||s.current[0]))
+      const thumb=video.closest('.v130-media')?.querySelector('[data-film-thumb]')
+      if(!s.adopted&&ctx.intake?.includeFilm===false&&thumb){thumb.hidden=true;return}
       if(!choice)return
+      if(thumb&&choice.poster)thumb.querySelector('img').src=choice.poster
+      video.hidden=false
       video.dataset.vlApplied='true'
       if(video.getAttribute('src')!==choice.src){
         video.src=choice.src
@@ -303,6 +329,17 @@
       }
     }catch{/* The existing buyer video remains playable. */}
   }
+  document.addEventListener('toggle',ev=>{
+    const dialog=ev.target
+    if(dialog.id!=='listing-preview'||!dialog.open||dialog.querySelector('[data-vl-preview]'))return
+    const product=window.Integration?.current(),editor=window.FlowListing
+    if(!editor||editor.scope?.productId!==product?.id)return
+    const ctx=FCVideoIterationModel.merchantContext(product,editor.getDraft(),'listing',()=>null)
+    const movie=document.createElement('video')
+    movie.hidden=true;movie.controls=true;movie.playsInline=true;movie.style.maxWidth='100%'
+    dialog.querySelector('.listing-preview-images')?.after(movie)
+    preview(movie,ctx)
+  },true)
   Object.assign(L,{run,render,dialog,toast,change,flush,use,error,footer:(container,action)=>run(views.get(container),action)})
   window.FCVideoIteration={mount,preview}
 })()

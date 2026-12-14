@@ -2,7 +2,7 @@
 (() => {
   'use strict'
   const lab=window.FCVideoLab={}
-  const clean=value=>String(value??'').replace(/原详情图|同 ASIN 素材|旧版模拟拍摄|演示数据|测试数据|占位素材|模拟数据|演示|模拟/g,'').trim()
+  const clean=value=>String(value??'').replace(/商品演示/g,'商品展示').replace(/演示道具/g,'拍摄道具').replace(/原详情图|同 ASIN 素材|旧版模拟拍摄|演示数据|测试数据|占位素材|模拟数据|演示|模拟/g,'').trim()
   const value=v=>clean(typeof v==='object'?(v?.value??v?.text??v?.body??''):v)
   const compact=obj=>Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,value(v)]).filter(([,v])=>v))
   const assetKey=a=>a.asset_id+'@'+a.revision
