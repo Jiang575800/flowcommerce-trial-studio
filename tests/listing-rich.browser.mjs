@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises';
 // Run in an isolated profile against a local preview. Supply PLAYWRIGHT_MODULE
 // when Playwright Core is installed outside the repository's dependencies.
 import assert from 'node:assert/strict';
@@ -10,7 +11,8 @@ const page = await context.newPage(), errors = [];
 page.setDefaultTimeout(12000);
 await context.route('**/*', route => {
   const req = route.request();
-  if (new URL(req.url()).origin !== url.origin || req.method() !== 'GET') return route.abort();
+  const target = new URL(req.url());
+  if (target.origin !== url.origin || (req.method() !== 'GET' && target.pathname !== '/api/video-generation/lab/state')) return route.abort();
   return route.continue();
 });
 page.on('pageerror', e => errors.push(e.message));
@@ -53,10 +55,69 @@ async function references(platform) {
   assert.equal(await find('.v130-proof').count(),0);
 }
 
+async function download(action) {
+  const pending = page.waitForEvent('download');
+  await action();
+  return readFile(await (await pending).path());
+}
+
+async function checkContent(platform) {
+  const tt = platform==='tiktok';
+  const expected = tt ? ['FC-12-A02','FC-12-A03','5'] : ['FC-12-O02','FC-12-A01','FC-12-A03','4','FC-12-O05'];
+  const original = await rich();
+  assert.equal(original.length,expected.length);
+  await act('edit-visual');
+  const picker = find('[data-switch130="rich"]');
+  for (const [i,photo] of expected.entries()) {
+    await act('select-asset',i);
+    const cv = find('.lc-rich canvas[data-valid="1"]').nth(i);
+    await cv.waitFor();
+    assert.equal(await picker.inputValue(),photo);
+    const field = name => find('[data-write130="rich"][data-property="'+name+'"]');
+    assert.deepEqual([await field('t').inputValue(),await field('b').inputValue()],original[i]);
+    const jpeg = await download(()=>act(tt?'saver':'savea'));
+    const displayed = await cv.evaluate(c => c.toDataURL('image/jpeg',.943).split(',')[1]);
+    assert.ok(jpeg.equals(Buffer.from(displayed,'base64')),'download differs from preview '+i);
+    if (!tt && i===3) {
+      const yellow = await cv.evaluate(c => {
+        const data = c.getContext('2d').getImageData(0,c.height-12,c.width,12).data;
+        for (let i=0;i<data.length;i+=4) if (data[i]>215 && data[i+1]>190 && data[i+2]<90) return true;
+        return false;
+      });
+      assert.equal(yellow,false,'caption left in handle detail');
+    }
+  }
+  await act('select-asset',0);
+  const title = 'Merchant title for '+platform;
+  await find('[data-write130="rich"][data-property="t"]').fill(title);
+  await picker.selectOption('FC-12-O03');
+  await act('preview');
+  await find('.v130-shop .v130-art canvas[data-valid="1"]').first().waitFor();
+  assert.equal((await rich())[0][0],title);
+  if (!tt) assert.equal(await find('.a131 [data-live-title="0"]').innerText(),title);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await step(4);
+  await ready();
+  await act('edit-visual');
+  assert.equal(await picker.inputValue(),'FC-12-O03');
+  assert.equal((await rich())[0][0],title);
+  await settings();
+  await act('reset');
+  await act('regen');
+  await find('#dialog [data-act="close"]').last().click();
+  assert.equal((await rich())[0][0],title);
+  await act('regen');
+  await act('redo');
+  await ready();
+  assert.deepEqual(await rich(),original);
+  assert.equal(await picker.inputValue(),expected[0]);
+}
+
 try {
   for (const platform of ['amazon','tiktok']) {
     await references(platform);
-    console.log(platform,'selected references, editor and labels verified');
+    await checkContent(platform);
+    console.log(platform,'selected competitors, saved edits, images, downloads, buyer and restore verified');
   }
   assert.deepEqual(errors,[]);
 } finally {
