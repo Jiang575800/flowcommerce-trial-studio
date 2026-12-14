@@ -254,6 +254,7 @@
     '后移': 'Move later',
     '添加副图': 'Add an image',
     '配图': 'Image',
+    '当前配图': 'Current image',
     '显示图注': 'Show caption',
     '图片标题': 'Image heading',
     '一句说明': 'Brief description',

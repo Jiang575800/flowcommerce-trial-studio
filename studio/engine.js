@@ -3020,11 +3020,22 @@ function load(id){
  return store.get(id)
 }
 const channel=tt=>tt?'TikTok Shop':'Amazon';
-function base(x,tt,legacy=false){
- const copy=Copy.defaults(x,tt?'tiktok':'amazon').copy;
+const galleryProfile=x=>examples25[x.asin]?.listing?.gallery;
+const defaultPrompt=(x,tt,step)=>(step===3&&galleryProfile(x)?.prompt)||x.prompts[Number(tt)][step-2];
+function originalGallery(x,tt,legacy=false){
  let gallery=[0,...(tt?ttOrder[x.n]:[1,2,3,4,5])].map((i,j)=>({p:i,t:i?x.ah[i-1]:'',b:i?x.features[i-1][1]:'',plain:j===0||tt&&j===1}));
  if(!tt&&!legacy)gallery=[gallery[0],...x.art.gallery.map(s=>amazonRow(x,s))];
  if(!legacy&&x.mock141!=null)gallery[0].p=x.mock141;
+ return gallery
+}
+function upgradeGallery(work,x,tt){
+ const profile=galleryProfile(x);
+ return profile?.prepare(work,x.prompts[Number(tt)],()=>originalGallery(x,tt))||false
+}
+function base(x,tt,legacy=false){
+ const copy=Copy.defaults(x,tt?'tiktok':'amazon').copy;
+ const profile=!legacy&&galleryProfile(x);
+ const gallery=profile?profile.defaults():originalGallery(x,tt,legacy);
  let all=x.features.map(([t,b],i)=>({t,b,p:i+1}));
  if(!tt){all[0].p=6;all[0].b=x.more[0];all[4].p=7;all[4].b=x.more[1];if(x.n===14)all[4].t='Carry it your way';if(x.n===15){all[0].t='Start with the fit';all[4].t='Adjust the strap'}if(x.n===16)all[0].t='Shape, refine and buff';if(x.n===22)all[0].t='Start with a name';if(x.n===23)all[4].t='Find the same shade';if(x.n===7)all[0].t='A low, flowing stream'}
  if(!tt&&!legacy){
@@ -3048,6 +3059,8 @@ function amazonRow(x,s){
 }
 const layouts={nw:'左上角',ne:'右上角',sw:'左下角',se:'右下角',head:'上方留白',side:'右侧留白',dark:'暗底参数',pin:'局部指示线',measure:'尺寸标注',sizes:'双尺寸对照',count:'套装数量',dual:'对照标注',steps:'分步标注',stack:'上下对照'};
 function matchRow(x,p){
+ const profile=galleryProfile(x);
+ if(profile&&typeof p==='string')return profile.row(p);
  const prev=x.art.gallery.find(a=>a.p===p);
  return amazonRow(x,prev||{p,fit:true})
 }
@@ -3168,7 +3181,7 @@ function updateA(root,d,i){
 
 function adapt(x,tt,step,prompt,current){
  if(step===2)return Copy.adapt(x,tt?'tiktok':'amazon',prompt,current);
- const orig=x.prompts[Number(tt)][step-2],q=prompt.replace(orig,'').trim(),v=base(x,tt);
+ const orig=defaultPrompt(x,tt,step),q=prompt.replace(orig,'').trim(),v=base(x,tt);
  const title=q.match(/(?:题目|标题|标题改成|标题改为|标题写成|标题用|标题写|标题设为|标题换成)\s*[：:为]?\s*[「“"《]([^」”"》\n]+)[」”"》]/)
   ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*[“"]([^”"\n]+)[”"]/i)
   ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*‘([^’\n]+)’/i);
@@ -3236,15 +3249,27 @@ async function paint(cv,x,tt,kind,idx,data){
   cv.classList.toggle('a131-bleed',shotRatio>=.94&&shotRatio<=(idx===0||idx===4?2.13:1.92)&&![3,5,15,19,21,23,24,25].includes(x.n)&&typeof r.p==='number');
   const g=cv.getContext('2d',{alpha:false});rect(g,0,0,cv.width,cv.height,'#fff');g.imageSmoothingQuality='high';box(g,x,r.p,im,0,0,cv.width,cv.height,{fit:true});return
  }
- const w=gal?1500:tt?1000:1464,h=gal?1500:tt?1130:[630,650,536][idx];cv.width=w;cv.height=h;
- const c=cv.getContext('2d',{alpha:false});c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';rect(c,0,0,w,h,'#ffffff');
+ const managed=gal&&galleryProfile(x)&&examples25[x.asin].listing.photoIds.includes(rows[0].p);
+ // Compose on a square grid. Limit raster enlargement on narrower source photos.
+ const edge=managed?Math.min(1500,Math.max(600,Math.round(photos[0].naturalWidth*(idx&&rows[0].trim?rows[0].trim[2]:1)))):1500;
+ const w=gal?edge:tt?1000:1464,h=gal?edge:tt?1130:[630,650,536][idx];cv.width=w;cv.height=h;
+ // Render captions in the same detached canvas environment as the JPEG exporter.
+ // Connected canvases can inherit different font metrics from the page.
+ const surface=managed&&idx&&!rows[0].plain&&cv.isConnected?document.createElement('canvas'):cv;
+ if(surface!==cv){surface.width=w;surface.height=h}
+ const c=surface.getContext('2d',{alpha:false});c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';rect(c,0,0,w,h,'#ffffff');
  let r=rows[0],p=r.p,im=photos[0],ink=x.ink,light=mix(ink,.91),dark='#182128',heading=!tt&&serif.includes(x.n)?'book':'head',txt='#30373d';
  let photo=(x0,y0,ww,hh,opt)=>box(c,x,p,im,x0,y0,ww,hh,opt);
  const orient=card(p,x)[1],ratio=im.width*orient[2]/(im.height*orient[3]);
  const whitespace=[3,5,15,21,23,24,25].includes(x.n);
  if(gal){
   if(idx===0){const gap=x.n===11||x.n===20?60:48;photo(gap,gap,w-gap*2,h-gap*2,{fit:true});return}
-  if(!tt&&!data.legacy){drawGallery(c,x,r,im,photos[1]);return}
+  if(managed||(!tt&&!data.legacy)){
+   c.scale(w/1500,h/1500);
+   drawGallery(c,x,r,im,photos[1]);
+   if(surface!==cv)cv.getContext('2d',{alpha:false}).drawImage(surface,0,0);
+   return
+  }
   if(r.plain){photo(0,0,w,h,{fit:true});return}
   const style=tt?3:ratio<.79?2:([1,2,4,6,8,10,11,12,13,14,15,16,21,24].includes(x.n)?1:0);
   if(style===2){
@@ -3312,7 +3337,7 @@ function stage(x,tt,d,which,price,includeFilm=true){
  const highlight=!tt&&cp.highlight?'<p class="lc-buyer-highlight">'+e(cp.highlight)+'</p>':'';
  const facts='<div class="v130-facts">'+x.facts.map(s=>'<span>'+e(s)+'</span>').join('')+'</div>';
  const points=cp.bullets.filter(s=>s.trim()).map(v=>'<li>'+view.point(v)+'</li>').join('');
- return '<article class="v130-shop '+(tt?'v130-tt':'')+'" lang="en"><div class="v130-top"><div class="v130-media"><button type="button" class="v130-large" aria-label="查看大图" data-vfull="'+which+'"><canvas role="img" data-q130="g" data-ix="'+which+'" aria-label="'+e(d.gallery[which].t||cp.title)+'"></canvas></button>'+FG31.box(x,tt,includeFilm)+'<div class="v130-roll">'+thumbs+FG31.thumb(x,tt,includeFilm)+'</div></div>'+
+ return '<article class="v130-shop '+(tt?'v130-tt':'')+'" lang="en"><div class="v130-top"><div class="v130-media">'+(d.gallery[which]?'<button type="button" class="v130-large" aria-label="查看大图" data-vfull="'+which+'"><canvas role="img" data-q130="g" data-ix="'+which+'" aria-label="'+e(d.gallery[which].t||cp.title)+'"></canvas></button>':'')+FG31.box(x,tt,includeFilm)+'<div class="v130-roll">'+thumbs+FG31.thumb(x,tt,includeFilm)+'</div></div>'+
  '<div class="v130-text" data-user-content><h1>'+e(cp.title)+'</h1>'+highlight+(x.brand?'<div class="v130-brand">'+e(x.brand)+'</div>':'')+
  (price?'<div class="v130-price">$'+e(Number(price).toFixed(2))+'</div>':'')+(tt?'':'<h2>Top highlights</h2>')+facts+
  (points?'<h2>'+(tt?'Product Highlights':'About This Item')+'</h2><ul>'+points+'</ul>':'')+'</div></div>'+
@@ -3349,7 +3374,7 @@ async function bundle(x,tt,d){
   loc.push(buf(30,[[0,4,0x04034b50],...hdr]),key,ab);catalog.push(buf(46,[[0,4,0x02014b50],[4,2,20],...hdr.map(([o,z,v])=>[o+2,z,v]),[42,4,off]]),key);off+=30+key.length+ab.length;csize+=46+key.length}
  const n=fileList.length;return new Blob([...loc,...catalog,buf(22,[[0,4,0x06054b50],[8,2,n],[10,2,n],[12,4,csize],[16,4,off]])],{type:'application/zip'})
 }
-return {byID,e,names,channel,photoName,matchRow,arrangement,updateA,aCopy,layouts,base,adapt,paint,draw,strip,stage,file,save,words,bundle,clone,range,card}
+return {byID,e,names,channel,photoName,matchRow,defaultPrompt,upgradeGallery,arrangement,updateA,aCopy,layouts,base,adapt,paint,draw,strip,stage,file,save,words,bundle,clone,range,card}
 })();
 
 const overrides141={"9":{"warn":"空床白底图为 AI 模拟。请核对支架、四个吸盘及外罩件数，正式使用前换成空床实拍。","workingTitle141":"AMOSIJOY Foldable Cat Window Perch, Large Gray Hammock with Metal Frame and 4 Suction Cups","specs":{"安装方式":"4 个吸盘","床面":"绒面与网面","结构":"可折叠"}},"11":{"warn":"选品表标 35 × 24 英寸，相册图标 36 × 24 英寸。默认草稿暂留空，请平铺复量长宽。","workingTitle141":"Motsamla Gray Cat Litter Mat, Looped PVC Litter Trapping Pad for Litter Box Areas","spec":""},"23":{"warn":"每盒 24 支，共两盒 48 支。双盒图由同一张单盒照排版，发布前请补拍两盒同框及实物试色。","workingTitle141":"Crayola Colored Pencils, 2 Boxes of 24 Pre-Sharpened Pencils, 48 Pencils Total for School and Home","spec":"2 盒 × 24 支，共 48 支","specs":{"包装规格":"每盒 24 支，共 2 盒","套装总数":"48 支"}},"24":{"warn":"到手是钩针材料包，玩偶是成品示例。现有局部图取自同一张套装照，需核对配件并补拍材料平铺和起针过程。","workingTitle141":"PIPAPI Beginner Crochet Kit, 3 DIY Animal Patterns with Yarn, Crochet Hook, Accessories and Step-by-Step Video Tutorials","spec":"DIY 材料包 · 3 种动物图案","specs":{"主题":"猫头鹰、企鹅、青蛙","包装内容":"毛线、钩针及辅件，含教程","商品形态":"DIY 材料包"}},"25":{"warn":"白底线盘为 AI 模拟，花瓶仅作打印示例。资料中的品牌和盘型有冲突，品牌栏暂留空，请按实物标签核对品牌、盘型与净重。","workingTitle141":"Silk Purple PLA 3D Printer Filament, 1.75 mm, 1 kg Spool, Glossy Dark Violet Finish for Compatible FDM Printers","name":"1.75 mm 丝绸紫 PLA 3D 打印线材","brand":""}};
@@ -3373,7 +3398,8 @@ const x=()=>V.byID[S.catalog25],tt=()=>isTikTok(),idx=()=>Number(tt());
 let preview=0;
 function read(){
  const d=D();if(!d.w130)d.w130={p:[...x().prompts[idx()]],ran:{},res:{},edited:{}};
- if(Copy.upgrade(d.w130,x(),S.channel))soon();
+ const copyChanged=Copy.upgrade(d.w130,x(),S.channel);
+ if(V.upgradeGallery(d.w130,x(),tt())||copyChanged)soon();
  return d.w130
 }
 function ready(stage){return !!read().res[fieldKeys[stage]]}
@@ -3415,6 +3441,12 @@ function refs(){
  chosen;
 }
 function promptCopy(st,value) {
+ const profile=case25().listing?.gallery;
+ if(st===3&&profile&&(value===profile.prompt||value.startsWith(profile.prompt+'\n'))){
+  const tail=value.slice(profile.prompt.length);
+  if(listingEnglish())return profile.promptEnglish+tail.replace(/\n(副图不加字|只留规格|细节优先|只留四张)。(?=\n|$)/g,(_,line)=>'\n'+listingCopy(line)+'.');
+  if(window.UII18n?.locale==='zh-Hant')return window.UII18n.toT(profile.prompt)+tail.replace(/\n(副图不加字|只留规格|细节优先|只留四张)。(?=\n|$)/g,line=>window.UII18n.toT(line));
+ }
  if(st!==4||!api.materials()||!listingEnglish())return value;
  const original=x().prompts[idx()][st-2],translated=window.FCCampaignRichPrompts?.[x().n-1]?.[idx()];
  if(!translated)return value;
@@ -3433,7 +3465,15 @@ function resultHeader(st){
 }
 const edit=(label,value,what,i='0',k='',rows=1)=>'<label class="v130-entry"><span>'+h(label)+'</span><textarea data-write130="'+what+'" data-z="'+i+'" data-property="'+k+'" rows="'+rows+'">'+h(value)+'</textarea></label>';
 function galleryOptions(p){
- const item=x();
+ const item=x(),listing=case25().listing;
+ if(listing?.gallery){
+  const ids=[...listing.photoIds,...S.photos.filter(id=>S.assetMeta[id]&&src(id))];
+  // An edited legacy row can still be displayed, without making its obsolete
+  // crop or video frame available for new selections.
+  const current=ids.includes(p)?'':'<option hidden disabled selected>'+listingCopy('当前配图')+'</option>';
+  return current+ids.map((id,i)=>option(id,S.assetMeta[id]?'上传图片 '+(i-listing.photoIds.length+1):
+   listingEnglish()?asset(id).english:asset(id).name,p)).join('');
+ }
  const choices=item.photos.map((v,j)=>{
   const label=j===item.mock141?'白底主图':j===0?(item.mock141!=null?'场景图':'主图'):V.photoName(item,j);
   return option(j,label,p);
@@ -3580,7 +3620,7 @@ document.addEventListener('click',async ev=>{
   if(a==='edit-visual'){
    if(!ready(st)){
     w.res[fieldKeys[st]]=V.clone(data()[fieldKeys[st]]);
-    w.ran[st]=x().prompts[idx()][st-2];
+    w.ran[st]=V.defaultPrompt(x(),tt(),st);
     mark(st);save();
    }
    view.editing=!view.editing;
@@ -3592,7 +3632,7 @@ document.addEventListener('click',async ev=>{
    const input=$('#v130-prompt');if(!input)return;
    const previous=w.p[st-2];
    const hasPreset=previous.split('\n').some(line=>line===z+'。'||line===listingCopy(z)+'.');
-   const next=a==='reset'?x().prompts[idx()][st-2]:hasPreset?previous:previous.trim()+'\n'+z+'。';
+   const next=a==='reset'?V.defaultPrompt(x(),tt(),st):hasPreset?previous:previous.trim()+'\n'+z+'。';
    w.p[st-2]=next;input.value=promptCopy(st,next);sync();renderIndex();soon();input.focus();return;
  }
  if(a==='regen')return generate(st);
@@ -3601,6 +3641,7 @@ document.addEventListener('click',async ev=>{
  if(a==='saveg'||a==='saver'||a==='savea'){const k=a.at(-1),item=x(),flag=tt();return V.save(await V.file(item,flag,data(),k,i),api.product().asin+'-'+V.channel(flag)+'-'+(k==='g'?'Gallery':k==='a'?'Aplus-Photo':flag?'Details':'Aplus')+'-'+(i+1)+'.jpg')}
  let g=w.res.gallery;if(!g)return;
  if(a==='default-photo'){g[i]=V.matchRow(x(),g[i].p)}
+ else if(a==='front'&&case25().listing?.gallery){[g[0],g[i]]=[g[i],g[0]]}
  else if(a==='front'){[g[0],g[i]]=[g[i],g[0]];if(!g[i].t){g[i].t=x().facts[0];g[i].b=x().facts.slice(1).join(' · ')}g[i].plain=true;if(!tt()){g[0].plain=true;g[i]=V.matchRow(x(),g[i].p);if(!g[i].p){g[i].t=x().facts[0];g[i].plain=true;g[i].fit=true;delete g[i].style;delete g[i].pair}}}
  else if(a==='prev'||a==='next')move(g,i,i+(a==='next'?1:-1));
  else if(a==='drop')g.splice(i,1);
@@ -3633,6 +3674,10 @@ document.addEventListener('change',ev=>{
  const w=read(),k=el.dataset.switch130;
  if(el.dataset.place131!==undefined){let i=+el.dataset.place131;w.res.gallery[i].place=el.value;refreshMarks();markEdit(3);paint();return}
  if(k){let i=+el.dataset.z,r=(k==='rich'?w.res.rich.rows:w.res.gallery)[i],p=/^\d+$/.test(el.value)?Number(el.value):el.value;
+  if(k==='gallery'&&case25().listing?.gallery){
+   if(r.p===p)return;
+   w.res.gallery[i]=V.matchRow(x(),p);markEdit(3);reroot();return
+  }
   if(!tt()&&k==='gallery'&&i>0){w.res.gallery[i]=V.matchRow(x(),p);
    const details=el.closest('details');
    if(details)details.innerHTML='<summary>调整图片与标注</summary>'+choose(p,'gallery',i)+markControls(w.res.gallery[i],i);
