@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import {
   CreativeSchema, ShotSchema, PatchSchema, Problem, parse, type Input, type Creative, type Patch,
   type Issue, type ProposalInput, type Shot,
@@ -10,8 +11,18 @@ export function assertShots(creative:Creative, ids:string[], path:string) {
   const available = new Set(creative.shots.map(s=>s.shot_id))
   for (const id of ids) if (!available.has(id)) throw new Problem('SHOT_NOT_FOUND', '分镜中没有 '+id, path)
 }
+// Only the finished-cut provider accepts fractional shot lengths. Provider
+// requests still use the original whole-second schema and validation.
+const cutSchema=CreativeSchema.extend({
+  shots:ShotSchema.extend({duration_ms:z.number().int().positive()}).array().min(1)
+})
+export function validateCut(raw:unknown,input:Input):Creative {
+  return validateTimeline(parse(cutSchema,raw),input)
+}
 export function validateCreative(raw:unknown, input:Input):Creative {
-  const c=parse(CreativeSchema,raw)
+  return validateTimeline(parse(CreativeSchema,raw),input)
+}
+function validateTimeline(c:Creative,input:Input):Creative {
   const issues:Issue[]=[]
   const issue=(path:string,message:string)=>issues.push({path,message})
   const facts=new Set(input.facts.map(f=>f.fact_id)), refs=new Set(input.assets.map(a=>a.asset_id))

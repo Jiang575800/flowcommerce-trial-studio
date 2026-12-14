@@ -61,7 +61,7 @@ export function checkPending(b:Board,retained:string[]) {
   if(pending.length!==retained.length||pending.some(q=>!retained.includes(q.proposal_id)))
     throw new Problem('PENDING_CHANGED','待处理建议有变化，请逐项查看或明确沿用当前稿','retained_proposal_ids',409)
 }
-export function confirmBoard(p:string,id:string,raw:unknown) {
+export function confirmBoard(p:string,id:string,raw:unknown,validate=validateCreative) {
   const data=parse(approval,raw)
   return atomic(()=>{
     const b=get(p,'board',id)
@@ -69,7 +69,7 @@ export function confirmBoard(p:string,id:string,raw:unknown) {
       throw new Problem('STALE_BOARD','快照或分镜摘要不匹配，请重新核对','content_hash',409)
     const retained=data.retained_proposal_ids
     checkPending(b,retained)
-    validateCreative(b.creative,get(p,'input',b.input_id).input)
+    validate(b.creative,get(p,'input',b.input_id).input)
     const row:Confirmation={project_id:p,board_id:id,confirmation_id:uid('confirmation'),created_at:now(),
       input_id:b.input_id,content_hash:b.content_hash,retained_proposal_ids:retained}
     return insert('confirmation',row,id)

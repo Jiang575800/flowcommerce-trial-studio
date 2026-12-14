@@ -9,7 +9,10 @@ import {resource,fail} from './library.mjs'
 const measurements=new Map()
 export function measure(src){
   if(!/^(?:studio\/video-lab\/materials|成片与分镜\/media)\/[^?#]+\.mp4$/i.test(src)||src.includes('..'))fail('SOURCE_MISMATCH')
-  const path=resource(src),stat=statSync(path),fingerprint=[path,stat.size,stat.mtimeMs].join('|')
+  return measureFile(resource(src))
+}
+export function measureFile(path){
+  const stat=statSync(path),fingerprint=[path,stat.size,stat.mtimeMs,stat.ctimeMs].join('|')
   if(measurements.has(fingerprint))return measurements.get(fingerprint)
   const metadata=JSON.parse(execFileSync(config.ffprobe,['-v','error','-protocol_whitelist','file,pipe','-show_entries',
     'stream=codec_type,width,height,duration,avg_frame_rate:format=duration','-of','json',path],{encoding:'utf8',timeout:30000}))
