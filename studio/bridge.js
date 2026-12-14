@@ -91,7 +91,7 @@ function sync(st){
  platform=st.platform;locationState=st;
  const promo=st.area==='promotion',asset=!promo&&st.stage>=2&&(materials()||I().route==='fc-promotion');
  const want=promo?'fc-promotion':asset?'fc-materials':'fc-listing';
- host.toggleAttribute('data-copy-page',want==='fc-listing' && [2,7].includes(st.stage));
+ host.toggleAttribute('data-copy-page',want==='fc-listing' && [2,4,7].includes(st.stage));
  if(promo)recentTab.set(key(),st.tab);
  else if(asset)recentMaterial.set(key(),st.stage);
  else returnTo.set(key(),st.stage);
