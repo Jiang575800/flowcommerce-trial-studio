@@ -520,14 +520,13 @@ function player(){
 }
 function keepVideo(){document.querySelectorAll('video.movie').forEach(v=>{if(v.textTracks.length)v.textTracks[0].mode='showing'})}
 function generationKey(st){return ({1:'research',2:'copy',3:'gallery',4:'aplus',5:'story'})[st]}
-function newInstructions(){const d=D(),key=generationKey(d.stage);return key&&!(d.stage===4&&!d.aplusOn)&&d.ranPrompts?.[key]!==undefined&&d.prompts[key]!==d.ranPrompts[key]}
+function newInstructions(){const d=D(),key=generationKey(d.stage);return d.stage!==1&&key&&!(d.stage===4&&!d.aplusOn)&&d.ranPrompts?.[key]!==undefined&&d.prompts[key]!==d.ranPrompts[key]}
 function nextLabel(){
  const d=D(),st=d.stage,sample=mode==='sample';
  if(busy)return '处理中…';
  if(st===5&&storyVideosChanged())return '按所选视频更新分镜';
  if(newInstructions())return (sample?'更新':'按新提示词生成')+({1:'竞品结果',2:draftLang()+'文案',3:'选图建议',4:channelAspects(),5:'分镜稿'}[st]);
  if(st===0)return '下一步 · '+stepsForChannel()[1][0];
- if(st===1&&!d.refs)return sample?((isTikTok()?ttBag():S.type==='BACKPACK')?'载入参考竞品':'整理参考商品'):'联网查找竞品';
  if(st===2&&!d.copy)return '生成'+draftLang()+'文案';
  if(st===3&&!d.photoPlan)return sample?'载入选图建议':'请 GPT 推荐图片';
  if(st===4&&d.aplusOn&&!d.aplus)return isTikTok()?'生成详情图文':sample&&sameProduct()?'生成 A+ 示例':'生成 A+ 图文';
@@ -646,8 +645,7 @@ function migrateReferenceLists(product,type){
   const tiktok=parts[0]==='tiktok';
   const hadArchive=tiktok?(parts[2]==='601446'||d.refs.some(r=>r.sampleOrder)):type==='BACKPACK';
   if(hadArchive){
-   const prompt=d.ranPrompts?.research??d.prompts?.research;
-   setReferenceCandidates(d,archiveCandidates(tiktok?B.ttRefs:B.refs,prompt));
+   d.refs=window.FCCompetitorModel.restore(tiktok?B.ttRefs:B.refs,d.refs,tiktok?'tiktok':'amazon');
   }
  }
 }
@@ -1167,20 +1165,6 @@ function commitTTImport(){
  ttImport=null;closeModal();ttChangeLeaf(id);stale();save();render();toast('已使用 '+b.fields.length+' 个原表字段');
 }
 
-function ttCard(r){
- const d=D(),pics=r.pictureEvidence||[],sel=d.selected.includes(r.id);
- const title=r.brand||r.store||(r.catalogItem?'TikTok Shop':'参考商品');
- const photos=r.catalogItem?'':pics.map(p=>'<figure>'+photoBtn(p.id,'',p.caption)+'<figcaption>'+h(p.role)+' · '+h(p.caption)+'</figcaption>'+((r.sampleOrder===10)?'<small>'+h(p.source)+'</small>':'')+'</figure>').join('');
- const attrs=(r.specs||[]).join(' / ');
- return `<article class="refcard tt-ref"><div class="refrow"><input type="checkbox" id="ref-${h(r.id)}" data-ref="${h(r.id)}" ${r.manual?'data-user-content':''} aria-label="参考 ${h(referenceTitle(r))}" ${sel?'checked':''}>${pics[0]?pic(pics[0].id,'pic',r.short):r.catalogItem?'<span class="pic c25-nopic" aria-label="未收录图片">暂无图</span>':''}<div class="grow"><h3><label for="ref-${h(r.id)}" ${r.manual?'data-user-content':''}>${h(referenceTitle(r))}</label></h3><div class="meta">${h(title)}${r.displayedSold?' · '+h(r.displayedSold):''}</div></div>${link(r.url,'商品页')}</div>${r.catalogItem?moreFor25(r):`<details><summary>查看图片、原文和学习笔记</summary><div class="refbody"><p><strong>原商品标题</strong><br>${h(r.title)}</p>${photos?'<div class="tt-evidence-photos">'+photos+'</div>':''}<p><strong>可参考的做法</strong>　${h(r.insight||'')}</p>${r.evidence?'<p class="small">'+h(r.evidence)+'</p>':''}${attrs?'<p><strong>页面规格</strong>　'+h(attrs)+'</p>':''}${r.description?'<p><strong>商品描述摘记</strong>　'+h(r.description)+'</p>':''}<p class="small">${h(r.metric||'商家提供的参考链接')}${r.evidenceUrl?' '+link(r.evidenceUrl,'已售依据'):''}</p></div></details>`}</article>`;
-}
-function ttResearchPage(){
- const archive=ttBag()&&D().researchSource==='sample';
- const source=case25()?catalogNote25():archive?'<p class="small">2026-12-04 美国站存档。10 款样本从 65 个候选中按公开单品累计已售显示值选取，各快照时间不同。</p>':'';
- const result=referenceList(ttCard,source);
- const manual='<details class="form-fold manual-ref"><summary>添加 TikTok Shop 参考商品</summary><div class="inputgrid">'+field('商品名称',input('id="manualRefName"'))+field('美国站商品页',input('id="manualRefUrl"','','https://shop.tiktok.com/us/pdp/…','url'))+field('值得参考的做法',area('id="manualRefNote"','',2),true)+'</div>'+button('addReference','加入参考清单','quiet')+'</details>';
- return '<div class="stack">'+promptBox('research','竞品检索提示词',case25()?catalogPrompt25():mode==='live'?'检索当前 TikTok Shop 市场的商品页并保留来源。':ttBag()?'离线演示读取本机双肩包存档。':'可使用自己的参考链接，或在实时模式检索。')+result+manual+'</div>';
-}
 const ttFeatures={
  en:{
   side:['Your bottle, just outside','Reach for your bottle from the open side pocket, with the main zip still closed.','Bottle in the side pocket.','frame08b'],
@@ -1343,27 +1327,6 @@ function ttBuyerHTML(){
  return toggle+'<article class="tt-pdp" lang="'+h(S.lang)+'"><header class="tt-shop-bar"><strong>TikTok <span>Shop</span></strong><small>'+h(w.preview)+'</small></header><div class="tt-pdp-inner"><div class="tt-crumb">'+h(category)+'</div><div class="tt-buy-grid">'+hero+info+'</div>'+table+body+'</div></article>';
 }
 
-function referenceCard(r){
- const d=D(),selected=d.selected.includes(r.id),pics=r.pictures||[],isArchive=Boolean(r.rank);
- const clip=isArchive?(r.video?`商品图库视频 ${h(r.length)} 秒 · ${link(r.video,'打开原片')}`:'存档中无可核验的商品图库视频。'):'以来源页的可见媒体为准。';
- return `<article class="refcard"><div class="refrow"><input type="checkbox" id="ref-${h(r.id)}" data-ref="${h(r.id)}" ${r.manual?'data-user-content':''} aria-label="参考 ${h(referenceTitle(r))}" ${selected?'checked':''}>${pics[0]?pic(pics[0],'pic',r.short):''}<div class="grow"><h3><label for="ref-${h(r.id)}" ${r.manual?'data-user-content':''}>${h(listingEnglish()?referenceTitle(r):[r.brand,referenceTitle(r)].filter(Boolean).join(' · '))}</label></h3><div class="meta">${isArchive?'类目榜第 '+r.rank+' 名 · ':''}${h(r.source)} · ${h(r.date)}</div></div>${link(r.url,'商品页')}</div>
- ${r.catalogItem?moreFor25(r):`<details><summary>查看标题、卖点和素材</summary><div class="refbody"><p><strong>标题</strong>　${h(r.title)}</p>${isArchive?`<p><strong>卖点</strong>　存档中有 ${r.bulletCount} 条。第一条开头为 <span lang="en">${h(r.bullet)}</span>。</p><p><strong>A+ 图文</strong>　${r.aplus?'存档中可见模块。':'本次存档未核验。'}</p>`:''}
- <p><strong>可学的做法</strong>　${h(r.insight)}</p><p><strong>商品视频</strong>　${clip}</p><p class="small">${h(r.metric)}${r.evidenceUrl?' · '+link(r.evidenceUrl,'证据页面'):''}</p><div class="refpics">${pics.map(x=>photoBtn(x)).join('')}</div></div></details>`}</article>`;
-}
-function referenceList(card,sourceNote){
- const d=D();
- if(!Array.isArray(d.refs))return '';
- const count='<span class="small" aria-live="polite" aria-atomic="true">已选 <span id="chosenReferenceCount">'+d.selected.length+'</span> / '+d.refs.length+'</span>';
- const empty=case25()?'<p class="empty">本地候选中没有匹配项。请移除筛选条件后重新读取，或在下方添加商品链接。</p>':'<p class="empty">当前没有同类候选。可以添加商品链接，也可以直接进入下一步。</p>';
- return '<section class="stack"><div class="row spread"><h2>选择参考商品 '+count+'</h2>'+genButton(mode==='live'?'重新检索':'重新读取候选')+'</div>'+sourceNote+'<div class="refgrid">'+(d.refs.map(card).join('')||empty)+'</div></section>';
-}
-function researchPage(){
- const d=D(),hasArchive=S.type==='BACKPACK',archive=d.researchSource==='sample'&&hasArchive;
- const source=case25()?catalogNote25():archive?'<p class="small">Amazon.com 电脑双肩包榜单 · 2026-12-04。按类目榜位排序。 '+link(B.archive,'查看原榜单')+'</p>':'';
- const result=referenceList(referenceCard,source);
- const manual=`<details class="form-fold manual-ref"><summary>添加自己的竞品参考</summary><div class="inputgrid">${field('商品名称',input('id="manualRefName"'))}${field('商品详情页链接',input('id="manualRefUrl"','','https://','url'))}${field('值得参考的做法',area('id="manualRefNote"','',2),true)}</div>${button('addReference','加入参考清单','quiet')}</details>`;
- return `<div class="stack">${promptBox('research','竞品检索提示词',case25()?catalogPrompt25():mode==='live'?'根据商品类型在所选站点检索，保留可打开的来源。':hasArchive?'离线演示可读取美国站电脑双肩包存档。':'此类目可添加自己的参考商品，或在实时 GPT 模式联网检索。')}${result}${manual}</div>`;
-}
 function copyField(key,label,rows=2){const d=D(),c=d.copy,lock=d.locks[key];return `<div class="copyfield ${lock?'locked':''}"><div class="row spread"><label for="cp-${key}"><strong>${h(label)}</strong></label><label class="choice lock"><input type="checkbox" data-lock="${key}" ${lock?'checked':''}>锁定</label></div>${area('id="cp-'+key+'" data-copy="'+key+'" '+(lock?'readonly':''),c[key],rows)}</div>`}
 function copyPage(){
  const d=D(),c=d.copy;
@@ -2260,7 +2223,18 @@ function go(n){
  setPromoWorkspace(false);
  D().stage=n;flash='';viewMedia='';showAll=false;ttPreviewTab='product';save();render();focusWorkspace();
 }
+function prepareCompetitors(){
+ const d=D();
+ if(case25())return available25();
+ if(d.researchSource==='live')return;
+ const archive=isTikTok()?(ttBag()?B.ttRefs:[]):(S.type==='BACKPACK'?B.refs:[]);
+ if(!window.FCCompetitorModel.missing(archive,d.refs))return;
+ d.refs=window.FCCompetitorModel.restore(archive,d.refs,S.channel);
+ if(archive.length)d.researchSource='sample';
+ save();
+}
 function render(){
+ if(!inPromotion()&&D().stage===1)prepareCompetitors();
  queueMicrotask(fcSync);document.body.classList.toggle('is-catalog',!!case25());if(case25())return render25();
  const d=D(),promotion=inPromotion(),st=d.stage;
  nav();
@@ -2275,7 +2249,8 @@ function render(){
   const result=$('#body .pm-result-bar');
   if(result)$('#pageTools').append(result);
  }else{
-  const pages=isTikTok()?[ttFactsPage,ttResearchPage,copyPage,galleryPage,aplusPage,storyPage,ttVideoPage,previewPage]:[factsPage,researchPage,copyPage,galleryPage,aplusPage,storyPage,videoPage,previewPage];
+  if(st===1)return renderCompetitors();
+  const pages=isTikTok()?[ttFactsPage,null,copyPage,galleryPage,aplusPage,storyPage,ttVideoPage,previewPage]:[factsPage,null,copyPage,galleryPage,aplusPage,storyPage,videoPage,previewPage];
   $('#body').innerHTML=st===0&&S.sample&&S.site==='US'?facts25(null):pages[st]();
   if(st===7&&promoReady())$('#pageTools').innerHTML=button('pm-open','推广这件商品','quiet');
  }
@@ -2601,7 +2576,7 @@ function startNext(){
  }
  if(st>0&&missingRequirement())return openRequirement();
  if(st===5&&storyVideosChanged())return consent('更新分镜','将按当前所选视频和提示词更新分镜，替换已有的镜头编辑。','confirmStory');
- if(newInstructions()||(st===1&&!d.refs)||(st===2&&!d.copy)||(st===3&&!d.photoPlan)||(st===4&&d.aplusOn&&!d.aplus)||(st===5&&!d.story))return guarded(generateStep);
+ if(newInstructions()||(st===2&&!d.copy)||(st===3&&!d.photoPlan)||(st===4&&d.aplusOn&&!d.aplus)||(st===5&&!d.story))return guarded(generateStep);
  if(st===6&&wantsSampleVideo()&&d.video!=='use'){d.video='use';d.videoIntent='use';mark(6);save();render();document.querySelector('video.movie')?.scrollIntoView({block:'center'});return}
 if(st===6&&(!sameProduct()||d.videoIntent==='skip'))d.video='skip';
  mark(st);go(st+1);
@@ -2650,17 +2625,7 @@ if(act==='pickType'){activateType(id);$('#type-summary')?.focus({preventScroll:t
 if(act==='moreTypes'){const list=$('#typeOptions'),top=list.scrollTop;searchLimit+=32;openPicker(pickerQuery);list.scrollTop=top;return}
 if(act==='jumpFields'){const more=$('.more-fields');if(more)more.open=true;const first=$('[data-source-field]');first?.closest('.form-section')?.scrollIntoView({block:'start'});first?.focus({preventScroll:true});return}
 if(act==='extractFacts')return guarded(prefillFacts);
-if(act==='addReference'){
- const url=safeWeb($('#manualRefUrl').value.trim()),name=$('#manualRefName').value.trim(),note=$('#manualRefNote').value.trim();
- if(!name||!channelReferenceURL(url)){toast('请填写名称和当前 '+platformName()+' 站点的商品页链接。');return}
- if((d.refs||[]).some(r=>r.url===url)){toast('这款商品已在清单中');return}
- const ident='ref-'+Date.now();const item={id:ident,manual:true,short:name,brand:'商家参考',url,title:name,insight:note,source:marketLabel(),date:new Date().toLocaleDateString('sv-SE'),pictures:[],shots:[],metric:'商家提供的链接，未核验排名或销量。'};
- if(!d.refs)d.refs=[];d.refs.push(item);setReferenceSelection(d,[...d.selected,ident]);mark(1);save();render();toast('已加入当前品类的参考清单');return
-}
 if(act==='editCreative'){const editor=$('#creativeEditor');editor.open=true;editor.scrollIntoView({block:'start'});editor.querySelector('input[data-module="title"]')?.focus({preventScroll:true});return}
-if(act==='generate'&&case25()&&d.stage===1){
-  available25(true);save();render();toast('已重新读取 '+d.refs.length+' 款参考商品');return;
- }
  if(act==='generate')return guarded(generateStep);
  if(act==='genImage')return guarded(genImage);
  if(act==='bulletRewrite')return guarded(()=>rewriteBullet(i));
@@ -2739,10 +2704,6 @@ document.addEventListener('change',e=>{
  if(x.setting==='imgType'||x.setting==='imgRef')d[x.setting]=el.value;
  if(x.setting==='aplusOn')d.aplusOn=el.checked;
  if(x.feature){S.features=el.checked?[...new Set([...S.features,x.feature])]:S.features.filter(k=>k!==x.feature);stale()}
- if(x.ref){
-  setReferenceSelection(d,el.checked?[...d.selected,x.ref]:d.selected.filter(id=>id!==x.ref));
-  $('#chosenReferenceCount').textContent=String(d.selected.length);if(case25()){d.done=d.done.filter(i=>i!==1);sync25()}save();renderIndex();return;
- }
  if(x.storyVideo){
   const excluded=new Set(d.excludedStoryVideos||[]);
   if(el.checked)excluded.delete(x.storyVideo);else excluded.add(x.storyVideo);
@@ -2782,7 +2743,6 @@ const case25=()=>examples25[S.catalog25];
 const refs25=()=>case25()?.[S.channel]||[];
 const action25=(a,t,cl='quiet',v='')=>'<button type="button" data-cat="'+h(a)+'" data-val="'+h(v)+'" class="'+h(cl)+'">'+h(t)+'</button>';
 const section25=(title,x)=>'<details class="form-fold"><summary>'+h(title)+'</summary>'+x+'</details>';
-const info25=map=>'<dl class="c25-facts">'+Object.entries(map).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>'<div><dt>'+h(k)+'</dt><dd>'+h(v)+'</dd></div>').join('')+'</dl>';
 function libraryButton25(){
  return '<button type="button" class="c25-banner" data-cat="open"><span class="c25-mini">'+[0,6,17].map(i=>pic(C25.items[i].thumb)).join('')+'</span><span><strong>从 25 款商品中选择</strong><small>商品上架、视频分镜、双平台成片与推广</small></span><b aria-hidden="true">›</b></button>';
 }
@@ -2932,61 +2892,54 @@ function facts25(x){
  return tag+'<div class="intake-layout c25-intake"><div class="intake-main">'+basics+spec+more+pricing+'</div><aside class="intake-aside">'+mainPhotos25()+'</aside></div>';
 }
 
-function catalogNote25(){
- const x=case25(),tt=isTikTok(),count=refs25().filter(r=>r.newCandidate).length;
- return '<p class="small">'+h((tt?'TikTok Shop 美国站':'Amazon.com')+' · '+x.name+' · 2026-12-06　'+(tt?'按页面所示已售数排列，快照时间不同。'+(count?'其中 '+count+' 款为新增参考。':''):'按近一周购买档位排列，+ 表示下限。')+'仅作同类参考。')+'</p>'+(tt?'':mvWhich121(x));
-}
-function catalogPrompt25(){
- const names=refs25().map(r=>isTikTok()?r.facts['店铺']:r.facts['品牌']);
- const example=names.find(x=>x&&/^[a-z0-9][a-z0-9 &.'-]*$/i.test(x));
- return '离线演示使用已收录的同类商品。'+(example?'在提示词末尾加“只看 '+example+'”，再点“重新读取候选”即可筛选。':'');
-}
 function candidate25(r){
  const tt=isTikTok(),pics=r.gallery||[r.img].filter(Boolean);
  const brand=tt?(r.facts['店铺']||'TikTok Shop'):(r.facts['品牌']||r.facts.Brand||'');
  return {id:r.id,catalogItem:r.id,brand,store:tt?brand:'',short:r.short,title:r.title,url:r.url,pictures:pics,
     pictureEvidence:tt?pics.map((id,n)=>({id,caption:r.short+' · 图 '+(n+1),role:n?'附图':'主图'})):[],
     source:tt?'TikTok Shop':'近一周'+r.metric+' · Amazon.com',date:'2026-12-06',
-    displayedSold:tt?(r.newCandidate?'新增参考 · 已售 ':'已售 ')+r.metric.replace(/\s*已售$/,''):'',metric:r.metric,rank:null,shots:[],video:''};
+    displayedSold:tt?'已售 '+r.metric.replace(/\s*已售$/,''):'',metric:r.metric,rank:null,shots:[],video:''};
 }
-function available25(reset=false){
+function available25(){
  const d=D(),x=case25(),tt=isTikTok();
  if(!d.catalogLoaded){
   d.prompts.research='在'+platformName()+' 美国站查找与「'+x.name+'」相近的商品，'+(tt?'按单品已售数筛选':'按近一周购买档位筛选')+'，对比标题、卖点、规格和图片。';
  }
- if(!d.catalogLoaded||!Array.isArray(d.refs)||reset||d.catalogRevision!==120){
-  const candidates=archiveCandidates(refs25().map(candidate25),d.prompts.research);
-  setReferenceCandidates(d,candidates);d.catalogLoaded=true;d.catalogRevision=120;d.researchSource='sample';
-  if(reset)d.done=d.done.filter(n=>n!==1);
+ if(!d.catalogLoaded||d.catalogRevision!==121||window.FCCompetitorModel.missing(refs25(),d.refs)){
+  const records=refs25().map(candidate25);
+  d.refs=window.FCCompetitorModel.restore(records,d.refs,S.channel);
+  d.catalogLoaded=true;d.catalogRevision=121;d.researchSource='sample';
+  save();
  }
 }
-function research25(){
- available25();
- return isTikTok()?ttResearchPage():researchPage();
-}
-
-function rich120(z){
- const fold=(title,s)=>s?'<details class="lsfold"><summary>'+h(title)+'</summary>'+s+'</details>':'';
- const p=(s)=>s?'<p lang="en">'+h(s)+'</p>':'';
- const blocks=z.modules.map((m,i)=>'<div class="lsmod"><div class="lsmt">模块 '+(i+1)+'</div><div class="lsrow '+(m.pics.length===1?'wide':'')+'">'+m.pics.map(k=>photoBtn(k,'','A+ 图文 · 模块 '+(i+1))).join('')+'</div>'+m.text.map(p).join('')+'</div>').join('');
- const topics=[...z.topics].sort((a,b)=>b.negative-a.negative);
- const feedback=p(z.reviewSummary)+(topics.length?'<p class="small">按负面提及次数排列。数字按主题统计，同一条评价可计入多个主题。</p>'+topics.map(t=>'<div class="lstp"><b>'+h(t.name)+'</b>　'+h(t.negative)+' 次负面 / '+h(t.mentions)+' 次提及'+p(t.summary)+'</div>').join(''):'');
- const desc=z.description?fold('商品描述'+(z.descriptionSource?' · '+z.descriptionSource:''),p(z.description)):'';
- return '<div class="ls120">'+mvRail121(z)+'<p><b>商品标题</b></p>'+p(z.title)+(z.highlights?'<p><b>Item Highlights</b></p>'+p(z.highlights):'')+'<p><b>'+h(z.bulletSource||'About this item')+'</b>　'+z.bullets.length+' 条</p><ul>'+z.bullets.map(b=>'<li lang="en">'+h(b)+'</li>').join('')+'</ul>'+
- (Object.keys(z.top).length?fold('Top highlights',info25(z.top)):'')+fold('商品规格与评分',info25({'页面价格':z.price,'商品评分':z.rating,'评分数量':z.ratings,...z.spec}))+desc+
- (blocks?fold('A+ 图文 · '+z.modules.length+' 个模块',blocks):'<p class="small">本页快照未见 A+ 模块。</p>')+
- (feedback?fold('评价摘要与反馈主题','<p class="small">来自 Amazon 的 Customers say 及公开主题统计。</p>'+feedback):'')+
- '<p class="small">'+link(z.url,'Amazon 详情页 ↗')+(z.additionalURL?'　'+link(z.additionalURL,'补充说明来源 ↗'):'')+(z.story?'　品牌故事见完整版档案。':'')+'</p></div>';
-}
-function moreFor25(ref){
- const r=refs25().find(q=>q.id===ref.catalogItem);if(!r)return '';
- const tt=isTikTok(),photos=ref.pictures||[],o={...r.facts};
- const gallery=(r.sameCover?'<p class="small">原页面与同组商品 '+h(r.sameCover.join('、'))+' 使用相同主图。商品编号不同，请结合规格比较。</p>':'')+'<div class="refpics">'+photos.map((id,j)=>photoBtn(id,'',r.short+' · 图 '+(j+1))).join('')+'</div>';
- if(!tt)return mvBtn121(r.detail,'mv121-link')+'<details class="lsitem"><summary>查看标题、卖点和素材 · '+photos.length+' 张图</summary><div class="refbody">'+gallery+rich120(r.detail)+'<p class="small">'+h('近一周'+r.metric)+'　'+link(r.source,'查看购买档位 ↗')+'</p></div></details>';
- const add=r.newCandidate?'<p class="small">新增参考 · 原图与已售数字均取自下方商品卡。</p>':'';
- const source=link(r.imageSource,r.credit+' ↗');
- const titles=r.indexTitle&&r.indexTitle!==r.title?'<details class="lsfold"><summary>同编号索引标题</summary><p lang="en">'+h(r.indexTitle)+'</p><p class="small">'+h(r.indexCat||'')+'</p></details>':'';
- return '<details class="lsitem"><summary>查看标题和素材 · '+photos.length+' 张图</summary><div class="refbody ls120">'+gallery+add+'<p><b>'+(r.newCandidate?'商品卡标题':'商品标题摘录')+'</b></p><p lang="en">'+h(r.title)+'</p>'+info25(o)+titles+'<p class="small">图片来源　'+source+'</p><p class="small">'+h(r.metric)+'　'+link(r.source,'查看已售依据 ↗')+'</p></div></details>';
+function renderCompetitors(){
+ const d=D();
+ $('#pageTools').replaceChildren();
+ $('#intro').textContent='';
+ window.FCCompetitorView.mount($('#body'),{
+  platform:S.channel,market:S.site,records:refs25(),refs:d.refs,selected:d.selected,src,
+  steps:stepsForChannel().length,footstep:$('#footstep'),notify:toast,
+  isAplus:id=>asset(id).name==='A+ 图文',
+  videos(ref){
+   const clips=isTikTok()?[]:vd121.products[ref.catalogItem||ref.id]?.clips||[];
+   if(!clips.length)return safeWeb(ref.video)?[{url:safeWeb(ref.video),title:referenceTitle(ref)}]:[];
+   return clips.map(clip=>{
+    const file=vd121.files[clip.k];
+    return {url:uri121(file.f),poster:file.poster,title:clip.t,duration:mvfmt121(file.s)};
+   });
+  },
+  async save(refs,selected,added){
+   if(busy||D()!==d||added&&!channelReferenceURL(added.url))throw Error();
+   const previous={refs:d.refs,selected:d.selected,done:d.done,stale:d.stale,excludedStoryVideos:d.excludedStoryVideos};
+   d.refs=refs;d.stale=[...d.stale];d.done=d.done.filter(i=>i!==1);
+   setReferenceSelection(d,selected);
+   if(added)mark(1);
+   const saved=save();
+   if(!saved&&added){Object.assign(d,previous);throw Error()}
+   renderIndex();fcSync();
+   if(!saved)throw Error();
+  }
+ });
 }
 
 function render25(){return W130.display()}
@@ -3022,7 +2975,6 @@ const vd121=state.movies;
 const by121=id=>document.getElementById('mv121'+id);
 const film121=by121('video'),screen121=by121(''),mvesc121=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m]);
 const mvfmt121=s=>Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
-const playIcon121='<svg viewBox="0 0 16 16" aria-hidden="true" width="13" height="13"><path fill="currentColor" d="M3 1.8a.8.8 0 0 1 1.2-.7l10 6.2a.83.83 0 0 1 0 1.4l-10 6.2A.8.8 0 0 1 3 14.2z"/></svg>';
 let seq121=[],at121=0,object121='',playing121=null;
 function uri121(path){try{const u=new URL(path);if(u.protocol==='https:'&&u.hostname==='m.media-amazon.com')return u.href}catch{}return path.split('/').map(encodeURIComponent).join('/')}
 function vstop121(){
@@ -3064,24 +3016,6 @@ by121('prev').onclick=()=>play121(at121-1);
 by121('next').onclick=()=>play121(at121+1);
 screen121.addEventListener('close',()=>{playing121=null;vstop121()});
 screen121.addEventListener('click',e=>{if(e.target===screen121){const r=screen121.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)screen121.close()}});
-
-function mvBtn121(z,extra=''){
- const asin=z?.url?.split('/').pop(),rows=vd121.products[asin]?.clips;if(!rows||!rows.length)return '';
- return '<button type="button" class="mv121-act '+extra+'" data-movie121="'+h(asin)+'">'+playIcon121+'商品视频 '+rows.length+' 条</button>';
-}
-function mvRail121(z){
- const a=z?.url?.split('/').pop(),rows=vd121.products[a]?.clips||[];
- if(!rows.length)return '';
- return '<div class="mv121-count">商品相册视频 · '+rows.length+' 条</div><div class="mv121-list">'+rows.map((r,i)=>{
-  const v=vd121.files[r.k],thumb='<img loading="lazy" alt="'+h(r.t)+'" src="'+v.poster+'">';
-  return '<button type="button" data-movie121="'+h(a)+'" data-moviekey="'+r.k+'" aria-label="播放 '+h(r.t)+'" title="'+h(r.t)+'" class="mv121-cover"><div class="mv121-thumb">'+thumb+'<i>▶ '+mvfmt121(v.s)+'</i></div><span>'+(by121('clip'+r.k)?'内置 · ':'')+h(r.t)+'</span></button>'
- }).join('')+'</div>';
-}
-function mvWhich121(x){
- const group=vd121.groups.find(v=>v.n===x.n),r=group.pick;
- if(!r)return '';
- return '<div class="mv121-shelf"><button type="button" class="mv121-act" data-movie121="'+r.a+'" data-moviekey="'+r.k+'">'+playIcon121+'播放本类示例 · '+mvfmt121(vd121.files[r.k].s)+'</button><a href="商品视频索引.html?group='+group.n+'&amp;view=all" target="_blank" rel="noopener">本类全部视频 ↗</a><span>本地参考视频 · 无声</span></div>';
-}
 
 const C130=state.art;
 const V130=(()=>{
@@ -3601,7 +3535,8 @@ function display(){
  read();nav();$('.actions').hidden=false;
  $('#pageTools').innerHTML=(st===7?button('nav','查看分镜','plain',attr('i',5))+button('pm-open','推广这件商品','primary'):btn('preview','查看成品','','plain'))+action25('open','切换演示商品','quiet');
  $('#notice').innerHTML=flash?'<div class="notice warn">'+h(flash)+'</div>':'';
- $('#body').innerHTML=st===0?facts25(case25()):st===1?research25():(st===7&&x().review141?'<p class="c25-conflict"><strong>发布前核对</strong>　'+h(x().note)+'</p>':'')+body(st);paint()
+ if(st===1)return renderCompetitors();
+ $('#body').innerHTML=st===0?facts25(case25()):(st===7&&x().review141?'<p class="c25-conflict"><strong>发布前核对</strong>　'+h(x().note)+'</p>':'')+body(st);paint()
 }
 function generate(st,force=false){
  const w=read();
@@ -4302,6 +4237,7 @@ async function enter(p,platform,step){
  else go(Number(step));
 }
 function leave(){
+ for(const panel of document.querySelectorAll('.cmp-dialog[open]'))panel.close();
  if(dirtySave)save();
  clearTimeout(toastTime);$('#toast').classList.remove('show');
  if(screen121.open)screen121.close();

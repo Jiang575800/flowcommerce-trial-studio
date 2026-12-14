@@ -1,0 +1,185 @@
+/* Shared by the listing studio and the merchant editor, both inside shadow roots. */
+dialog.cmp-dialog {
+  box-sizing:border-box; max-width:100vw; max-height:94dvh; overflow:hidden; padding:0;
+  border:1px solid #ddd; border-radius:18px; background:#fff; color:#171717;
+  font:normal 14px/1.55 var(--font-sans,system-ui,sans-serif); box-shadow:0 8px 32px #0001;
+  text-align:left; overscroll-behavior:contain;
+}
+dialog.cmp-dialog[open] {display:flex;flex-direction:column}
+dialog.cmp-dialog::backdrop {background:rgba(17,17,17,.32)}
+.cmp-dialog * {box-sizing:border-box;min-width:0}
+.cmp-dialog .cmp-header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;border-bottom:1px solid #e7e7e7;flex:none}
+.cmp-dialog .cmp-header h2 {margin:0;font-size:18px;font-weight:630;line-height:1.35}
+.cmp-dialog .cmp-body {overflow:auto;overscroll-behavior:contain;padding:22px;min-height:0}
+.cmp-dialog :is(button,a) {cursor:pointer;font:inherit}
+.cmp-dialog button.cmp-close {display:grid;place-items:center;background:transparent;color:#242424;border:0;border-radius:50%;width:34px;height:34px;padding:0;font:normal 25px/1 system-ui}
+.cmp-dialog button.cmp-close:hover {background:#f3f3f3}
+dialog.cmp-add {width:min(460px,calc(100vw - 24px));margin:auto}
+.cmp-form {display:grid;gap:18px;margin:0}
+.cmp-form label {display:grid;gap:7px;font-size:14px;color:#222;font-weight:550}
+.cmp-form :is(input,textarea) {width:100%;padding:10px 12px;border:1px solid #d6d6d6;background:white;border-radius:9px;font:inherit;font-weight:400;color:#171717}
+.cmp-form textarea {min-height:100px;resize:vertical}
+.cmp-form :is(input,textarea):focus {outline:1px solid #222;border-color:#222}
+.cmp-form [aria-invalid=true] {border-color:#aa3131}
+.cmp-dialog .cmp-error {margin:0;color:#a63232;font-size:13px;overflow-wrap:anywhere}
+.cmp-error:empty {display:none}
+.cmp-form-actions {display:flex;justify-content:flex-end;gap:10px}
+.cmp-dialog .cmp-form-actions button,.cmp-dialog .cmp-primary {border-radius:22px;padding:9px 20px;font-size:14px;font-weight:560;border:1px solid #ddd;background:#fff;color:#222}
+.cmp-dialog button.cmp-primary {background:#151515;color:#fff;border-color:#151515}
+.cmp-dialog button.cmp-primary:hover {background:#333}
+.cmp-dialog button.cmp-cancel:hover {background:#f5f5f5}
+.cmp-dialog :is(a,button):focus-visible {outline:2px solid #222;outline-offset:2px}
+@media (max-width:500px) {
+  .cmp-dialog .cmp-header {padding:12px 16px}
+  .cmp-dialog .cmp-body {padding:16px}
+  .cmp-form :is(input,textarea) {font-size:16px}
+}
+
+/* Card dimensions follow the available work area after the product navigation. */
+.cmp-view {container:competitors / inline-size;min-width:0;font:14px/1.5 var(--font-sans,system-ui,sans-serif);color:#171717}
+.cmp-view * {box-sizing:border-box;min-width:0}
+.cmp-view [hidden] {display:none!important}
+.cmp-view :is(button,a,input):focus-visible {outline:2px solid #171717;outline-offset:2px}
+.cmp-toolbar,.cmp-filter,.cmp-actions,.cmp-numbers,.cmp-sales,.cmp-options {display:flex;align-items:center}
+.cmp-toolbar {gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.cmp-filter {gap:3px;padding:3px;background:#ededed;border:1px solid #ddd;border-radius:11px}
+.cmp-toolbar button,.cmp-actions button,.cmp-view .cmp-link {
+  display:inline-flex;justify-content:center;align-items:center;gap:4px;margin:0;min-height:34px;
+  padding:6px 12px;background:transparent;border:0;color:#424242;font:550 13px/1.35 var(--font-sans,system-ui,sans-serif);
+  border-radius:8px;cursor:pointer;text-decoration:none;white-space:nowrap;
+}
+.cmp-toolbar .cmp-filter button:hover {background:#e1e1e1}
+.cmp-toolbar .cmp-filter button[aria-pressed=true],.cmp-toolbar button.cmp-primary {background:#171717;color:white}
+.cmp-toolbar button.cmp-primary {margin-left:auto;min-height:40px;padding:8px 18px;border-radius:24px;font-size:14px}
+.cmp-toolbar button.cmp-primary:hover {background:#333}
+.cmp-date {font-size:12px;color:#656565}
+.cmp-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:14px}
+.cmp-card {display:flex;flex-direction:column;gap:10px;position:relative;background:#fff;border:1px solid #ddd;border-radius:15px;padding:14px;margin:0;overflow:hidden}
+.cmp-card:hover {border-color:#b6b6b6}
+.cmp-card:has(.cmp-check:checked) {border-color:#181818;box-shadow:inset 0 0 0 1px #181818}
+.cmp-card .cmp-label {display:block;margin:0;cursor:pointer;color:inherit;text-align:left}
+.cmp-card input.cmp-check {position:absolute;z-index:1;top:15px;right:15px;width:19px;height:19px;accent-color:#161616;background:#fff;margin:0;cursor:pointer;box-shadow:0 0 0 3px white;border-radius:3px}
+.cmp-cover {display:grid;place-items:center;position:relative;aspect-ratio:4 / 3;width:100%;background:white;border-radius:8px;overflow:hidden}
+.cmp-cover img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
+.cmp-missing {display:grid;place-content:center;justify-items:center;gap:7px;width:100%;height:100%;background:#f7f7f7;color:#727272;font-size:12px}
+.cmp-missing svg {width:30px;height:30px;color:#909090}
+.cmp-name {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;height:42px;margin:12px 0 2px;font-weight:620;font-size:15px;line-height:21px}
+.cmp-card .cmp-seller {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:19px;font:400 13px/19px var(--font-sans,system-ui,sans-serif);color:#646464}
+.cmp-metrics {font-variant-numeric:tabular-nums}
+.cmp-numbers,.cmp-sales {justify-content:space-between;gap:6px}
+.cmp-price {font-size:18px;font-weight:650;line-height:26px;letter-spacing:-.25px}
+.cmp-card .cmp-price {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-rating {font-size:14px;white-space:nowrap;color:#303030;font-weight:550}
+.cmp-sales {font-size:13px;line-height:20px;color:#555;margin-top:7px}
+.cmp-sales b {color:#222;font-weight:600}
+.cmp-rail {height:4px;border-radius:8px;background:#eee;margin-top:6px;overflow:hidden}
+.cmp-rail i {display:block;background:#858585;height:100%;border-radius:inherit}
+.cmp-actions {margin-top:auto;justify-content:space-between;gap:4px;padding-top:5px}
+.cmp-actions button.cmp-details {border:1px solid #d9d9d9;color:#202020;min-height:36px;padding:7px 14px}
+.cmp-actions button.cmp-details:hover,.cmp-view .cmp-link:hover {background:#f4f4f4}
+.cmp-view .cmp-link {padding:6px 4px}
+.cmp-link span {font:16px/1 system-ui}
+.cmp-view .cmp-empty {margin:0;padding:40px 16px;border-radius:14px;border:1px dashed #cdcdcd;text-align:center;color:#626262}
+dialog.cmp-drawer {inset:0 0 0 auto;width:min(560px,100vw);height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:16px 0 0 16px}
+.cmp-drawer .cmp-body {flex:1;overflow-wrap:anywhere}
+.cmp-drawer .cmp-summary h3 {font-size:20px;line-height:1.4;font-weight:650;margin:0}
+.cmp-drawer .cmp-summary .cmp-seller {color:#606060;margin:4px 0 0}
+.cmp-summary .cmp-metrics {display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;margin:12px 0}
+.cmp-summary .cmp-numbers {gap:16px;flex-wrap:wrap}
+.cmp-summary .cmp-price {font-size:20px}
+.cmp-summary .cmp-rating span {font-weight:400;font-size:13px;color:#606060;margin-left:7px}
+.cmp-summary .cmp-sales {margin:0}
+.cmp-options {gap:16px;flex-wrap:wrap}
+.cmp-options .cmp-primary[aria-pressed=true] {background:white;color:#191919;border-color:#ccc}
+.cmp-options .cmp-primary[aria-pressed=true]:hover {background:#f3f3f3}
+.cmp-drawer .cmp-body h4 {margin:20px 0 6px;font-size:15px;font-weight:620}
+.cmp-drawer .cmp-body p {margin:0;white-space:pre-line}
+@media (prefers-reduced-motion:no-preference) {
+  dialog.cmp-drawer[open] {animation:cmp-slide .18s ease-out}
+  @keyframes cmp-slide {from {transform:translateX(32px);opacity:.6}}
+}
+@container competitors (max-width:875px) {.cmp-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container competitors (max-width:680px) {
+  .cmp-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .cmp-toolbar {gap:8px;margin-bottom:12px}
+  .cmp-date {order:3;width:100%}
+}
+@container competitors (max-width:437px) {
+  .cmp-toolbar button,.cmp-toolbar button.cmp-primary {font-size:12px;padding:6px 8px;min-height:32px}
+  .cmp-toolbar button.cmp-primary {min-height:39px}
+  .cmp-card {padding:10px;gap:7px;border-radius:12px}
+  .cmp-card input.cmp-check {top:10px;right:10px;width:17px;height:17px}
+  .cmp-name {font-size:14px;line-height:20px;height:40px;margin-top:10px}
+  .cmp-card .cmp-price {font-size:16px}
+  .cmp-card .cmp-rating,.cmp-card .cmp-seller {font-size:12px}
+  .cmp-card .cmp-sales {font-size:11px;margin-top:4px}
+  .cmp-card .cmp-actions {gap:2px}
+  .cmp-card .cmp-actions button.cmp-details,.cmp-actions .cmp-link {font-size:12px;padding:6px 5px;gap:2px}
+  .cmp-actions .cmp-link span {font-size:13px}
+}
+@container competitors (max-width:309px) {.cmp-grid {grid-template-columns:1fr}}
+/* Leave room for the floating workflow guide without moving controls on other steps. */
+@media(min-width:721px) {
+  .fc-canvas #main:has(.cmp-view) .actions {padding-inline-end:178px!important}
+}
+@media(max-width:720px) {
+  dialog.cmp-drawer {border-radius:0}
+  .fc-canvas #main:has(.cmp-view) .actions {flex-wrap:wrap;justify-content:space-between;gap:6px;padding:9px 10px 22px!important}
+  .fc-canvas #main:has(.cmp-view) .footstep {display:block;flex-basis:100%;order:1;text-align:left;font-size:12px}
+}
+
+/* The drawer scrolls independently. A second native dialog handles zoom and Escape. */
+.cmp-drawer .cmp-body .cmp-time {color:#686868;font-size:12px;margin-top:12px}
+.cmp-stage {height:clamp(190px,32dvh,310px);margin-top:16px;display:grid;place-items:center;grid-template-rows:minmax(0,1fr);background:#fafafa;border-radius:12px;border:1px solid #eee;overflow:hidden}
+.cmp-stage video,.cmp-stage img,.cmp-zoom img {width:100%;height:100%;object-fit:contain;display:block}
+.cmp-stage video {background:#111}
+.cmp-stage button.cmp-photo,.cmp-section .cmp-aplus,.cmp-zoom button.cmp-enlarge {
+  position:relative;width:100%;height:100%;margin:0;padding:0;background:#fff;border:0;border-radius:0;cursor:zoom-in;display:block
+}
+.cmp-stage .cmp-photo span {display:grid;place-items:center;position:absolute;right:10px;bottom:10px;border:1px solid #ddd;border-radius:50%;width:34px;height:34px;color:#222;background:#fff;font:20px/1 system-ui}
+.cmp-stage .cmp-photo:focus-visible,.cmp-zoom .cmp-enlarge:focus-visible {outline-offset:-3px}
+.cmp-thumbs {display:flex;gap:8px;padding:5px 2px;overflow-x:auto;scrollbar-width:thin;margin:6px 0 0}
+.cmp-thumbs .cmp-thumb {width:58px;height:58px;flex:none;margin:0;padding:3px;border:1px solid #ddd;border-radius:8px;background:#fff}
+.cmp-thumb img {display:block;width:100%;height:100%;object-fit:contain}
+.cmp-thumbs .cmp-thumb[aria-pressed=true] {border-color:#191919;box-shadow:inset 0 0 0 1px #191919}
+.cmp-clips {display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;margin-top:10px}
+.cmp-clips .cmp-clip,.cmp-stage .cmp-retry {background:#fff;color:#222;border:1px solid #ddd;border-radius:18px;padding:6px 12px;font-size:12px}
+.cmp-clips .cmp-clip[aria-pressed=true] {background:#191919;color:#fff;border-color:#191919}
+.cmp-stage .cmp-retry {margin-left:8px}
+.cmp-drawer details.cmp-section {margin:16px 0 0;padding:0;border:0;border-top:1px solid #e6e6e6;background:#fff;border-radius:0}
+.cmp-drawer .cmp-section summary {display:flex;align-items:center;justify-content:space-between;padding:14px 0 0;list-style:none;font-size:15px;font-weight:610;color:#161616;cursor:pointer}
+.cmp-drawer .cmp-section summary::-webkit-details-marker {display:none}
+.cmp-drawer .cmp-section summary::after {content:"";width:7px;height:7px;margin-right:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg)}
+.cmp-drawer .cmp-section[open] summary::after {transform:rotate(225deg)}
+.cmp-drawer .cmp-section :is(ul,p,dl,strong,small) {display:block;margin:10px 0 0;line-height:1.65}
+.cmp-drawer .cmp-section ul {padding-left:19px}
+.cmp-drawer .cmp-section li+li {margin-top:10px}
+.cmp-drawer .cmp-section small {font-size:12px;color:#656565}
+.cmp-drawer .cmp-section .cmp-specs {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px 16px}
+.cmp-specs dt {color:#646464}
+.cmp-specs dd {margin:0}
+.cmp-section .cmp-aplus {height:auto;margin:10px 0}
+.cmp-aplus img {display:block;width:100%;height:auto}
+dialog.cmp-zoom {margin:auto;width:min(1100px,96vw);height:92dvh}
+.cmp-zoom .cmp-body {padding:0;flex:1}
+.cmp-zoom button.cmp-enlarge.is-zoomed {width:max(180%,960px);height:max(180%,960px);max-width:none;cursor:zoom-out}
+@media(max-width:480px) {
+  .cmp-thumbs .cmp-thumb {width:48px;height:48px}
+  .cmp-thumbs {gap:6px}
+  .cmp-summary .cmp-metrics {gap:6px 14px}
+  .cmp-drawer .cmp-summary h3 {font-size:18px}
+  .cmp-drawer .cmp-primary {padding:9px 14px}
+  dialog.cmp-zoom {width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
+}
+
+/* FlowListing supplies its own shell for merchant products. */
+.cmp-heading {margin:0 0 14px;font-size:22px;line-height:1.4;font-weight:620}
+.cmp-footer {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;border-top:1px solid #e4e4e4;padding-top:16px}
+.cmp-footer span {color:#666;font-size:13px}
+.cmp-footer button {padding:9px 16px;background:#fff;color:#191919;border:1px solid #d6d6d6;border-radius:24px;font:550 14px/1.45 var(--font-sans,system-ui,sans-serif);cursor:pointer}
+.cmp-footer button.cmp-primary {background:#191919;color:white;border-color:#191919}
+@media(max-width:640px) {
+  .cmp-footer {padding-bottom:48px}
+  .cmp-footer span {order:-1;flex-basis:100%}
+  .cmp-footer button {font-size:12px;padding:9px 12px}
+}
