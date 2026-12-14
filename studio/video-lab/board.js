@@ -61,17 +61,17 @@
           <ul>${c.warnings.map(w=>`<li>${e(clean(w))}</li>`).join('')}</ul>
         </details>
         <div class="vl-line">${btn('sync',t('同步最新商品资料','Sync product details'))}
-          ${btn('generate',c.shots.length?t('重新创作分镜','Recreate storyboard'):t('生成视频分镜','Generate storyboard'),'','dark')}</div>
+          ${v.state.exactTiming?'':btn('generate',c.shots.length?t('重新创作分镜','Recreate storyboard'):t('生成视频分镜','Generate storyboard'),'','dark')}</div>
       </div></details>`
   }
-  function timeline(shots,index,title,thumb){
+  function timeline(shots,index,title,thumb,changed=[]){
     let at=0
     return `<div class="vl-line" ${title?'':'hidden'}><h3>${title}</h3><span>${shots.length} ${t('镜','shots')} · ${sec(total({shots}))} ${t('秒','s')}</span></div>
       <div class="vl-rail">${shots.map((s,i)=>{
         const start=at
         at+=s.duration_ms
         return `<button type="button" class="vl-tile" data-v="shot" data-i="${i}" aria-pressed="${index===i}">
-          ${image(thumb(s))}<span><strong>${pad(i)}　${e(clean(s.title))}</strong><small>${sec(start)}–${sec(at)} s　·　${sec(s.duration_ms)} s</small></span></button>`
+          ${image(thumb(s))}<span><strong>${pad(i)}　${e(clean(s.title))}</strong><small>${changed.includes(s.shot_id)?t('已修改 · ','Edited · '):''}${sec(start)}–${sec(at)} s　·　${sec(s.duration_ms)} s</small></span></button>`
       }).join('')}</div>`
   }
   function details(v,s,locked){
@@ -80,7 +80,7 @@
       ['initial_state','开始画面','Opening frame'],['final_state','结束画面','Closing frame'],['continuity','镜头连续性','Continuity']]
     return `<details data-open="more" ${v.more?'open':''}><summary>${t('更多镜头详情','Shot details')}</summary>
       <fieldset ${locked?'disabled':''}>${more.map(([k,z,en])=>field(t(z,en),'shot.'+k,clean(s[k]),3)).join('')}
-        ${box(t('与下一镜衔接','Join to next shot'),select('join',[['free',t('自动分组','Automatic')],['prefer',t('优先连拍','Prefer together')],['must',t('必须连拍','Keep together')],['break',t('分开制作','Separate')]],s.join_next))}
+        ${v.state.exactTiming?'':box(t('与下一镜衔接','Join to next shot'),select('join',[['free',t('自动分组','Automatic')],['prefer',t('优先连拍','Prefer together')],['must',t('必须连拍','Keep together')],['break',t('分开制作','Separate')]],s.join_next))}
         ${field(t('外观与动作限制','Constraints'),'shot.constraints',s.constraints.map(clean).join('\n'),3)}
         ${field(t('验收要求','Review criteria'),'shot.acceptance',s.acceptance.map(clean).join('\n'),2)}
         <b>${t('关联卖点','Linked facts')}</b>
@@ -130,10 +130,10 @@
       <div class="vl-content">
         <div class="vl-line"><b>${t('镜头','Shot')} ${pad(i)}</b>
           <div class="vl-actions">${btn('lock',locked?t('解锁','Unlock'):t('锁定','Lock'))}
-            ${btn('ai',t('AI 修订','AI revision'),'','dark',locked)}</div></div>
+            ${btn('ai',t('AI 修订','AI revision'),'','dark',locked&&!v.state.exactTiming)}</div></div>
         <fieldset ${locked?'disabled':''}>
           <div class="vl-pair">${field(t('镜头名称','Shot name'),'shot.title',clean(s.title))}
-            ${number(t('时长（秒）','Seconds'),'length',s.duration_ms,1,1)}</div>
+            ${number(t('时长（秒）','Seconds'),'length',s.duration_ms,1,v.state.exactTiming ? .001 :1)}</div>
           ${field(t('镜头目标','Objective'),'shot.goal',clean(s.goal),2)}
           <div class="vl-line"><b>${t('画面与动作','Visuals and action')}</b>${btn('addBeat',t('＋ 添加时间点','＋ Add cue'),'','link')}</div>
           <div class="vl-beats">${s.beats.map(actionCue).join('')}</div>
@@ -157,11 +157,36 @@
     if(field==='fact_ids')return e(v.edit.input.facts.find(f=>f.fact_id===value)?.text)
     return e(clean(value))
   }
+  function shotChanges(v,q){
+    const c=v.edit.creative
+    const ids=[...new Set(q.changes.flatMap(row=>row.shot_ids))]
+    const changes=ids.map(id=>{
+      const i=c.shots.findIndex(s=>s.shot_id===id)
+      const rows=q.changes.filter(row=>row.shot_ids.includes(id))
+      const actions=rows.find(row=>row.path.endsWith('.beats'))
+      const details=rows.filter(r=>r!==actions)
+      const column=(side,label)=>`<div><b>${label}</b>
+        ${actions?.[side].map(b=>`<div class="vl-compare-beat"><small>${sec(b.at_ms)} s</small><span>${e(b.action)}</span></div>`).join('')||''}</div>`
+      return `<div class="vl-line"><strong>${t('镜头','Shot')} ${pad(i)} · ${e(c.shots[i].title)}</strong>
+        <small>${t('其余镜头保持不变','Other shots unchanged')}</small></div>
+        <div class="vl-compare">${column('before',t('修改前','Before'))}${column('after',t('建议','Proposed'))}</div>
+        <details><summary>${t('查看全部细节','See all changes')}</summary>
+        ${details.map(row=>{
+          const field=row.path.split('.').at(-1)
+          return `<b>${t(...(names[field]||['调整','Edit']))}</b><div class="vl-compare"><span>${readable(v,field,row.before)}</span><span>${readable(v,field,row.after)}</span></div>`
+        }).join('')}</details>`
+    }).join('')
+    return `<section class="vl-card vl-content vl-changes" data-comparison>
+      <h3>${t('修改建议','Proposed edits')}</h3>${changes}
+      ${q.locked?`<small>${t('此镜头已锁定。如需应用，请先解锁并保存，再获取修改建议。','Unlock and save this shot, then request suggestions again.')}</small>`:''}
+      <div class="vl-actions">${btn('reject',t('拒绝建议','Reject'),q.proposal_id)}${btn('accept',t('接受并保存新版本','Accept and save'),q.proposal_id,'dark',q.locked)}</div>
+    </section>`
+  }
   function comparisons(v){
     const {edit:d,state:s}=v
     const pending=s.proposals.filter(q=>q.board_id===d.board&&q.status==='pending')
     const full=s.boards.filter(b=>b.source==='deepseek'&&b.parent_board_id===(d.board||null)&&b.board_id!==s.active&&!s.dismissed.includes(b.board_id)&&!s.accepted.includes(b.board_id))
-    return pending.map(q=>`<section class="vl-card vl-content"><b>${t('修改建议','Proposed edits')}</b>
+    return pending.map(q=>s.exactTiming?shotChanges(v,q):`<section class="vl-card vl-content"><b>${t('修改建议','Proposed edits')}</b>
       ${[...q.patch.conflicts,...q.patch.questions,...q.patch.related.map(r=>r.reason)].map(msg=>`<p>${e(clean(msg))}</p>`).join('')}
       ${q.changes.map(change=>{
         const f=change.path.split('.').at(-1),shot=d.creative.shots.find(a=>a.shot_id===change.shot_ids[0])
@@ -178,10 +203,10 @@
       <div class="vl-content">
       ${field(t('修改要求','Revision instructions'),'note',d.note,3)}
       <div class="vl-actions">${d.creative.shots.map((s,i)=>check('scope',i,d.range?.includes(s.shot_id),pad(i)+' '+e(s.title),d.locks.includes(s.shot_id))).join('')}</div>
-      <small>${t('不选镜头时，根据修改要求自动定位。锁定的镜头不参与修订。','Leave shots unselected for automatic targeting. Locked shots are protected.')}</small>
+      ${v.state.exactTiming?`<small>${t('可标注反馈位置。请在接受前核对实际变更的镜头。','Mark feedback locations if needed. Check the affected shots before accepting.')}</small>`:`<small>${t('不选镜头时，根据修改要求自动定位。锁定的镜头不参与修订。','Leave shots unselected for automatic targeting. Locked shots are protected.')}</small>
       <details><summary>${t('仅允许修改指定内容','Restrict editable fields')}</summary><div class="vl-actions">
         ${Object.entries(names).filter(([k])=>k!=='global_visual').map(([k,label])=>check('scopeField',k,d.fields?.includes(k),t(...label))).join('')}
-      </div></details>
+      </div></details>`}
       <div class="vl-line">${btn('suggest',t('获取修改建议','Request suggestions'),'','dark')}
       <small>${t('确认接受后才会应用修改。','Changes require your approval.')}</small></div></div></details>`
   }
@@ -189,16 +214,20 @@
     const {edit:d,state:s}=v,c=d.creative,shots=c.shots
     v.index=Math.max(0,Math.min(v.index||0,shots.length-1))
     const rows=s.boards.filter(b=>b.source!=='deepseek'||b.board_id===s.active||s.accepted.includes(b.board_id)||s.boards.some(a=>a.parent_board_id===b.board_id))
+    const current=rows.find(b=>b.board_id===d.board)
+    const version=current?.version||(!d.board&&s.initialVersion)
+    const options=rows.map((b,i)=>[b.board_id,b.version||t('分镜版本 ','Storyboard ')+(rows.length-i)+' · '+new Date(b.created_at).toLocaleString()])
+    if(!s.exactTiming||!d.board||!rows.some(b=>b.version===s.initialVersion))options.unshift(['',s.initialVersion||t('初始方案','Starting plan')])
     return `${settings(v)}
       <div class="vl-line"><div class="vl-actions"><h3>${t('镜头时间线','Storyboard timeline')}</h3>
         <small>${shots.length} ${t('镜','shots')} · ${sec(total(c))} s · ${d.input.target.aspect_ratio} · ${c.subtitles.length} ${t('条字幕','captions')}</small></div>
-        <div class="vl-actions">${rows.length?select('versions',[[ '',t('初始方案','Starting plan')],...rows.map((b,i)=>[b.board_id,t('分镜版本 ','Storyboard ')+(rows.length-i)+' · '+new Date(b.created_at).toLocaleString()])],d.board||''):''}
+        <div class="vl-actions">${rows.length?select('versions',options,d.board||''):e(version||'')}
         ${btn('save',t('保存分镜','Save storyboard'))}</div>
       </div>
       ${d.review?`<div class="vl-note">${e(d.review)}</div>`:''}
       ${comparisons(v)}
       ${v.ai?revision(v):''}
-      ${shots.length?timeline(shots,v.index,'',s=>frame(v,s)||photo(v,s)?.url)+shot(v,shots[v.index]):
+      ${shots.length?timeline(shots,v.index,'',s=>frame(v,s)||photo(v,s)?.url,current?.changed)+shot(v,shots[v.index]):
         `<div class="vl-card vl-content">${btn('add',t('添加第一个镜头','Add first shot'))}</div>`}
       ${!v.ai&&shots.length?revision(v):''}
       ${v.standalone?btn('confirm',t('确认分镜，下一步','Confirm and continue'),'','dark'):''}`

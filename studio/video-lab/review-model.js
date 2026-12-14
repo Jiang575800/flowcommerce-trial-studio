@@ -35,7 +35,7 @@
       const saved=film.shots?.[i]
       return {...shot,shot_id:saved?.shot_id||'frame-'+(shot.id??i),start,end,
         title:shot.title||shot.name||shot.type,caption:shot.caption?.en||shot.caption||'',
-        estimate:!exact&&shot.start==null,representative:Number.isFinite(shot.frame)&&fps>0?shot.frame/fps:undefined,
+        estimate:!exact&&shot.start==null,representative:Number.isFinite(shot.frame)&&fps>0?shot.frame/fps:shot.representative,
         // Outside the matched archive, a generic thumb can be an intake or storyboard photo.
         thumb:raw?shot.thumb:undefined}
     })

@@ -5,6 +5,8 @@
   const css=new URL('studio.css',document.currentScript.src).href
   const views=new WeakMap()
   const messages={
+    CUT_MISMATCH:['当前分镜与可制作的版本不一致，请核对已保存的分镜。','Review the saved storyboard and its production settings.'],
+    SOURCE_MISMATCH:['成片与当前分镜不匹配，请核对后重试。','This video does not match the selected storyboard.'],
     CONFIG_MISSING:['生成服务尚未开通，请联系店铺管理员。','Generation is unavailable. Contact your store administrator.'],
     STALE_BOARD:['其他窗口已保存修改，请刷新后核对。','Another window saved changes. Refresh to review.'],
     CONFIRM_BOARD:['请先核对并确认分镜。','Review and confirm your storyboard first.'],
@@ -82,16 +84,16 @@
   async function save(v){
     const d=v.edit,c=d.creative
     if(!c.shots.length)throw Error('INVALID_INPUT')
-    if(c.shots.some(s=>s.duration_ms%1000)){
+    if(!v.state.exactTiming&&c.shots.some(s=>s.duration_ms%1000)){
       const lengths=L.wholeSeconds(c),duration=lengths.reduce((a,b)=>a+b,0)
       if(!confirm(t('原片按帧剪辑。制作方案将按整秒对齐镜头和字幕，总长 '+duration+' 秒。原片与对应分镜保持不变。继续保存？','Align shots and captions to whole seconds for a '+duration+' s plan? The original cut remains intact.')))return false
       c.shots.forEach((s,i)=>L.retime(c,s,lengths[i]*1000))
       d.input.target.duration_ms=L.total(c)
     }
     if(v.state.active===d.board&&!v.state.draft&&!v.dirty&&d.board&&!v.saving&&JSON.stringify(d)===JSON.stringify(L.load(v,d.board)))return true
-    const {note,range,fields,review,reviewSource}=d
+    const {note,range,fields,review,reviewSource,feedback,video}=d
     await change(v,'save',d)
-    use(v,{...L.load(v,v.state.active),note,range,fields,review,reviewSource})
+    use(v,{...L.load(v,v.state.active),note,range,fields,review,reviewSource,feedback,video})
     return true
   }
   async function approve(v){
@@ -106,18 +108,24 @@
     if(!v.state.storyEnabled)throw Error('CONFIG_MISSING')
     const d=v.edit
     if(a==='suggest'&&!d.note?.trim())throw Error('NO_REQUEST')
-    if(!confirm(t('将把本次选用的商品资料和参考图发送给分镜服务，可能产生费用。确认继续？','Send selected facts and references to the storyboard service? Charges may apply.')))return
+    if(!v.state.exactTiming&&!confirm(t('将把本次选用的商品资料和参考图发送给分镜服务，可能产生费用。确认继续？','Send selected facts and references to the storyboard service? Charges may apply.')))return
     if(d.creative.shots.length&&!await save(v))return
     const {board,input,note,range,fields,video}=v.edit
     const feedback=v.state.feedback.find(r=>r.feedback_id===d.feedback)
     const scopeEdit={feedback:note,shot_ids:range||[],allowed_fields:fields||[],video_id:video,at_ms:video?feedback?.at_ms:undefined}
-    const payload={board,input,video,requirements:note||input.creative_notes||'',scopeEdit,key:L.key(),authorized:true}
+    const payload={board,hash:v.edit.hash,feedback:d.feedback,input,video,requirements:note||input.creative_notes||'',scopeEdit,key:L.key(),authorized:true}
     delete v.state.previous
     await change(v,a,payload)
     if(v.state.previous&&confirm(t('已找到相同请求。请先核对已有结果，另行发起将再次计费。仍要重新创作？','This request already exists. Review the previous result first. Start a separate paid request?'))){
       await change(v,a,{...payload,key:L.key(),repeatOf:v.state.previous})
     }
+    const proposal=v.state.proposals.find(q=>q.status==='pending'&&q.board_id===board)
+    if(proposal){
+      v.index=Math.max(0,v.edit.creative.shots.findIndex(s=>proposal.changes.some(c=>c.shot_ids.includes(s.shot_id))))
+      v.ai=false
+    }
     render(v)
+    v.host.querySelector('[data-comparison]')?.scrollIntoView({block:'start'})
   }
   function sync(v){
     const d=v.edit
@@ -140,6 +148,24 @@
       unknown:['本次请求的结果尚未确认，请先核对，避免再次付费。','Result unconfirmed. Verify before sending another request.']}[op.status]
     return text?`<div class="vl-note">${t(...text)}</div>`:''
   }
+  function listingAction(root,ctx){
+    const button=root.querySelector('[data-fc-list-product]')
+    if(button&&window.FCStoreListings&&!FCStoreListings.isListed('flow:'+ctx.productId))
+      button.textContent=t('同步至商品中心','Sync to catalog')
+  }
+  // Reuse only frames of the completed cut for this exact saved storyboard.
+  function stills(target,scope,film,rows,imgs){
+    const R=window.FCFilmReview
+    if(!R?.thumbnails||!target.isConnected||!rows.length||rows.length!==imgs.length)return
+    const dispose=R.thumbnails({key:R.key(scope,film),film,rows,imgs,t})
+    const parent=target.getRootNode()
+    const observer=new MutationObserver(()=>{
+      if(target.isConnected)return
+      observer.disconnect()
+      dispose()
+    })
+    observer.observe(parent,{subtree:true,childList:true})
+  }
   function render(v){
     if(!v.host.isConnected)return
     const isStory=v.mode==='story'
@@ -155,10 +181,28 @@
     if(track){
       track.scrollLeft=rail
       const current=track.querySelector('[aria-pressed=true]')
-      if(current&&current.offsetLeft+current.offsetWidth>track.scrollLeft+track.clientWidth)track.scrollLeft=current.offsetLeft
+      if(current&&(current.offsetLeft<track.scrollLeft||current.offsetLeft+current.offsetWidth>track.scrollLeft+track.clientWidth))track.scrollLeft=current.offsetLeft
+      const film=v.state.exactTiming&&v.state.videos.find(f=>f.board===v.edit.board)
+      const saved=film&&v.state.boards.find(b=>b.board_id===film.board)
+      if(saved&&JSON.stringify(saved.creative)===JSON.stringify(v.edit.creative)){
+        const rows=v.edit.creative.shots.map(s=>film.shots.find(r=>r.shot_id===s.shot_id))
+        if(rows.every(Boolean))stills(track,v.scope,film,rows,[...track.querySelectorAll('img')])
+      }
     }
     for(const el of v.host.querySelectorAll('details[data-open]'))el.ontoggle=()=>{if(el.isConnected)v[el.dataset.open]=el.open}
     clearTimeout(v.poll)
+    if(v.state.exactTiming&&v.state.runs.some(r=>r.status==='resolving')){
+      v.poll=setTimeout(async()=>{
+        if(!v.host.isConnected)return
+        if(v.busy)return schedule(v)
+        try{
+          await change(v,'state')
+          if(v.state.selected&&v.mode==='film')v.filmId=v.state.selected
+          render(v)
+        }catch{schedule(v)}
+      },350)
+      return
+    }
     if(v.state.operations.some(o=>['running','preparing'].includes(o.status))||
        v.state.runs.some(r=>['running','queued','assembling'].includes(r.status))){
       v.poll=setTimeout(async()=>{
@@ -198,7 +242,7 @@
         break
       case 'ai':
         v.ai=true
-        d.range=[d.creative.shots[v.index].shot_id]
+        if(!v.state.exactTiming||!d.review)d.range=[d.creative.shots[v.index].shot_id]
         v.touch()
         break
       case 'suggest':case 'generate':return ai(v,a)
@@ -207,7 +251,11 @@
         if(accept&&(v.dirty||v.state.draft)&&!confirm(t('按建议建立新版本并替换当前草稿？','Save the proposed version and replace this draft?')))return
         const b=v.state.boards.find(r=>r.board_id===(a.endsWith('Full')?id:d.board))
         await change(v,accept?'accept':'reject',{board:b.board_id,hash:b.content_hash,proposal:a.endsWith('Full')?undefined:id})
-        if(accept)use(v,L.load(v,v.state.active))
+        if(accept){
+          use(v,L.load(v,v.state.active))
+          v.ai=false
+          v.index=Math.max(0,v.edit.creative.shots.findIndex(s=>v.state.boards.find(b=>b.board_id===v.state.active)?.changed?.includes(s.shot_id)))
+        }else if(v.state.exactTiming)v.ai=true
         break
       }
       default:
@@ -324,7 +372,11 @@
       v.state=await v.send('state',{film})
       v.original=v.state.archive.find(f=>f.id===v.state.current[0])
       v.photos=await L.album(ctx,v.state.preset,v.send)
-      v.latest=L.input(ctx,v.state.preset,v.photos)
+      v.latest=L.input(ctx,v.state.preset,v.photos,v.state.exactTiming)
+      if(v.state.exactTiming&&host.isConnected){
+        host.classList.add('vl-timed')
+        listingAction(root,ctx)
+      }
       v.cache='fc.video.draft.'+v.state.p
       let local
       try{local=JSON.parse(localStorage.getItem(v.cache))}catch{}
@@ -332,7 +384,15 @@
       v.index=draft?.index||0
       use(v,draft?.edit||L.load(v,v.state.active))
       if(draft&&draft!==v.state.draft)v.touch()
-      if(v.edit.review)v.ai=true
+      if(v.edit.review||v.edit.note||v.edit.range)v.ai=true
+      const pending=v.state.exactTiming&&!draft&&v.state.proposals.find(q=>q.status==='pending'&&q.board_id===v.edit.board)
+      if(pending){
+        const {feedback,shot_ids,allowed_fields,video_id}=pending.scope
+        Object.assign(v.edit,{note:feedback,range:shot_ids,fields:allowed_fields,video:video_id,feedback:pending.feedback_id})
+        v.index=Math.max(0,v.edit.creative.shots.findIndex(s=>pending.changes.some(c=>c.shot_ids.includes(s.shot_id))))
+        v.ai=false
+      }
+      if(v.state.exactTiming&&mode==='film'&&v.state.selected)v.filmId=v.state.selected
       wire(v)
       render(v)
       if(!standalone)avoidOverlap(v)
@@ -345,14 +405,26 @@
     if(!video)return
     const token=L.key()
     video.dataset.vlPreview=token
+    const thumb=video.closest('.v130-media')?.querySelector('[data-film-thumb]')
+    if(thumb)thumb.disabled=true
     try{
       const s=await request(identity(ctx),'state',{film:L.film(ctx)})
       if(video.dataset.vlPreview!==token||!video.isConnected)return
       const choice=[...s.videos,...s.archive].find(f=>f.id===(s.adopted||s.current[0]))
-      const thumb=video.closest('.v130-media')?.querySelector('[data-film-thumb]')
+      if(s.exactTiming)listingAction(video.getRootNode(),ctx)
+      if(s.exactTiming&&!choice){
+        if(thumb){thumb.hidden=true;thumb.style.display='none'}
+        video.pause()
+        video.removeAttribute('src')
+        video.removeAttribute('poster')
+        video.load()
+        return
+      }
+      if(thumb&&s.exactTiming){thumb.hidden=false;thumb.style.removeProperty('display')}
       if(!s.adopted&&ctx.intake?.includeFilm===false&&thumb){thumb.hidden=true;return}
       if(!choice)return
       if(thumb&&choice.poster)thumb.querySelector('img').src=choice.poster
+      else if(thumb&&s.exactTiming&&thumb.querySelector('img'))stills(thumb,identity(ctx),choice,choice.shots.slice(0,1),[thumb.querySelector('img')])
       video.hidden=false
       video.dataset.vlApplied='true'
       if(video.getAttribute('src')!==choice.src){
@@ -361,7 +433,8 @@
         video.querySelectorAll('track').forEach(el=>el.remove())
         video.load()
       }
-    }catch{/* The existing buyer video remains playable. */}
+    }catch{/* Leave existing media intact if the service is unreachable. */}
+    finally{if(thumb&&video.dataset.vlPreview===token)thumb.disabled=false}
   }
   document.addEventListener('toggle',ev=>{
     const dialog=ev.target
