@@ -103,3 +103,53 @@
 .fc-canvas #main #body .c25-identifier:has(~ .lr-intake) { background:transparent; border:0; padding:0; margin:0 0 8px; }
 #body .c25-identifier:has(~ .lr-intake)>div>strong { display:none }
 #body .lr-intake .example-card p { display:none }
+
+/* The four groups use the same controls and photo tray for both US storefronts. */
+#body .c25-intake.lr-intake .intake-main,
+#body .c25-intake.lr-intake .intake-aside { display:grid; container-type:inline-size; min-width:0 }
+#body .c25-intake.lr-intake .lr-fields-nav { grid-template-columns:1fr 1fr 1.4fr }
+#body .c25-intake .intake-offer { order:5; border-top:1px solid var(--lr-line); padding:15px 18px 18px }
+#body .c25-intake .intake-offer>.form-section { border:0; background:transparent; margin:0; padding:0; box-shadow:none }
+#body .c25-intake .intake-offer .form-heading { display:flex; justify-content:space-between; align-items:center; margin:0 0 12px; border:0; padding:0 }
+#body .c25-intake .intake-offer h2 { margin:0; font-size:15px }
+#body .c25-intake .intake-offer .inputgrid { margin:0; gap:14px 12px }
+#body .c25-intake.lr-intake .inputgrid>.field.wide { grid-column:1/-1 }
+#body .c25-intake.lr-intake .field textarea[data-f=brief] { field-sizing:content; min-height:8em; max-height:26em; line-height:1.55; resize:vertical }
+#body .c25-intake.lr-intake .intake-aside .hero122>.thumbbtn {
+  display:block; position:relative; height:clamp(210px,48cqi,305px); aspect-ratio:auto; padding:0; cursor:zoom-in; background:white;
+}
+#body .c25-intake .hero122>.thumbbtn img { position:absolute; inset:0; height:100%; width:100%; object-fit:contain }
+#body .c25-intake.lr-intake .thumbs122 {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(53px,1fr)); gap:6px; padding:2px;
+  overflow:visible;
+}
+.fc-canvas #main #body .c25-intake .thumbs122 .shot122 {
+  width:100%; min-width:0; min-height:0; padding:2px; border-radius:8px; background:#fff;
+  aspect-ratio:1; cursor:grab; overflow:hidden;
+}
+#body .c25-intake .shot122 img { width:100%; height:100%; object-fit:contain; pointer-events:none }
+#body .c25-intake .shot122 span { pointer-events:none; inset:auto 1px 1px; text-align:center; padding:1px 0; border-radius:2px 2px 5px 5px }
+#body .c25-intake .shot122.dragging { opacity:.45 }
+#body .c25-intake .c25-photoarea .upload { padding:12px 8px; margin-top:12px; grid-template-columns:auto auto; justify-content:center; align-items:center; gap:4px 8px }
+#body .c25-intake .upload .meta { grid-column:1/-1 }
+@container (max-width:500px) {
+  #body .c25-intake.lr-intake .lr-fields-tab .lr-icon { display:none }
+  #body .c25-intake.lr-intake .lr-fields-tab { grid-template-columns:1fr; align-content:space-between; padding-inline:6px }
+}
+@container (max-width:410px) {
+  #body .c25-intake.lr-intake .intake-main>.form-section>.inputgrid { grid-template-columns:minmax(0,1fr) }
+  #body .c25-intake .intake-offer { padding:13px }
+}
+@container (max-width:330px) {
+  #body .c25-intake .intake-offer .inputgrid { grid-template-columns:minmax(0,1fr) }
+}
+
+/* Leave room for the floating assistant while the first-step footer is sticky. */
+@media (max-height:1080px), (max-width:1200px) {
+  :host([data-product-listing]) .fc-canvas #main:has(.c25-intake) .actions { padding-inline-end:136px }
+}
+@media (max-width:560px) {
+  :host([data-product-listing]) .fc-canvas #main:has(.c25-intake) .actions { justify-content:flex-start; padding-inline:10px 132px }
+  .fc-canvas #main:has(.c25-intake) .actions :is(#back:disabled,#footstep) { display:none }
+  .fc-canvas #main:has(.c25-intake) .actions #primary { margin:0; padding-inline:12px; white-space:normal }
+}

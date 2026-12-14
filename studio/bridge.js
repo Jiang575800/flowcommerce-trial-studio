@@ -100,7 +100,10 @@ function sync(st){
  const leaf=FCTree.active;
  buyerVideoObserver?.disconnect();
  if(!promo && window.FCVideoIteration && st.stage>=5){
-  const ctx=FCVideoIterationModel.sampleContext(product,platform,(leaf||asset)?'promotion':'listing',engine.videoContext());
+  const local=engine.videoContext();
+  const ctx=FCVideoIterationModel.sampleContext(product,platform,(leaf||asset)?'promotion':'listing',local);
+  // A curated intake album already includes the main image. Keep all nine slots available.
+  if(local.listingPhotos?.length)ctx.images=local.listingPhotos;
   const body=$s('#body');
   if(st.stage===7){
    const useVersion=el=>{
@@ -171,7 +174,10 @@ async function activate(p,m,step){
   if(!did)throw Error('无法选中这件商品，请返回样品库重试。');
   I().refreshStudioContext();
   await ensureEngine();if(ticket!==seq)return;
-  if(p.n!==26&&!loaded.has(p.n))await script('packs/'+p.n+'.js');
+  const assets=[];
+  if(p.n!==26&&!loaded.has(p.n))assets.push(script('packs/'+p.n+'.js'));
+  if(p.n===12)assets.push(script('listing/fc12.js'));
+  await Promise.all(assets);
   if(ticket!==seq)return;
   product=p;platform=m;panel.hidden=false;
   await engine.enter(p,m,step);

@@ -7,6 +7,7 @@
   const paths = {
     basics:'M4 5h16v14H4zM8 9h8m-8 4h5',
     specs:'M4 6h16M4 12h16M4 18h16M8 3v6m7 0v6m-5 0v6',
+    details:'M4 6v12M8 6v12M11 6v12M16 6v12M20 6v12',
     price:'M3 5h10l8 8-8 8-10-10zM8 9h.01',
     globe:'M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18ZM21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
     search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
@@ -40,12 +41,12 @@
     const tabs = make('div','lr-fields-nav');
     tabs.setAttribute('role','tablist');
     tabs.setAttribute('aria-label',translate('商品资料','Product fields'));
-    const key = (scope.product?.id || scope.product?.sku || '') + '|' + scope.platform;
+    const key = (scope.product?.id || scope.product?.sku || '') + '|' + (body.closest('[data-channel]')?.dataset.channel || scope.platform);
     const defaultIndex = Math.max(0,panels.findIndex(panel => panel.querySelector('[data-f="name"]')));
     const buttons = panels.map((panel,index) => {
       const title = panel.querySelector('h2').textContent.trim();
       const type = panel.querySelector('[data-f="name"]') ? 'basics' :
-        panel.querySelector('[data-f="price"]') ? 'price' : panel.querySelector('[data-setting="lang"]') ? 'globe' : 'specs';
+        panel.querySelector('[data-f="price"]') ? 'price' : panel.querySelector('[data-f="gtin"]') ? 'details' : panel.querySelector('[data-setting="lang"]') ? 'globe' : 'specs';
       const tab = button('lr-fields-tab');
       tab.append(icon(type),make('span','lr-tab-name',title));
       tab.setAttribute('role','tab');
