@@ -14,7 +14,7 @@
     return i
   }
   function key(scope,film) {
-    return JSON.stringify([scope,film.id,film.sha256,film.revision,film.src,film.duration])
+    return JSON.stringify([scope,film.id,film.sha256,film.revision,film.time,film.src,film.duration,film.fps])
   }
   function archive(ctx,film) {
     const original=ctx.original||window.FCproducts?.find(p=>p.id===ctx.productId)?.original
@@ -48,21 +48,41 @@
     const timed=new Map()
     for(const segment of segments) {
       const group=segment.shots.map(id=>byId.get(id)).filter(Boolean)
-      const weight=group.reduce((sum,s)=>sum+s.duration_ms,0)
-      if(!(weight>0&&segment.end_ms>segment.start_ms))continue
-      const pos=n=>(segment.start_ms+(segment.end_ms-segment.start_ms)*n/weight)/1000
-      let cursor=0
-      for(const shot of group) {
-        const start=pos(cursor)
-        cursor+=shot.duration_ms
-        const cut=film.cuts?.find(c=>c.shot_id===shot.shot_id)
-        const precise=cut&&cut.end_ms>cut.start_ms&&cut.start_ms>=segment.start_ms&&cut.end_ms<=segment.end_ms
-        timed.set(shot.shot_id,{...shot,segment,
-          start:precise?cut.start_ms/1000:start,end:precise?cut.end_ms/1000:pos(cursor),
-          estimate:!precise&&(!!segment.planned||group.length>1),
+      if(!group.length||!(segment.end_ms>segment.start_ms))continue
+      const cuts=group.map(s=>film.cuts?.find(c=>c.shot_id===s.shot_id &&
+        (c.film_id==null||c.film_id===film.id) &&
+        (c.revision==null||c.revision===(film.sha256||film.revision))))
+      function record(i,start,end,estimate) {
+        const shot=group[i],cut=cuts[i]
+        timed.set(shot.shot_id,{...shot,segment,start:start/1000,end:end/1000,estimate,
           representative:cut?.frame!=null&&film.fps>0?cut.frame/film.fps:undefined,
-          thumb:cut?.film_id===film.id && cut?.revision!=null && cut.revision===(film.sha256||film.revision)?cut.thumb:undefined})
+          thumb:cut?.film_id===film.id&&cut?.revision!=null?cut.thumb:undefined})
       }
+      // A measured cut anchors both its neighbours. Only interpolate the unmeasured gap.
+      let first=0,from=segment.start_ms
+      function fill(until,to) {
+        const weight=group.slice(first,until).reduce((sum,s)=>sum+s.duration_ms,0)
+        if(!(weight>0))return
+        let used=0,start=from
+        for(let i=first;i<until;i++){
+          used+=group[i].duration_ms
+          const end=from+(to-from)*used/weight
+          record(i,start,end,!!segment.planned||group.length>1)
+          start=end
+        }
+      }
+      cuts.forEach((cut,i)=>{
+        if(!cut)return
+        const frames=Array.isArray(cut.frames)&&film.fps>0
+        const start=frames?cut.frames[0]*1000/film.fps:cut.start_ms
+        const end=frames?cut.frames[1]*1000/film.fps:cut.end_ms
+        if(!(end>start&&start>=from&&end<=segment.end_ms))return
+        if((i>first&&start===from)||(i+1<group.length&&end===segment.end_ms))return
+        fill(i,start)
+        record(i,start,end,false)
+        first=i+1;from=end
+      })
+      fill(group.length,segment.end_ms)
     }
     // Some imports only have a plan. Use its relative durations, not equal divisions.
     if(timed.size!==shots.length&&film.segments?.length)return planned({...film,segments:[]},shots)
@@ -71,14 +91,15 @@
   function legacy(ctx,version) {
     if(version) {
       const b=version.storyboard
-      const film={id:version.id,revision:version.mediaRevision||version.createdAt,
-        src:version.mediaUrl,duration:version.duration,fps:b?.fps,vertical:version.ratio==='9:16'}
+      const film={id:version.id,revision:version.mediaRevision||version.createdAt,sha256:version.sha256,
+        cuts:version.cuts,segments:version.segments,src:version.mediaUrl,duration:version.duration,
+        fps:b?.fps,vertical:version.ratio==='9:16'}
       const shots=(b?.shots||[]).map((s,i)=>({...s,shot_id:'shot-'+(i+1),
         duration_ms:(s.endFrame-s.startFrame+1)*1000/b.fps}))
       return {film,shots:planned(film,shots)}
     }
     const raw=archive(ctx,ctx.film)
-    const film={...ctx.film,id:'original',sha256:raw?.sha256,fps:raw?.fps,vertical:raw?raw.h>raw.w:ctx.platform==='tiktok'}
+    const film={...ctx.film,id:'original',sha256:raw?.sha256||ctx.film.sha256,fps:raw?.fps||ctx.film.fps,vertical:raw?raw.h>raw.w:ctx.platform==='tiktok'}
     return {film,shots:archived(ctx,film)}
   }
   function identify(scope,ctx) {

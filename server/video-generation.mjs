@@ -107,6 +107,7 @@ function publicState(state, base, env) {
     versions: state.versions.map((v) => ({
       id: v.id,
       createdAt: v.createdAt,
+      ...(v.mediaRevision ? {mediaRevision:v.mediaRevision} : {}),
       duration: v.draft.duration,
       ratio: v.draft.ratio,
       storyboard: v.draft.storyboard,
@@ -221,11 +222,14 @@ export function createVideoGenerationHandler({
   }
   // The catalog and generated media may be restored separately from backup.
   // A cached file disappearing must not leave a permanent broken player.
-  async function inspectWorkspace(scope) {
+  async function inspectWorkspace(scope, listing) {
     const state = store.get(scope);
+    const mediaRevisions = new Map();
     for (const v of state.versions.filter((item) => item.status === 'succeeded')) {
       try {
-        await stat(path.join(root, 'media', v.id + '.mp4'));
+        const file = await stat(path.join(root, 'media', v.id + '.mp4'));
+        // Distinguish even a restored file under the original version ID, without hashing the full MP4 on every read.
+        if (listing) mediaRevisions.set(v.id, digest([v.id, file.size, file.mtimeMs, file.ctimeMs].join('/')));
       } catch (error) {
         if (error.code !== 'ENOENT') throw error;
         store.change(scope, (current) => {
@@ -238,7 +242,9 @@ export function createVideoGenerationHandler({
         });
       }
     }
-    return store.get(scope);
+    const latest = store.get(scope);
+    if (listing) for (const v of latest.versions) v.mediaRevision = mediaRevisions.get(v.id);
+    return latest;
   }
   async function makeBoard(scope, platform, body, env) {
     key(env);
@@ -501,7 +507,7 @@ export function createVideoGenerationHandler({
         base = prefix + [entry, platform, encodeURIComponent(pid)].join('/');
       let response;
       if (!action.length && request.method === 'GET')
-        response = json(publicState(await inspectWorkspace(scope), base, env));
+        response = json(publicState(await inspectWorkspace(scope, entry === 'listing'), base, env));
       else if (
         action.length === 3 &&
         action[0] === 'versions' &&
@@ -563,7 +569,7 @@ export function createVideoGenerationHandler({
             state.revision++;
           });
         else throw fault(404, '视频接口不存在。');
-        response ??= json(publicState(store.get(scope), base, env));
+        response ??= json(publicState(entry === 'listing' ? await inspectWorkspace(scope, true) : store.get(scope), base, env));
       }
       if (cookie) response.headers.set('Set-Cookie', cookie);
       return response;

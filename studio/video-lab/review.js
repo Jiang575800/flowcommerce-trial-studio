@@ -152,13 +152,13 @@
       q('linked').textContent=indices.length?links(indices):multiMode?t('请选择镜头','Select shots'):links([current])
       q('tag').hidden=draft.mark==null
       q('tag').querySelector('span').textContent=draft.mark==null?'':clock(draft.mark)
-      q('clear').hidden=!indices.length
+      q('clear').hidden=!indices.length||!!draft.implicit
       q('multi').setAttribute('aria-pressed',String(multiMode))
       q('multi').querySelector('span').textContent=multi(multiMode)
       strip.classList.toggle('fr-choosing',multiMode)
       buttons.forEach((b,i)=>{
         const picked=indices.includes(i)
-        b.classList.toggle('fr-picked',picked)
+        b.classList.toggle('fr-picked',picked&&!draft.implicit)
         if(multiMode)b.setAttribute('aria-pressed',String(picked))
         else b.removeAttribute('aria-pressed')
       })
@@ -244,25 +244,34 @@
       input.oninput=()=>{
         draft.text=input.value
         q('error').textContent=''
-        if(draft.text.trim()&&!multiMode&&!draft.ids.length){pin();syncNotes()}
+        if(!draft.text.trim()&&draft.implicit){draft.ids=[];draft.anchor=null;draft.implicit=false;syncNotes()}
+        else if(draft.text.trim()&&!multiMode&&!draft.ids.length){pin();syncNotes()}
         else remember(key,draft)
       }
       q('mark').onclick=()=>{
         video.pause();update(video.currentTime)
+        if(draft.singleMark&&!multiMode&&!draft.text.trim()){
+          draft.ids=[]
+          draft.anchor=null
+        }
+        draft.implicit=false
+        draft.singleMark=!draft.ids.length
         draft.mark=time
         if(!draft.ids.includes(rows[current].shot_id))draft.ids.push(rows[current].shot_id)
         draft.anchor??=time
         syncNotes()
       }
-      q('tag').onclick=()=>{draft.mark=null;syncNotes()}
+      q('tag').onclick=()=>{draft.mark=null;draft.singleMark=false;syncNotes()}
       q('clear').onclick=()=>{
-        draft.ids=[];draft.mark=null;draft.anchor=null;multiMode=false
-        if(input.value.trim())pin()
+        draft.ids=[];draft.mark=null;draft.anchor=null;draft.singleMark=false;multiMode=false
+        // Keep typed feedback tied to this shot even when the explicit selection is cleared.
+        if(input.value.trim()){pin();draft.implicit=true}
         syncNotes()
       }
       q('multi').onclick=()=>{
         video.pause()
         multiMode=!multiMode
+        draft.singleMark=false;draft.implicit=false
         if(multiMode||draft.text.trim())pin()
         syncNotes()
       }
@@ -298,8 +307,7 @@
     const imgs=buttons.map(b=>b.querySelector('img'))
     function frames(){
       stopFrames?.()
-      if(R.thumbnails)stopFrames=R.thumbnails({key,film,rows,imgs,t})
-      else rows.forEach((s,i)=>{if(s.thumb)imgs[i].src=s.thumb})
+      stopFrames=R.thumbnails({key,film,rows,imgs,t})
     }
     const resize=new ResizeObserver(layout)
     resize.observe(reel)
@@ -317,7 +325,7 @@
     video.onloadedmetadata=()=>{
       if(closed||!Number.isFinite(video.duration)||video.duration<=0)return
       const measured=video.duration
-      if(rows.every(r=>r.estimate&&!r.segment?.unit_id)&&Math.abs(measured-duration)>.001) {
+      if(rows.every(r=>r.estimate&&(!r.segment||r.segment.planned))&&Math.abs(measured-duration)>.001) {
         const scale=measured/duration
         for(const row of rows){row.start*=scale;row.end*=scale}
       }

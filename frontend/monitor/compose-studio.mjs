@@ -14,7 +14,7 @@ const replacements = [
   [
     '<script src="studio/bridge.js"></script>',
     '<script src="studio/video-iteration-model.js"></script>' +
-    ['review-model','review-titles','review'].map(name => '<script src="studio/video-lab/'+name+'.js"></script>').join('') +
+    ['review-model','review-titles','review-frames','review'].map(name => '<script src="studio/video-lab/'+name+'.js"></script>').join('') +
     '<script src="studio/video-iteration.js"></script><script src="studio/bridge.js"></script>'
   ],
   [
