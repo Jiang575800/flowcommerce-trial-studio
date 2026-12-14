@@ -102,6 +102,7 @@ function publicState(state, base, env) {
     revision: state.revision,
     draft: state.draft,
     adoptedId: state.adoptedId,
+    ...(state.reviews ? {reviews:state.reviews} : {}),
     configured: Boolean(configuredKey(env)),
     versions: state.versions.map((v) => ({
       id: v.id,
@@ -532,6 +533,24 @@ export function createVideoGenerationHandler({
         else if (route === 'versions') await makeVersion(scope, body, env);
         else if (action.length === 3 && action[0] === 'versions' && action[2] === 'refresh')
           await refresh(scope, action[1], env);
+        else if (route === 'review' && entry === 'listing')
+          store.change(scope, (state) => {
+            checkRevision(state, body.revision);
+            const {versionId, atMs, shotIds} = body;
+            const text = limitedText(body.text, 2000).trim();
+            const revisionKey = limitedText(body.revisionKey, 512);
+            input(text && revisionKey && Number.isSafeInteger(atMs) && atMs >= 0 && atMs <= 86400000, '请核对时间和意见。');
+            input(Array.isArray(shotIds) && shotIds.length > 0 && shotIds.length <= 256 &&
+              new Set(shotIds).size === shotIds.length, '请选择镜头。');
+            const version = versionId === 'original' ? null : findVersion(state, versionId);
+            if (version) input(version.status === 'succeeded', '请先选择已完成的视频。');
+            input(shotIds.every(id => typeof id === 'string' && (version ?
+              /^shot-[1-9]\d*$/.test(id) && Number(id.slice(5)) <= version.draft.storyboard.shots.length :
+              /^frame-[\w-]{1,90}$/.test(id))), '请核对当前成片的镜头。');
+            state.reviews ??= [];
+            state.reviews.unshift({id:randomUUID(), versionId, revisionKey, atMs, shotIds, text});
+            state.revision++;
+          });
         else if (route === 'adopt')
           store.change(scope, (state) => {
             checkRevision(state, body.revision);
