@@ -49,3 +49,23 @@
 #body .v130-shop:not(.v130-tt) .v130-top {padding-inline:16px}
 #body .v130-shop .v130-text .lc-buyer-highlight {font-size:15px;margin-bottom:10px}
 #body .tt-pdp .tt-desc-intro, #body .amz .product-desc>p {white-space:pre-line}
+
+/* Leave room for the existing floating workflow guide at the bottom right. */
+.fc-canvas #main:has(.lc-copy-workspace,.lc-buyer-frame) .actions {
+  bottom:48px!important;margin-bottom:48px!important
+}
+.fc-canvas #main:has(.lc-copy-workspace,.lc-buyer-frame) .actions::after {height:90px}
+#body .lc-copy-workspace .lc-settings .v130-help button,
+#body .lc-copy-workspace .lc-settings-heading button {
+  font-size:13px;padding:6px 10px!important;border:1px solid #d9d9d9!important;
+  border-radius:8px;background:#fff!important;color:#333!important;line-height:1.35;text-decoration:none
+}
+#body .lc-copy-workspace .lc-settings .v130-help button:hover {border-color:#888!important}
+#body .lc-copy-workspace textarea {scroll-margin-block:110px 175px}
+#body .lc-copy-workspace .lc-settings-heading {flex-wrap:wrap}
+#body .lc-copy-workspace .lc-settings textarea {min-height:96px}
+@media (max-width:450px) {
+  #body .lc-copy-workspace .lc-output-head {align-items:flex-start;flex-direction:column;gap:10px}
+  #body .lc-copy-workspace .lc-output-actions button {min-height:38px}
+  #body .lc-copy-workspace textarea {font-size:16px}
+}

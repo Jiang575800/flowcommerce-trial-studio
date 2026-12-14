@@ -19,7 +19,7 @@
     desc: text('商品描述','Product Description'),
     keywords: text('搜索关键词',tt ? 'Search Keywords' : 'Search Terms')
   });
-  const present = c => Boolean(c && [c.title,c.desc,c.highlight,c.keywords,...c.bullets].some(s => s?.trim()));
+  const present = c => Boolean(c && [c.title,c.desc,c.highlight,c.keywords,...(c.bullets || [])].some(s => s?.trim()));
   function point(value) {
     const [head, ...body] = value.split('\n');
     return body.length ? '<strong>' + escape(head) + '</strong>' + escape(body.join('\n')) : escape(head);
@@ -78,24 +78,38 @@
 
   // The source record is retained. Filter only known internal clauses of the
   // shipped brief, never free text that a merchant typed.
-  function displayPrompt(m) {
+  function localizedDefault(m) {
     const base = m.defaults.prompt;
-    if (!base || !m.request.startsWith(base)) return m.request;
     const cleaned = base.replace('倾角资料不一致，','').replace('，外罩件数等我核对包装','')
       .replace('，长宽等仓库复量','').replace('尺寸等量完再写，','')
       .replace('仓库这卷是黑盘丝绸紫，商品页换成纸盘了，不要混用。','')
       .replace('品牌两处不一致就先不写，','');
-    return text(cleaned, m.promptEnglish || cleaned) + m.request.slice(base.length);
+    return text(cleaned, m.promptEnglish || cleaned);
+  }
+  function convertPrompt(m, value, display) {
+    const from = display ? m.defaults.prompt : localizedDefault(m);
+    const to = display ? localizedDefault(m) : m.defaults.prompt;
+    if (from && value.startsWith(from)) value = to + value.slice(from.length);
+    return value.split('\n').map(line => {
+      for (const [zh,en] of presets[m.platform]) {
+        const shown = text(zh + '。', en + '.');
+        if (display && line === zh + '。') return shown;
+        if (!display && line === shown) return zh + '。';
+      }
+      return line;
+    }).join('\n');
+  }
+  function updateLabel(m) {
+    if (!present(m.copy)) return text('生成商品文案','Generate listing copy');
+    return m.pending ? text('更新商品文案','Update listing copy') : text('重新生成文案','Regenerate copy');
   }
   function settings(m) {
     const options = presets[m.platform].map(([zh,en],i) => button('preset',text(zh,en),'data-index="' + i + '"')).join('');
-    const update = !present(m.copy) ? text('生成商品文案','Generate listing copy') :
-      m.pending ? text('更新商品文案','Update listing copy') : text('重新生成文案','Regenerate copy');
     return '<aside class="lc-settings" id="lc-copy-settings"><div class="lc-settings-heading"><label for="v130-prompt">' +
       text('文案要求','Copy requirements') + '</label>' + button('restore',text('恢复默认','Restore defaults')) +
-      '</div><textarea data-user-content rows="3" id="v130-prompt" data-copy-request>' + escape(displayPrompt(m)) +
+      '</div><textarea data-user-content rows="3" id="v130-prompt" data-copy-request>' + escape(convertPrompt(m,m.request,true)) +
       '</textarea><div class="v130-help">' + options + '</div>' + m.references +
-      '<div class="lc-settings-actions">' + button('update',update) + '</div></aside>';
+      '<div class="lc-settings-actions">' + button('update',updateLabel(m)) + '</div></aside>';
   }
 
   function create({document, read, changeRequest, commit, prepare, download, render, next, toast, busy}) {
@@ -185,8 +199,7 @@
       changeRequest(value);
       const now = read(), root = el.closest('.lc-copy-workspace');
       root.querySelector('.lc-status').textContent = state(now,viewFor(now));
-      root.querySelector('[data-copy-action="update"]').textContent = !present(now.copy) ?
-        text('生成商品文案','Generate listing copy') : now.pending ? text('更新商品文案','Update listing copy') : text('重新生成文案','Regenerate copy');
+      root.querySelector('[data-copy-action="update"]').textContent = updateLabel(now);
     }
     document.addEventListener('click', async event => {
       const el = event.target.closest('[data-copy-action]');
@@ -216,7 +229,7 @@
           if (!m.request.split('\n').includes(line)) {
             const value = [m.request.trim(),line].filter(Boolean).join('\n');
             setRequest(el,value);
-            input.value = displayPrompt(read());
+            input.value = convertPrompt(m,value,true);
           }
           input.focus();
           return;
@@ -228,7 +241,7 @@
       const el = event.target;
       if (!el.closest('.lc-copy-workspace')) return;
       const m = read(), v = viewFor(m);
-      if (el.hasAttribute('data-copy-request')) return setRequest(el,el.value);
+      if (el.hasAttribute('data-copy-request')) return setRequest(el,convertPrompt(m,el.value,false));
       const {copyField:key,copyLock:lock,index} = el.dataset;
       if (lock) {
         if (lock === 'bullets') v.locks.bullets[index] = el.checked;
