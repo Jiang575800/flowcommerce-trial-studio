@@ -3083,7 +3083,7 @@ function mvWhich121(x){
  return '<div class="mv121-shelf"><button type="button" class="mv121-act" data-movie121="'+r.a+'" data-moviekey="'+r.k+'">'+playIcon121+'播放本类示例 · '+mvfmt121(vd121.files[r.k].s)+'</button><a href="商品视频索引.html?group='+group.n+'&amp;view=all" target="_blank" rel="noopener">本类全部视频 ↗</a><span>本地参考视频 · 无声</span></div>';
 }
 
-const C130=state.art;
+const C130=state.art,Copy=window.FCListingCopy;
 const V130=(()=>{
 const byID=Object.fromEntries(C130.items.map(x=>[x.asin,x])),e=v=>String(v??'').replace(/[<>&"']/g,a=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[a]));
 const names=['主图','场景与全貌','细节一','细节二','使用方式','补充视角','详情首图','详情收尾'];
@@ -3096,7 +3096,7 @@ function load(id){
 }
 const channel=tt=>tt?'TikTok Shop':'Amazon';
 function base(x,tt,legacy=false){
- const copy=clone(tt?x.tt:x.am);
+ const copy=Copy.defaults(x,tt?'tiktok':'amazon').copy;
  let gallery=[0,...(tt?ttOrder[x.n]:[1,2,3,4,5])].map((i,j)=>({p:i,t:i?x.ah[i-1]:'',b:i?x.features[i-1][1]:'',plain:j===0||tt&&j===1}));
  if(!tt&&!legacy)gallery=[gallery[0],...x.art.gallery.map(s=>amazonRow(x,s))];
  if(!legacy&&x.mock141!=null)gallery[0].p=x.mock141;
@@ -3241,22 +3241,12 @@ function updateA(root,d,i){
 }
 
 
-function adapt(x,tt,step,prompt){
+function adapt(x,tt,step,prompt,current){
+ if(step===2)return Copy.adapt(x,tt?'tiktok':'amazon',prompt,current);
  const orig=x.prompts[Number(tt)][step-2],q=prompt.replace(orig,'').trim(),v=base(x,tt);
  const title=q.match(/(?:题目|标题|标题改成|标题改为|标题写成|标题用|标题写|标题设为|标题换成)\s*[：:为]?\s*[「“"《]([^」”"》\n]+)[」”"》]/)
   ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*[“"]([^”"\n]+)[”"]/i)
   ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*‘([^’\n]+)’/i);
- if(step===2){
-  const out=v.copy;
-  if(/精简标题|短标题|标题短|简短标题|标题精简|标题再短/.test(q))out.title=x.tt.title;
-  if(/只留三条|3条|三条卖点|只要三/.test(q))out.bullets=out.bullets.slice(0,3);
-  if(/描述简短|缩短描述|精简描述|一句话描述/.test(q))out.desc=x.tt.desc;
-  if(/规格放在开头|规格优先|规格前置/.test(q))out.desc=x.facts.join(' · ')+'\n'+out.desc;
-  if(/用途优先|场景开头/.test(q))out.desc=x.features[0][1]+' '+out.desc;
-  if(title)out.title=title[1];
-  const hit=q.match(/(?:第一条|首条卖点)(?:改成|写成|改为)?[：: ]*[「“"](.+?)[」”"]/);if(hit)out.bullets[0]=hit[1];
-  return out;
- }
  if(step===3){
   let out=v.gallery;
   if(/只用原图|恢复原主图/.test(q)&&x.mock141!=null)out[0].p=0;
@@ -3448,7 +3438,9 @@ const V=V130,fieldKeys={2:'copy',3:'gallery',4:'rich'},steps=[0,1,2,3,4,5,6,7],n
 const x=()=>V.byID[S.catalog25],tt=()=>isTikTok(),idx=()=>Number(tt());
 let preview=0;
 function read(){
- const d=D();if(!d.w130)d.w130={p:[...x().prompts[idx()]],ran:{},res:{},edited:{}};return d.w130
+ const d=D();if(!d.w130)d.w130={p:[...x().prompts[idx()]],ran:{},res:{},edited:{}};
+ if(Copy.upgrade(d.w130,x(),S.channel))soon();
+ return d.w130
 }
 function ready(stage){return !!read().res[fieldKeys[stage]]}
 function changed(stage){const r=read();return ready(stage)&&r.ran[stage]!==r.p[stage-2]}
@@ -3607,7 +3599,7 @@ function generate(st,force=false){
  const w=read();
  if(w.edited[st]&&!force){modal('保留手动修改吗？','<p>重新生成会替换本步骤已经编辑的内容，其他步骤不变。</p><div class="v130-ops">'+button('close','保留修改','quiet')+btn('redo','替换本步内容',st,'primary')+'</div>');return}
  const q=w.p[st-2];if(!q.trim()){toast('请先填写提示词');$('#v130-prompt')?.focus();return}
- w.res[fieldKeys[st]]=V.adapt(x(),tt(),st,q);w.ran[st]=q;w.edited[st]=false;mark(st);save();render();
+ w.res[fieldKeys[st]]=V.adapt(x(),tt(),st,q,w.res.copy);w.ran[st]=q;w.edited[st]=false;mark(st);save();render();
  $('#v130-output')?.scrollIntoView({block:'start'});toast('已生成'+name(st)+' · 离线示例')
 }
 async function primary(){
@@ -3660,7 +3652,7 @@ document.addEventListener('click',async ev=>{
    const input=$('#v130-prompt');if(!input)return;
    const previous=w.p[st-2];
    const hasPreset=previous.split('\n').some(line=>line===z+'。'||line===listingCopy(z)+'.');
-   const next=a==='reset'?x().prompts[idx()][st-2]:hasPreset?previous:previous.trim()+'\n'+z+'。';
+   const next=a==='reset'?(st===2?Copy.defaults(x(),S.channel).prompt:x().prompts[idx()][st-2]):hasPreset?previous:previous.trim()+'\n'+z+'。';
    w.p[st-2]=next;input.value=promptCopy(st,next);sync();renderIndex();soon();input.focus();return;
  }
  if(a==='regen')return generate(st);

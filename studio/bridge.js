@@ -153,7 +153,7 @@ function sync(st){
 window.FCpack=(n,data)=>{engine.supply(n,data);loaded.add(n)};
 async function ensureEngine(){
  if(engine)return;
- await Promise.all([script('data.js'),script('engine.js')]);
+ await Promise.all([script('data.js'),script('engine.js'),script('listing/copy-model.js')]);
  if(engine)return;
  panel.innerHTML=window.FCmarkup;
  listingObserver=new MutationObserver(decorateListing);

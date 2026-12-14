@@ -1,0 +1,103 @@
+// US listing fields. Keep plain strings and string[] compatible with existing Studio drafts.
+(() => {
+  'use strict';
+
+  const limits = {
+    amazon: {min: 1, max: 75, highlight: 125, points: 5},
+    tiktok: {min: 25, max: 200, words: 30, points: 3}
+  };
+  // Category overrides belong to a platform and market, never to the UI language.
+  function rules(platform, category, overrides = {}) {
+    return {...limits[platform], ...overrides[platform]?.US?.[category]};
+  }
+  const characters = value => Array.from(value || '').length;
+  const words = value => (value?.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).length;
+
+  function measure(key, value, rule) {
+    const english = key === 'desc';
+    const count = english ? words(value) : characters(value);
+    const min = english ? rule.words : key === 'title' ? rule.min : 0;
+    const max = english ? undefined : key === 'title' ? rule.max : rule.highlight;
+    const short = count < min || (key === 'title' && !value.trim());
+    const over = count > max;
+    return {count, min, max, short, over, near: !over && count >= max * 0.9};
+  }
+
+  function defaults(item, platform) {
+    const tt = platform === 'tiktok';
+    const profile = item.copyDefaults?.[platform];
+    return {
+      copy: structuredClone(profile?.copy || (tt ? item.tt : item.am)),
+      prompt: profile?.prompt ?? item.prompts[Number(tt)][0]
+    };
+  }
+
+  // Only replace recognized old defaults. A saved blank, reordered or shortened
+  // list and any additional merchant fields survive a revision.
+  function upgrade(work, item, platform) {
+    const profile = item.copyDefaults?.[platform];
+    if (!profile || (work.copyRevision || 0) >= profile.revision) return false;
+    const tt = platform === 'tiktok';
+    const previous = tt ? item.tt : item.am;
+    const oldPrompt = item.prompts[Number(tt)][0];
+    const migrate = value => value?.startsWith(oldPrompt) ? profile.prompt + value.slice(oldPrompt.length) : value;
+    work.p[0] = migrate(work.p[0]) ?? profile.prompt;
+    if (work.ran[2] != null) work.ran[2] = migrate(work.ran[2]);
+    const saved = work.res.copy;
+    if (saved) {
+      const next = profile.copy;
+      for (const key of ['title', 'highlight', 'desc', 'keywords']) {
+        if (key in next && (saved[key] == null || saved[key] === previous[key])) saved[key] = next[key];
+      }
+      saved.bullets = saved.bullets?.map((text, i) =>
+        text === previous.bullets[i] ? next.bullets[i] ?? text : text) ?? [...next.bullets];
+    }
+    work.copyRevision = profile.revision;
+    return true;
+  }
+
+  function compactTitle(title) {
+    const head = title.split(/,\s+|\s+[–—|]\s+/)[0];
+    if (head.length >= 25 && head.length < title.length && characters(head) <= limits.amazon.max) return head;
+    const noun = head.split(/\s+(?:with|for|featuring)\s+/i)[0];
+    if (noun.length >= 20 && characters(noun) <= limits.amazon.max) return noun;
+    const part = Array.from(head).slice(0, limits.amazon.max + 1).join('');
+    return part.length > limits.amazon.max ? part.slice(0, part.lastIndexOf(' ') > 0 ? part.lastIndexOf(' ') : part.length) : head;
+  }
+
+  function adapt(item, platform, prompt, current) {
+    const base = defaults(item, platform);
+    const out = structuredClone(current || base.copy);
+    const q = prompt.replace(base.prompt, '').trim();
+    if (platform === 'amazon') {
+      if (/精简标题|短标题|标题短|简短标题|标题精简|标题再短|shorten (?:the )?title/i.test(q))
+        out.title = compactTitle(out.title);
+      if (/只留三条|3条|三条卖点|只要三|keep (?:only )?(?:three|3) (?:bullets|points)/i.test(q))
+        out.bullets = out.bullets.slice(0, 3);
+      if (/描述简短|缩短描述|精简描述|一句话描述|shorten (?:the )?description/i.test(q))
+        out.desc = out.desc.split(/(?<=[.!?])\s+|\n/)[0];
+    } else {
+      const intro = item.features?.[0]?.[1];
+      const specs = item.facts?.join(' · ');
+      if (intro && /用途优先|场景开头|(?:uses?|usage) first/i.test(q) && !out.desc.includes(intro))
+        out.desc = intro + '\n\n' + out.desc;
+      if (specs && /规格放在开头|规格优先|规格前置|specifications first/i.test(q) && !out.desc.includes(specs))
+        out.desc = specs + '\n\n' + out.desc;
+    }
+    const title = q.match(/(?:题目|标题(?:改成|改为|写成|用|写|设为|换成)?|change (?:the )?title to)\s*[：:为]?\s*[「“"《‘]([^」”"》’\n]+)[」”"》’]/i);
+    const first = q.match(/(?:第一条|首条卖点|change (?:the )?first bullet to)(?:改成|写成|改为)?[：: ]*[「“"](.+?)[」”"]/i);
+    if (title) out.title = title[1];
+    if (first) out.bullets[0] = first[1];
+    return out;
+  }
+
+  function exportText(copy, platform) {
+    const tt = platform === 'tiktok';
+    return [copy.title, ...(tt || !copy.highlight ? [] : ['', 'Item Highlights', copy.highlight]),
+      '', tt ? 'Product Highlights' : 'About This Item', ...copy.bullets.map(text => '• ' + text),
+      '', 'Product Description', copy.desc, '', tt ? 'Search Keywords (seller reference)' : 'Search Terms',
+      copy.keywords].join('\n');
+  }
+
+  window.FCListingCopy = Object.freeze({rules, measure, defaults, upgrade, adapt, exportText});
+})();
