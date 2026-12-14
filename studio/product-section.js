@@ -1,7 +1,8 @@
 // The native navigation owns routing, focus and the selected product.
 (() => {
   'use strict';
-  const icons = {research:'research',cost:'cost',catalog:'catalog','fc-listing':'plans',warehouse:'stores'};
+  const icons = {research:'research',cost:'cost',catalog:'catalog','fc-listing':'plans',warehouse:'stores',work:'work',plans:'plans',sources:'sources'};
+  const campaignRoutes = new Set(['work','plans','sources','fc-promotion','fc-materials','creative','creators']);
   const stylesheet = new URL('product-section.css', document.currentScript?.src || new URL('studio/product-section.js', location.href));
   let observer, observedApp, frame = 0;
 
@@ -127,12 +128,15 @@
     trigger.setAttribute('aria-expanded',String(open));
     if (open && focusTab) nav.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
   }
-  function decorateNav(route) {
+  function decorateNav(route, campaign) {
     const nav = document.querySelector('#subnav .area-navigation');
     const tabs = nav?.querySelector('.area-tabs');
     if (!tabs) return;
     nav.classList.add('pm-product-nav');
-    const text = copy(), routeIndex = Object.keys(icons).indexOf(route);
+    const text = copy();
+    const page = campaign ? window.UII18n.translate(window.Navigation.label(
+      ['plans','sources'].includes(route) ? route : 'work'
+    )) : text.pages[Object.keys(icons).indexOf(route)];
     let moduleButton = nav.querySelector('.pm-module-trigger');
     if (!moduleButton) {
       moduleButton = document.createElement('button');
@@ -149,10 +153,10 @@
         if (e.key === 'ArrowDown') {e.preventDefault(); toggleModules(nav,true,true);}
       });
     }
-    moduleButton.querySelector('.pm-module-name').textContent = text.pages[routeIndex];
-    const section = window.Navigation?.group(route)?.id === 'stores'
+    moduleButton.querySelector('.pm-module-name').textContent = page;
+    const section = campaign ? window.UII18n.translate('投流工作台') : window.Navigation?.group(route)?.id === 'stores'
       ? FCStoreListings.text('店铺管理','Store management') : text.section;
-    moduleButton.setAttribute('aria-label',section+' · '+text.pages[routeIndex]);
+    moduleButton.setAttribute('aria-label',section+' · '+page);
 
     const context = document.getElementById('context');
     context?.querySelector('.context-label')?.parentElement?.remove();
@@ -208,15 +212,18 @@
     const app = window.Integration;
     if (!app || !document.body) return;
     const route = app.route;
-    const productArea = Object.hasOwn(icons,route);
+    const campaign = campaignRoutes.has(route);
+    const productArea = !campaign && Object.hasOwn(icons,route);
+    if (campaign) document.body.dataset.campaignArea = route;
+    else delete document.body.dataset.campaignArea;
     if (productArea) document.body.dataset.productArea = route;
     else delete document.body.dataset.productArea;
     const trial = app.roots?.['trial-host'];
     const trialHost = document.getElementById('trial-host');
     trialHost?.toggleAttribute('data-product-research',route === 'research');
-    if (productArea) {
+    if (productArea || campaign) {
       addStyles(document.head);
-      decorateNav(route);
+      decorateNav(route, campaign);
       const tabs = document.querySelectorAll('#subnav .area-tabs button[data-route]');
       for (const tab of tabs) {
         if (icons[tab.dataset.route] && !tab.querySelector('.pm-route-icon') && window.ProductUI?.icon) {

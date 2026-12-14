@@ -40,9 +40,12 @@ const offlineStarts = [
 function removeOfflineCopies(html) {
   return html.replace(/<script>([\s\S]*?)<\/script>/g,(tag,code)=>offlineStarts.some(prefix=>code.trimStart().startsWith(prefix))?'':tag);
 }
-async function monitorAssets() {
+async function monitorAssets({lazyRetail = false} = {}) {
   const css = (await Promise.all(styles.map(read))).join('\n');
-  const bundle = (await Promise.all(scripts.map(read))).map((code,i)=>{
+  // Keep the source slot so the static demo can continue supplying its own loader.
+  const bundle = (await Promise.all(scripts.map(name =>
+    read(lazyRetail && name === 'public-snapshot.json' ? 'retail-loader.js' : name)
+  ))).map((code,i)=>{
     if (/<\/script\b/i.test(code)) throw new Error('不安全的脚本结束标记 '+scripts[i]);
     return '<script data-monitor="'+scripts[i]+'">'+code+'\n</script>';
   }).join('\n');
@@ -62,10 +65,16 @@ export async function refreshComposedMonitor(html) {
   html=html.slice(0,a)+bundle+html.slice(close+9);
   return removeOfflineCopies(html.replace(/<style id="fc-monitor-production">[\s\S]*?<\/style>/,()=>style+css+'</style>'));
 }
-export async function composeMonitor(html) {
+export async function composeMonitor(html, options) {
   html = removeOfflineCopies(html);
-  const {css,bundle}=await monitorAssets();
-  html = replaceScript(html, 'window.MonitorDemo=', '<script>' + await read('empty-state.js') + '</script>');
+  const {css,bundle}=await monitorAssets(options);
+  // Only the raw portable entry uses the legacy sample ledger. Leave the two
+  // older integrated pages on the original, strictly matched inline path.
+  const portable = '<script src="studio/portable-monitor-data.js"></script>';
+  const empty = '<script>' + await read('empty-state.js') + '</script>';
+  html = html.includes(portable) && html.indexOf(portable) === html.lastIndexOf(portable)
+    ? html.replace(portable, () => empty)
+    : replaceScript(html, 'window.MonitorDemo=', empty);
   html = replaceScript(html, '/* Monitoring binding only:', bundle);
   // The shared engines still need MonitorV3's state and math, but the ops panel
   // now owns all controls. Do not mount the old simulated chart or its listeners.

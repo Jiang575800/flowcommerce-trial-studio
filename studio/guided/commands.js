@@ -50,6 +50,7 @@ function check(step, value) {
 }
 function units(step, retail) {
   if (step.key === 'retail') return currency[retail]
+  if (currency[step.unit]) return currency[step.unit]
   if (step.key === 'fx') return ['元', ...currency[retail].map(v => '元/' + v)]
   if (step.key === 'qty') return [step.unit || '件']
   if (step.key === 'period') return ['天']
@@ -73,6 +74,21 @@ function numeric(raw, step, retail) {
     throw Error('请核对' + step.label + '的单位，应为' + (step.unit || valid?.[0] || '当前单位') + '。')
   }
   return Number(digits)
+}
+// Consume the whole destination. Never pick one market out of a comparison,
+// a negative instruction or a request with extra unsupported actions.
+const countries = {美国:'US',美国站:'US',美区:'US',美站:'US',美国市场:'US',us:'US',usa:'US',
+  英国:'GB',英国站:'GB',英区:'GB',uk:'GB',gb:'GB',新加坡:'SG',新加坡站:'SG',sg:'SG'}
+const channels = {amazon:'Amazon',亚马逊:'Amazon','amazon.com':'Amazon',tiktok:'TikTok',tiktokshop:'TikTok',抖音:'TikTok'}
+function destination(text) {
+  const raw = normalize(text).replace(/[。!]$/, '')
+    .replace(/^(?:请)?(?:帮我|给我)?(?:我(?:想要?|打算|准备|计划|希望|要))?(?:在|做|试试|试卖|进军|进入|了解|看看|查看|分析|研究|调研|切换到|选择|打开)?/, '')
+    .replace(/(?:的)?(?:市场|站点|站)?(?:的)?(?:选品研究|选品|试销|市场资料|候选商品|推荐商品)?$/, '')
+  for (const [country, market] of Object.entries(countries)) {
+    for (const [name, platform] of Object.entries(channels)) {
+      if ([country + name, country + '的' + name, name + country].includes(raw)) return {market,platform}
+    }
+  }
 }
 function research(part) {
   if (/^(?:在)?(?:tiktok(?:shop)?|抖音)(?:选品)?$/.test(part)) return ['platform', 'TikTok']
@@ -117,6 +133,16 @@ function command(flow, steps, current, text) {
       const found = option(active, answer)
       if (found !== undefined) { add(active.key, found); continue }
     }
+    const named = steps.filter(step => !step.manual && step.label && part.startsWith(normalize(step.label)))
+    if (named.length === 1) {
+      const step = named[0]
+      const answer = part.slice(normalize(step.label).length).replace(assign,'')
+      if (answer) {
+        const choice = option(step,answer)
+        if (choice !== undefined) { add(step.key, choice); continue }
+        if (!step.options && step.step) { add(step.key, numeric(answer, step, retail)); continue }
+      }
+    }
     if (flow === 'cost') {
       const field = costFields.find(([, pattern]) => pattern.test(part))
       if (field) {
@@ -126,6 +152,8 @@ function command(flow, steps, current, text) {
       }
     }
     if (flow === 'research') {
+      const scope = destination(answer)
+      if (scope) { add('market',scope.market); add('platform',scope.platform); continue }
       const selected = research(answer)
       if (selected) { add(...selected); continue }
       if (/^(?:投入|试销)?预算/.test(part) || answer === '不限') {
@@ -189,5 +217,35 @@ function example(flow, steps, current) {
   return ''
 }
 
-Object.assign(globalThis.FlowGuide ??= {}, {command,example})
+// Templates must be accepted by the same parser as an edited message. A
+// review-only step always navigates to the original control, never clicks it.
+function template(flow, steps, current, editable) {
+  if (flow === 'home' || (flow === 'research' && ['market','outline'].includes(current?.key))) return '我想做美国 Amazon 市场'
+  if (!current) return flow === 'research' ? '我想做美国 Amazon 市场' : '打开选品研究'
+  const review = '请定位到' + current.label
+  if (current.manual || !editable) return review
+  const choices = current.options
+  const sample = choices?.find(o => o.value !== current.read?.()) || choices?.[0]
+  const preset = {qty:160,retail:24.9,fx:7.1,freight:12,pack:1.5,fee:12,loss:2,customs:1,rebate:0,fixed:100,budget:3000}
+  const number = Math.min(current.max ?? Infinity,Math.max(current.min ?? 0,preset[current.key] ?? 20))
+  const value = sample?.label ?? (String(number) + (current.unit || ''))
+  for (const message of ['请把'+current.label+'改为'+value,value]) {
+    if (!message || message.length>300) continue
+    try {
+      const ops = command(flow, steps, current, message)
+      if (ops.length===1 && ops[0][0]===current.key) return message
+    } catch { /* A field may have changed units or become unavailable. */ }
+  }
+  return review
+}
+function reviewStep(steps, text, current) {
+  const query = normalize(text).replace(/[。!]$/, '').match(/^(?:请)?(?:帮我|带我|我想)?(?:查看|看看|看|核对|定位到?|检查|了解)(.+)$/)?.[1]
+  if (!query) return
+  const matches = steps.filter(s => normalize(s.label) === query)
+  if (matches.includes(current)) return current
+  if (matches.length > 1) throw Error('有重名步骤，请从步骤目录中选择。')
+  return matches[0]
+}
+
+Object.assign(globalThis.FlowGuide ??= {}, {command,example,template,reviewStep,destination})
 })()

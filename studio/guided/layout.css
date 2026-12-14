@@ -6,3 +6,6 @@
  body.guide-open:not([data-scene=workspace]){padding-bottom:var(--guide-height)}
 }
 @media(max-height:630px) and (max-width:970px){body.guide-open{--guide-height:51dvh}}
+@media(min-width:971px){
+  body.guide-open[data-scene=workspace] .site-header{right:calc(12px + clamp(346px,27vw,402px))}
+}

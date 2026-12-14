@@ -44,7 +44,7 @@
       const name = title(p);
       const active = current?.id === (p.ownerId || 'flow:'+p.id);
       return `<button type="button" class="lp-card" ${p.ownerId?'data-listing-owner="'+escape(p.ownerId)+'"':'data-sample="'+Number(p.n)+'"'} aria-label="${escape(name)}">
-        <span class="lp-photo">${p.image?`<img src="${escape(p.image)}" alt="" loading="lazy" decoding="async">`:window.ProductUI.icon('catalog')}${active?`<small>${label('当前商品','Current product')}</small>`:''}</span>
+        <span class="lp-photo">${p.image?`<img src="${escape(FCCardImage(p.image))}" alt="" loading="lazy" decoding="async">`:window.ProductUI.icon('catalog')}${active?`<small>${label('当前商品','Current product')}</small>`:''}</span>
         <span class="lp-caption"><small>${escape(p.brand || categoryName(p.category))}</small><strong>${escape(name)}</strong><span>${escape(p.sku)}</span></span></button>`;
     }).join('');
   }

@@ -262,7 +262,7 @@ function renderSelection() {
         text(`第 ${rank} 名 · ${scoreText} ${value} / 100`, `Rank ${rank} · ${scoreText} ${value} / 100`);
       const searchTerms = [product.name, sampleName(product, 'en'), product.sku, product.category, i18n.toEnglish(product.category), product.brand];
       return `<article class="panel" data-static-search="${esc(normalizeSearch(searchTerms.join(' ')))}">
-        <img data-static-image src="${esc(rootAsset(product.image))}" alt="${esc(name)}" width="320" height="160" loading="lazy" decoding="async">
+        <img data-static-image src="${esc(rootAsset(FCCardImage(product.image)))}" alt="${esc(name)}" width="320" height="160" loading="lazy" decoding="async">
         <h3>${esc(name)}</h3><p class="hint">${esc(product.sku)} · ${esc(category)}</p>
         <p class="hint" data-static-score data-rank="${rank}" data-score-value="${value}" data-score-label="${esc(scoreText)}">${scoreLine}</p>
         <div class="static-actions">
@@ -288,7 +288,7 @@ function renderSelection() {
     detail.dataset.result = `${focused}:${resultKey}`;
     detail.innerHTML = `<section class="panel" aria-label="${label}" tabindex="-1">
       <div class="static-actions">
-        <img class="static-summary-image" src="${esc(rootAsset(product.image))}" width="112" height="112" alt="${esc(name)}">
+        <img class="static-summary-image" src="${esc(rootAsset(FCCardImage(product.image)))}" width="112" height="112" alt="${esc(name)}">
         <div><h2>${esc(name)} · ${label}</h2><p class="hint">${esc(product.sku)} · ${esc(categoryName(product))}</p></div>
       </div>
       ${selectionEvidence(evidence.products[product.n], score, destination)}

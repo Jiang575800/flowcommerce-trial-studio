@@ -98,3 +98,27 @@ textarea{height:24px;min-width:0;font-size:13px}.composer-row{margin:0;flex-shri
 aside{box-shadow:0 4px 24px #1112}
 
 #modes[hidden]{display:none}
+
+/* Market references stay in the same scrolling region as the guide. */
+#panel,#content,.dock:not(.folded){min-width:0}
+.recommendations,.handoff{overflow-wrap:anywhere;margin:0 0 18px}
+.recommendations h2{font-size:18px}
+.recommendations .between button,.handoff button,.sample{font-size:12px;border-radius:18px;padding:5px 9px;background:var(--soft)}
+.recommendations .provenance{font-size:13px;font-weight:600;margin:8px 0}
+.recommendations small,.handoff small{font-size:12px;display:block;color:#56584f}
+.references,.recommendations summary{font-size:12px;margin:8px 0;line-height:1.8}
+.recommendations summary{cursor:pointer}
+.recommendations a{color:#36550b;text-decoration:underline;text-underline-offset:3px}
+.pick,.handoff{padding:12px;border-radius:14px;background:var(--soft);display:grid;gap:5px;margin-top:10px}
+.handoff{background:#f2f7d7}
+.pick button,.handoff button{background:white;justify-self:start;min-height:32px;padding:6px 12px;margin-top:3px}
+@media(max-width:970px){
+  .dock:not(.folded){grid-template-columns:minmax(0,1fr)}
+  .recommendations h2{font-size:16px}
+  .recommendations,.handoff{margin-bottom:10px}
+  .sample{padding:5px 7px}
+}
+@media(max-width:600px){
+  #launch{bottom:14px;right:14px;width:44px;height:44px;padding:0}
+  [data-launch-label]{display:none}
+}

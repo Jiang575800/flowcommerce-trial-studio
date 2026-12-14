@@ -312,8 +312,21 @@
   }
   async function readyImages(s){
     for(const im of s.images){
-      if(!im.url.startsWith('data:'))continue;
-      const reply=await api(s,'/references',{dataUrl:im.url});
+      let dataUrl=im.url;
+      // Read a selected local sample only when the user actually submits it.
+      if (/^studio\/listing-media\/\d+\/[a-f0-9]{32}\.(webp|jpg|png)$/.test(im.url)) {
+        const response=await fetch(im.url);
+        if (!response.ok) throw Error('参考图读取失败，请重试。');
+        const blob=await response.blob();
+        dataUrl=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result);
+          reader.onerror=()=>reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+      }
+      if(!dataUrl.startsWith('data:'))continue;
+      const reply=await api(s,'/references',{dataUrl});
       if(typeof reply.url!=='string')throw Error('参考图上传未完成。');
       im.url=reply.url;
     }

@@ -392,13 +392,36 @@ window.FlowMonitorSurface = (() => {
     if(D())await D().setView(change);else{Object.assign(M().state,change);await C()?.setView(change);}
     refresh();
   }
+  let exampleRequest = 0;
+  async function toggleExample(button) {
+    const on = !example();
+    if (on && window.loadRetailSnapshot && !window.FlowPublicSnapshot) {
+      const ticket = ++exampleRequest, product = pid(), scope = listingScope();
+      const current = () => ticket === exampleRequest && I()?.route === 'monitor'
+        && pid() === product && scope === listingScope();
+      button.disabled = true;
+      button.textContent = L('正在加载销量示例…','Loading sales example…');
+      try {
+        await window.loadRetailSnapshot();
+      } catch {
+        if (current()) {
+          refresh();
+          I().notify(L('销量示例加载失败，请再次点击「查看销量示例」重试。','Sales example unavailable. Select “View sales example” to retry.'));
+          document.querySelector('[data-fc-example]')?.focus({preventScroll:true});
+        }
+        return;
+      }
+      // Requests may finish after the user changes product, store, platform or page.
+      if (!current()) return;
+    }
+    D().setExample(on);
+    ui.metric='units';ui.peerReference='';refresh();
+    document.querySelector('[data-fc-example]')?.focus({preventScroll:true});
+  }
   document.addEventListener('click',async e=>{
     if(e.target.closest('.fc-monitor [data-fc-list-product]')){I().show('fc-listing','flow');return;}
-    if(e.target.closest('[data-fc-example]')){
-      D().setExample(!example());
-      ui.metric='units';ui.peerReference='';refresh();
-      document.querySelector('[data-fc-example]')?.focus({preventScroll:true});return;
-    }
+    const exampleButton=e.target.closest('[data-fc-example]');
+    if(exampleButton)return toggleExample(exampleButton);
     const peerActivity=e.target.closest('[data-fc-peer-activity]');
     if(peerActivity){showActivity(peerActivity.dataset.fcPeerActivity,peerActivity);return;}
     if(e.target.closest('[data-fc-close-dialog]')){document.querySelector('#fc-data-dialog')?.close();return;}
@@ -454,7 +477,7 @@ window.FlowMonitorSurface = (() => {
     const target=e.target.closest('.fc-monitor [data-analytics]');if(!target)return;
     const key=target.dataset.analytics,state=currentState();
     if(key==='product'||key==='platform')ui.peerReference='';
-    if(key==='product'){if(!target.value)return;await D()?.selectProduct(target.value);refresh();return;}
+    if(key==='product'){if(!target.value)return;exampleRequest++;await D()?.selectProduct(target.value);refresh();return;}
     if(['start','end'].includes(key)){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(target.value)||(key==='start'?target.value>state.end:target.value<state.start)){target.value=state[key];return;}
       await changeView({[key]:target.value,period:0});return;
@@ -463,6 +486,7 @@ window.FlowMonitorSurface = (() => {
   });
   for(const event of ['pointerover','focusin'])document.addEventListener(event,e=>{const target=e.target.closest?.('[data-fc-point]');if(target){const out=target.closest('.fc-trend-plot')?.querySelector('output');if(out)out.textContent=target.dataset.fcPoint;}});
   document.addEventListener('fc-store-listings-change',()=>{
+    exampleRequest++;
     ui.peerReference='';ui.metric='units';ui.peerMetric='purchases';
     D()?.syncWorkspaceProduct?.();
     if(I()?.route==='monitor'){
@@ -471,6 +495,6 @@ window.FlowMonitorSurface = (() => {
     }
   });
   document.addEventListener('ui-language-change',refresh);
-  document.addEventListener('integration-route-change',()=>{document.body.classList.toggle('fc-monitor-route',I()?.route==='monitor');if(I()?.route==='monitor')refresh();});
+  document.addEventListener('integration-route-change',()=>{exampleRequest++;document.body.classList.toggle('fc-monitor-route',I()?.route==='monitor');if(I()?.route==='monitor')refresh();});
   return {modelButton,html,toolbar,riskBadge,refresh,diagnosisDetail,ui};
 })();

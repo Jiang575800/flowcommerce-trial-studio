@@ -3,7 +3,7 @@ import {approvedRecommendationPool} from './selection-recommendation-pool.mjs';
 import {recommendationDestination, screenRecommendationCatalog} from './selection-country-screening.mjs';
 import {legalMetadata} from './legal-screening.mjs';
 import {screenMarketProduct, selectionReference, validateProductFacts} from './market-product.mjs';
-import {resolveQuery} from './us-market.mjs';
+import {datasetUrl, resolveQuery} from './us-market.mjs';
 import {check, hasText, positiveInteger, record, RequestError} from './shared.mjs';
 
 const labels = ['市场需求', '竞争机会', '盈利空间', '供应可行性', '内容潜力'];
@@ -277,7 +277,7 @@ function rankSelectionFor(input, recommendations, destination = null) {
     }));
     const accessibleTotal = Math.min(maxWindow, budget.retainedCount);
     return {methodVersion:'prefilled-five-factor-v1', market,platform,sourceMode,query,
-      snapshot:source(store.snapshot), datasetKey:store.datasetKey, scoreRevision,
+      snapshot:{...source(store.snapshot), ...(recommendations ? {datasetUrl} : {})}, datasetKey:store.datasetKey, scoreRevision,
       ...(recommendations ? {pool:{id:approvedRecommendationPool.id, count:recommendationCatalog.size, featuredCount:prioritizedCount}} : {}),
       scoring:{mode:scoring.mode,weightPresetId:scoring.presetId,effectiveWeights:scoring.weights,
         formula:'sum(scores[key] * weights[key] / 100)',

@@ -51,7 +51,7 @@
     }).join('');
     return `<section class="fc-productrow pw-product">
       <button type="button" class="fc-product" data-library>
-        <img src="${escape(product.image)}" alt=""><span><strong>${escape(productName)}</strong><small>${metadata.map(escape).join(' · ')}</small></span>
+        <img src="${escape(FCCardImage(product.image))}" alt=""><span><strong>${escape(productName)}</strong><small>${metadata.map(escape).join(' · ')}</small></span>
         <i class="pw-change">${icon('change')}${translate('切换商品', 'Switch product')}</i>
       </button>
       <div class="fc-control">${platformsHTML}<button type="button" class="fc-handoff" data-fc-list-product="${FCStoreListings.scopeKey()}" ${state.busy ? 'disabled' : ''}>${FCStoreListings.actionTitle('flow:' + product.id)}</button>

@@ -1,19 +1,19 @@
 /* The shared product navigator sits between the workspace header and the active page. */
-body[data-product-area] #basic-journey,
-body[data-product-area] #subnav .context-shortcuts,
-body[data-product-area] #content:has(.pm-product-nav) > #context { display:none!important }
+body:is([data-product-area],[data-campaign-area]) #basic-journey,
+body:is([data-product-area],[data-campaign-area]) #subnav .context-shortcuts,
+body:is([data-product-area],[data-campaign-area]) #content:has(.pm-product-nav) > #context { display:none!important }
 
-body[data-product-area] #subnav {
+body:is([data-product-area],[data-campaign-area]) #subnav {
   container:fc-product-nav / inline-size;
   min-width:0;
   overflow:visible;
 }
-body[data-product-area] #subnav:has(.pm-product-nav) {
+body:is([data-product-area],[data-campaign-area]) #subnav:has(.pm-product-nav) {
   position:relative;
   z-index:3;
 }
-body[data-product-area] #content > #subnav:has(.pm-product-nav[data-modules-open]) { z-index:32 }
-body[data-product-area] #subnav .pm-product-nav {
+body:is([data-product-area],[data-campaign-area]) #content > #subnav:has(.pm-product-nav[data-modules-open]) { z-index:32 }
+body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
   display:flex;
   align-items:center;
   justify-content:space-between;

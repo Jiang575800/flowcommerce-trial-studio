@@ -1,3 +1,5 @@
+import {createListingAssets} from './server/listing-assets.mjs';
+import {gzipSync} from 'node:zlib';
 import {composeStudio as composeMonitor} from './frontend/monitor/compose-studio.mjs';
 import http from 'node:http';
 import {Readable} from 'node:stream';
@@ -26,6 +28,8 @@ const staticDemo = process.env.FLOW_PUBLIC_STATIC_DEMO === '1'
 const html = staticDemo ? '' : (await composeMonitor(await readFile(new URL('index.html', import.meta.url), 'utf8')))
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
 const site = createSite(html);
+const compressedEntry = staticDemo ? null : gzipSync(html, {level: 3});
+const listingAsset = staticDemo ? null : createListingAssets();
 const studioAsset = createStudioAssets();
 const serveVideo = createVideoHttpHandler();
 const port = Number(process.env.PORT || 43220);
@@ -76,7 +80,14 @@ const server = http.createServer(async (req, res) => {
       headers: req.headers,
       body: bodyInput, signal:controller.signal,
     });
-    const asset = (await staticDemo?.(request)) ?? await studioAsset(request);
+    if (compressedEntry && ['/', '/index.html'].includes(requestPath) && ['GET','HEAD'].includes(req.method)
+        && /\bgzip\b(?!\s*;\s*q=0(?:\.0+)?(?:\s*,|$))/.test(req.headers['accept-encoding'] || '')) {
+      res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff',
+        'Content-Length':compressedEntry.length,'Content-Encoding':'gzip','Vary':'Accept-Encoding','Cache-Control':'no-cache'});
+      res.end(req.method==='HEAD' ? null : compressedEntry);
+      return;
+    }
+    const asset = (await staticDemo?.(request)) ?? (await listingAsset?.(request)) ?? await studioAsset(request);
     if(asset){
       res.writeHead(asset.status,Object.fromEntries(asset.headers));
       if(asset.body)await pipeline(Readable.fromWeb(asset.body),res);

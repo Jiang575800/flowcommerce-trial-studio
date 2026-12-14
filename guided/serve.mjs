@@ -9,7 +9,7 @@ const port = Number(process.argv[2] ?? process.env.PORT ?? 43227)
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('端口号应为 1 至 65535 之间的整数。')
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const allowed = /^\/(?:index\.html|studio\/guided\/[a-z-]+\.(?:js|css)|studio\/(?:packs\/|thumbs\/)?[\w-]+\.(?:js|css|jpe?g|webp))$/
+const allowed = /^\/(?:index\.html|studio\/guided\/[a-z-]+\.(?:js|css)|studio\/(?:packs\/|thumbs\/|cards\/)?[\w-]+\.(?:js|css|jpe?g|webp))$/
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',

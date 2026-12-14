@@ -1,0 +1,253 @@
+/* Navigation uses the shared, keyboard-accessible product section controls. */
+body[data-campaign-area] #content {padding-bottom:90px; scroll-padding-bottom:90px}
+body[data-campaign-area] #subnav .pm-product-nav {margin-bottom:0}
+body[data-campaign-area] #subnav .workspace-tabs {
+  display:flex; align-items:center; flex-wrap:wrap;
+  gap:6px; margin:2px 0 0; padding:0; background:none; border:0;
+}
+body[data-campaign-area] #subnav .workspace-tabs button {
+  flex:none; width:auto; min-height:38px; margin:0; padding:7px 15px;
+  border:1px solid #dededb; border-radius:999px;
+  color:#393935; background:#fff; font:550 14px/1.3 var(--font-sans,sans-serif);
+}
+body[data-campaign-area] #subnav .workspace-tabs [aria-pressed=true] {background:#191918; color:white; border-color:#191918}
+body[data-campaign-area] #subnav .workspace-tabs .campaign-jump {margin-left:auto; background:transparent; border-color:transparent}
+body[data-campaign-area] #subnav .campaign-jump[hidden],
+body[data-campaign-area] #subnav:has([data-promo-open]) + #promo-launch,
+body.basic-promotion-branch[data-campaign-area] #subnav .workspace-tabs {display:none!important}
+body[data-campaign-area] #subnav [data-promo-open]::before {
+  content:""; width:16px; height:16px; flex:none; background:currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' stroke-width='1.7' fill='none'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Cpath d='m3 16 5-5 5 5 3-3 5 5'/%3E%3Ccircle cx='15' cy='9' r='1.4'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+body[data-campaign-area] #subnav {margin:0 0 12px;padding:0}
+body[data-campaign-area] #promotion-branch {margin:10px 0; min-width:0; container:campaign-promo / inline-size}
+body[data-campaign-area] :is(#promotion-branch,#ops-page) :is(button, .studio-heading button) {
+  font-size:14px; font-weight:550; line-height:1.35; white-space:normal; overflow-wrap:anywhere;
+  min-height:40px; padding:9px 14px; border-radius:10px;
+}
+body[data-campaign-area] :is(#promotion-branch,#ops-page) :is(.promo-primary,.primary) {
+  color:white; background:#171716; border-color:#171716;
+}
+body[data-campaign-area] #promotion-branch :is(.promo-editor,.promo-result) {
+  border-radius:16px; gap:18px; min-width:0; overflow-wrap:anywhere;
+}
+body[data-campaign-area] #promotion-branch .promo-editor {padding:clamp(14px,2vw,22px)}
+body[data-campaign-area] #promotion-branch :is(.promo-controls,.promo-product,.promo-actions) {min-width:0}
+body[data-campaign-area] #promotion-branch .promo-actions {flex-wrap:wrap}
+body[data-campaign-area] #promotion-branch .promo-product img {max-height:230px;object-fit:contain}
+body[data-campaign-area] #promotion-branch .promo-heading {gap:12px; margin-bottom:14px; flex-wrap:wrap}
+body[data-campaign-area] #promotion-branch :is(textarea,select,.unified-select-trigger) {border-radius:10px; padding:10px 12px; font-size:14px}
+@container campaign-promo (max-width:670px) {
+  body[data-campaign-area] #promotion-branch :is(.promo-editor,.promo-result-grid) {grid-template-columns:minmax(0,1fr)}
+  body[data-campaign-area] #promotion-branch .promo-product {display:grid;grid-template-columns:64px minmax(0,1fr); gap:4px 12px; align-items:center}
+  body[data-campaign-area] #promotion-branch .promo-product img {width:64px; height:64px; grid-row:span 2; margin:0}
+  body[data-campaign-area] #promotion-branch .promo-product :is(h2,p) {margin:0;text-align:left}
+  body[data-campaign-area] #promotion-branch .promo-product h2 {font-size:16px}
+}
+@container fc-product-nav (max-width:620px) {
+  body[data-campaign-area] #subnav .workspace-tabs button {min-height:44px; font-size:13px; padding:7px 10px}
+  body[data-campaign-area] #subnav .workspace-tabs .campaign-jump {padding-inline:4px}
+}
+
+/* Shared density and controls in the two engines and the asset editor. */
+:host([data-campaign-view]) {--cw-line:#dededb;--cw-ink:#181816;--cw-muted:#60605a;--cw-light:#f6f6f4;--cw-inset:clamp(12px,1.4vw,20px)}
+:host([data-campaign-view]) :is(.engine-body,.fc-studio-frame) {container:campaign / inline-size; min-width:0; color:var(--cw-ink)}
+:host([data-campaign-view]) :is(#app,.wrap,.main,.shell) {min-width:0;max-width:100%;padding:0;margin:0}
+:host([data-campaign-view]) :is(.page-heading,.workspace-heading) {display:flex; gap:12px; align-items:center;flex-wrap:wrap;margin:6px 0 16px}
+:host([data-campaign-view]) :is(.page-heading,.workspace-heading) h1 {font-size:clamp(24px,2.2vw,32px)!important; font-weight:650;line-height:1.25;margin:0}
+:host([data-campaign-view]) .page-heading .eyebrow,
+:host([data-campaign-view=work]) :is(.page-heading,.workspace-heading) p,
+:host([data-campaign-view=work]) .progress-strip {display:none}
+:host([data-campaign-view]) :is(.heading-actions,.rollout-buttons,.listing-actions,.map-bottom,.product-footer,.footer-action .flex) {flex-wrap:wrap;gap:8px}
+:host([data-campaign-view]) :is(.btn,.heading-actions button,.workspace-heading button,.listing-actions button,.tree-config,.campaign-toggle,.rollout-buttons button,.unified-select-trigger,.fc-leaf-head button,.fc-canvas .actions button,.config-panel input) {
+  min-height:40px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
+  font-size:14px!important;line-height:1.35; border-radius:10px!important; padding:8px 13px;
+}
+:host([data-campaign-view]) :is(.btn.primary,button.primary,.fc-leaf-head [data-tree-save],.fc-canvas #main button.primary,.fc-canvas .actions #primary,button[data-action=reset],.page-heading [data-page=workbench]) {
+  color:white!important; background:var(--cw-ink)!important; border-color:var(--cw-ink)!important;
+}
+:host([data-campaign-view]) button:disabled {opacity:.56;cursor:not-allowed}
+:host([data-campaign-view]) :is(.card,.store-catalog,.listing-prebrief,.rollout-map,.rollout-summary,.footer-action,.config-panel,.fc-leaf-head) {
+  border:1px solid var(--cw-line); border-radius:16px; background:#fff; min-width:0; box-shadow:none;
+}
+:host([data-campaign-view]) :is(.listing-prebrief,.rollout-map,.rollout-summary,.footer-action,.config-panel,.source-card) {
+  padding:var(--cw-inset); overflow-wrap:anywhere; scroll-margin-top:12px;
+}
+:host([data-campaign-view]) :is(.config-panel,.listing-prebrief,.footer-action,.rollout-summary) {margin:16px 0 0}
+:host([data-campaign-view]) :is(.listing-prebrief,.config-panel) :is(input,select,textarea,.unified-select,.unified-select-trigger,label,div) {min-width:0;max-width:100%;box-sizing:border-box}
+:host([data-campaign-view]) :is(.listing-grid,.config-grid) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+:host([data-campaign-view]) .listing-prebrief :is(input,textarea,select) {border-radius:10px}
+:host([data-campaign-view]) .source-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+:host([data-campaign-view]) .source-card {display:flex;flex-direction:column;gap:12px}
+:host([data-campaign-view]) .source-card .between {flex-wrap:wrap;gap:8px}
+:host([data-campaign-view]) .source-card p {margin:0; color:var(--cw-muted);line-height:1.65}
+:host([data-campaign-view]) .source-card :is(a,button) {display:inline-flex; align-items:center;gap:6px;min-height:40px; margin:auto 0 0;align-self:start; font-weight:600}
+:host([data-campaign-view]) .source-card .badge {background:#eaf3ed;color:#31503d}
+:host([data-campaign-view]) .data-notice {border-radius:10px;margin:10px 0 14px;line-height:1.5}
+
+/* Picker and channel cards share a two-column workspace, stacking as a disclosure on narrow surfaces. */
+:host([data-campaign-view]) :is(.workspace-grid,.store-workspace) {
+  display:grid;grid-template-columns:clamp(255px,24cqi,312px) minmax(0,1fr); gap:16px;align-items:start; margin:0;
+}
+:host([data-campaign-view]) :is(.store-catalog,.product-panel) {padding:14px; margin:0; min-width:0; width:auto}
+:host([data-campaign-view]) :is(.store-catalog-heading,.panel-title) {display:flex;align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+:host([data-campaign-view]) :is(.store-catalog-heading,.panel-title) h2 {margin:0 auto 0 0; font-size:17px!important}
+:host([data-campaign-view]) .campaign-toggle {display:none; background:var(--cw-light);border:0;color:var(--cw-ink)}
+:host([data-campaign-view]) .store-catalog .product-filterbar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
+:host([data-campaign-view]) .product-filterbar .filter-search {grid-column:1/-1}
+:host([data-campaign-view]) :is(.product-filterbar,.filters) :is(label,.unified-select,.unified-select-trigger) {min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+:host([data-campaign-view]) .product-filterbar .unified-select-trigger {padding-inline:9px!important}
+:host([data-campaign-view]) .store-catalog .text-btn {margin:2px 0 4px;min-height:32px;padding:4px 8px;border:0}
+:host([data-campaign-view]) .product-panel :is(.panel-header,.filters,.workbench-filter-actions,.product-footer) {padding:0;margin-bottom:10px}
+:host([data-campaign-view]) .product-panel .product-footer {padding-top:10px; margin-bottom:0}
+:host([data-campaign-view]) :is(.store-product-list,.product-list) {
+  display:grid!important;grid-template-columns:minmax(0,1fr); max-height:min(55dvh,520px);overflow:auto;gap:6px;padding:5px; margin:0 -5px; scrollbar-width:thin;
+}
+:host([data-campaign-view]) :is(.store-product,.product-row) {
+  white-space:normal;overflow-wrap:anywhere; min-width:0; width:100%; margin:0;gap:8px; padding:10px 8px; border-radius:10px;
+}
+:host([data-campaign-view]) :is(.store-product,.product-row) strong {font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+:host([data-campaign-view]) :is(.store-product,.product-row) img {object-fit:contain;background:#fff;border-radius:6px}
+:host([data-campaign-view]) .product-row .between {flex-wrap:wrap;gap:4px}
+:host([data-campaign-view]) .product-row .product-tags {gap:4px;margin-top:2px}
+:host([data-campaign-view]) .product-row .product-tags span {padding:2px 4px}
+:host([data-campaign-view]) .map-toolbar {padding:0;gap:12px;align-items:center;flex-wrap:wrap}
+:host([data-campaign-view]) .tree-root {margin:14px auto 0;max-width:100%;gap:10px;padding:10px 12px; min-width:0; border-radius:12px}
+:host([data-campaign-view]) .tree-root > div {min-width:0;flex:1;overflow-wrap:anywhere}
+:host([data-campaign-view]) .tree-root .campaign-photo {border-radius:8px; font-size:13px; min-height:36px; padding:6px 10px}
+:host([data-campaign-view]) .tree-branches {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;--branch-gap:10px}
+:host([data-campaign-view]) .tree-branch {border:1px solid var(--cw-line);border-radius:14px; padding:8px;min-width:0}
+:host([data-campaign-view]) .tree-branch-head {border-radius:9px;gap:8px; padding:12px 10px}
+:host([data-campaign-view]) .tree-branch-head h3 {font-size:16px!important}
+:host([data-campaign-view]) .tree-tactic {padding:5px 3px;gap:5px;border-radius:8px;overflow-wrap:anywhere}
+:host([data-campaign-view]) .tree-tactic label {min-height:42px;min-width:0;gap:6px;align-items:center}
+:host([data-campaign-view]) .tree-tactic input {width:17px;height:17px;flex:none;accent-color:var(--cw-ink)}
+:host([data-campaign-view]) #app .tree-tactic .tree-config {
+  padding:6px 8px; width:auto; min-width:48px; min-height:42px; height:auto; flex:0 0 auto; white-space:nowrap;
+}
+:host([data-campaign-view]) #app .tree-tactics {grid-template-columns:minmax(0,1fr)}
+:host([data-campaign-view]) .tree-tactic:has(:checked) {background:#f1eefb}
+:host([data-campaign-view]) :is(.tree-branch-head,.branch-platform.enabled) {background:#e9e5fb!important}
+:host([data-campaign-view]) :is(.branch-amazon .tree-branch-head,[data-channel=amazon].enabled) {background:#ffefd9!important}
+:host([data-campaign-view]) :is(.branch-native .tree-branch-head,[data-channel=other].enabled) {background:#dff0f6!important}
+
+/* Show the actual multi-product controls on the first screen alongside the product picker. */
+:host([data-campaign-view]) .stats-row {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0; margin:0 0 14px; padding:12px 0;
+  border-radius:16px;border:1px solid var(--cw-line);background:#fff;
+}
+:host([data-campaign-view]) .stats-row .stat-card {
+  min-width:0; min-height:0; border-radius:0; padding:0 16px; border:0; border-right:1px solid var(--cw-line);
+}
+:host([data-campaign-view]) .stats-row .stat-card:last-child {border-right:0}
+:host([data-campaign-view]) .stats-row .stat-card :is(.stat-foot,.mini-bars) {display:none}
+:host([data-campaign-view]) .stat-card .stat-main {margin:4px 0 0;font-size:24px;line-height:1.2}
+:host([data-campaign-view]) .stat-card .stat-main strong {font-size:24px!important}
+:host([data-campaign-view]) .map-card .map-toolbar {padding:14px 16px}
+:host([data-campaign-view]) .map-card .map-canvas {
+  padding:12px; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  min-height:0;gap:12px;background:var(--cw-light);
+}
+:host([data-campaign-view]) .map-card :is(.map-root,.branches) {width:100%;grid-column:1/-1;min-width:0;gap:10px}
+:host([data-campaign-view]) .map-root {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px;
+  border:1px solid var(--cw-line); background:#fff;
+}
+:host([data-campaign-view]) .map-root > * {margin:0; overflow-wrap:anywhere; min-width:0}
+:host([data-campaign-view]) .map-root .root-product {flex:1 1 160px}
+:host([data-campaign-view]) .map-root .root-bottom {border:0;padding:0}
+:host([data-campaign-view]) .branch {gap:10px;min-height:0;min-width:0}
+:host([data-campaign-view]) .branch :is(.method,.branch-platform) {
+  border-radius:12px; min-height:0; border-color:var(--cw-line); padding:10px;
+  text-align:left; opacity:1; color:var(--cw-ink); overflow-wrap:anywhere; white-space:normal;
+}
+:host([data-campaign-view]) .branch .branch-platform {width:148px; min-width:0}
+:host([data-campaign-view]) .branch :is(.method,.branch-platform) small {color:var(--cw-muted)!important;line-height:1.4}
+:host([data-campaign-view]) .branch .methods {grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+:host([data-campaign-view]) .branch .method.selected {border-color:#99988e;background:#fff}
+:host([data-campaign-view]) .branch .method.selected .tiny-check {border-radius:50%;background:var(--cw-ink);padding:3px;color:white}
+:host([data-campaign-view]) .branch .method.selected .tiny-check svg {color:white!important}
+:host([data-campaign-view]) .map-card :is(.map-legend,.map-zoom) {position:static;inset:auto;flex-wrap:wrap;gap:5px; align-self:center}
+:host([data-campaign-view]) .map-card .map-bottom {padding:12px 16px}
+:host([data-campaign-view]) .footer-action .btn.secondary {display:inline-flex}
+:host([data-campaign-view]) .footer-action {position:static;flex-wrap:wrap;gap:12px}
+:host([data-campaign-view]) :is(.footer-action,.map-bottom,.config-heading,.rollout-summary-heading,.listing-actions) > * {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+:host([data-campaign-view]) .modal-footer {flex-wrap:wrap;gap:8px}
+:host([data-campaign-view]) .modal-body {min-width:0;overflow:auto;overflow-wrap:anywhere}
+
+/* Configured editor leaves, including ads, creators and the storyboard/video switch. */
+:host([data-campaign-view]) .fc-head {padding-top:0}
+:host([data-campaign-view]) :is(.fc-leaf-head,.fc-productrow) {padding:12px 16px; gap:12px; flex-wrap:wrap; background:white; border:1px solid var(--cw-line); border-radius:16px}
+:host([data-campaign-view]) .fc-leaf-head > div {flex:1 1 240px;overflow-wrap:anywhere}
+:host([data-campaign-view]) .fc-steps {margin:12px 0 0; gap:6px; border:0;flex-wrap:wrap}
+:host([data-campaign-view]) .fc-steps button {border:1px solid var(--cw-line);border-radius:999px;min-height:40px;padding:8px 14px; background:white}
+:host([data-campaign-view]) .fc-steps button[aria-current=step] {background:var(--cw-ink);color:white}
+:host([data-campaign-view]) .fc-canvas .p14-block {border-radius:14px;border:1px solid var(--cw-line);background:white;padding:var(--cw-inset);margin:14px 0}
+:host([data-campaign-view]) .fc-canvas :is(.p14-grid,.p14-stats,.p14-row,.v130-flow,.v130-request,.p14-block) > * {min-width:0; overflow-wrap:anywhere}
+:host([data-campaign-view]) .fc-canvas .p14 :is(input:not([type=checkbox]),select,textarea) {min-width:0;max-width:100%;border-radius:10px}
+:host([data-campaign-view]) .fc-canvas .actions {position:static;flex-wrap:wrap; padding:10px 12px!important;gap:8px}
+:host([data-campaign-view]) .fc-canvas .actions::after {display:none}
+:host([data-campaign-view]) .fc-canvas .actions button {margin:0;white-space:normal}
+
+@container campaign (max-width:1000px) {
+  :host([data-campaign-view]) :is(.workspace-grid,.store-workspace) {grid-template-columns:minmax(0,1fr);gap:12px}
+  :host([data-campaign-view]) :is(.store-product-list,.product-list) {grid-template-columns:repeat(2,minmax(0,1fr)); max-height:260px}
+  :host([data-campaign-view]) .store-catalog .product-filterbar {grid-template-columns:minmax(190px,2fr) repeat(2,minmax(0,1fr))}
+  :host([data-campaign-view]) .store-catalog .filter-search {grid-column:auto}
+  :host([data-campaign-view]) .campaign-toggle {display:inline-flex;align-items:center;justify-content:center}
+  :host([data-campaign-view]) .store-catalog[data-folded] > :not(.store-catalog-heading),
+  :host([data-campaign-view]) .product-panel[data-folded] > :not(.panel-header),
+  :host([data-campaign-view]) .product-panel[data-folded] .product-search {display:none!important}
+  :host([data-campaign-view]) [data-folded] :is(.store-catalog-heading,.panel-title,.panel-header) {margin:0}
+}
+@container campaign (max-width:760px) {
+  :host([data-campaign-view]) .tree-branches {grid-template-columns:minmax(0,1fr);padding:0;margin-top:12px}
+  :host([data-campaign-view]) :is(.tree-branch,.tree-branches)::before,
+  :host([data-campaign-view]) .tree-root::after {display:none}
+  :host([data-campaign-view]) #app .tree-tactic .tree-config,
+  :host([data-campaign-view]) :is(.btn,.campaign-toggle,.fc-leaf-head button,.rollout-buttons button,.listing-actions button) {min-height:44px!important}
+  :host([data-campaign-view]) :is(.workspace-heading,.page-heading) {gap:8px; margin-bottom:12px}
+  :host([data-campaign-view]) .date-pair {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px}
+  :host([data-campaign-view]) .store-catalog .product-filterbar {grid-template-columns:repeat(2,minmax(0,1fr))}
+  :host([data-campaign-view]) .store-catalog .filter-search {grid-column:1/-1}
+  :host([data-campaign-view]) :is(.listing-grid,.config-grid) {grid-template-columns:minmax(0,1fr)}
+  :host([data-campaign-view]) .fc-leaf-head > div {order:-1;flex-basis:100%}
+  :host([data-campaign-view]) .fc-leaf-head button {flex:1 1 120px;padding:8px; min-width:0}
+}
+@container campaign (max-width:600px) {
+  :host([data-campaign-view]) :is(.store-product-list,.product-list) {grid-template-columns:minmax(0,1fr);max-height:228px}
+  :host([data-campaign-view]) .stats-row {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+  :host([data-campaign-view]) .stats-row .stat-card:nth-child(2) {border:0}
+  :host([data-campaign-view]) .stat-card .stat-main strong {font-size:20px!important}
+  :host([data-campaign-view]) .map-card .map-canvas {grid-template-columns:minmax(0,1fr);padding:10px}
+  :host([data-campaign-view]) .map-card .map-zoom {justify-self:start}
+  :host([data-campaign-view]) .branch {flex-direction:column}
+  :host([data-campaign-view]) .branch .branch-platform {width:100%}
+  :host([data-campaign-view]) .branch .methods {grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+  :host([data-campaign-view]) .rollout-summary-heading {display:grid;grid-template-columns:minmax(0,1fr)}
+  :host([data-campaign-view]) :is(.footer-action,.rollout-buttons,.listing-actions) button {flex:auto}
+  :host([data-campaign-view]) .fc-canvas :is(.p14-grid,.p14-stats) {grid-template-columns:minmax(0,1fr)}
+  :host([data-campaign-view]) .fc-canvas .p14-row {flex-wrap:wrap; gap:8px}
+}
+:host([data-campaign-view]) :is(button,a,input,summary,select,textarea):focus-visible,
+body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) :is(button,a,input,select,textarea):focus-visible {
+  outline:3px solid #2764be!important;outline-offset:2px;scroll-margin-block:14px 86px;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  :host([data-campaign-view]) :is(button,.source-card,.tree-tactic,.campaign-plan),
+  body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) :is(button,.promo-result) {
+    transition:transform .12s ease,background-color .12s ease,border-color .12s ease;
+  }
+  :host([data-campaign-view]) :is(button:not(:disabled),.source-card,.campaign-plan):hover,
+  body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) :is(button:not(:disabled),.promo-result):hover {
+    border-color:#8a8a81;transform:translateY(-1px);
+  }
+  :host([data-campaign-view]) button:not(:disabled):active,
+  body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) button:active {transform:translateY(0)}
+}
+@media (prefers-reduced-motion:reduce) {
+  :host([data-campaign-view]) *,body[data-campaign-area] * {
+    transition:none!important;animation:none!important;scroll-behavior:auto!important;
+  }
+  :host([data-campaign-view]) button:hover,body[data-campaign-area] button:hover {transform:none!important}
+}

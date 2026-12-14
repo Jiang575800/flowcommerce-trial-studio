@@ -307,6 +307,9 @@
       if(feedback)feedbackView(feedback);
       if(market)marketView(market);
     }else{
+      // The trial renderer reuses #app for product details. A previous
+      // candidates tab must not hide the detail page's keyword research.
+      delete app.dataset.rwView;
       const form=app.querySelector('#sharedFacts');
       if(form)merchant(form);
     }

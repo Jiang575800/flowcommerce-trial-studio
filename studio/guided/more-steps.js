@@ -22,8 +22,17 @@ function moreSteps(frame) {
     if (route === 'creators' && (I.bridge.a.state().creators||[]).some(c=>c.id===trial.querySelector('[data-person].active')?.dataset.person)) {
       throw Error('这是手动录入的达人档案，请自行修改合作信息。')
     }
-    if ((route === 'work' || route === 'creators') && !I.current()?.demo) {
+    if (['work','creators','fc-promotion'].includes(route) && !I.current()?.demo) {
       throw Error('当前为自有商品，请在原页面手动修改。')
+    }
+    if (route==='work' && I.engine==='flow') {
+      const selected=I.bridge.b.draft().productIds
+      if (!selected.length || !selected.every(id=>I.catalog().some(p=>p.flowId===id && p.demo))) {
+        throw Error('请先核对多商品方案，只有全部选择演示商品时才可代填。')
+      }
+    }
+    if (route==='fc-promotion' && (!win.FCHub?.visible || win.FCHub.current?.id!==I.current()?.flowId || win.FCHub.status?.busy)) {
+      throw Error('推广编辑器正在切换，请等待商品资料就绪。')
     }
   }
   function section(route, name, engine, steps) {
@@ -34,7 +43,8 @@ function moreSteps(frame) {
       }
       // The area and its first tab share the same id. Resolve the explicit tab.
       if (route==='stores') win.Navigation.remember(route,engine)
-      if (I.route !== route || I.engine !== engine || (route==='work' && !trial.querySelector('.tree-root'))) I.show(route,engine)
+      // A multi-product plan shares the work route. Preserve its draft on re-entry.
+      if (I.route !== route) I.show(route,route==='work' ? win.Navigation.engineFor(route) : engine)
       await tick()
       await tick()
       if (I.route !== route) throw Error('未能打开' + name + '，请从原页面进入。')
@@ -59,6 +69,8 @@ function moreSteps(frame) {
     const field = () => root.querySelector(selector)
     return {key,label,group,question,hint,manual:true,read:()=> '人工核对',locate:()=>reveal(field()),visible:()=>available(field())}
   }
+  const checks = (root,group,rows) => rows.map(([key,label,selector,hint]) =>
+    guide(key,label,group,label,hint,root,selector))
   function allowed(route){
     try{verify(route);return true}catch{return false}
   }
@@ -85,7 +97,8 @@ function moreSteps(frame) {
         const old = el.value
         el.value = str(value)
         if (el.value!==str(value) || (!el.validity.valid && !(route==='service' && value===''))) { el.value=old; throw Error('该值不符合原表单的要求。') }
-        el.dispatchEvent(new win.Event(route==='service'?'input':'change',{bubbles:true,composed:true}))
+        const inputEvent = route==='service' || (route==='fc-promotion' && el.type==='number')
+        el.dispatchEvent(new win.Event(inputEvent?'input':'change',{bubbles:true,composed:true}))
         if (selector.includes('brief-')) await win.FlowListing?.flush?.()
         await tick()
         win.UnifiedSelect?.refresh()
@@ -112,7 +125,7 @@ function moreSteps(frame) {
   const tactic = (key,label,platform,question,hint) => {
     const field = () => trial.getElementById('tactic-'+key)
     const read = () => field()?.checked ? 'yes':'no'
-    return {key,label,group:platform+' 推广',question,hint,
+    return {key,label,group:platform+' 推广',question,hint,canWrite:()=>allowed('work'),
       options:[['yes','加入方案'],['no','暂不加入']].map(option), read,
       locate:()=>field()?.closest('.tree-tactic'),visible:()=>available(field()),
       async write(value) {
@@ -133,10 +146,26 @@ function moreSteps(frame) {
         if (read()!==value) throw Error('该推广方式未生效。')
       }}
   }
-  const brief = (key,label,question,hint,config)=>control('work',trial,'[data-listing-brief] [name=brief-'+key+']','brief-'+key,label,'画面与文案',question,hint,config)
+  const workRoot = {querySelector:selector=>(I.engine==='flow'?flow:trial).querySelector(selector)}
+  const brief = (key,label,question,hint,config)=>control('work',workRoot,'[data-listing-brief] [name=brief-'+key+']','brief-'+key,label,'画面与文案',question,hint,config)
   const campaign = [
+    ...checks(doc,'生成推广图',[
+      ['promoFormat','图片格式','#promotion-branch [name=promo-format]','按当前商品和平台选择图文格式。多品方案也只会处理当前一件商品。'],
+      ['promoPrompt','推广图要求','#promotion-branch [name=promo-description]','写清场景、版式和要保留的商品细节。此处使用本地模板。'],
+      ['promoSave','保存描述','#promotion-branch [data-promo-save]','核对商品和格式后手动保存本次需求。生成素材需要单独操作。'],
+      ['promoEdit','编辑推广图','#promotion-branch [data-promo-edit]','查看版本和适用平台，再打开素材创作工作区。'],
+      ['promoBack','返回推广配置','#promotion-branch [data-promo-back]','核对描述和结果后，返回方案检查所选推广方式。']
+    ]),
+    guide('mode','单品或多品','开始前','本次要推广几件商品？','单商品逐一编辑推广方式。多商品共用每日广告预算，切换前请核对草稿。',doc,'#subnav [data-engine][aria-pressed=true]'),
     guide('product','当前商品','开始前','这次要推广的是哪件商品？','核对商品名称和主图。需要更换商品时，先在工作台选好，再继续配置。',trial,'.tree-root'),
     guide('market','目标市场','开始前','推广面向哪个市场？','在目标市场中确认销售地区。切换市场会关联该地区的商品档案和素材草稿。',trial,'#campaignMarket'),
+    ...checks(trial,'单品配置',[
+      ['module','推广模块','.module-menu [data-module][aria-current=page]','核对当前商品、平台与推广方式。'],
+      ['formats','素材格式','.module-content [data-format]','逐项勾选要加入本轮方案的素材类型。'],
+      ['moduleBudget','广告日预算','.module-content input[data-module-option]','核对目标市场的币种和可用营销金额后手动填写。'],
+      ['angle','内容重点','.module-content [data-module-option^="angle-"]','根据商品依据选择尺寸、材质、买家疑问或生活场景。'],
+      ['moduleBack','完成配置','.module-content [data-work=back]','核对配置后，手动返回推广导图。']
+    ]),
     tactic('video','视频生产','TikTok','这轮需要竖屏短视频吗？','适合演示使用过程。勾选后可自行进入配置查看分镜要求，不会自动生成影片。'),
     tactic('images','图文生成','TikTok','需要滑动查看的商品图卡吗？','适合分开展示商品特点和使用场景。选择只会改变本地方案。'),
     tactic('incubation','自营账号','TikTok','计划用自己的账号持续发布吗？','适合规划账号定位和选题。只有本次素材需求时可以跳过。'),
@@ -144,17 +173,28 @@ function moreSteps(frame) {
     tactic('traffic','流量投放','TikTok','本轮需要规划付费流量吗？','仅把 GMV Max 加入本地配置，不会开广告或扣费。'),
     tactic('detail','A+ 商品页','Amazon','需要准备 Amazon A+ 详情页吗？','勾选后可以规划详情模块和卖点。请先核对账号资格与商品信息。'),
     tactic('ads','商品广告','Amazon','需要规划 Amazon 商品推广吗？','只会加入广告草案，不会提交投放、设置真实预算或扣费。'),
-    guide('brief-scope','设计范围','设计需求','要为哪个平台和素材类型准备需求？','先核对当前的平台和类型。修改后，后面的设计参数会应用到所选范围。',trial,'[name=brief-platform]'),
-    guide('description','设计描述','设计需求','希望画面呈现什么场景？','亲自填写使用场景、主体位置和卖点。例如“浅色背景，主体居中，展示面料纹理”。',trial,'[name=brief-description]'),
-    guide('keep','保留元素','设计需求','哪些商品细节必须保留？','注明要保留的颜色、剪裁或纹样，以免设计与实物不符。',trial,'[name=brief-keep]'),
-    guide('avoid','避开内容','设计需求','画面中有哪些内容不要出现？','填写不希望出现的道具、文字和未经验证的效果承诺。',trial,'[name=brief-avoid]'),
+    guide('otherPlatform','其他平台','推广方式','还需要其他平台吗？','选择平台后核对适用方式及账户条件。',trial,'#nativePlatform'),
+    guide('editMethod','编辑推广方式','推广方式','需要修改广告或素材吗？','点击对应方式的配置按钮。编辑器内也可继续使用助手。',trial,'[data-start-module]'),
+    guide('multiSearch','搜索投流商品','多商品','需要组合哪些商品？','按名称或 SKU 筛选。筛选不会移除已经勾选的商品。',flow,'#product-search'),
+    guide('multiProducts','商品组合','多商品','各商品都适合本次投流吗？','逐件勾选，核对 SKU、平台和选中状态。',flow,'[data-product]'),
+    guide('multiMethods','平台和方式','多商品','组合商品适合哪些推广方式？','核对涉及的渠道和素材要求，再点击需要的方式。',flow,'[data-method]'),
+    control('work',flow,'[data-config=budget]','multiBudget','整体日预算','多商品','这组商品共用多少美元日预算？','所有入选商品共用，按整美元填写。仅修改方案草稿。',{min:1,max:100000,step:1,unit:'USD'}),
+    guide('dates','计划周期','多商品','开始日和结束日正确吗？','请按实际排期填写，并检查开始日不晚于结束日。',flow,'[data-config=from]'),
+    control('work',flow,'[data-config=goal]','multiGoal','投流目标','多商品','最希望改善哪项表现？','选择本轮推广的主要目标。'),
+    guide('planName','方案名称','多商品','如何识别这轮推广？','建议填写目标市场、商品组合和排期，方便重开方案时查找。',flow,'[data-config=name]'),
+    guide('brief-scope','设计范围','设计需求','要为哪个平台和素材类型准备需求？','先核对当前的平台和类型。修改后，后面的设计参数会应用到所选范围。',workRoot,'[name=brief-platform]'),
+    guide('description','设计描述','设计需求','希望画面呈现什么场景？','亲自填写使用场景、主体位置和卖点。例如“浅色背景，主体居中，展示面料纹理”。',workRoot,'[name=brief-description]'),
+    guide('keep','保留元素','设计需求','哪些商品细节必须保留？','注明要保留的颜色、剪裁或纹样，以免设计与实物不符。',workRoot,'[name=brief-keep]'),
+    guide('avoid','避开内容','设计需求','画面中有哪些内容不要出现？','填写不希望出现的道具、文字和未经验证的效果承诺。',workRoot,'[name=brief-avoid]'),
     brief('template','模板方向','想用哪种展示模板？','商品展示适合主视觉，细节特写适合突出材质和做工。'),
     brief('ratio','画面比例','画面要用什么比例？','方图可以选 1:1，竖屏可以选 9:16。原平台格式限制仍然有效。'),
     brief('language','内容语言','文案面向哪种语言的买家？','记录文案需求。当前预览不会调用翻译服务。'),
     brief('tone','背景色调','希望背景偏暖还是偏冷？','让主体与背景有足够对比。色调仅影响素材草稿。'),
     brief('layout','排版','内容靠左还是居中？','文字较多时可选靠左，强调单一主体时可选居中。'),
     brief('weight','文字粗细','标题要用多粗的字？','从 400 到 800 之间选整百数。数值越高，文字越粗。',{min:400,max:800,step:100,unit:''}),
-    guide('summary','复核方案','人工确认','平台和推广方式都确认了吗？','核对已选渠道及方式数量。生成、确认、加入监控均由你决定，助手不会自动点击。',trial,'.rollout-summary-heading')
+    guide('assets','生成所选素材','人工确认','所选素材和要求一致吗？','检查素材适用平台与商品，再自行决定是否生成或查看演示成品。',workRoot,'[data-work=generate],[data-flow-generate]'),
+    guide('saveDraft','保存草稿','人工确认','需要保留当前配置吗？','检查商品组合、预算和周期，再自行保存草稿。',flow,'[data-action=save-draft]'),
+    guide('summary','复核方案','人工确认','平台和推广方式都确认了吗？','核对已选渠道及方式数量。生成、确认、加入监控均由你决定，助手不会自动点击。',workRoot,'.rollout-summary-heading,[data-action=review]')
   ]
   const catalog = [
     guide('search','搜索商品或 SKU','商品目录','查找哪件商品？','输入商品名、SKU 或品牌。',flow,'[data-fc-catalog-search]'),
@@ -190,6 +230,11 @@ function moreSteps(frame) {
   ]
   const plans = [
     guide('library','历史方案','方案复核','要复查哪一次试销方案？','检查商品和方案版本。如果还没有记录，可以回投流配置准备方案。',flow,'.section-card .section-heading'),
+    ...checks(flow,'方案复核',[
+      ['single','单品方案','details.campaign-single summary','展开查看商品、市场和推广方式。'],
+      ['restore','重开单品方案','[data-reopen-rollout]','重开会替换当前商品的推广选择。请核对现有草稿，再决定是否继续。'],
+      ['multi','多品方案','[data-plan]','打开方案，核对商品组合、周期和每日预算。']
+    ]),
     guide('backup','方案备份','方案复核','需要留存本地方案吗？','方案保存在当前浏览器。如需导出，请确认内容后自行操作。',flow,'[data-action=export-plans]')
   ]
   const sources = [
@@ -198,20 +243,96 @@ function moreSteps(frame) {
   ]
   const stores = [
     guide('accounts','账户状态','店铺核对','需要连接哪些商品或广告账户？','先核对平台支持范围。演示目录不代表已授权，助手不发起连接。',flow,'.store-grid .store-card:first-child'),
+    guide('storeCatalog','店铺商品','店铺核对','要查看哪家店铺？','找到对应店铺并打开商品中心，核对商品、平台和上架记录。',flow,'[data-store-catalog]'),
     guide('owned','商品归属','店铺核对','商品是否归在正确的店铺？','根据商品数量和数据状态检查店铺归属，再决定是否查看具体商品。',flow,'.section-card .table-wrap')
   ]
   const studio={querySelector:selector=>doc.querySelector('#fc-content')?.shadowRoot?.querySelector(selector)}
+  const backup = checks(doc,'数据与备份',[
+    ['backup','备份工作台','#data [data-backup]','导出后请妥善保管本地数据。恢复备份前先保存当前版本。'],
+    ['reports','业绩报表','#data [data-template=reports]','按模板核对商品、市场、平台、日期和币种。缺失的观测值保持留空。'],
+    ['activity','执行记录','#data [name=planId]','仅在实际执行后关联相应方案、平台和活动编号。'],
+    ['costs','成本记录','#data [data-template=costs]','比对成本模板、货币、数量和计价单位，再手动导入。']
+  ])
+  const creative = checks(doc,'素材创作',[
+    ['tools','编辑方式','#ops-page [data-studio-tool]','按素材类型选择排版、文案与图片或分镜影片。'],
+    ['prompt','修改要求','#ops-page [data-studio-form] [name=prompt]','写明使用场景、保留的商品细节和需要修订的内容。'],
+    ['template','选择模板','#ops-page [data-studio-template]','对照商品和目标平台，确认模板、比例和文字位置。'],
+    ['compare','版本比较','#ops-page #studio-result','对照原始版本，核实外观、文字和授权后再自行确认。'],
+    ['back','返回投流配置','#ops-page [data-studio-back]','从已选素材的修改入口进入，可带入商品和版本。离开前核对草稿。']
+  ])
+  const videoChecks = [
+    ['revise','修改分镜或视频','[data-vi-act=open]','查看原分镜和参考图，确认是否需要修改。'],
+    ['instructions','视频制作要求','.vi-editor','核对商品参考图、时长和修改要求。请求生成前请核对服务配置与费用。'],
+    ['version','成片版本','[data-vi-field=selected]','比较原片和各版本，核实内容与授权后再决定是否采纳。']
+  ]
+  const samples = checks(studio,'样品库',[
+    ['sampleSearch','查找样品','#fc-search','这里提供演示样品。自有商品请返回投流配置核对，选择样品会切换当前商品。'],
+    ['sample','选择样品','[data-sample]','核对样品 SKU 和平台后手动选择。']
+  ])
+  const returnToMap = checks(studio,'核对与返回',[
+    ['save','保存草稿并返回','[data-tree-save]','核对商品和平台，再手动保存编辑并返回推广导图。'],
+    ['return','返回推广导图','[data-tree-back]','返回导图检查所选方式。返回不会发布。']
+  ])
+  const materials = [...samples,...checks(studio,'素材编辑',[
+    ['content','素材类型','.fc-steps [data-step][aria-current=step]','核对素材所属商品、平台和类型。'],
+    ['prompt','图文要求','#v130-prompt','填写所需场景和布局，保留商品真实外观。'],
+    ['art','图片与文案','[data-open-a],[data-w130=bigg]','放大图片，核对文案、细节和商品外观。'],
+    ['storyboard','镜头时间线','[data-f31=select-shot]','按顺序查看每个镜头，核对时长、字幕和展示内容。'],
+    ...videoChecks,
+    ['review','当前素材','#heading','核对图片、文案及参考来源，生成和保存由你决定。']
+  ]),...returnToMap]
+  const promoNumber=(key,field,label,unit,hint)=>control('fc-promotion',studio,'[data-f140="'+field+'"]',
+    key,label,'推广试算',label,hint,{min:0.01,step:0.01,max:unit==='%'?100:99999999,unit})
+  const promotion = [...samples,...checks(studio,'推广设置',[
+    ['current','推广方式','#heading','核对当前商品、平台和推广方式。这里只编辑本地方案，不会投放或扣费。'],
+    ['audience','目标受众','[data-f140=audience],#pm-shared-audience','说明主要买家和使用场景，核对本轮推广目标。'],
+    ['cost','单件成本','[data-f140=cost],#pm-shared-cost','按同一币种核对实际费用，示例数值只用于试算。'],
+    ['creator','选择合作达人','[data-c140$=".chosen"],.pm-creator','核对受众、分佣、样品和授权范围，演示达人信息仅供参考。'],
+    ['rights','合作授权','[data-f140=rights]','核对可用渠道、使用期限和素材归属，确认后再自行联系。'],
+    ['position','账号定位','[data-f140=position]','明确面向谁、持续分享什么内容。'],
+    ['schedule','内容排期','[data-f140="calendar.entries.0.date"]','逐条检查发布时间、制作要求和链接，实际发布后才勾选已发布。'],
+    ['adName','广告活动','[data-f140=adName],#pm-ads-name','按商品和市场命名，另行核对真实的在售商品标识。'],
+    ['dates','观察周期','[data-f140=start],#pm-ads-start','核对开始日和周期，排期变化后请重新检查素材授权。']
+  ]),
+    promoNumber('adDaily','daily','广告日预算','USD','结合天数核对总额。这里只会修改本地演示草稿。'),
+    promoNumber('adBid','bid','默认竞价','USD','对照可承受的单次点击费用，设置起始竞价。'),
+    promoNumber('adConversion','cvr','预估转化率','%','按百分数填写预估点击转化率。试算结果不代表实际成交。'),
+    promoNumber('adRoi','roi','目标 ROI','','按倍数设置目标，结合成本和利润复核。'),
+    ...checks(studio,'投放复核',[
+      ['budget','日预算与出价','#pm-ads-daily','确认广告币种，核对日预算、出价或目标 ROI。'],
+      ['targeting','定向方式','[data-f140=mode],#pm-ads-target','核对定向方式、关键词和排除项。同类商品只用于定向。'],
+      ['media','广告素材','[data-c140=media]','仅选择已获授权且与商品一致的素材。'],
+      ['objective','投放前核对','[data-f140=objective]','核实在售状态、库存、投放资格和本次要验证的目标。'],
+      ['report','数据复盘','[data-f140="reports.kind"]','区分演示报表与实际数据，避免重复计算自然成交和归因订单。']
+    ]),...returnToMap]
   const listing=[
     ['marketplace','销售平台','在哪个平台上架？','选择 Amazon 或 TikTok Shop，后续必填信息会随平台调整。','.fc-platform'],
+    ['kind','商品来源','使用自有商品还是样品？','筛选商品来源，演示样品与自有商品的资料分开维护。','[data-listing-kind]'],
     ['search','查找商品','准备上架哪件商品？','按商品名称或 SKU 搜索，再点商品卡进入上架工作台。','#fc-search'],
-    ['sample','选择商品','选择上架商品','点击商品卡打开上架资料。','[data-sample]'],
+    ['sample','选择商品','选择上架商品','点击商品卡打开上架资料。','[data-sample],[data-listing-owner]'],
     ['identity','当前商品','商品和 SKU 一致吗？','核对商品名、品牌和 SKU。需要切换时打开商品库。','[data-library]'],
     ...['核对规格、价格和库存','比较竞品卖点与目标价格','检查标题和卖点是否有商品资料支撑','核对商品主图与规格','检查详情页图文','逐项复核分镜内容','检查成片是否符合发布要求','预览商品详情并核对平台'].map((hint,i)=>
       ['listing'+i,['商品信息','竞品分析','商品文案','商品图片','详情图文','视频分镜','视频成片','详情页预览'][i],hint+'了吗？','点击高亮的步骤，'+hint+'。核对后再继续。','.fc-steps [data-step="'+i+'"]'])
   ].map(([key,label,question,hint,selector])=>guide(key,label,'商品上架',question,hint,studio,selector))
   listing.push(
-    guide('merchantTabs','上架资料','商品上架','核对上架内容','选择详情、素材或平台草稿。',doc,'#listing-panel .listing-tabs'),
-    guide('draft','平台草稿','商品上架','检查平台草稿','自行核对平台和草稿内容后再保存。',doc,'#listing-panel [data-listing-brief]')
+    ...checks(studio,'视频制作',videoChecks),
+    ...checks(doc,'商品上架',[
+      ['variant','上架规格','#listing-panel [name=scope-variant]','核对父商品和当前 SKU。历史商品的实际可售规格需要补充。'],
+      ['platform','上架平台','#listing-panel [name=scope-platform]','检查当前商品的平台、站点和内容语言。'],
+      ['site','销售站点','#listing-panel [name=scope-market]','检查站点是否与研究市场及上架资料一致。'],
+      ...[['facts','商品资料','逐项核对规格、来源、价格和库存，缺少依据时保留待核实状态。'],
+        ['copy','商品文案','检查标题、卖点和描述，避免无依据的承诺。'],
+        ['images','商品图片','检查主图和各规格配图，确认图片使用权。'],
+        ['details','详情图文','逐项检查图片和文字是否对应实际商品。'],
+        ['video','商品视频','检查拍摄要求、分镜和成片，核对授权。'],
+        ['promotion','推广资料','分别核对达人交付与账号排期。'],
+        ['report','商品业绩','比对对应站点与期间的原始报表。'],
+        ['receipt','发布记录','实际发布后再填写平台链接与时间。']
+      ].map(([key,label,hint])=>['merchant-'+key,label,'#listing-panel .listing-tabs [data-tab='+key+']',hint]),
+      ['draft','保存草稿','#listing-panel [data-listing=save]','检查资料后手动保存，版本确认由你决定。'],
+      ['buyer','买家预览','#listing-panel [data-listing=preview]','核对预览内容、商品与目标平台。'],
+      ['merchantPublish','演示上架','#listing-panel [data-fc-list-product]','核对店铺和平台，手动完成演示上架后配置投流。']
+    ])
   )
   if (win.FCStoreListings) {
     catalog.unshift(guide('scope','当前店铺与平台','商品目录','要查看哪家店铺的上架商品？','在顶部选择店铺，可查看该店在各平台的上架商品。未上架样品请到选品研究查看。',flow,'h1'))
@@ -220,6 +341,8 @@ function moreSteps(frame) {
   }
   return Object.fromEntries([
     section('fc-listing','商品上架','flow',listing),
+    section('fc-materials','商品素材','flow',materials), section('fc-promotion','商品推广','flow',promotion),
+    section('creative','素材创作工作区','trial',creative), section('data','数据与备份','trial',backup),
     section('catalog','商品中心','flow',catalog), section('warehouse','仓储管理','trial',warehouse),
     section('work','投流配置','trial',campaign), section('creators','达人合作','trial',creators),
     section('plans','我的方案','flow',plans), section('sources','平台策略','flow',sources),
