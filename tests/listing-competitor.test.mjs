@@ -58,6 +58,7 @@ for (const [mode,source] of [['public',displayStudio(data)],['local',data]]) {
     const bag = cat.items.find(item=>item.n===12);
     const amazon = present(bag.amazon[1],bag.amazon[1],'amazon');
     assert.deepEqual([amazon.price,amazon.rating,amazon.ratings,amazon.sales.label],['$11.33','4.8','20,635','2K+']);
+    assert.equal(amazon.title,bag.amazon[1].cardTitle);
     assert.equal(present(bag.tiktok[0],bag.tiktok[0],'tiktok').sales.label,'1.1K');
     assert.equal(present(bundle.refs[0],null,'amazon').sales,null);
     assert.equal(present(bundle.ttRefs[0],null,'tiktok').sales.label,'97.4K');

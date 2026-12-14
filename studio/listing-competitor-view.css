@@ -127,3 +127,47 @@ dialog.cmp-drawer {inset:0 0 0 auto;width:min(560px,100vw);height:100dvh;max-hei
   .fc-canvas #main:has(.cmp-view) .actions {flex-wrap:wrap;justify-content:space-between;gap:6px;padding:9px 10px 22px!important}
   .fc-canvas #main:has(.cmp-view) .footstep {display:block;flex-basis:100%;order:1;text-align:left;font-size:12px}
 }
+
+/* The drawer scrolls independently. A second native dialog handles zoom and Escape. */
+.cmp-drawer .cmp-body .cmp-time {color:#686868;font-size:12px;margin-top:12px}
+.cmp-stage {height:clamp(190px,32dvh,310px);margin-top:16px;display:grid;place-items:center;grid-template-rows:minmax(0,1fr);background:#fafafa;border-radius:12px;border:1px solid #eee;overflow:hidden}
+.cmp-stage video,.cmp-stage img,.cmp-zoom img {width:100%;height:100%;object-fit:contain;display:block}
+.cmp-stage video {background:#111}
+.cmp-stage button.cmp-photo,.cmp-section .cmp-aplus,.cmp-zoom button.cmp-enlarge {
+  position:relative;width:100%;height:100%;margin:0;padding:0;background:#fff;border:0;border-radius:0;cursor:zoom-in;display:block
+}
+.cmp-stage .cmp-photo span {display:grid;place-items:center;position:absolute;right:10px;bottom:10px;border:1px solid #ddd;border-radius:50%;width:34px;height:34px;color:#222;background:#fff;font:20px/1 system-ui}
+.cmp-stage .cmp-photo:focus-visible,.cmp-zoom .cmp-enlarge:focus-visible {outline-offset:-3px}
+.cmp-thumbs {display:flex;gap:8px;padding:5px 2px;overflow-x:auto;scrollbar-width:thin;margin:6px 0 0}
+.cmp-thumbs .cmp-thumb {width:58px;height:58px;flex:none;margin:0;padding:3px;border:1px solid #ddd;border-radius:8px;background:#fff}
+.cmp-thumb img {display:block;width:100%;height:100%;object-fit:contain}
+.cmp-thumbs .cmp-thumb[aria-pressed=true] {border-color:#191919;box-shadow:inset 0 0 0 1px #191919}
+.cmp-clips {display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;margin-top:10px}
+.cmp-clips .cmp-clip,.cmp-stage .cmp-retry {background:#fff;color:#222;border:1px solid #ddd;border-radius:18px;padding:6px 12px;font-size:12px}
+.cmp-clips .cmp-clip[aria-pressed=true] {background:#191919;color:#fff;border-color:#191919}
+.cmp-stage .cmp-retry {margin-left:8px}
+.cmp-drawer details.cmp-section {margin:16px 0 0;padding:0;border:0;border-top:1px solid #e6e6e6;background:#fff;border-radius:0}
+.cmp-drawer .cmp-section summary {display:flex;align-items:center;justify-content:space-between;padding:14px 0 0;list-style:none;font-size:15px;font-weight:610;color:#161616;cursor:pointer}
+.cmp-drawer .cmp-section summary::-webkit-details-marker {display:none}
+.cmp-drawer .cmp-section summary::after {content:"";width:7px;height:7px;margin-right:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg)}
+.cmp-drawer .cmp-section[open] summary::after {transform:rotate(225deg)}
+.cmp-drawer .cmp-section :is(ul,p,dl,strong,small) {display:block;margin:10px 0 0;line-height:1.65}
+.cmp-drawer .cmp-section ul {padding-left:19px}
+.cmp-drawer .cmp-section li+li {margin-top:10px}
+.cmp-drawer .cmp-section small {font-size:12px;color:#656565}
+.cmp-drawer .cmp-section .cmp-specs {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px 16px}
+.cmp-specs dt {color:#646464}
+.cmp-specs dd {margin:0}
+.cmp-section .cmp-aplus {height:auto;margin:10px 0}
+.cmp-aplus img {display:block;width:100%;height:auto}
+dialog.cmp-zoom {margin:auto;width:min(1100px,96vw);height:92dvh}
+.cmp-zoom .cmp-body {padding:0;flex:1}
+.cmp-zoom button.cmp-enlarge.is-zoomed {width:max(180%,960px);height:max(180%,960px);max-width:none;cursor:zoom-out}
+@media(max-width:480px) {
+  .cmp-thumbs .cmp-thumb {width:48px;height:48px}
+  .cmp-thumbs {gap:6px}
+  .cmp-summary .cmp-metrics {gap:6px 14px}
+  .cmp-drawer .cmp-summary h3 {font-size:18px}
+  .cmp-drawer .cmp-primary {padding:9px 14px}
+  dialog.cmp-zoom {width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
+}

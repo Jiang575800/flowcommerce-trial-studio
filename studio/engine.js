@@ -2920,6 +2920,14 @@ function renderCompetitors(){
  window.FCCompetitorView.mount($('#body'),{
   platform:S.channel,market:S.site,records:refs25(),refs:d.refs,selected:d.selected,src,
   steps:stepsForChannel().length,footstep:$('#footstep'),notify:toast,
+  videos(ref){
+   const clips=isTikTok()?[]:vd121.products[ref.catalogItem||ref.id]?.clips||[];
+   if(!clips.length)return safeWeb(ref.video)?[{url:safeWeb(ref.video),title:referenceTitle(ref)}]:[];
+   return clips.map(clip=>{
+    const file=vd121.files[clip.k];
+    return {url:uri121(file.f),poster:file.poster,title:clip.t,duration:mvfmt121(file.s)};
+   });
+  },
   async save(refs,selected,added){
    if(busy||D()!==d||added&&!channelReferenceURL(added.url))throw Error();
    const previous={refs:d.refs,selected:d.selected,done:d.done,stale:d.stale,excludedStoryVideos:d.excludedStoryVideos};

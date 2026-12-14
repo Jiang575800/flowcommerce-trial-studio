@@ -58,7 +58,7 @@
     return {
       ref, facts, detail,
       name:ref.short || ref.title,
-      title:detail.title || ref.title || ref.short,
+      title:record?.cardTitle || detail.title || ref.title || ref.short,
       seller:seller === '商家参考' || seller === 'TikTok Shop' ? '' : seller,
       price:(tt ? facts['页面显示价格'] : detail.price) || ref.price || '',
       rating:rating && Number(rating) <= 5 ? rating : '',

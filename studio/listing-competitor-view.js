@@ -50,9 +50,9 @@
     const line = make('div','cmp-numbers');
     const price = make('strong','cmp-price',item.price || '—');
     price.title = t('价格','Price');
-    const rating = make('span','cmp-rating','★ '+(item.rating || '—'));
+    const rating = make('span','cmp-rating',expanded && !item.rating ? '' : '★ '+(item.rating || '—'));
     rating.title = t('评分','Rating');
-    if (expanded && item.ratings) rating.append(make('span','',t(item.ratings+' 条评价',item.ratings+' ratings')));
+    if (expanded && item.ratings) rating.append(make('span','',(item.rating ? ' · ' : '')+t(item.ratings+' 条评价',item.ratings+' ratings')));
     if (!expanded || item.price) line.append(price);
     if (!expanded || item.rating || item.ratings) line.append(rating);
     if (line.children.length) group.append(line);
@@ -97,14 +97,13 @@
     if (product) actions.append(product);
     info.append(actions);
     body.append(info);
-    if (item.title && item.title !== name) body.append(make('h4','',t('商品标题','Product title')),make('p','',item.title));
-    if (item.ref.insight) body.append(make('h4','',t('参考笔记','Notes')),make('p','',item.ref.insight));
+    window.FCCompetitorDetails.render(panel,body,item,scope,name);
     panel.showModal();
   }
 
   function mount(container,scope) {
     const {make,t,button,add} = ui();
-    const {platform,market='US',src=()=>'',records=[],footstep} = scope;
+    const {platform,market='US',src,records=[],footstep} = scope;
     const tt = platform==='tiktok';
     const archive = new Map(records.map(r=>[r.id,r]));
     const present = ref=>window.FCCompetitorModel.read(ref,archive.get(ref.catalogItem),platform);
