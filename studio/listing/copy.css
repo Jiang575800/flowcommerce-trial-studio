@@ -69,3 +69,13 @@
   #body .lc-copy-workspace .lc-output-actions button {min-height:38px}
   #body .lc-copy-workspace textarea {font-size:16px}
 }
+
+/* On short screens, let the footer scroll with the form so both rows of
+   controls are reachable even when the platform picker wraps. */
+@media (max-width:720px) and (max-height:760px), (max-height:540px) {
+  .fc-canvas #main:has(.lc-copy-workspace,.lc-buyer-frame) .actions {
+    position:relative!important;
+    bottom:auto!important;
+    margin-bottom:72px!important
+  }
+}
