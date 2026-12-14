@@ -168,6 +168,29 @@ async function checkContent(platform) {
   assert.equal(await picker.inputValue(),expected[0]);
 }
 
+// A photo is added in product information, then selected in step five.
+async function checkPhotoHandoff() {
+  await step(0);
+  const photos = find('.c25-photoarea .thumbs122 button');
+  const previous = await photos.count();
+  const name = 'Opening detail.jpg';
+  const buffer = await readFile(new URL('../studio/thumbs/p124.jpg',import.meta.url));
+  await find('#files').setInputFiles({name,mimeType:'image/jpeg',buffer});
+  await photos.nth(previous).waitFor({state:'attached'});
+  await step(4);
+  await ready();
+  const picker = find('[data-switch130="rich"]');
+  if (!await picker.count()) await act('edit-visual');
+  await picker.selectOption({label:name});
+  const selected = await picker.inputValue();
+  await act('edit-visual');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await ready();
+  await act('edit-visual');
+  assert.equal(await picker.inputValue(),selected);
+  assert.equal(await picker.locator('option:checked').innerText(),name);
+}
+
 try {
   for (const platform of ['amazon','tiktok']) {
     await references(platform);
@@ -175,6 +198,7 @@ try {
     await checkContent(platform);
     console.log(platform,'selected competitors, saved edits, images, downloads, buyer and restore verified');
   }
+  await checkPhotoHandoff();
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();

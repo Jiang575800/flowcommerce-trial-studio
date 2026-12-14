@@ -2693,7 +2693,7 @@ document.addEventListener('change',e=>{
   guarded(renderTTImport);return
  }
  if(x.ttAttr||x.ttPackage||x.ttVar){save();return}
- if(el.id==='files'){const f=[...(el.files||[])];el.value='';guarded(()=>upload(f));return}
+ if(el.id==='files'){const f=[...(el.files||[])];el.value='';guarded(()=>upload(f)).then(fcSync);return}
  if(x.f){if(el.type==='number'&&el.value&&!el.validity.valid){const val=x.f==='stock'?Math.max(0,Math.floor(Number(el.value)||0)):Math.max(0,Number(el.value)||0);el.value=String(val);updateFact(x.f,el.value)}save();return}
  if(x.setting==='site')return chooseMarket(el.value,SITES[el.value].lang);
  if(x.setting==='lang')return chooseMarket(S.site,el.value);
@@ -2722,7 +2722,7 @@ document.addEventListener('dragend',()=>{drag=null;document.querySelectorAll('.d
 document.addEventListener('dragover',e=>{const target=e.target.closest('#droptarget,[data-drag]');if(target){e.preventDefault();if(target.id==='droptarget')target.classList.add('over')}});
 document.addEventListener('dragleave',e=>e.target.closest('#droptarget')?.classList.remove('over'));
 document.addEventListener('drop',e=>{const target=e.target.closest('#droptarget,[data-drag]');if(!target)return;e.preventDefault();target.classList.remove('over');
- if(target.id==='droptarget'){if(!busy)guarded(()=>upload(e.dataTransfer.files));return}
+ if(target.id==='droptarget'){if(!busy)guarded(()=>upload(e.dataTransfer.files)).then(fcSync);return}
  if(drag!==null){
   const from=drag,to=Number(target.dataset.drag);drag=null;
   if(target.hasAttribute('data-shot-id'))return moveIntakePhoto(from,to);
