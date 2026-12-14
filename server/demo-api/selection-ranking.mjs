@@ -1,3 +1,4 @@
+import {readSelectionIndex, writeSelectionIndex, selectionPage} from './selection-index.mjs';
 import {SelectionScoreStore, SCORE_KEYS} from './selection-score-store.mjs';
 import {approvedRecommendationPool} from './selection-recommendation-pool.mjs';
 import {recommendationDestination, screenRecommendationCatalog} from './selection-country-screening.mjs';
@@ -199,7 +200,19 @@ export function rankSelection(input) {
   return rankSelectionFor(input, false);
 }
 
-function rankSelectionFor(input, recommendations, destination = null) {
+// Run as part of data preparation, never during server startup. Use the same
+// transaction and predicates as live recommendations, then publish atomically.
+export function prepareRecommendationIndex() {
+  // Seeding a new store may update the file stamp. Reopen it before indexing.
+  const store = new SelectionScoreStore();
+  try { store.seed(); } finally { store.close(); }
+  const index = rankSelectionFor({page:1,pageSize:5},true,recommendationDestination('US','amazon'),true);
+  if (!index) return null;
+  const bytes = writeSelectionIndex(index.path,index.key,index.ranking);
+  return {bytes, count:index.ranking.order.length, revision:index.revision};
+}
+
+function rankSelectionFor(input, recommendations, destination = null, prepare = false) {
   objectKeys(input, ['market','platform','sourceMode','categoryId','query','asins','budgetCny','weights','weightPresetId',
     'page','pageSize','scoreRevision','ruleVersion','productFacts'], '候选排序包含未支持的参数。');
   const {market='US', platform='amazon', sourceMode='historical', page=1, pageSize=20, categoryId, budgetCny} = input;
@@ -307,10 +320,17 @@ function rankSelectionFor(input, recommendations, destination = null) {
       return {counts,examples,budget,prioritizedCount,screen:destinationScreening?.summary,order:ordered};
     }
 
+    if (prepare) {
+      if (!cacheKey) return null;
+      return {path:store.rankingIndexPath,key:cacheKey,ranking:scan(),revision:scoreRevision};
+    }
     const cached = cacheKey && lastRanking?.key === cacheKey;
-    const ranking = cached ? lastRanking.value : scan();
+    const defaultScope = cacheKey && destination.market === 'US' && destination.platform === 'amazon' &&
+      SCORE_KEYS.every(key => scoring.weights[key] === presets.amazon[key]);
+    const prepared = !cached && defaultScope ? readSelectionIndex(store.rankingIndexPath,cacheKey) : undefined;
+    const ranking = cached ? lastRanking.value : prepared ?? scan();
     const {counts,examples,budget,prioritizedCount,screen} = ranking;
-    let displayed = ranking.order.slice(start, end);
+    let displayed = selectionPage(ranking.order,start,end);
     if (cacheKey && displayed.length) {
       // Re-read only this page from the same SQLite snapshot. IN does not
       // guarantee ordering, so always restore the exact scored ASIN order.

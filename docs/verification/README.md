@@ -58,6 +58,8 @@
 
 ## 后端选品分页
 
+以下为首次分页优化的历史数据。之后增加了数据准备阶段的推荐索引，见[新进程首查实测、首个 HTTP 请求及复现步骤](cold-recommendations.md)。
+
 在同一对 SQLite 文件上交替运行改前、改后代码三轮。每轮新建一个 Node 进程，测量同步函数 `recommendSelection({destinationMarket:'US', destinationPlatform:'amazon', page:1, pageSize:5})`。第二页带首轮返回的评分修订号。初始化数据有 36,285 行，本次修订号为 2。计时包含打开和校验数据库、筛查、排序、取详情与组装结果，排除浏览器、HTTP、进程启动和测试摘要生成。机器负载会影响绝对时延。
 
 | 操作 | 每版样本数 | 改前中位 ms | 改后中位 ms |

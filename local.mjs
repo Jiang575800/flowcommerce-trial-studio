@@ -11,7 +11,7 @@ import {readFile} from 'node:fs/promises';
 import {createSite} from './routes.js';
 import {demoFetch} from './server/demo-api/http.mjs';
 import {nativeFetch} from './server/demo-api/native-compat.mjs';
-import {selectionRankingErrorResponse, selectionRankingMethod} from './server/demo-api/selection-ranking-http.mjs';
+import {selectionRankingBuffer, selectionRankingErrorResponse, selectionRankingMethod} from './server/demo-api/selection-ranking-http.mjs';
 
 const originalDigest = webcrypto.subtle.digest.bind(webcrypto.subtle);
 webcrypto.subtle.digest = async function (algorithm, bytes) {
@@ -25,6 +25,8 @@ webcrypto.subtle.digest = async function (algorithm, bytes) {
 const staticDemo = process.env.FLOW_PUBLIC_STATIC_DEMO === '1'
   ? await (await import('./static-demo/respond.mjs')).createStaticDemoResponse()
   : null;
+// Load route definitions before accepting traffic, without querying SQLite.
+if (!staticDemo) await import('./server/demo-api/selection-ranking.mjs');
 const html = staticDemo ? '' : (await composeMonitor(await readFile(new URL('index.html', import.meta.url), 'utf8')))
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
 const site = createSite(html);
@@ -75,7 +77,18 @@ const server = http.createServer(async (req, res) => {
     const bodyInput=skipBody?undefined:await receiveBody(req,controller.signal,limitBody?bodyLimit:Infinity);
     const boundPort = server.address().port;
     const requestHost = req.headers.host === `localhost:${boundPort}` ? req.headers.host : `${host}:${boundPort}`;
-    const request = new Request(`http://${requestHost}${req.url}`, {
+    const url = new URL(`http://${requestHost}${req.url}`);
+    if (rankingMethod && !staticDemo && url.pathname === requestPath) {
+      const started = performance.now();
+      const result = await selectionRankingBuffer({url,method:req.method,origin:req.headers.origin,
+        body:bodyInput,signal:controller.signal});
+      const bytes = Buffer.from(JSON.stringify(result.body));
+      res.writeHead(result.status,{...result.headers,'Content-Length':bytes.length,
+        'Server-Timing':'selection;dur=' + (performance.now()-started).toFixed(3)});
+      res.end(bytes);
+      return;
+    }
+    const request = new Request(url, {
       method: req.method,
       headers: req.headers,
       body: bodyInput, signal:controller.signal,

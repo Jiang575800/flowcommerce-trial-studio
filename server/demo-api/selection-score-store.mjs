@@ -131,6 +131,7 @@ export class SelectionScoreStore {
       throw new RequestError(409, 'SELECTION_SCORE_SOURCE_PATH_CONFLICT', '评分库与美国站历史母表须使用不同文件。');
     }
 
+    this.rankingIndexPath = scorePath + '.us-amazon.rank';
     this.#openedFiles = [[sourcePath, fileStamp(sourcePath, source)], [scorePath, fileStamp(scorePath, destination)]];
     mkdirSync(dirname(scorePath), {recursive: true});
     this.db = new DatabaseSync(scorePath);

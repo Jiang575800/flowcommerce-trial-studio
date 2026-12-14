@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {copyFileSync, mkdtempSync, renameSync, rmSync} from 'node:fs';
+import {copyFileSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync, StatementSync} from 'node:sqlite';
 import {test} from 'node:test';
-import {recommendSelection, updateSelectionScores} from '../../server/demo-api/selection-ranking.mjs';
+import {prepareRecommendationIndex, recommendSelection, updateSelectionScores} from '../../server/demo-api/selection-ranking.mjs';
 import {approvedRecommendationPool as pool} from '../../server/demo-api/selection-recommendation-pool.mjs';
 
 const featured = pool.items.map(item => item.asin);
@@ -52,8 +52,7 @@ function fixture(t) {
   return {market, scores};
 }
 
-test('相同条件重复查询和翻页只取所需商品行，不重新遍历整个母表', t => {
-  fixture(t);
+function countRows(t) {
   // Count product rows crossing the SQLite boundary, independently of CPU speed.
   let rows = 0;
   const {iterate, all} = StatementSync.prototype;
@@ -69,11 +68,17 @@ test('相同条件重复查询和翻页只取所需商品行，不重新遍历�
     if (this.sourceSQL.includes('market_products')) rows += result.length;
     return result;
   });
+  return () => { const count = rows; rows = 0; return count; };
+}
+
+test('相同条件重复查询和翻页只取所需商品行，不重新遍历整个母表', t => {
+  fixture(t);
+  const count = countRows(t);
   const first = query();
-  assert.ok(rows >= first.pagination.total);
+  assert.ok(count() >= first.pagination.total);
   for (const page of [1,2,4]) {
-    rows = 0;
     const result = query({page, scoreRevision:first.scoreRevision});
+    const rows = count();
     assert.equal(result.items.length, 5);
     assert.ok(rows <= result.items.length, `page ${page} read ${rows} product rows`);
   }
@@ -177,4 +182,65 @@ test('WAL 中的已提交变更立即生效，母表版本错误和缺失不回�
   assert.throws(() => query(), {code:'US_MARKET_DATASET_NOT_FOUND'});
   renameSync(market+'.offline', market);
   assert.equal(query().items[0].asin, featured[14]);
+});
+
+test('准备索引后首次只取当前页，按默认预设与显式等效权重跨页，并能回退到现场排序', t => {
+  const {scores} = fixture(t);
+  const request = {weights:undefined,pageSize:20};
+  const live = query(request);
+  const rest = query({...request,page:2});
+  query({destinationMarket:'GB'}); // evict the in-process order
+  const info = prepareRecommendationIndex();
+  assert.equal(info.count,live.pagination.total);
+  const count = countRows(t);
+  assert.deepEqual(query(request),live);
+  assert.equal(count(),20);
+  assert.deepEqual(query({...request,page:2}),rest);
+  assert.equal(count(),rest.items.length);
+  assert.deepEqual(query({...request,page:3}).items,[]);
+  assert.equal(count(),0);
+  query({weightPresetId:'tiktok_shop',weights:undefined});
+  assert.ok(count() >= info.count);
+  const explicit = query({weights:live.scoring.effectiveWeights,pageSize:5});
+  assert.equal(count(),5);
+  assert.equal(explicit.scoring.mode,'custom');
+  assert.deepEqual(explicit.items,live.items.slice(0,5));
+  const file = scores + '.us-amazon.rank';
+  const valid = readFileSync(file);
+  const corrupt = Buffer.from(valid);
+  corrupt[corrupt.length-3] ^= 1;
+  for (const bytes of [corrupt,valid.subarray(0,12)]) {
+    query({destinationMarket:'GB'});
+    count();
+    writeFileSync(file,bytes);
+    assert.deepEqual(query(request),live);
+    assert.ok(count() >= info.count);
+  }
+});
+
+test('已落盘的顺序随换库、改分、规则范围变化而失效，旧评分版本不能读取', t => {
+  const {market,scores} = fixture(t);
+  const prepared = prepareRecommendationIndex();
+  const count = countRows(t);
+  const request = {weights:undefined};
+  const first = query(request);
+  assert.equal(count(),5);
+  assert.equal(first.items[0].asin,featured[0]);
+  assert.equal(query({...request,destinationMarket:'GB'}).items[0].asin,featured[1]);
+  assert.ok(count() >= prepared.count);
+  copyFileSync(market,market+'.next');
+  edit(market+'.next',db=>db.prepare('UPDATE market_products SET purchase_signal=0 WHERE asin=?').run(others[0]));
+  renameSync(market+'.next',market);
+  assert.equal(query(request).pagination.total,prepared.count-1);
+  assert.ok(count() >= prepared.count);
+  prepareRecommendationIndex();
+  updateSelectionScores({items:[{asin:featured[18], scores:factors(100,100)}]});
+  assert.throws(()=>query({...request,scoreRevision:prepared.revision}),{code:'SELECTION_SCORE_REVISION_MISMATCH'});
+  assert.equal(query(request).items[0].asin,featured[18]);
+  prepareRecommendationIndex();
+  edit(scores,db=>db.exec('PRAGMA journal_mode=WAL'));
+  assert.equal(prepareRecommendationIndex(),null);
+  count();
+  assert.equal(query(request).items[0].asin,featured[18]);
+  assert.ok(count() >= prepared.count);
 });
