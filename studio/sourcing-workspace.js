@@ -118,21 +118,21 @@
     line.append(el('strong','',fmt(cost.landed)),el('small','','CNY'));
     drawing.append(line);
     const parts = [
-      [['採購','Purchase'],cost.cost,'blue'],[['運費','Freight'],data.freight,'lilac'],
-      [['包裝','Packaging'],data.pack,'sand'],[['稅費','Tax'],data.customs,'grey'],[['退稅抵減','Rebate deduction'],data.rebate ?? 0,'coral']
+      [['採購','Purchase'],cost.cost,'purchase'],[['運費','Freight'],data.freight,'freight'],
+      [['包裝','Packaging'],data.pack,'pack'],[['稅費','Tax'],data.customs,'tax'],[['退稅抵減','Rebate deduction'],data.rebate ?? 0,'rebate']
     ];
     const stack = el('div','sc-stack');
     stack.setAttribute('aria-hidden','true');
     const key = el('ul','sc-legend');
-    for (const [label,value,color] of parts) {
+    for (const [label,value,part] of parts) {
       const amount = value === null || value === '' || value === undefined ? null : Number(value);
-      if (amount > 0 && color !== 'coral') {
-        const bar = el('i','sc-' + color);
+      if (amount > 0 && part !== 'rebate') {
+        const bar = el('i','sc-' + part);
         bar.style.flexGrow = String(amount);
         stack.append(bar);
       }
       const row = el('li');
-      row.append(el('i','sc-' + color),el('span','',label),el('b','',fmt(color === 'coral' && amount > 0 ? -amount : amount)));
+      row.append(el('i','sc-' + part),el('span','',label),el('b','',fmt(part === 'rebate' && amount > 0 ? -amount : amount)));
       key.append(row);
     }
     drawing.append(stack,key);
@@ -212,7 +212,9 @@
     const nav = el('div','sc-switch');
     nav.dataset.noI18n = '';
     nav.setAttribute('aria-label',t('成本參數','Cost inputs'));
+    let previous, reveal;
     const switchTo = key => {
+      if (key === previous) return;
       costTabs.set(productKey,key);
       const ids = groups.find(row => row[0] === key)[2];
       for (const input of fields.querySelectorAll('input')) {
@@ -220,6 +222,14 @@
         if (field && groups.some(row => row[2].includes(input.id))) field.hidden = !ids.includes(input.id);
       }
       for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.scTab === key));
+      // Only an explicit group change should move the fields, never an input update or re-render.
+      reveal?.cancel();
+      if (previous && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const offset = groups.findIndex(g => g[0] === key) > groups.findIndex(g => g[0] === previous) ? 6 : -6;
+        reveal = fields.animate?.([{opacity:.45,transform:'translateX(' + offset + 'px)'},{opacity:1,transform:'none'}],
+          {duration:165,easing:'cubic-bezier(.2,.7,.2,1)'});
+      }
+      previous = key;
     };
     const active = costTabs.get(productKey) || 'scale';
     tabs(nav, groups.map(([key,name]) => [key,name]), active, switchTo);
@@ -242,13 +252,13 @@
     if (!view || !quotes || view.dataset.scQuick) return;
     const hero = view.querySelector('[data-cost-hero]');
     const metrics = view.querySelector('.quick-metrics');
-    const workspace = view.querySelector('.quick-workspace');
+    const breakdown = view.querySelector('[data-cost-breakdown]');
     const heading = view.querySelector('.quick-heading');
-    if (!hero || !metrics || !workspace || !heading) return;
+    if (!hero || !metrics || !breakdown || !heading) return;
     view.dataset.scQuick = 'true';
     const summary = el('div','sc-quick-overview');
-    summary.append(hero,metrics);
     heading.after(summary);
+    summary.append(heading,hero,metrics,breakdown);
     heading.querySelector('h2')?.prepend(icon('coins'));
   }
 
@@ -423,6 +433,31 @@
         head.classList.add('sc-single-title');
         const img = image(I.current?.()?.image,'sc-product-image');
         if (img) head.prepend(img);
+        // Preserve the complete listing for inspection. Compact historical titles come from
+        // the selected record, never by splitting translated or user-provided names.
+        const title = head.querySelector('h1');
+        if (!window.FCStaticDemo && title && title.textContent.length > 80) {
+          const record = window.NativeBackend?.record?.(I.current?.()?.id);
+          const asin = record?.selectionRef?.sourceAsin;
+          if (record?.sourceMode === 'historical' && record.productType && asin && record.month) {
+            const identity = el('span','sc-record');
+            const source = el('small','',['美國 Amazon · 歷史樣本 ' + record.month,'Amazon US · Historical sample ' + record.month]);
+            identity.append(el('span','',record.productType),source,el('small','','ASIN ' + asin));
+            const listing = el('span','sc-record-listing');
+            listing.append(...title.childNodes);
+            title.append(identity,listing);
+          }
+          const toggle = btn(null, () => {
+            const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+            toggle.setAttribute('aria-expanded', String(expanded));
+            costLabel(toggle, expanded ? ['收起標題','Collapse title'] : ['完整標題','Full title']);
+          }, 'sc-title-toggle');
+          costLabel(toggle, ['完整標題','Full title']);
+          title.id ||= 'sc-product-title';
+          toggle.setAttribute('aria-controls', title.id);
+          toggle.setAttribute('aria-expanded', 'false');
+          head.append(toggle);
+        }
       }
       if (window.FCStaticDemo) {
         quickDashboard(trial);
@@ -431,6 +466,10 @@
       paintSingle(trial,I);
     }
     const panel = document.querySelector('#ops-panel');
+    // Locale updates can reinsert the batch panel ahead of the live search.
+    // Keep the same reading order without rebuilding or interrupting the draft.
+    const live = document.querySelector('#ops-panel ~ #native-live-sourcing');
+    if (live && !live.contains(document.activeElement)) panel.before(live);
     watch(panel);
     watch(document.querySelector('#content'));
     const view = panel?.querySelector('.sourcing-v6');

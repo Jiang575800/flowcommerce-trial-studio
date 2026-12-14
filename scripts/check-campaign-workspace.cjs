@@ -31,6 +31,23 @@ async function checkWorkspace(page,url,viewport) {
   const firstControl = await top(trial+'.tree-config');
   assert(firstControl > 0 && firstControl < viewport.height-40);
   await width('Single product');
+  const selected = field(trial+'.method-count');
+  assert.equal(await selected.innerText(),'已选 0 项');
+  const methodChoice = trial+'[data-tree-module="Amazon:ads"]';
+  await click(methodChoice);
+  await page.waitForFunction(() => Integration.roots['trial-host'].querySelector('.method-count')?.textContent === '已选 1 项');
+  await click(methodChoice);
+  assert.equal(await selected.innerText(),'已选 0 项');
+  await field(trial+'.tree-root .workspace-market').waitFor();
+  if (!narrow) {
+    const product = await field(trial+'.tree-root img').boundingBox();
+    const market = await field(trial+'.workspace-market').boundingBox();
+    assert(Math.abs(product.y - market.y)<30,'Destination must be beside the product');
+    const search = await field(trial+'#trial-library-search').boundingBox();
+    const filter = await field(trial+'#trial-library-store + button').boundingBox();
+    assert(search.y + search.height < filter.y,'Filters must clear the search');
+  }
+  await field('#content').evaluate(el => {el.scrollTop=0;});
   if (narrow) {
     await click('#subnav .pm-module-trigger');
     await page.keyboard.press('Escape');

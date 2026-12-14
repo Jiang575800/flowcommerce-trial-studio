@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const stylesheet = new URL('research-workspace.css', document.currentScript.src).href;
-  const tone = ['#a9cbdd', '#d3bddb', '#edc49c', '#beaeb1', '#b9c6c8'];
+  const tone = ['#24241f', '#e6532d', '#dcab67', '#a79786', '#78796e'];
   const icons = {
     country:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
     channel:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 20h8m-4-3v3"/>',
@@ -224,6 +224,13 @@
   function staticSnapshot(panel) {
     const region=panel.querySelector('[data-static-demo]');
     if(!region)return;
+    const title=panel.closest('[data-selection-recommendations]')?.querySelector('h2');
+    if(title){
+      const source=component(title,'.rw-source',()=>{
+        const el=node('span','rw-source');el.dataset.noI18n='';title.append(el);return el;
+      });
+      setText(source,tr('公開演示 · 模擬評分','Public demo · Simulated scores'));
+    }
     const screening=region.querySelector('.static-screening');
     const cards=[...region.querySelectorAll('[data-static-search]')];
     if(screening){
@@ -257,8 +264,10 @@
       });
       draw(ring,[scoreLabel,scoreValue],()=>{
         const value=node('b','',scoreValue),unit=node('span','',scoreLabel);
-        value.style.setProperty('--rw-score',Math.max(0,Math.min(100,Number(scoreValue)))+'%');
-        return [unit,value];
+        const track=node('i','rw-track'),fill=node('i');
+        fill.style.width=Math.max(0,Math.min(100,Number(scoreValue)))+'%';
+        track.setAttribute('aria-hidden','true');track.append(fill);
+        return [unit,track,value];
       });
       score.classList.add('rw-sr');
     }
@@ -311,7 +320,14 @@
       // candidates tab must not hide the detail page's keyword research.
       delete app.dataset.rwView;
       const form=app.querySelector('#sharedFacts');
-      if(form)merchant(form);
+      if(form){
+        // The keyword tool can arrive before or after the product. Give it the
+        // same reading and tab order after the form on either render path.
+        const heading=app.querySelector(':scope > .head');
+        if(heading && heading!==app.firstElementChild)app.prepend(heading);
+        if(live?.nextElementSibling && !live.contains(app.getRootNode().activeElement))app.append(live);
+        merchant(form);
+      }
     }
   }
   // The static engine scrolls using the height of its sticky filter. Here the compact filter can
@@ -335,13 +351,26 @@
       if(rect.top<visibleTop || rect.top>=visibleBottom-40)scroller.scrollBy({top:rect.top-visibleTop,behavior:'instant'});
     });
   }
+  // Animate only the newly requested section. Typing, scoring and observer renders stay still.
+  function revealSection(el) {
+    if(!el?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    el.animate([{opacity:.4,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
+      {duration:190,easing:'cubic-bezier(.2,.75,.25,1)'});
+  }
   function clicked(event) {
     const target=event.target.closest?.('button');if(!target || window.Integration?.route!=='research')return;
-    if(target.dataset.rwChoose){field=target.dataset.rwChoose;render();}
+    if(target.dataset.rwChoose){
+      if(field===target.dataset.rwChoose)return;
+      field=target.dataset.rwChoose;render();
+      revealSection(app.querySelector('.rw-field-active'));
+    }
     else if(target.dataset.rwView){view=target.dataset.rwView;render();}
     else if(target.hasAttribute('data-rw-topic')){topic=Number(target.dataset.rwTopic);render();}
     else if(target.dataset.rwPolicy){policyView=target.dataset.rwPolicy;render();}
-    else if(target.dataset.rwEvidence){detailView=target.dataset.rwEvidence;render();}
+    else if(target.dataset.rwEvidence && target.dataset.rwEvidence!==detailView){
+      detailView=target.dataset.rwEvidence;render();
+      revealSection(app.querySelector('[data-static-evidence] :is(details,.static-evidence-policy):not(.rw-inactive)'));
+    }
     else if(target.hasAttribute('data-static-view')){
       detailView='score';schedule();revealAfterPaint(()=>app?.querySelector('[data-static-evidence]:not([hidden])>section'));
     }

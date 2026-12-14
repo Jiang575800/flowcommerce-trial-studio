@@ -93,8 +93,10 @@
   body[data-scene=workspace] .global-modal-body { min-width: 0 }
 }
 @media (max-width: 540px) {
-  body[data-scene=workspace] .site-header :is(#menu,button[data-route=data]) {
+  body[data-scene=workspace] .site-header #menu {
     --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E");
+  }
+  body[data-scene=workspace] .site-header :is(#menu,button[data-route=data]) {
     display: inline-grid;
     place-items: center;
     flex: none;

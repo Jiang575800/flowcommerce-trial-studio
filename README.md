@@ -42,7 +42,7 @@ npm run test:demo
 FLOW_NATIVE_COMMUNITY_MODE=simulation FLOW_NATIVE_SOURCING_MODE=simulation npm start
 ```
 
-已有工作库升级到此版本时，执行一次 `npm run demo:setup`。默认美国 Amazon 权重的推荐顺序会在数据准备时生成。评分或数据源变更后，新请求自动按最新数据库重算。需要让下一次启动也复用新排序，可执行 `npm run demo:index`。详见[首次查询实测和索引说明](docs/verification/cold-recommendations.md)。
+已有工作库升级到此版本时，执行一次 `npm run demo:setup`。数据准备时生成美国 Amazon 默认权重的推荐顺序和前 20 款详情。命中且校验通过时，第一页最多 20 条直接读取这份派生数据。评分或数据源变更后，新请求自动按最新数据库重算。需要让下一次启动也复用新排序，可执行 `npm run demo:index`。详见[最新首查实测和失效条件](docs/verification/workspace-refresh.md)。
 
 后端和工作台默认地址为 `http://127.0.0.1:43220/`。在另一个终端可启动 v0.5.0 联调页，默认地址为 `http://127.0.0.1:43221/`：
 

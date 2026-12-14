@@ -1,5 +1,5 @@
 import {readSelectionIndex, writeSelectionIndex, selectionPage} from './selection-index.mjs';
-import {SelectionScoreStore, SCORE_KEYS} from './selection-score-store.mjs';
+import {SelectionScoreStore, SCORE_KEYS, preparedFiles} from './selection-score-store.mjs';
 import {approvedRecommendationPool} from './selection-recommendation-pool.mjs';
 import {recommendationDestination, screenRecommendationCatalog} from './selection-country-screening.mjs';
 import {legalMetadata} from './legal-screening.mjs';
@@ -18,6 +18,7 @@ const validDecimal = value => typeof value === 'number' && Number.isFinite(value
 const textOrder = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const words = title => title.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? [];
 const featuredCount = 5;
+const preparedPageSize = 20;
 // At most one compact ordering, never full product rows or an open connection.
 // Above this bound keep the original result-window heap.
 const maxIndexedRows = 100_000;
@@ -108,8 +109,17 @@ export function recommendSelection(input) {
   const {destinationMarket, destinationPlatform, ...request} = input;
   const destination = recommendationDestination(destinationMarket, destinationPlatform);
   if (paged) {
-    try { return rankSelectionFor(request, true, destination); }
-    catch (error) {
+    try {
+      const {page,pageSize=20,scoreRevision} = request;
+      if (page === 1 && positiveInteger(pageSize) && pageSize <= preparedPageSize && destination) {
+        const scoring = scoringFor(request);
+        if (isPreparedScope(destination,scoring)) {
+          const result = preparedPage(destination,scoring,pageSize,scoreRevision);
+          if (result) return result;
+        }
+      }
+      return rankSelectionFor(request, true, destination);
+    } catch (error) {
       // This covers failures during open, read, page hydration and COMMIT.
       lastRanking = undefined;
       throw error;
@@ -206,10 +216,55 @@ export function prepareRecommendationIndex() {
   // Seeding a new store may update the file stamp. Reopen it before indexing.
   const store = new SelectionScoreStore();
   try { store.seed(); } finally { store.close(); }
-  const index = rankSelectionFor({page:1,pageSize:5},true,recommendationDestination('US','amazon'),true);
+  const index = rankSelectionFor({page:1,pageSize:preparedPageSize},true,recommendationDestination('US','amazon'),true);
   if (!index) return null;
-  const bytes = writeSelectionIndex(index.path,index.key,index.ranking);
+  const bytes = writeSelectionIndex(index.path,index.key,index.ranking,index.firstPage,index.hasDetails);
   return {bytes, count:index.ranking.order.length, revision:index.revision};
+}
+
+function isPreparedScope(destination,scoring) {
+  return destination.market === 'US' && destination.platform === 'amazon' &&
+    SCORE_KEYS.every(key => scoring.weights[key] === presets.amazon[key]);
+}
+
+function recommendationConditions(hasDetails) {
+  const conditions = ["p.price_cents > 0 AND p.stars > 0 AND p.reviews > 0 AND p.purchase_signal > 0 AND c.id IS NOT NULL AND TRIM(p.title) <> ''"];
+  if (hasDetails) conditions.push('EXISTS (SELECT 1 FROM market_source.market_complete_details d WHERE d.asin=p.asin)');
+  return conditions;
+}
+
+function rankingKey(files,datasetKey,revision,version,destination,conditions,bindings,units) {
+  return JSON.stringify([files,datasetKey,revision,version,approvedRecommendationPool.id,
+    destination.market,destination.platform,conditions,bindings,units]);
+}
+
+// Small default first pages can be served directly from the derived projection.
+// Capture file identities before AND after reading; in-flight writers, changed
+// files, unreadable data and malformed indexes all follow the SQLite path.
+function preparedPage(destination, scoring, pageSize, requestedRevision) {
+  try {
+    const before = preparedFiles();
+    if (!before) return;
+    const index = readSelectionIndex(before.path,(page,hasDetails) => rankingKey(
+      before.files,page.datasetKey,page.scoreRevision,page.legalScreening.version,destination,
+      recommendationConditions(hasDetails),[],SCORE_KEYS.map(key => scoring.units[key])));
+    if (!index) return;
+    const page = index.firstPage;
+    if (requestedRevision !== undefined && requestedRevision !== page.scoreRevision) return;
+    const after = preparedFiles();
+    if (!after || before.files.some((stamp,i) => stamp !== after.files[i])) return;
+    // JSON decoding gives a fresh, caller-owned object. Keep preset/custom
+    // metadata and requested page length independent of the stored projection.
+    page.items.length = Math.min(page.items.length,pageSize);
+    page.pagination.pageSize = pageSize;
+    page.pagination.hasMore = page.items.length < page.pagination.accessibleTotal;
+    page.scoring.mode = scoring.mode;
+    page.scoring.weightPresetId = scoring.presetId;
+    page.scoring.effectiveWeights = scoring.weights;
+    return page;
+  } catch {
+    // The index is optional. Report authoritative errors from the live query.
+  }
 }
 
 function rankSelectionFor(input, recommendations, destination = null, prepare = false) {
@@ -238,10 +293,7 @@ function rankSelectionFor(input, recommendations, destination = null, prepare = 
     const conditions = [], bindings = [];
     const hasOriginalDetails = recommendations && Boolean(store.db.prepare(`SELECT 1 FROM market_source.sqlite_schema
       WHERE type='table' AND name='market_complete_details'`).get());
-    if (recommendations) {
-      conditions.push("p.price_cents > 0 AND p.stars > 0 AND p.reviews > 0 AND p.purchase_signal > 0 AND c.id IS NOT NULL AND TRIM(p.title) <> ''");
-      if (hasOriginalDetails) conditions.push('EXISTS (SELECT 1 FROM market_source.market_complete_details d WHERE d.asin=p.asin)');
-    }
+    if (recommendations) conditions.push(...recommendationConditions(hasOriginalDetails));
     if (categoryId != null) { conditions.push('p.category_id = ?'); bindings.push(categoryId); }
     if (input.asins) { conditions.push(`p.asin IN (${input.asins.map(() => '?').join(',')})`); bindings.push(...input.asins); }
     if (filter?.mode === 'unsupported_chinese') conditions.push('0');
@@ -265,8 +317,7 @@ function rankSelectionFor(input, recommendations, destination = null, prepare = 
     const files = recommendations && destination && maxWindow <= maxIndexedRows &&
       !filter && !input.asins && !facts.size && budgetCny == null && categoryId == null && store.rankingFiles();
     const units = SCORE_KEYS.map(key => scoring.units[key]);
-    const cacheKey = files && JSON.stringify([files,store.datasetKey,scoreRevision,legal.version,
-      approvedRecommendationPool.id,destination.market,destination.platform,conditions,bindings,units]);
+    const cacheKey = files && rankingKey(files,store.datasetKey,scoreRevision,legal.version,destination,conditions,bindings,units);
 
     const from = join + (conditions.length ? ' WHERE ' + conditions.join(' AND ') : '');
 
@@ -320,14 +371,10 @@ function rankSelectionFor(input, recommendations, destination = null, prepare = 
       return {counts,examples,budget,prioritizedCount,screen:destinationScreening?.summary,order:ordered};
     }
 
-    if (prepare) {
-      if (!cacheKey) return null;
-      return {path:store.rankingIndexPath,key:cacheKey,ranking:scan(),revision:scoreRevision};
-    }
-    const cached = cacheKey && lastRanking?.key === cacheKey;
-    const defaultScope = cacheKey && destination.market === 'US' && destination.platform === 'amazon' &&
-      SCORE_KEYS.every(key => scoring.weights[key] === presets.amazon[key]);
-    const prepared = !cached && defaultScope ? readSelectionIndex(store.rankingIndexPath,cacheKey) : undefined;
+    if (prepare && !cacheKey) return null;
+    const cached = !prepare && cacheKey && lastRanking?.key === cacheKey;
+    const prepared = !prepare && !cached && cacheKey && isPreparedScope(destination,scoring)
+      ? readSelectionIndex(store.rankingIndexPath,cacheKey) : undefined;
     const ranking = cached ? lastRanking.value : prepared ?? scan();
     const {counts,examples,budget,prioritizedCount,screen} = ranking;
     let displayed = selectionPage(ranking.order,start,end);
@@ -368,8 +415,8 @@ function rankSelectionFor(input, recommendations, destination = null, prepare = 
       ...(recommendations ? recommendationCatalog.get(row.asin) : undefined),
     }));
     const accessibleTotal = Math.min(maxWindow, budget.retainedCount);
-    if (cacheKey && !cached) lastRanking = {key:cacheKey,value:ranking};
-    return {methodVersion:'prefilled-five-factor-v1', market,platform,sourceMode,query,
+    if (!prepare && cacheKey && !cached) lastRanking = {key:cacheKey,value:ranking};
+    const result = {methodVersion:'prefilled-five-factor-v1', market,platform,sourceMode,query,
       snapshot:{...source(store.snapshot), ...(recommendations ? {datasetUrl} : {})}, datasetKey:store.datasetKey, scoreRevision,
       ...(recommendations ? {pool:{id:approvedRecommendationPool.id, count:recommendationCatalog.size, featuredCount:prioritizedCount}} : {}),
       scoring:{mode:scoring.mode,weightPresetId:scoring.presetId,effectiveWeights:scoring.weights,
@@ -387,5 +434,7 @@ function rankSelectionFor(input, recommendations, destination = null, prepare = 
         '人民币备货预算只有人工配置值；设置预算上限时，未知预算商品不进入候选。',
         ...(filter?.mode === 'unsupported_chinese' ? ['中文关键词暂无映射，可不填关键词全表排序，或使用英文商品词。'] : []),
       ]};
+    return prepare ? {path:store.rankingIndexPath,key:cacheKey,ranking,revision:scoreRevision,
+      firstPage:result,hasDetails:hasOriginalDetails} : result;
   });
 }

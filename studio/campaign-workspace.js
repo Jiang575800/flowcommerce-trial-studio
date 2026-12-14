@@ -61,12 +61,60 @@
     return button;
   }
 
+  // Keep the native controls and event handlers. Only group the product and
+  // destination together, in the same order as the keyboard focus path.
+  function singleHeader(root) {
+    const map = root.querySelector('.rollout-map');
+    if (!map) return;
+    const empty = root.querySelector('.rollout-empty');
+    if (empty) {
+      empty.dataset.noI18n = '';
+      empty.textContent = label('勾选推广方式后，在此核对方案。','Select promotion methods to review your plan here.');
+    }
+    const plan = root.querySelector('.rollout-summary-heading h2');
+    if (plan) {
+      plan.dataset.noI18n = '';
+      plan.textContent = label('本次投流方案','Current campaign');
+    }
+    const product = map.querySelector('.tree-root');
+    const title = map.querySelector('.map-toolbar');
+    const market = title?.querySelector('.workspace-market');
+    if (product && market) {
+      title.before(product);
+      product.append(market);
+    }
+    if (!title) return;
+    let summary = title.querySelector('.method-count');
+    if (!summary) {
+      summary = document.createElement('span');
+      summary.className = 'method-count';
+      summary.dataset.noI18n = '';
+      summary.setAttribute('aria-live','polite');
+      title.append(summary);
+    }
+    const n = map.querySelectorAll('.tree-tactic input:checked').length;
+    summary.textContent = label('已选 ' + n + ' 项',n + ' selected');
+    const heading = title.querySelector('h2');
+    if (heading) {
+      heading.dataset.noI18n = '';
+      heading.textContent = label('推广方式','Promotion methods');
+    }
+  }
+
   function controls() {
     const {route,engine,roots} = app();
     if (route !== 'work') return;
     const root = roots[engine+'-host'], single = engine === 'trial';
     const group = document.querySelector('#subnav .workspace-tabs');
     if (!group || !root) return;
+    if (single) singleHeader(root);
+    else {
+      const title = root.querySelector('.map-card .map-toolbar h2');
+      if (title) {
+        title.dataset.noI18n = '';
+        title.textContent = label('推广方式','Promotion methods');
+      }
+    }
     group.dataset.noI18n = '';
     group.setAttribute('aria-label',label('商品数量','Product scope'));
     group.querySelector('[data-engine=trial]').textContent = label('单商品','Single product');
@@ -84,7 +132,7 @@
       group.append(jump);
     }
     jump.hidden = !root.querySelector(target);
-    jump.textContent = single ? label('查看方案 ↓','Review setup ↓') : label('预算与保存 ↓','Budget & save ↓');
+    jump.textContent = single ? label('查看方案','Review setup') : label('预算与保存','Budget & save');
 
     const catalog = root.querySelector(single ? '.store-catalog' : '.product-panel');
     if (!catalog) return;
@@ -138,6 +186,22 @@
     enter();
   }
 
+  // A redraw replaces these nodes even on a filter change. Only flag the actual
+  // choice and the value it changed. Individual marks keep their positioning transform.
+  function feedback(node,kind) {
+    if (!node || !motion.matches) return;
+    node.dataset.choiceFeedback = kind;
+    function done(event) {
+      if (event.target !== node) return;
+      node.removeEventListener('animationend',done);
+      node.removeEventListener('animationcancel',done);
+      delete node.dataset.choiceFeedback;
+    }
+    node.addEventListener('animationend',done);
+    node.addEventListener('animationcancel',done);
+  }
+  const selected = el => el.matches('input') ? el.checked : el.getAttribute('aria-pressed') === 'true';
+
   // List and method selections replace their markup. Preserve focus and the list's reading position.
   document.addEventListener('click',event => {
     const I = app();
@@ -152,8 +216,14 @@
     const mode = event.target.closest?.('#subnav [data-engine]');
     if (mode) {
       requestAnimationFrame(() => {
-        if (I.route === 'work' && I.engine === mode.dataset.engine)
-          document.querySelector('#subnav [data-engine][aria-pressed=true]')?.focus({preventScroll:true});
+        if (I.route !== 'work' || I.engine !== mode.dataset.engine) return;
+        const active = document.querySelector('#subnav [data-engine][aria-pressed=true]');
+        active?.focus({preventScroll:true});
+        if (active && engine !== I.engine && motion.matches) {
+          active.style.setProperty('--mode-origin',I.engine === 'flow' ? '-100%' : '100%');
+          active.dataset.modeSlide = '';
+          active.addEventListener('animationend',() => delete active.dataset.modeSlide,{once:true});
+        }
       });
       return;
     }
@@ -163,6 +233,8 @@
     if (!button || button.getRootNode() !== root || button.closest('[role=dialog]')) return;
     const name = names.find(attr => button.hasAttribute(attr));
     const selector = '['+name+'="'+CSS.escape(button.getAttribute(name))+'"]';
+    // A native checkbox already carries the new value during a click's capture phase.
+    const previous = button.matches('input') ? !button.checked : selected(button);
     const list = root.querySelector('.store-product-list,.product-list');
     const scroll = list?.scrollTop;
     requestAnimationFrame(() => {
@@ -172,6 +244,13 @@
       const next = root.querySelector('.store-product-list,.product-list');
       if (next && scroll != null) next.scrollTop = scroll;
       if (event.isTrusted) current.focus({preventScroll:true});
+      if (previous === selected(current) || !motion.matches) return;
+      if (!previous) feedback(current.matches('input') ? current :
+        current.querySelector('.tiny-check,.check,.store-indicator'),'mark');
+      const product = name === 'data-product' || name === 'data-store-product';
+      const changed = product ? '.tree-root img,.map-root .root-product' :
+        '.rollout-summary-heading p,.footer-summary';
+      feedback(root.querySelector(changed),'summary');
     });
   },true);
   for (const event of ['integration-route-change','flow-basic-ready','ui-language-change']) document.addEventListener(event,mount);

@@ -184,7 +184,7 @@ test('WAL 中的已提交变更立即生效，母表版本错误和缺失不回�
   assert.equal(query().items[0].asin, featured[14]);
 });
 
-test('准备索引后首次只取当前页，按默认预设与显式等效权重跨页，并能回退到现场排序', t => {
+test('准备索引后直接读取首屏，按默认预设与显式等效权重跨页，并能回退到现场排序', t => {
   const {scores} = fixture(t);
   const request = {weights:undefined,pageSize:20};
   const live = query(request);
@@ -194,22 +194,29 @@ test('准备索引后首次只取当前页，按默认预设与显式等效权�
   assert.equal(info.count,live.pagination.total);
   const count = countRows(t);
   assert.deepEqual(query(request),live);
-  assert.equal(count(),20);
+  assert.equal(count(),0);
   assert.deepEqual(query({...request,page:2}),rest);
   assert.equal(count(),rest.items.length);
   assert.deepEqual(query({...request,page:3}).items,[]);
   assert.equal(count(),0);
+  const beyond = query({...request,pageSize:21});
+  assert.equal(count(),21);
+  assert.deepEqual(beyond.items,[...live.items,rest.items[0]]);
   query({weightPresetId:'tiktok_shop',weights:undefined});
   assert.ok(count() >= info.count);
   const explicit = query({weights:live.scoring.effectiveWeights,pageSize:5});
-  assert.equal(count(),5);
+  assert.equal(count(),0);
   assert.equal(explicit.scoring.mode,'custom');
   assert.deepEqual(explicit.items,live.items.slice(0,5));
   const file = scores + '.us-amazon.rank';
   const valid = readFileSync(file);
   const corrupt = Buffer.from(valid);
   corrupt[corrupt.length-3] ^= 1;
-  for (const bytes of [corrupt,valid.subarray(0,12)]) {
+  const changed = Buffer.from(valid);
+  const title = changed.indexOf('Storage case');
+  assert.ok(title > 0);
+  changed[title] = 0x41; // valid JSON with different product details
+  for (const bytes of [changed,corrupt,valid.subarray(0,12)]) {
     query({destinationMarket:'GB'});
     count();
     writeFileSync(file,bytes);
@@ -224,7 +231,7 @@ test('已落盘的顺序随换库、改分、规则范围变化而失效，旧�
   const count = countRows(t);
   const request = {weights:undefined};
   const first = query(request);
-  assert.equal(count(),5);
+  assert.equal(count(),0);
   assert.equal(first.items[0].asin,featured[0]);
   assert.equal(query({...request,destinationMarket:'GB'}).items[0].asin,featured[1]);
   assert.ok(count() >= prepared.count);
@@ -243,4 +250,52 @@ test('已落盘的顺序随换库、改分、规则范围变化而失效，旧�
   count();
   assert.equal(query(request).items[0].asin,featured[18]);
   assert.ok(count() >= prepared.count);
+});
+
+test('首页投影按请求截断，保留分页、评分元数据和独立副本，不能绕过输入检查', t => {
+  fixture(t);
+  const base = {weights:undefined};
+  const live = query(base);
+  const weights = live.scoring.effectiveWeights;
+  const custom = query({weights,pageSize:1,scoreRevision:live.scoreRevision});
+  prepareRecommendationIndex();
+  const count = countRows(t);
+  const first = query(base);
+  assert.deepEqual(first,live);
+  first.items[0].scores.demand = -1;
+  first.items[0].selectionRef.sourceAsin = 'INVALID';
+  first.destinationScreening.rules.length = 0;
+  first.pagination.total = 0;
+  assert.deepEqual(query({weights,pageSize:1,scoreRevision:live.scoreRevision}),custom);
+  assert.deepEqual(query(base),live);
+  assert.equal(count(),0);
+  for (const invalid of [{scoreRevision:-1},{scoreRevision:'1'},{pageSize:0},{pageSize:'5'},
+    {pageSize:1.1},{pageSize:101},{weights:{...weights,margin:26}},{weightPresetId:'other'}]) {
+    assert.throws(() => query({...base,...invalid}), error => error.status === 400);
+  }
+});
+
+test('已验证首页不覆盖直接改价、未提交事务和同版本评分文件替换', t => {
+  const {market,scores} = fixture(t);
+  const base = {weights:undefined};
+  prepareRecommendationIndex();
+  const first = query(base);
+  const count = countRows(t);
+  edit(market, db => {
+    db.exec('BEGIN IMMEDIATE');
+    db.prepare('UPDATE market_products SET price_cents=900 WHERE asin=?').run(first.items[0].asin);
+    assert.deepEqual(query(base),first);
+    assert.ok(count() > 0);
+    db.exec('COMMIT');
+  });
+  assert.equal(query(base).items[0].price,9);
+  assert.ok(count() >= first.pagination.total);
+  prepareRecommendationIndex();
+  assert.equal(query(base).items[0].price,9);
+  copyFileSync(scores,scores+'.new');
+  edit(scores+'.new',db=>db.prepare('UPDATE selection_scores SET demand=100,content=100 WHERE asin=?').run(featured[16]));
+  renameSync(scores+'.new',scores);
+  const replaced = query(base);
+  assert.equal(replaced.scoreRevision,first.scoreRevision);
+  assert.equal(replaced.items[0].asin,featured[16]);
 });

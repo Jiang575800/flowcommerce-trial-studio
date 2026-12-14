@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {mkdirSync, statSync} from 'node:fs';
+import {accessSync, constants, existsSync, mkdirSync, statSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -111,6 +111,22 @@ function validateUpdate(items, options) {
 function fileStamp(file, stats) {
   if (!stats?.isFile()) return null;
   return [file, stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join('|');
+}
+
+// A prepared first page can be read without reopening SQLite only while
+// both database files are unchanged and no transaction sidecar is present.
+// WAL stores never generate an index. If the state is uncertain use SQLite.
+export function preparedFiles() {
+  const source = resolve(marketSourcePath('historical'));
+  const scores = resolve(process.env.SELECTION_SCORES_DB_PATH || defaultScorePath);
+  const files = [];
+  for (const path of [source,scores]) {
+    const stamp = fileStamp(path,statSync(path,{throwIfNoEntry:false,bigint:true}));
+    if (!stamp || existsSync(path+'-wal') || existsSync(path+'-journal') || existsSync(path+'-shm')) return;
+    accessSync(path,constants.R_OK);
+    files.push(stamp);
+  }
+  return {path:scores+'.us-amazon.rank',files};
 }
 
 export class SelectionScoreStore {

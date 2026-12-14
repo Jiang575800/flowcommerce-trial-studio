@@ -22,7 +22,7 @@ for (const [label,group] of [['before',before],['after',after]]) {
     const rows = group.filter(row=>row.kind===kind);
     const ms = rows.map(row=>row.ms);
     result.push({label,kind,count:rows.length,medianMs:median(ms),minMs:Math.min(...ms),maxMs:Math.max(...ms),
-      within30:ms.filter(value=>value<=30).length, startupMs:median(rows.map(row=>row.startupMs)),
+      under5:ms.filter(value=>value<5).length, within30:ms.filter(value=>value<=30).length, startupMs:median(rows.map(row=>row.startupMs)),
       handlerMs:rows.every(row=>Number.isFinite(row.handlerMs)) ? median(rows.map(row=>row.handlerMs)) : null});
   }
 }

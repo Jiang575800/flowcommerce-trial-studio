@@ -27,7 +27,7 @@ async function tab(page, name) {
   await button.click();
 }
 
-async function runCampaignTests(check) {
+async function runCampaignTests(check, viewports = [{width:1366,height:900},{width:390,height:844}]) {
   const server = fork(resolve('local.mjs'), [], {
     silent:true, env:{...process.env, PORT:'0', FLOW_LISTEN_HOST:'127.0.0.1',
       FLOW_PUBLIC_STATIC_DEMO:'0', FLOW_NATIVE_COMMUNITY_MODE:'simulation',
@@ -45,7 +45,8 @@ async function runCampaignTests(check) {
       server.once('error', reject);
     });
     browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,headless:true});
-    for (const viewport of [{width:1366,height:900},{width:390,height:844}]) {
+    for (const viewport of viewports) {
+      if (process.env.CAMPAIGN_DESKTOP_ONLY === '1' && viewport.width < 1024) continue;
       const page = await browser.newPage({viewport,locale:'zh-CN',reducedMotion:viewport.width < 600 ? 'reduce' : 'no-preference'});
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));

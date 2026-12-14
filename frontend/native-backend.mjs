@@ -438,8 +438,12 @@ export function installNativeBackend(win) {
     const escape = win.ProductUI.esc;
     const {L, table} = win.OperationsUI;
     const active = keywordJobs.has(id), checkingCost = costJobs.has(id);
-    if (section.dataset.product !== id) {
+    // The cost form persists across language changes. Its input handler
+    // already keeps per-product drafts, so use them when rebuilding labels.
+    const locale = win.UII18n?.locale || 'zh-Hans';
+    if (section.dataset.product !== id || section.dataset.locale !== locale) {
       section.dataset.product = id;
+      section.dataset.locale = locale;
       const draft = keywordDrafts.get(id);
       const defaultKeyword = record?.researchKeyword ||
         (record?.rank ? record.productType : record?.query || (!product?.demo && product?.name)) || '';
@@ -893,6 +897,7 @@ export function installNativeBackend(win) {
   if (researchApp) {
     new win.MutationObserver(update).observe(researchApp, {childList: true});
     win.document.addEventListener('integration-route-change', update);
+    win.document.addEventListener('ui-language-change', mountLiveResearch);
     win.document.addEventListener('operations-updated', mountLiveResearch);
     win.document.addEventListener('operations-progress', mountLiveResearch);
     if (I.route === 'research') I.bridge.a.refresh();

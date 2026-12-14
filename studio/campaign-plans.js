@@ -93,18 +93,31 @@
     const singles = singlePlans().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const markets = new Map(app().db().plans.map(row => [row.id, row.market]));
     const byId = new Map(methods.map(method => [method.id, method]));
-    const group = (title, rows, empty) => `<section class="card section-card">
+    const emptyState = (message,multiple) => `<div class="cp-empty">
+      <svg aria-hidden="true" viewBox="0 0 76 54" fill="none" stroke-width="1.4" stroke-linejoin="round">
+        <path d="M4 49h68" stroke="#d8d6ce"/>
+        ${multiple ? '<rect x="25" y="7" width="43" height="39" rx="5" fill="#fdebe3" stroke="#f7cab6" transform="rotate(8 46 27)"/>' : ''}
+        <rect x="11" y="10" width="45" height="39" rx="5" fill="white" stroke="#76766b"/>
+        <path d="M18 19h20" stroke="#24241f"/>
+        <path d="M18 26h30M18 32h22M18 38h15" stroke="#d8d6ce"/>
+        <circle cx="54" cy="38" r="10" fill="#e6532d" stroke="#e6532d"/>
+        <path d="M54 33v10M49 38h10" stroke="#ffffff"/>
+      </svg>
+      <span>${message}</span>
+      <button type="button" class="btn" ${multiple ? 'data-page="workbench"' : 'data-create-rollout'}>${multiple ? '配置多商品' : '配置单商品'}</button>
+    </div>`;
+    const group = (title, rows, empty, multiple = false) => `<section class="card section-card">
       <div class="section-heading"><h2>${title} <span class="badge">${rows.length}</span></h2></div>
-      ${rows.length ? `<div class="cp-list">${rows.join('')}</div>` : `<p class="cp-empty">${empty}</p>`}
+      ${rows.length ? `<div class="cp-list">${rows.join('')}</div>` : emptyState(empty,multiple)}
     </section>`;
     return heading('CAMPAIGN LIBRARY','我的方案','查看历史记录，或从已有方案继续配置。',
       `<button class="btn" data-action="export-plans">${icon('download')} 导出方案</button>
-       <button class="btn" data-create-rollout>${icon('plus')} 配置单商品</button>
-       <button class="btn primary" data-page="workbench">${icon('plus')} 配置多商品</button>`) +
+       ${singles.length ? `<button class="btn" data-create-rollout>${icon('plus')} 配置单商品</button>` : ''}
+       ${plans.length ? `<button class="btn primary" data-page="workbench">${icon('plus')} 配置多商品</button>` : ''}`) +
       `<div class="data-notice">${icon('info')} 方案保存在当前浏览器，不会自动发布广告或产生扣费。清除浏览器数据前，请导出备份。</div>
        <div class="campaign-plans">
         ${group('单商品方案', singles.map(singleCard), '尚未保存单商品方案。')}
-        ${group('多商品方案', plans.map(p => multiCard(p, byId, markets.get('flow:' + p.id) || '—')), '尚未保存多商品方案。')}
+        ${group('多商品方案', plans.map(p => multiCard(p, byId, markets.get('flow:' + p.id) || '—')), '尚未保存多商品方案。',true)}
        </div>`;
   }
 

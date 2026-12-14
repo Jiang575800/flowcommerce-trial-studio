@@ -1,3 +1,92 @@
+/* Local to the product and campaign workspaces. Keep the home page and the shop chooser independent. */
+body[data-scene=workspace]:is([data-product-area],[data-campaign-area]) {
+  --desk-canvas:#f7f6f2;
+  --desk-line:#e6e4dd;
+  --desk-ink:#24241f;
+  --desk-label:#696960;
+  --desk-action:#24241f;
+  --desk-accent:#e6532d;
+  --desk-wash:#fcebe3;
+  background:var(--desk-canvas);
+  color:var(--desk-ink);
+}
+body:is([data-product-area],[data-campaign-area]) #content :is(#trial-host,#flow-host) {
+  background:transparent;
+}
+body:is([data-product-area],[data-campaign-area]) .app-layout #content {
+  background:var(--desk-canvas);
+  border-radius:0;
+}
+body:is([data-product-area],[data-campaign-area]) > .site-header {
+  background:white;
+  border-color:var(--desk-line);
+  color:var(--desk-ink);
+  gap:8px;
+}
+body:is([data-product-area],[data-campaign-area]) .site-header .brand {
+  display:flex;align-items:center;gap:9px;letter-spacing:0;
+}
+body:is([data-product-area],[data-campaign-area]) .site-header .brand .brand-mark {
+  display:block; width:25px; height:25px; flex:none; font-size:0; border:0; border-radius:0;
+  background:var(--desk-accent);
+  clip-path:polygon(0 12%,100% 12%,84% 35%,0 35%,0 47%,73% 47%,55% 70%,25% 70%,25% 95%,0 95%);
+}
+.pm-crumb {display:none}
+body[data-scene=workspace]:is([data-product-area],[data-campaign-area]) .site-header .language-control button.unified-select-trigger {
+  border-color:#d8d6ce!important; border-radius:8px!important;
+}
+body:is([data-product-area],[data-campaign-area]) .site-header :is(.unified-select-trigger,#menu,[data-route=data]) {
+  border:1px solid transparent; border-radius:8px!important; background:transparent; color:#494941;
+}
+body:is([data-product-area],[data-campaign-area]) .site-header :is(.unified-select-trigger,#menu,[data-route=data]):hover {
+  background:var(--desk-canvas);
+}
+body:is([data-product-area],[data-campaign-area]) #navigation #primary > button[aria-current=page] {
+  background:var(--desk-wash); color:#b53c1b; border-radius:50%;
+}
+body:is([data-product-area],[data-campaign-area]) #navigation #primary > button[aria-current=page] svg {color:inherit}
+@media (min-width:1024px) {
+  body:is([data-product-area],[data-campaign-area]) > .site-header {
+    border-radius:0; border:0; padding-inline:12px;
+    background:var(--desk-canvas); box-shadow:none;
+  }
+  body:is([data-product-area],[data-campaign-area]) .app-layout #content {padding-inline:12px;scrollbar-gutter:auto}
+  body:is([data-product-area],[data-campaign-area]) .site-header .brand {margin-inline-end:0}
+  body:is([data-product-area],[data-campaign-area]) .site-header .brand strong {font-weight:680;font-size:16px}
+  body:is([data-product-area],[data-campaign-area]) .site-header .pm-crumb {
+    display:inline-flex; align-items:center; gap:16px; margin-right:auto; margin-left:9px;
+    color:var(--desk-label); font-size:14px; font-weight:500;white-space:nowrap;
+  }
+  .pm-crumb::before {content:"";width:6px;height:6px;border:solid #a7a59b;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+  body:is([data-product-area],[data-campaign-area]) .site-header :is(.unified-select-trigger,#menu,[data-route=data]) {
+    min-height:36px; height:36px; font-size:13px; padding-inline:11px;
+  }
+  body:is([data-product-area],[data-campaign-area]) .site-header button[data-route=data] {
+    border-color:transparent; background:transparent; box-shadow:none;
+  }
+}
+/* Reserve a real header slot for the assistant on desktops. Its actual
+   control stays inside the guide shadow root so focus and history survive. */
+@media (min-width:1180px) {
+  body[data-scene=workspace]:is([data-product-area],[data-campaign-area]):not(.guide-open):has(#flow-guide) {
+    --desk-guide-width:110px;
+    --desk-guide-top:26px;
+    --desk-guide-bottom:auto;
+    --desk-guide-height:36px;
+    --desk-guide-radius:8px;
+    --desk-guide-font:13px;
+    --desk-guide-shadow:0 1px 3px #2524191a;
+  }
+  html[lang=en] body[data-scene=workspace]:is([data-product-area],[data-campaign-area]):not(.guide-open):has(#flow-guide) {
+    --desk-guide-width:154px;
+  }
+  body[data-scene=workspace]:is([data-product-area],[data-campaign-area]):not(.guide-open):has(#flow-guide) > .site-header {
+    padding-inline-end:calc(var(--desk-guide-width) + 21px);
+  }
+}
+@media (max-width:540px) {
+  body:is([data-product-area],[data-campaign-area]) .site-header .brand .brand-mark {width:19px;height:19px}
+}
 /* The shared product navigator sits between the workspace header and the active page. */
 body:is([data-product-area],[data-campaign-area]) #basic-journey,
 body:is([data-product-area],[data-campaign-area]) #subnav .context-shortcuts,
@@ -21,8 +110,8 @@ body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
   gap:8px!important;
   position:relative;
   min-width:0;
-  padding:8px 0 6px;
-  margin:0 0 10px;
+  padding:6px 0 12px;
+  margin:0 0 4px;
   border:0;
   color:#262624;
 }
@@ -36,9 +125,9 @@ body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
   min-width:0;
   margin:0;
   padding:3px;
-  background:#f0f0ed;
-  border:1px solid #e4e4df;
-  border-radius:999px;
+  border-radius:12px;
+  background:#edece6;
+  border:1px solid transparent;
 }
 .pm-product-nav > .area-tabs > [role=tab] {
   display:inline-flex;
@@ -47,13 +136,13 @@ body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
   position:relative;
   gap:7px;
   flex:0 0 auto;
-  min-height:40px!important;
+  min-height:36px!important;
   margin:0;
   padding:0 clamp(9px,.85vw,15px)!important;
   border:0!important;
-  border-radius:999px!important;
+  border-radius:9px!important;
   background:transparent!important;
-  color:#5c5c58!important;
+  color:#696960!important;
   font:inherit;
   font-size:14px!important;
   font-weight:550!important;
@@ -63,12 +152,12 @@ body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
 }
 .pm-product-nav > .area-tabs > [role=tab]:hover {
   color:#242421!important;
-  background:#e5e5e1!important;
+  background:#edece6!important;
 }
 .pm-product-nav > .area-tabs > [role=tab][aria-selected=true] {
-  color:#1c1c19!important;
+  color:var(--desk-action)!important;
   background:white!important;
-  box-shadow:0 1px 3px #22222217,inset 0 0 0 1px #d8d8d2;
+  box-shadow:0 1px 3px #2524191a,0 0 0 1px #2524190a;
   font-weight:650!important;
 }
 .pm-product-nav .pm-route-icon,
@@ -94,14 +183,14 @@ body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
   border:0;
   border-radius:6px;
   box-shadow:none;
-  color:#3d3d3a;
+  color:#696960;
   font:inherit;
   font-size:14px;
   font-weight:550;
   line-height:1.25;
   white-space:nowrap;
 }
-.pm-product-nav > .pm-context-trigger { margin-inline-start:auto; border-radius:999px }
+.pm-product-nav > .pm-context-trigger { margin-inline-start:auto; border-radius:9px }
 .pm-product-nav > button svg,.pm-context-dialog .pm-context-close svg {
   display:block;
   width:18px;
@@ -110,7 +199,7 @@ body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
 }
 .pm-product-nav > button:hover,.pm-context-dialog .pm-context-close:hover { background:#f3f3f1; color:#111 }
 .pm-product-nav button:focus-visible,.pm-context-dialog button:focus-visible {
-  outline:2px solid #252525;
+  outline:2px solid var(--desk-action);
   outline-offset:-2px;
 }
 
@@ -124,9 +213,9 @@ body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
     display:inline-flex!important;
     min-width:0;
     padding-inline:14px 11px;
-    background:#f0f0ed;
-    border:1px solid #e0e0da;
-    border-radius:999px;
+    background:white;
+    border:1px solid var(--desk-line);
+    border-radius:9px;
     gap:8px;
     color:#1b1b1a;
     font-weight:650;
@@ -164,13 +253,13 @@ body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
     width:100%;
     min-height:44px!important;
     padding:8px 11px!important;
-    border-radius:999px!important;
+    border-radius:8px!important;
   }
   .pm-product-nav > .area-tabs > [role=tab]:hover { background:#f6f6f4!important }
   .pm-product-nav > .area-tabs > [role=tab][aria-selected=true] {
     box-shadow:none;
-    background:#eeeee9!important;
-    color:#191919!important;
+    background:var(--desk-wash)!important;
+    color:var(--desk-action)!important;
   }
   .pm-product-nav > .area-tabs > [role=tab][aria-selected=true]::after {
     content:"";
@@ -266,10 +355,10 @@ body[data-product-area=research] #ops-panel .compact-selection {
 }
 body[data-product-area=research] #ops-panel .compact-selection .ops-actions { gap:8px }
 body[data-product-area=research] #ops-panel .compact-selection .ops-actions strong { margin-inline-end:auto; font-size:18px }
-body[data-product-area=research] #ops-panel .compact-selected>span {background:#e9e3ff;border-color:#d8cee9;color:#25212b}
+body[data-product-area=research] #ops-panel .compact-selected>span {background:#edece6;border-color:#e6e4dd;color:#25212b}
 body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#191919;color:white;border-color:#191919 }
 :host([data-product-research]) #app { --pm-paper:#fff; --pm-line:#dedede; color:#181818 }
-:host([data-product-research]) #app .head h1 { color:#171717; font-size:clamp(24px,3vw,34px); line-height:1.18; letter-spacing:-.035em }
+:host([data-product-research]) #app .head h1 { color:#24241f; font-size:clamp(24px,3vw,34px); line-height:1.18; letter-spacing:-.035em }
 :host([data-product-research]) #app .head .sub { color:#666 }
 :host([data-product-research]) #app .selection-filters,
 :host([data-product-research]) #app .grid.spaced>.panel,
@@ -286,11 +375,11 @@ body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#1919
 :host([data-product-research]) #app .productGrid .chosen { border-color:#2e2e2e; box-shadow:inset 0 0 0 1px #2e2e2e }
 :host([data-product-research]) #app .productGrid .product>img { width:100%; height:160px; object-fit:contain; background:#f6f6f6 }
 :host([data-product-research]) #app .prodBody { padding:15px }
-:host([data-product-research]) #app .prodBody .score { border:0; border-radius:8px; color:#254459; background:#d0f1fc; font-variant-numeric:tabular-nums }
+:host([data-product-research]) #app .prodBody .score { border:0; border-radius:8px; color:#24241f; background:#edece6; font-variant-numeric:tabular-nums }
 :host([data-product-research]) #app .prodBody .meter { height:5px; border-radius:9px; background:#eaeaea }
-:host([data-product-research]) #app .prodBody .meter i { background:#74a4bb }
+:host([data-product-research]) #app .prodBody .meter i { background:#e6532d }
 :host([data-product-research]) #app .productGrid .compact-card-pick { background:#f4f4f4; border:1px solid #e4e4e4; border-radius:8px }
-:host([data-product-research]) #app .productGrid .compact-card-pick:has(:checked) { background:#f0eafa; border-color:#c7b9dc }
+:host([data-product-research]) #app .productGrid .compact-card-pick:has(:checked) { background:#edece6; border-color:#c3c1b6 }
 :host([data-product-research]) #app .productGrid input { accent-color:#222 }
 :host([data-product-research]) .grid.spaced .panel.hero { background:#faf7f2 }
 :host([data-product-research]) .pm-weight-figure {
@@ -298,7 +387,7 @@ body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#1919
 }
 :host([data-product-research]) .pm-weight-figure figcaption { color:#242424; font-size:14px; font-weight:650 }
 :host([data-product-research]) .pm-weight-bar {display:flex;gap:2px;height:14px;overflow:hidden;border-radius:5px;margin:12px 0}
-:host([data-product-research]) .pm-weight-figure [data-shade="0"] {--swatch:#95bfd5}
+:host([data-product-research]) .pm-weight-figure [data-shade="0"] {--swatch:#e6532d}
 :host([data-product-research]) .pm-weight-figure [data-shade="1"] {--swatch:#edb779}
 :host([data-product-research]) .pm-weight-figure [data-shade="2"] {--swatch:#b5a6cb}
 :host([data-product-research]) .pm-weight-figure [data-shade="3"] {--swatch:#d99886}
@@ -308,3 +397,43 @@ body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#1919
 :host([data-product-research]) .pm-weight-figure li {display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#454545}
 :host([data-product-research]) .pm-weight-figure li::before {content:"";width:8px;height:8px;background:var(--swatch);border-radius:2px}
 :host([data-product-research]) .pm-weight-figure b {color:#202020;font-variant-numeric:tabular-nums}
+
+/* Peer pages share a baseline. The separate single/multiple switch is a mode, not another page. */
+@container fc-product-nav (min-width:871px) {
+  #subnav .pm-product-nav > .area-tabs {
+    background:none; border:0; padding:0; gap:clamp(12px,1.8vw,32px)!important;
+  }
+  #subnav .pm-product-nav > .area-tabs > [role=tab] {
+    color:var(--desk-label)!important; min-height:44px!important; padding:0 2px!important;
+    background:none!important; box-shadow:none; transform:none; overflow:visible;
+  }
+  #subnav .pm-product-nav .area-tabs > [role=tab]:is(:hover,[aria-selected=true]) {
+    color:var(--desk-ink)!important;
+  }
+  #subnav .pm-product-nav .area-tabs > [role=tab][aria-selected=true]::after {
+    content:""; position:absolute; bottom:0; inset-inline:0; height:2px; border-radius:2px;
+    background:currentColor; transform-origin:left;
+  }
+  #subnav .pm-product-nav .pm-route-icon,
+  body[data-campaign-area] #subnav .pm-product-nav .area-tabs [data-promo-open]::before {display:none}
+}
+@keyframes desk-tab-slide {
+  from { transform:translateX(var(--tab-dx)) scaleX(var(--tab-ratio)) }
+  to { transform:none }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pm-product-nav [data-tab-slide][aria-selected=true]::after {
+    animation:desk-tab-slide .22s cubic-bezier(.2,.8,.2,1);
+  }
+}
+@media(min-width:1024px) {
+  body:is([data-product-area],[data-campaign-area]) #content > #subnav:has(.pm-product-nav) {
+    border-bottom:1px solid var(--desk-line);margin:0 0 17px;background:var(--desk-canvas);
+  }
+  body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {padding-block:0;margin:0}
+  body:is([data-product-area],[data-campaign-area]) .site-header .language-control .unified-select button.unified-select-trigger {
+    background:transparent!important; border-color:transparent!important;
+  }
+  body:is([data-product-area],[data-campaign-area]) #subnav .pm-context-trigger:hover,
+  body:is([data-product-area],[data-campaign-area]) .site-header :is(button[data-route=data],#menu):hover {background:#edece6}
+}
