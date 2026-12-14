@@ -2,11 +2,7 @@
 // catalog and Studio identify this listing by its original ASIN.
 (() => {
   'use strict';
-  const asin = 'B08NC27SNG';
-  const item = window.FCsampleData.art.items.find(row => row.asin === asin);
-  if (!item) throw new Error('无法匹配洗漱包商品文案。');
-
-  item.copyDefaults = {
+  window.FCListingCopy.register('B08NC27SNG', {
     amazon: {
       revision: 1,
       promptRevision: 2,
@@ -44,13 +40,5 @@
         keywords: "travel toiletry bag, travel organizer, dopp kit, grooming bag, shaving bag, gym bag essentials, personal care organizer"
       }
     }
-  };
-
-  const listing = window.FCproducts?.find(p => p.original === asin);
-  const brief = window.FCbrief?.[listing?.id];
-  if (brief) {
-    for (const [platform, profile] of Object.entries(item.copyDefaults)) {
-      brief[platform] = structuredClone(profile.copy);
-    }
-  }
+  });
 })();

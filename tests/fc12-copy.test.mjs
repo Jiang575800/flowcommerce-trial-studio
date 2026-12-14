@@ -82,3 +82,26 @@ for (const mode of ['public','local']) {
     }
   });
 }
+
+test('FC-12 catalog supplies promotion copy before the lazy Studio pack is loaded', () => {
+  const window = {};
+  const context = vm.createContext({window,structuredClone});
+  vm.runInContext(displayCatalog(catalog),context);
+  const product = window.FCproducts.find(p => p.original === asin);
+  const brief = window.FCbrief[product.id];
+  const previous = structuredClone(brief.amazon);
+  vm.runInContext(model + '\n' + overlay,context);
+  assert.equal(window.FCsampleData,undefined);
+  assert.equal(brief.amazon.highlight.length,110);
+  assert.equal(brief.tiktok.title,'Vorspack Travel Toiletry Bag with Mesh Pockets and a Front Zip Pocket');
+  const partial = {...previous,id:product.id,platform:'amazon',desc:'Saved by the merchant'};
+  const upgraded = window.FCListingCopy.handoff(product,'amazon',partial);
+  assert.equal(upgraded.title,brief.amazon.title);
+  assert.equal(upgraded.desc,partial.desc);
+  assert.equal(upgraded.highlight,brief.amazon.highlight);
+  assert.equal(partial.title,previous.title);
+  vm.runInContext(displayStudio(data),context);
+  window.FCListingCopy.bind(window.FCsampleData.art.items);
+  const target = window.FCsampleData.art.items.find(x => x.asin === asin);
+  assert.deepEqual(window.FCListingCopy.defaults(target,'amazon').copy,brief.amazon);
+});

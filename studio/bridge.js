@@ -260,7 +260,11 @@ function attach(){
  if(ready||attaching||!I())return;
  attaching=true;host=document.createElement('section');host.id='fc-content';host.hidden=true;host.dataset.noI18n='';$('#content').append(host);
  shadow=host.attachShadow({mode:'open'});
- const styles=Promise.all([css('base.css'),css('theme.css'),css('product-workspace.css'),css('listing-research-view.css'),css('listing-content-view.css'),css('listing/copy.css'),
+ // A promotion can open from Home without ever loading the Studio data pack.
+ const copyProfiles=script('listing/copy-model.js').then(()=>{
+  if(list.some(p=>p.original==='B08NC27SNG'))return script('listing/fc12-copy.js').catch(console.error);
+ });
+ const styles=Promise.all([copyProfiles,css('base.css'),css('theme.css'),css('product-workspace.css'),css('listing-research-view.css'),css('listing-content-view.css'),css('listing/copy.css'),
   script('product-workspace.js'),script('listing-locale.js'),script('campaign-locale.js'),script('listing-picker.js'),Promise.all([script('listing/copy-model.js'),script('listing/copy-view.js')]).then(()=>script('listing-merchant-view.js')),script('listing-research-view.js'),script('listing-content-view.js')]);
  hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
  const frame=document.createElement('div');frame.className='fc-studio-frame';frame.dataset.noI18n='';frame.append(hero,panel);shadow.append(frame);
