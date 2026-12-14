@@ -3500,7 +3500,7 @@ function body(st){
  if(st>=3&&st<=4&&!api.materials())return editorWorkspace(st);
  if(st===5)return F31.story();if(st===6)return F31.video();
  const r=read(),d=data();
- if(st===7){preview=0;return '<div class="lc-buyer-frame '+(tt()?'lc-phone':'')+'"><div class="lc-buyer-top"><strong>'+V.channel(tt())+'</strong><span>美国站 · 买家视图</span></div><div class="v130-result">'+V.stage(x(),tt(),d,0,offer().price,F31.state().include)+'</div></div>'}
+ if(st===7){preview=0;return '<div class="lc-buyer-frame '+(tt()?'lc-phone':'')+'"><div class="lc-buyer-top"><strong>'+V.channel(tt())+'</strong><span>美国站 · 买家视图</span></div><div class="v130-result">'+V.stage(x(),tt(),d,0,offer().price,window.FCVideoLab?true:F31.state().include)+'</div></div>'}
  if(api.materials()&&!ready(st)){
   const preview=st===4?V.strip(x(),tt(),d):'<div class="fc-gallery-preview">'+d.gallery.map((row,i)=>'<button data-vfull="'+i+'" type="button" aria-label="查看第 '+(i+1)+' 张图片">'+slot('g',i)+'</button>').join('')+'</div>';
   return '<div class="v130-flow">'+prompt(st)+'<div id="v130-output"><div class="fc-preview-note"><strong>样稿预览</strong><span>按上方要求生成后，可在这里编辑。</span></div><div class="fc-material-preview '+(tt()?'is-shop':'')+'">'+preview+'</div></div></div>';
@@ -4323,6 +4323,11 @@ function videoContext(){
  if(item?.listing){
   base.listingPhotos=S.photos.filter(id=>src(id)&&(item.listing.photoIds.includes(id)||S.assetMeta[id]))
    .slice(0,9).map(id=>({url:src(id),label:aname(id)}));
+  base.facts={...S.specs25,...S.f};
+ }
+ if(window.FCVideoLab){
+  base.includeFilm=D().film31?.include!==false;
+  base.album=S.photos.filter(id=>src(id)).map(id=>({id,url:src(id),label:aname(id)}));
   base.facts={...S.specs25,...S.f};
  }
  if(item)return {...base,film:F31.film()};

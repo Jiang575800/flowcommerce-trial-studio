@@ -51,6 +51,7 @@
     if (!refs.length) add(product.image, product.name);
     return {
       productId:product.id, platform, entry, sample:true,
+      ...(window.FCVideoLab?{original:product.original,intake:{shopId:product.shopId||product.store,variantId:product.variantId,...local}}:{}),
       product:{name: product.name, sku:product.sku, brand:product.brand || '', asin:product.asin, category:product.category, facts:{...product.facts,...local.facts}, topHighlights:top, variant:product.facts?.spec || '',
         title:local.title ?? brief.title, highlight, bullets, description:local.description ?? brief.desc,
         info:texts([local.title ?? brief.title, local.description ?? brief.desc, local.facts?.material ?? product.facts?.material]).join('\n'), highlights},
@@ -69,12 +70,13 @@
     const facts=draft?.facts || p.facts || {};
     const fields=Object.entries(facts).map(([k,v]) => [k,typeof v==='object' ? v?.value : v])
       .filter(([,v]) => typeof v==='string' || typeof v==='number').map(([k,v])=>k+' · '+v);
-    const images=(draft?.images||[]).map(r=>({url:imageFor(r),label:r.alt || r.label || '商品相册'})).filter(r=>r.url).slice(0,9);
+    const images=(draft?.images||[]).map(r=>({url:imageFor(r),label:r.alt || r.label || '商品相册'})).filter(r=>r.url).slice(0,window.FCVideoLab?Infinity:9);
     if(!images.length && usableImage(p.image))images.push({url:p.image,label:p.name});
     const notes=Array.isArray(draft?.story)?texts(draft.story.map(sh=>typeof sh==='string'?sh:sh?.text)).join('\n'):(draft?.story||'');
     return {productId:p.id,entry,platform:draft?.platform==='tiktok'?'tiktok':'amazon',images,
       product:{name:p.name||detail.title,sku:p.sku||'',facts,brand:p.brand||'', category:p.category||'',variant:draft?.variantId || '',info:texts([detail.title,detail.description,...fields]).join('\n'),
         highlights:texts([detail.highlight,...(Array.isArray(detail.bullets)?detail.bullets:[]).map(v=>typeof v==='string'?v:v?.text)])},
+      ...(window.FCVideoLab?{intake:{...draft,shopId:draft?.shopId||p.shopId||p.store,variantId:draft?.variantId||p.variantId,title:detail.title,description:detail.description,album:images}}:{}),
       film:null, legacyNotes:notes};
   }
   // Allocate at least one frame per shot without losing the user's total duration.

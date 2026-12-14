@@ -5,7 +5,7 @@ window.FCPromotionPreview = (() => {
   const methods = {
     TikTok: {video: ['视频', 'Video'], images: ['图文', 'Image cards'], incubation: ['账号运营', 'Account schedule'],
       partners: ['达人方案', 'Creator plan'], traffic: ['广告方案', 'Ad plan']},
-    Amazon: {detail: ['A+ 图文', 'A+ content'], ads: ['广告方案', 'Ad plan']}
+    Amazon: {...(window.FCVideoLab?{video:['视频','Video']}:{}),detail: ['A+ 图文', 'A+ content'], ads: ['广告方案', 'Ad plan']}
   };
   const platforms = {TikTok: 'TikTok Shop', Amazon: 'Amazon'};
   const t = (zh, en) => window.UII18n?.locale === 'en' ? en
@@ -78,6 +78,23 @@ window.FCPromotionPreview = (() => {
     const currentButton = s.buttons.get(s.active);
     for (const [key, b] of s.buttons) { b.setAttribute('aria-selected', String(s.active===key)); b.tabIndex=s.active===key?0:-1; }
     s.panel.setAttribute('aria-labelledby',currentButton.id); s.panel.replaceChildren();
+    if(m==='video' && window.FCVideoLab){
+      const platform=p==='Amazon'?'amazon':'tiktok', product=s.context().product;
+      const ctx=FCVideoIterationModel.sampleContext(product,platform,'promotion');
+      if(!ctx.film&&p==='Amazon'&&!window.FCsampleData){
+        const load=el('script');load.src='studio/data.js';
+        load.onload=()=>{if(s.active===p+':video'&&window.FCsampleData)paintPanel(s)};
+        document.head.append(load);
+      }
+      if(ctx.film || (p==='TikTok'&&data)){
+        film(s.panel,ctx.film||data.film,product.name);
+        const video=s.panel.querySelector('video');
+        video.setAttribute('aria-label',product.name+' · '+platforms[p]);
+        FCVideoIteration.preview(video,ctx);
+      }
+      const edit=button(t('查看分镜与视频版本','Edit storyboard and video versions'));
+      edit.onclick=()=>window.FCTree.openVideo(s.root,platform);s.panel.append(edit);return;
+    }
     if(m==='video' && window.FCVideoIteration){
       const product=s.context().product;
       if(data){
@@ -150,7 +167,7 @@ window.FCPromotionPreview = (() => {
     const context=s.context();
     const host=s.root.querySelector('.rollout-summary');
     if(!context.active || context.key!==s.key || !host) {release();return;}
-    const keys=selected(s.root); if(!keys.length){release();return;}
+    const keys=s.videoPlatform?[s.videoPlatform+':video']:selected(s.root); if(!keys.length){release();return;}
     const sig=JSON.stringify([keys,window.UII18n?.locale,context.product?.id]);
     if(s.host!==host){
       s.clearMedia?.();
@@ -161,7 +178,7 @@ window.FCPromotionPreview = (() => {
     host.classList.toggle('fc-show-results', !s.root.querySelector('.rollout-map [data-native-method]:checked'));
     if(s.sig!==sig || !s.view?.isConnected) {s.sig=sig;draw(s,keys);}
   }
-  function open(root,context,{reveal=true}={}) {
+  function open(root,context,{reveal=true,videoPlatform}={}) {
     if(!context().active) return;
     if(live && (live.root!==root || live.key!==context().key)) release();
     if(!root.querySelector('link[data-fc-preview-style]')){
@@ -173,6 +190,7 @@ window.FCPromotionPreview = (() => {
       live={root, context, key:context().key, active:null, slide:0, observer:new MutationObserver(queue)};
       root.addEventListener('change',queue,true); live.observer.observe(root,{childList:true,subtree:true});
     }
+    live.videoPlatform=videoPlatform;
     sync();
     if(live && firstOpen && reveal){
       live.buttons.get(live.active)?.focus({preventScroll:true});
