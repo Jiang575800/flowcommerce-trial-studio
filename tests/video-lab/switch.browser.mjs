@@ -20,8 +20,8 @@ fs.mkdirSync('.demo-data/tmp',{recursive:true})
 const folder=fs.mkdtempSync(path.resolve('.demo-data/tmp/switch-'))
 const env={...process.env,FLOW_LISTEN_HOST:'127.0.0.1',DEMO_DB_PATH:folder+'/catalog.sqlite',FLOW_VIDEO_DATA_DIR:folder+'/legacy',FC_VIDEO_LAB_DATA_DIR:folder+'/production',FLOW_PUBLIC_STATIC_DEMO:'1',NG_API_KEY:'',OPENROUTER_API_KEY:'',DEEPSEEK_API_KEY:'',NIGUANG_API_KEY:'',OPENAI_API_KEY:''}
 let port='0',child
-const start=async on=>{
- child=cp.spawn(process.execPath,['local.mjs'],{env:{...env,PORT:port,FC_VIDEO_LAB_ENABLED:on},stdio:['ignore','pipe','pipe']})
+const start=async (on,editions='0')=>{
+ child=cp.spawn(process.execPath,['local.mjs'],{env:{...env,PORT:port,FC_VIDEO_LAB_ENABLED:on,FC_LISTING_EDITIONS_ENABLED:editions},stdio:['ignore','pipe','pipe']})
  const line=await new Promise((resolve,reject)=>{child.stdout.once('data',s=>resolve(String(s).trim()));child.once('exit',n=>reject(Error(String(n))));child.stderr.on('data',s=>console.log(s.toString().slice(0,115)))})
  port=new URL(line).port
  return line
@@ -73,5 +73,32 @@ try{
  console.log('adopted after restart',await el('[data-v=adopt]').innerText())
  assert.deepEqual(orders,[])
  console.log('same port restart 1 -> 0 -> 1 passed. model / order calls = 0')
+ // Both public sources use the same owner, store and database throughout.
+ for(const enabled of ['1','0','1']){
+   await stop()
+   await page.goto('about:blank')
+   await start('1',enabled)
+   await visit(address,5)
+   if(enabled==='0'){
+     assert.equal(await el(title).inputValue(),'Draft before restart')
+     await visit(address,6)
+     assert.ok(await el('[data-v=adopt]').isDisabled())
+   }else if(!orders.length){
+     assert.equal(await page.locator('#fc-content .vl-tile').count(),6)
+     page.on('dialog',d=>d.accept())
+     await el('#primary').click()
+     await el('[data-v=plan]').click()
+     await el('[data-v=submit]').click()
+     await el('.fr-review video').waitFor()
+     await el('[data-v=adopt]').click()
+     await el('[data-v=adopt]:disabled').waitFor()
+   }else{
+     await visit(address,6)
+     assert.equal(await el('.fr-review video').evaluate(v=>v.duration),20)
+     assert.ok(await el('[data-v=adopt]').isDisabled())
+   }
+ }
+ assert.deepEqual(orders.map(url=>url.split('/').pop()),['submit'])
+ console.log('public source restart 1 -> 0 -> 1 restored draft, adoption and single local job')
 }finally{await stop()}
 }finally{await b.close()}
