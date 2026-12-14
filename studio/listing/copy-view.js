@@ -80,7 +80,8 @@
   // shipped brief, never free text that a merchant typed.
   function localizedDefault(m) {
     const base = m.defaults.prompt;
-    const cleaned = base.replace('倾角资料不一致，','').replace('，外罩件数等我核对包装','')
+    const cleaned = base.replace('后台搜索词','搜索关键词').replace('搜索词','搜索关键词')
+      .replace('倾角资料不一致，','').replace('，外罩件数等我核对包装','')
       .replace('，长宽等仓库复量','').replace('尺寸等量完再写，','')
       .replace('仓库这卷是黑盘丝绸紫，商品页换成纸盘了，不要混用。','')
       .replace('品牌两处不一致就先不写，','');
@@ -146,6 +147,7 @@
       const v = viewFor(m);
       v.edit = structuredClone(copy || {title:'', highlight:'', bullets:[], desc:'', keywords:''});
       v.locks = structuredClone(m.locks);
+      if (v.locks && proposal?.source) v.locks.bullets = proposal.source.bullets.map(b => b.locked);
       v.preview = !!proposal;
       v.proposal = proposal;
       render();
@@ -183,7 +185,9 @@
         document.getElementById('v130-prompt')?.focus();
         return;
       }
-      const proposal = await prepare(m);
+      const lines = m.request.split('\n');
+      const shortcut = presets[m.platform].some(([zh]) => lines.includes(zh + '。'));
+      const proposal = await prepare(m,shortcut);
       if (!proposal || m.draft !== read().draft) return;
       if (JSON.stringify(proposal.copy) === JSON.stringify(m.copy)) {
         toast(text('文案没有变化。可使用快捷操作或直接编辑文案。','No changes. Use a shortcut or edit the copy directly.'));

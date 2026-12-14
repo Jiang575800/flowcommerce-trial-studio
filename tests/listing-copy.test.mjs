@@ -149,3 +149,17 @@ test('promotion can read current defaults before Studio loads and upgrade old su
   assert.deepEqual(target.am,am);
   assert.deepEqual(model.defaults(target,'amazon').copy,revised);
 });
+
+test('shortcuts change the targeted field and move existing usage sentences without duplication', () => {
+  const {revise} = window.FCListingCopy;
+  const short = revise(am,'amazon','精简标题。');
+  assert.ok(short.title.length < am.title.length);
+  assert.deepEqual(short.bullets,am.bullets);
+  const mobile = {...tt,desc:'First. Pack your bag. Last.'};
+  const opts = {intro:'Pack your bag.',specs:'Black · Medium'};
+  const req = '规格放在开头。用途优先。';
+  const edited = revise(mobile,'tiktok',req,opts);
+  assert.equal(edited.desc,'Black · Medium\n\nPack your bag.\n\nFirst. Last.');
+  assert.deepEqual(revise(edited,'tiktok',req,opts),edited);
+  assert.equal(mobile.desc,'First. Pack your bag. Last.');
+});

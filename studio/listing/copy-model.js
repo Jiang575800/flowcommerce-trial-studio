@@ -124,22 +124,35 @@
   function adapt(item, platform, prompt, current) {
     const base = defaults(item, platform);
     // An explicitly empty record stays blank until the merchant requests a proposal.
-    const out = present(current) ? structuredClone(current) : base.copy;
-    const q = prompt.replace(base.prompt, '').trim();
+    return revise(present(current) ? current : base.copy, platform, prompt.replace(base.prompt, '').trim(), {
+      max:rules(platform, item.cat, item.copyRules).max,
+      intro:item.features?.[0]?.[1], specs:item.facts?.join(' · ')
+    });
+  }
+
+  function lead(desc, line) {
+    if (!line || desc.startsWith(line)) return desc;
+    // Reuse a complete sentence already present in the description.
+    const i = desc.indexOf(line);
+    if (i >= 0 && (i === 0 || /\s/.test(desc[i - 1])) && (!desc[i + line.length] || /\s/.test(desc[i + line.length]))) {
+      const before = desc.slice(0,i), after = desc.slice(i + line.length);
+      desc = before.trimEnd() + (before.endsWith('\n') ? '\n\n' : ' ') + after.trimStart();
+    } else if (i >= 0) return desc;
+    return [line,desc.trim()].filter(Boolean).join('\n\n');
+  }
+
+  function revise(copy, platform, q, {max = limits.amazon.max, intro, specs} = {}) {
+    const out = structuredClone(copy);
     if (platform === 'amazon') {
       if (/精简标题|短标题|标题短|简短标题|标题精简|标题再短|shorten (?:the )?title/i.test(q))
-        out.title = compactTitle(out.title, rules(platform, item.cat, item.copyRules).max);
+        out.title = compactTitle(out.title, max);
       if (/只留三条|3条|三条卖点|只要三|keep (?:only )?(?:three|3) (?:bullets|points)/i.test(q))
         out.bullets = out.bullets.slice(0, 3);
       if (/描述简短|缩短描述|精简描述|一句话描述|shorten (?:the )?description/i.test(q))
         out.desc = out.desc.split(/(?<=[.!?])\s+|\n/)[0];
     } else {
-      const intro = item.features?.[0]?.[1];
-      const specs = item.facts?.join(' · ');
-      if (intro && /用途优先|场景开头|(?:uses?|usage) first/i.test(q) && !out.desc.includes(intro))
-        out.desc = intro + '\n\n' + out.desc;
-      if (specs && /规格放在开头|规格优先|规格前置|specifications first/i.test(q) && !out.desc.includes(specs))
-        out.desc = specs + '\n\n' + out.desc;
+      if (/用途优先|场景开头|(?:uses?|usage) first/i.test(q)) out.desc = lead(out.desc,intro);
+      if (/规格放在开头|规格优先|规格前置|specifications first/i.test(q)) out.desc = lead(out.desc,specs);
     }
     const title = q.match(/(?:题目|标题(?:改成|改为|写成|用|写|设为|换成)?|change (?:the )?title to)\s*[：:为]?\s*[「“"《‘]([^」”"》’\n]+)[」”"》’]/i);
     const first = q.match(/(?:第一条|首条卖点|change (?:the )?first bullet to)(?:改成|写成|改为)?[：: ]*[「“"](.+?)[」”"]/i);
@@ -156,5 +169,5 @@
       copy.keywords].join('\n');
   }
 
-  window.FCListingCopy = Object.freeze({rules, measure, register, bind, handoff, defaults, upgrade, present, adapt, exportText});
+  window.FCListingCopy = Object.freeze({rules, measure, register, bind, handoff, defaults, upgrade, present, adapt, revise, exportText});
 })();

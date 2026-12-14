@@ -3713,8 +3713,21 @@ function copyState(){
   promptEnglish:item?.copyDefaults?.[platform]?.promptEnglish,brand:item?.brand||S.f.brand,hero,references,locks,
   saved:item?!!w.res.copy:!!d.copy,copy:item?w.res.copy||defaults.copy:legacyCopy(d.copy)};
 }
-async function prepareCopy(m){
+async function prepareCopy(m,shortcut){
  if(m.item)return {copy:V130.adapt(m.item,isTikTok(),2,m.request,m.copy)};
+ // The original object-bullet editor must not reinterpret a title shortcut
+ // as a request to rewrite every unlocked selling point.
+ if(shortcut&&mode!=='live'&&Copy.present(m.copy)){
+  const prev=m.draft.copy;
+  const revised=Copy.revise(m.copy,m.platform,m.request.replace(m.defaults.prompt,''),{
+   specs:[fval('size'),fval('color')].filter(Boolean).join(' · '),intro:m.copy.bullets.find(b=>b.trim())
+  });
+  const next={...prev,title:revised.title,description:revised.desc,
+   glossTitle:revised.title===prev.title?prev.glossTitle:'',
+   bullets:revised.bullets.map((text,i)=>({...prev.bullets[i],text,gloss:text===prev.bullets[i]?.text?prev.bullets[i].gloss:''}))};
+  const source=mergeCopy(next,prev,m.draft.locks);
+  return {source,copy:legacyCopy(source)};
+ }
  let proposal;
  await guarded(async()=>{
   const next=mode==='live'?normalizeCopy(await live('copy',m.request,context())):isTikTok()?ttCopy(m.request):makeCopy(m.request);
