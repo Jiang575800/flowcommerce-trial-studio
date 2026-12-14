@@ -28,7 +28,7 @@ window.FCPromotionPreview = (() => {
     return item && item.n === product.n && item.original === product.original ? item : null;
   }
   function readError() {
-    return el('p', 'fc-result-note', t('未能读取这份本地成品。', 'This local file could not be opened.'));
+    return el('p', 'fc-result-note', t('素材加载失败，请重试。', 'Could not load this asset. Please try again.'));
   }
   let gallery;
   const media = () => gallery ??= window.FCPromotionGallery({el, button, t, readError});
@@ -41,24 +41,10 @@ window.FCPromotionPreview = (() => {
     v.addEventListener('error', () => v.replaceWith(readError()), {once:true});
     box.append(v); panel.append(box);
   }
-  function plan(panel, record, method) {
-    const doc = el('article', 'fc-result-plan');
-    doc.append(el('p','fc-result-note',t('示例原方案 · 达人和预算为演示数据', 'Archived example · illustrative creators and budgets')));
-    if (record.audience) {
-      const aud = el('p','fc-result-audience');
-      aud.append(el('strong','',t('目标买家', 'Audience')), document.createTextNode(record.audience)); doc.append(aud);
-    }
-    for (const part of record[method].split(/\n\s*\n/)) {
-      const text = part.trim();
-      if (!text) continue;
-      if (/^https:\/\/[^\s]+$/.test(text)) {
-        const a = el('a','fc-result-source',t('平台参考说明 ↗', 'Platform reference ↗'));
-        a.href=text; a.target='_blank'; a.rel='noopener noreferrer'; doc.append(a);
-      } else if (text.startsWith('### ') || ['英文邀约','拍摄任务'].includes(text)) {
-        doc.append(el('h4','',text.replace(/^### /,'')));
-      } else doc.append(el('p','',text));
-    }
-    panel.append(doc);
+  function plan(panel,product,platform,method) {
+    const c=window.FCPlan.preview(product,platform==='TikTok');
+    const id=({partners:'creators',incubation:'calendar',ads:'ads',traffic:'ads'})[method];
+    window.FCPlanView.render(panel,c,id,{preview:true});
   }
   let live;
   function release() {
@@ -105,14 +91,13 @@ window.FCPromotionPreview = (() => {
       edit.onclick=()=>window.FCTree.openVideo(s.root,'tiktok');s.panel.append(edit);return;
     }
     if (!data) {
-      s.panel.append(el('p','fc-result-empty',t('当前商品不在这 25 个示例中，暂无对应成品。','No saved results for this product in the 25 examples.'))); return;
+      s.panel.append(el('p','fc-result-empty',t('该商品暂无已保存的推广内容。','No saved promotion content for this product.'))); return;
     }
-    const title = el('h4','fc-result-title',platforms[p]+' · '+t(...methods[p][m]));
-    s.panel.append(title);
+    const product=s.context().product;
+    if (m!=='images' && m!=='detail' && m!=='video')return plan(s.panel,product,p,m);
+    s.panel.append(el('h4','fc-result-title',platforms[p]+' · '+t(...methods[p][m])));
     if (m==='video') return film(s.panel,data.film,data.name);
-    if (m==='images') return media().cards(s.panel,data,s);
-    if (m==='detail') {s.clearMedia=media().aplus(s.panel,data);return;}
-    plan(s.panel,data[p],m==='traffic'?'ads':m);
+    s.clearMedia=window.FCPromotionMedia.show({panel:s.panel,data,product,tt:p==='TikTok',viewer:media(),state:s,readError});
   }
   // Only an explicit first open may bring the heading into view. Loading media or changing tabs must never reposition the reader.
   function revealHeading(view) {
@@ -132,10 +117,10 @@ window.FCPromotionPreview = (() => {
     s.clearMedia?.(); s.view?.remove();
     const view=el('section','fc-promotion-results'); s.view=view;
     view.setAttribute('data-no-i18n',''); view.setAttribute('aria-labelledby','fc-results-heading');
-    const head=el('div','fc-result-head'), title=el('h3','',t('成品预览','Result preview')); title.id='fc-results-heading';
+    const head=el('div','fc-result-head'), title=el('h3','',t('推广方案预览','Campaign preview')); title.id='fc-results-heading';
     head.append(title);
     const product=s.context().product;
-    if(product) head.append(el('span','fc-result-product',product.name));
+    if(product) head.append(el('span','fc-result-product',window.FCPlan?.profile(product)?.name(window.UII18n?.locale==='en')||product.name));
     const nav=el('div','fc-result-tabs'); nav.setAttribute('role','tablist');
     nav.setAttribute('aria-label',t('所选推广方式','Selected promotion methods'));
     s.buttons=new Map();
@@ -184,12 +169,14 @@ window.FCPromotionPreview = (() => {
     if(!root.querySelector('link[data-fc-preview-style]')){
       const link=el('link'); link.rel='stylesheet'; link.href='studio/promotion-preview.css';
       link.setAttribute('data-fc-preview-style',''); root.append(link);
+      const plans=el('link');plans.rel='stylesheet';plans.href='studio/promotion/plan.css';root.append(plans);
     }
     const firstOpen=!live?.view?.isConnected;
     if(!live){
       live={root, context, key:context().key, active:null, slide:0, observer:new MutationObserver(queue)};
       root.addEventListener('change',queue,true); live.observer.observe(root,{childList:true,subtree:true});
     }
+    live.sig=null;
     live.videoPlatform=videoPlatform;
     sync();
     if(live && firstOpen && reveal){

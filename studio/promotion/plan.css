@@ -1,0 +1,75 @@
+/* Both the listing shadow root and the campaign map own their own styles. */
+.fp-nav,.fp-holder,.fp-book,.fp-editor{min-width:0}
+.fp-holder[hidden],.fp-editor[hidden]{display:none!important}
+.fp-editor{display:grid;gap:18px}
+.fp-nav button,.fp-book button,.fp-chapter,.fp-editor :is(button,input,textarea,select){scroll-margin-block:80px}
+.fp-editor .p14-candidate{min-width:0;overflow-wrap:anywhere}
+.fp-editor .p14-candidates{grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr))}
+.fp-editor .p14-media{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.fp-nav,.fp-head,.fp-tabs,.fp-kicker,.fp-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fp-nav,.fp-bar,.fp-head{justify-content:space-between}
+.fp-nav{margin:0 0 16px}
+.fp-nav .fp-tabs{gap:3px;padding:4px;background:#ececea;border-radius:24px}
+.fp-book,.fp-book *,.fp-nav,.fp-nav *{box-sizing:border-box}
+.fp-book{container:fp / inline-size;background:white;color:#18191a;border:1px solid #e1e1df;border-radius:18px;overflow-wrap:anywhere;line-height:1.65;letter-spacing:0;font-size:14px;overflow:hidden}
+.fp-book .fp-head{padding:22px 25px 15px}
+.fp-book .fp-meta{color:#626365;font-size:13px;font-variant-numeric:tabular-nums}
+.fp-book .fp-name{color:inherit;font-size:clamp(19px,2.5cqi,25px);line-height:1.35;font-weight:650;margin:5px 0 0;letter-spacing:-.02em}
+.fp-book .fp-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:2px 24px 21px;gap:1px;background:#e8e9e7;border-radius:12px;overflow:hidden}
+.fp-book .fp-stats>div{background:#f6f7f5;padding:14px 16px;min-width:0}
+.fp-book .fp-stats dt,.fp-book .fp-stats dd{margin:0;color:#636566;font-size:13px;line-height:1.5}
+.fp-book .fp-stats dd{color:#17191b;margin-top:5px;font-size:clamp(16px,2.2cqi,22px);font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fp-nav button.fp-action,.fp-book button.fp-action{font:inherit;font-weight:520;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:35px;min-width:0;width:auto;color:#242627;border:1px solid #d9dad8;box-shadow:none;padding:7px 15px;line-height:1.35;border-radius:99px;background:white;margin:0;cursor:pointer}
+.fp-nav button.fp-action:hover,.fp-book button.fp-action:hover{background:#eff1ec}
+.fp-nav button.fp-primary,.fp-book button.fp-primary{background:#151616;color:white;border-color:#151616;margin-left:auto;padding:10px 18px}
+.fp-nav button.fp-primary:hover,.fp-book button.fp-primary:hover{background:#333}
+.fp-nav .fp-tabs button.fp-action{border:0;color:#535557;background:none;font-size:14px}
+.fp-nav .fp-tabs button.fp-action[aria-pressed=true]{color:#131415;background:#fff;box-shadow:0 1px 3px #0001;font-weight:600}
+.fp-book .fp-bar{border-top:1px solid #e6e7e4;padding:12px 24px 7px}
+.fp-book .fp-bar strong{font-size:15px;font-weight:650;color:#171918}
+.fp-book .fp-bar .fp-action{border:none;color:#515752;padding:6px 9px}
+.fp-book .fp-sections{padding:0 24px 8px}
+.fp-book details.fp-chapter{margin:0;padding:0;border:0;border-top:1px solid #e7e7e6;border-radius:0;background:white;min-width:0}
+.fp-book .fp-chapter>summary{list-style:none;display:flex;align-items:center;justify-content:flex-start;gap:13px;cursor:pointer;text-align:left;background:transparent;box-shadow:none;border:0;margin:0;padding:16px 0;line-height:1.55;font-size:15px;font-weight:560;color:#222}
+.fp-book .fp-chapter>summary::-webkit-details-marker{display:none}
+.fp-book .fp-chapter>summary:before{display:none}
+.fp-book .fp-chapter>summary:after{content:'';flex:none;width:7px;height:7px;border:solid #585b5b;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 7px 0 auto}
+.fp-book .fp-chapter[open]>summary:after{transform:rotate(225deg);margin-top:3px}
+.fp-book .fp-num{color:#777b76;font-size:13px;font-variant-numeric:tabular-nums;font-weight:500}
+.fp-book .fp-content{padding:0 0 20px;display:grid;gap:12px;color:#353939;min-width:0;grid-template-columns:minmax(0,1fr)}
+.fp-book .fp-content p,.fp-book .fp-text{color:inherit;line-height:1.78;font-size:14px;white-space:pre-line;margin:0;max-width:90ch}
+.fp-book .fp-table{max-width:100%;border:1px solid #e7e8e6;border-radius:10px;overflow:hidden}
+.fp-book .fp-table table{min-width:0;width:100%;table-layout:auto;border-collapse:collapse;white-space:normal;line-height:1.6;margin:0}
+.fp-book .fp-table :is(th,td){border:none;position:static;white-space:normal;background:#fff;vertical-align:top;text-align:left;font-size:13.5px;padding:11px 14px;color:inherit;line-height:1.65;word-break:normal;overflow-wrap:anywhere}
+.fp-book .fp-table th{background:#f5f6f4;font-weight:580;color:#565b58;font-size:13px}
+.fp-book .fp-table td{border-top:1px solid #edeeeb}
+.fp-book .fp-table :is(td,th):first-child{min-width:8em;font-weight:520;color:#202220}
+.fp-book .fp-copy{border-radius:11px;padding:13px 16px 15px;background:#f7f8f6}
+.fp-book .fp-kicker{font-size:13px;font-weight:600;margin-bottom:8px}
+.fp-book .fp-kicker .fp-status{margin-left:auto;color:#4d6251;font-weight:450}
+.fp-book .fp-kicker button{min-height:30px;padding:5px 12px}
+.fp-book .fp-text{white-space:pre-wrap;user-select:text}
+.fp-book button:focus-visible,.fp-book summary:focus-visible,.fp-nav button:focus-visible{outline:2px solid #555;outline-offset:2px}
+@container fp (max-width:700px){
+ .fp-book .fp-stats{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 15px 16px}
+ .fp-book .fp-sections{padding:0 15px 4px}
+ .fp-book .fp-head{padding:16px}
+ .fp-book .fp-bar{padding:9px 15px}
+ .fp-book .fp-table :is(th,td){padding:9px;font-size:13px}
+}
+@container fp (max-width:540px){
+ .fp-book .fp-table table,.fp-book .fp-table tbody,.fp-book .fp-table tr{display:block;width:100%}
+ .fp-book .fp-table thead{position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}
+ .fp-book .fp-table tr{padding:6px 0}
+ .fp-book .fp-table tr+tr{border-top:1px solid #e4e6e4}
+ .fp-book .fp-table tr td{display:grid;grid-template-columns:29% minmax(0,1fr);gap:10px;border:0;width:100%;padding:5px 10px}
+ .fp-book .fp-table td:before{content:attr(data-label);font-size:12px;color:#636763}
+ .fp-book .fp-head button{margin:0}
+ .fp-book .fp-stats>div{padding:12px}
+ .fp-book .fp-chapter>summary{gap:9px;font-size:14px}
+ .fp-book .fp-content p,.fp-book .fp-text{font-size:13px}
+}
+@media(max-width:560px){
+ .fp-nav .fp-tabs button.fp-action,.fp-nav button.fp-action{font-size:13px;padding:8px 11px}
+ .fp-nav{gap:8px}
+}

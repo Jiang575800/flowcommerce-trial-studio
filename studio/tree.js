@@ -3,12 +3,19 @@
 window.FCTree=(()=>{
  'use strict';
  const rules=Object.freeze({
-  TikTok:Object.freeze({video:['视频生产',5,6],images:['图文生成',4],incubation:['自有 KOL 账号孵化','calendar'],partners:['达人投放','creators'],traffic:['流量投放','ads']}),
+  TikTok:Object.freeze({video:['视频生产',5,6],images:['图文生成',4],incubation:['自营账号运营','calendar'],partners:['达人投放','creators'],traffic:['流量投放','ads']}),
   Amazon:Object.freeze({video:['视频生产',5,6],detail:['A+ 页面生产',4],ads:['广告投放','ads']})
  });
  let active=null,returnMark=null,turn=0;
  const I=()=>window.Integration;
  const sample=n=>window.FCproducts.find(p=>p.n===Number(n));
+ // Keep the catalogue and the saved product identifiers unchanged.
+ function productLabel(p,locale=window.UII18n?.locale){
+  if(!p)return '';
+  const item=window.FCproducts.find(a=>a.id===p.flowId||a.id===p.id);
+  if(item && p.name===item.name && window.FC12Promotion?.matches(item))return window.FC12Promotion.name(locale==='en');
+  return p.name;
+ }
  const onTree=()=>I()?.route==='work'&&I().engine==='trial';
  const actual=()=>{
   const selection=I()?.bridge?.a.current();
@@ -61,6 +68,9 @@ window.FCTree=(()=>{
    row.append(document.createElement('span'),button);group.append(row);
   }
   const text=(zh,en)=>window.OperationsUI?.L(zh,en)||zh;
+  const previewAction=root.querySelector('.rollout-summary button[data-work="generate"]');
+  const label=text('預覽推廣方案','Preview plan');
+  if(previewAction&&actual()&&previewAction.textContent!==label)previewAction.textContent=label;
   const view=button.parentNode.querySelector('[data-vl-view]');
   if(view&&view.textContent!==text('預覽','Preview'))view.textContent=text('預覽','Preview');
   const title=text('推廣視頻','Promotional video');
@@ -73,7 +83,7 @@ window.FCTree=(()=>{
  const id=x=>x==='Amazon'?'amazon':'tiktok';
  const platform=x=>x==='amazon'?'Amazon':x==='tiktok'?'TikTok':null;
  const rootURL=()=>{const p=actual();return p?'#tree/'+p.n:'#flow/work'};
- const leafURL=(leaf,step)=>'#tree/'+leaf.n+'/'+id(leaf.platform)+'/'+leaf.module+(leaf.steps.length>1?'/'+step:'');
+ const leafURL=(leaf,step)=>'#tree/'+leaf.n+'/'+id(leaf.platform)+'/'+leaf.module+(leaf.steps.length>1&&(typeof step==='number'||step!==leaf.steps[0])?'/'+step:'');
  function replace(h){try{if(location.hash!==h)history.replaceState(history.state,'',h)}catch{}}
  function focusTree(mark){
   const seq=++turn;
@@ -105,6 +115,7 @@ window.FCTree=(()=>{
   const p=sample(n),r=rules[k]?.[mod];
   if(!p||!r)return false;
   const leaf={n:p.n,platform:k,module:mod,title:r[0],steps:r.slice(1)};
+  if(typeof r[1]==='string'&&p.n<=25)leaf.steps.push('home','reports');
   const st=leaf.steps.find(x=>String(x)===String(stage))??leaf.steps[0];
   if(push){const orig=rootURL();replace(orig);try{history.pushState({...history.state,treeOrigin:orig},'',leafURL(leaf,st))}catch{}}
   active=leaf;++turn;
@@ -146,16 +157,16 @@ window.FCTree=(()=>{
   const scroller=document.querySelector('#content'),startTop=scroller?.scrollTop;
   const status=()=>root.querySelector('#batch-status');
   const label=(zh,en)=>window.UII18n?.locale==='en'?en:window.UII18n?.translate(zh)||zh;
-  const note=status();if(note)note.textContent=label('正在打开已有成品…','Opening saved results…');
+  const note=status();if(note)note.textContent=label('正在打开推广方案…','Opening the campaign plan…');
   try{
    previewLoad??=Promise.all([window.FCPromotionPreview||script('promotion-preview.js'),
      window.FCPromotionGallery||script('promotion-gallery.js'),window.FCPromotionExamples||script('promotion-previews/examples.js')])
      .catch(error=>{previewLoad=null;throw error});
-   await previewLoad;
+   await Promise.all([previewLoad,window.FCHub?.preparePromotion?.(context.product)]);
    if(ticket!==previewRequest||!previewContext().active||previewContext().key!==context.key)return;
    if(status())status().textContent='';
    window.FCPromotionPreview.open(root,previewContext,{videoPlatform,reveal:!scroller||Math.abs(scroller.scrollTop-startTop)<1});
-  }catch(error){if(ticket===previewRequest&&status())status().textContent=label('未能读取本地成品，请检查示例资源是否齐全。','The saved examples could not be opened. Check the local preview files.')}
+  }catch(error){if(ticket===previewRequest&&status())status().textContent=label('暂时无法打开推广方案，请重试。','Could not open the campaign plan. Please try again.')}
  }
  function clicks(e){
   if(!onTree())return;
@@ -173,5 +184,5 @@ window.FCTree=(()=>{
  document.addEventListener('click',clicks,true);
  document.addEventListener('ui-language-change',decorateVideoTree);
  document.addEventListener('change',()=>{if(onTree())requestAnimationFrame(()=>{if(onTree())replace(rootURL())})},true);
- return {get active(){return active},onTree,openRoot,onRoute,followSelection,routeHash,leafURL,back,openVideo,clear(){active=null;returnMark=null;turn++}}
+ return {get active(){return active},productLabel,onTree,openRoot,onRoute,followSelection,routeHash,leafURL,back,openVideo,clear(){active=null;returnMark=null;turn++}}
 })();

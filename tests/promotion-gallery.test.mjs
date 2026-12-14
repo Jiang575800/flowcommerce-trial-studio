@@ -32,7 +32,7 @@ function fixture(){
   document.createTextNode=txt=>el('#text','',txt);
   const items=[1,2,3].map(i=>({src:i+'.jpg',width:1000,height:1130,copy:[['Title '+i,'Preview']]}));
   const post={shortTitle:'Wall Shelves, Set of 4',fullTitle:'Four Wood Wall Shelves with Brackets',tags:['#FloatingShelves','#DeskSetup','#WallDecor']};
-  const panel=el('section'), data={cards:items,caption:'A caption',aplus:items,post};
+  const panel=el('section'), data={cards:items,caption:'A caption',aplus:items,post,publisher:'Vorspack'};
   return {mount,panel,data,scroller,document};
 }
 function deck(){
@@ -105,12 +105,13 @@ test('buttons, dots and keyboard share a bounded slide index and do not scroll t
   assert(!pick('window').emit('wheel',{deltaX:3,deltaY:-120}).defaultPrevented);
   assert(!group.emit('keydown',{key:'ArrowRight',altKey:true}).defaultPrevented);assert.equal(state.slide,1);assert.equal(scroller.scrollTop,670);
 });
-test('the English Shop strip, sample byline and tagged caption stay put as photos advance',()=>{
+test('the English Shop strip, brand byline and tagged caption stay put as photos advance',()=>{
   const {panel,data,pointer,pick,state}=deck(),post=panel.one('fc-photo-post');
   assert.equal(post.lang,'en-US');assert.equal(post.dir,'ltr');
   assert.equal(post.one('fc-post-shop-name').textContent,'Shop · '+data.post.shortTitle);
   assert.equal(post.one('fc-post-shop').title,data.post.fullTitle);
-  assert.equal(post.one('fc-post-publisher').textContent,'FlowCommerce Demo');
+  assert.equal(post.one('fc-post-publisher').textContent,data.publisher);
+  assert.equal(panel.one('fc-feed-avatar').textContent,'V');
   assert.equal(post.one('fc-post-type').textContent,'Photo');
   const caption=post.one('fc-result-caption');
   const text=n=>n.children.length?n.children.map(text).join(''):n.textContent;

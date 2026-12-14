@@ -1154,7 +1154,7 @@ window.UIEnglish={
   "勾选推广方式，按需配置素材或查看官方说明。": "Select promotion methods, configure content or open official guidance.",
   "视频生产": "Video production",
   "图文生成": "Image posts",
-  "自有 KOL 帐号孵化": "Owned creator account",
+  "自营账号运营": "Owned account content",
   "达人投放": "Creator promotion",
   "流量投放": "Traffic campaigns",
   "A+ 页面生产": "A+ content production",
@@ -1180,6 +1180,10 @@ window.UIEnglish={
   "向符合条件的意向买家发送折扣报价。": "Send discounted offers to eligible interested buyers.",
   "本次推流方案": "This promotion plan",
   "生成所选素材": "Generate selected content",
+  "选择推广方式，预览素材与推广方案。": "Select promotion methods and preview your content and plan.",
+  "预览推广方案": "Preview plan",
+  "搜寻": "Search",
+  "商品库": "Products",
   "确认方案并加入监控": "Save plan & monitor",
   "勾选上方的推广方式后即可确认方案。": "Select a method above before saving this plan.",
   "确认后保存到当前商品档案。发布内容与购买广告在各平台后台执行。": "The plan is saved to this product. Publish content and purchase ads in the respective platform dashboards.",
@@ -2132,7 +2136,12 @@ window.UII18n=(()=>{
  function product(ref){const p=catalog().find(p=>p.id===ref||p.flowId===ref||p.trialId===ref);if(!p)return null;const fresh=p.source==='flow'?window.Integration?.bridge.b.products().find(x=>x.id===p.flowId):null;return fresh?{...p,name:fresh.name,store:fresh.store,demo:!!fresh.demo}:p}
  const nameKey=s=>normalize(String(s||'')).replace(/\s+/g,'');
  const sampleProfiles=new Map((window.FCproducts||[]).filter(p=>p.facts?.en).map(p=>['flow:'+p.id,[p.name,p.facts.en]]));
- function productName(ref,raw,language=locale){const p=product(ref),profile=window.DemoEntities?.products[p?.id]||sampleProfiles.get(p?.id);if(!p||!p.demo||!profile||nameKey(p.name)!==nameKey(profile[0]))return raw??p?.name??'';return language==='en'?profile[1]:language==='zh-Hans'?toS(profile[0]):toT(profile[0])}
+ function productName(ref,raw,language=locale){const p=product(ref),profile=window.DemoEntities?.products[p?.id]||sampleProfiles.get(p?.id);if(!p||!p.demo||!profile||nameKey(p.name)!==nameKey(profile[0]))return raw??p?.name??'';
+  if(['work','fc-promotion','fc-materials'].includes(window.Integration?.route)){
+   const label=window.FCTree?.productLabel(p,language);
+   if(label&&label!==p.name)return language==='zh-Hant'?toT(label):label;
+  }
+  return language==='en'?profile[1]:language==='zh-Hans'?toS(profile[0]):toT(profile[0])}
  function storeName(raw){const profile=window.DemoEntities?.stores.find(([name])=>nameKey(raw)===nameKey(name));if(!profile)return raw;const actual=window.Integration?.bridge.b.products()||[];if(actual.some(p=>!p.demo&&nameKey(p.store)===nameKey(raw)))return raw;return locale==='en'?profile[1]:locale==='zh-Hans'?toS(profile[0]):toT(profile[0])}
  function plans(){return window.Integration?.bridge.b.plans()||[]}
  function planName(ref,raw){const p=plans().find(p=>p.id===ref||'flow:'+p.id===ref);if(!p)return raw;const item=product(p.productIds[0]);if(!item)return p.name;const suffix=p.name.startsWith(item.name)?p.name.slice(item.name.length):'';if(!/^ · (增长计划|增長計畫|增長計劃)( · (副本|Copy))?$/.test(suffix))return p.name;return productName(item.id,item.name)+translate(suffix)}
@@ -2143,7 +2152,7 @@ window.UII18n=(()=>{
   root.querySelectorAll?.('.catalog-card').forEach(row=>{const id=row.querySelector('[data-catalog-select]')?.dataset.catalogSelect||row.querySelector('[data-monitor-id]')?.dataset.monitorId;bind(row.querySelector('h3'),id)});
   root.querySelectorAll?.('[data-choose]').forEach(row=>bind(row.querySelector('strong'),row.dataset.choose));
   root.querySelectorAll?.('[data-plan]').forEach(button=>bind(button.closest('tr')?.querySelector('td>strong'),button.dataset.plan,'plan'));
-  root.querySelectorAll?.('#context>div>strong').forEach(el=>bind(el,I.current()?.id));
+  root.querySelectorAll?.('#context>div>strong,.rollout-map .tree-root strong').forEach(el=>bind(el,I.current()?.id));
   root.querySelectorAll?.('select#shared-product option,select#monitor-product option,select[data-analytics="product"] option').forEach(el=>{if(el.value)bind(el,el.value)});
   root.querySelectorAll?.('select#store-filter option,select#catalog-store option,select#trial-library-store option,select#chooser-store option').forEach(el=>{if(el.value&&el.value!=='all')el.setAttribute('data-store-ref',el.value)});
  }
@@ -2829,7 +2838,7 @@ const platformModules = {
   TikTok: [
     {id:"video",label:"视频生产",description:"竖屏短视频与分镜",formats:["clip"]},
     {id:"images",label:"图文生成",description:"商品卖点与场景图卡",formats:["carousel"]},
-    {id:"incubation",label:"自有 KOL 账号孵化",description:"自营账号定位与选题",formats:["growth","script"]},
+    {id:"incubation",label:"自营账号运营",description:"自营账号定位与选题",formats:["growth","script"]},
     {id:"partners",label:"达人投放",description:"外部达人合作与佣金",formats:["partner"]},
     {id:"traffic",label:"流量投放",description:"TikTok Shop GMV Max",formats:["traffic"]}
   ],
@@ -3540,10 +3549,17 @@ for(const k of Object.keys(artDirection)){artDirection[k].paper='#F0F0F0';artDir
 
 const libraryState={search:'',store:'all',category:'all'};
 let libraryMode='rollout';
-function libraryItems(){return bridge.catalog().map(p=>({...p,id:p.trialId}))}
-function libraryRows(){const items=libraryItems(),list=ProductUI.filter(items,libraryState);return list.map(item=>`<button class="store-product" data-store-product="${h(item.id)}" aria-pressed="${item.id===S.id}"><img src="${h(projectPhoto(item))}" alt="" width="42" height="42"><span><strong data-product-name>${h(item.name)}</strong><small>${h(item.store)} · ${h(item.sku)}</small></span><span class="store-indicator" aria-hidden="true"></span></button>`).join('')||'<div class="empty"><p>沒有符合篩選的商品。</p><button data-library-reset>清除篩選</button></div>'}
+function libraryItems(){return bridge.catalog().map(p=>{
+ const item={...p,id:p.trialId};
+ if(libraryMode==='rollout'){
+  item.name=window.FCTree?.productLabel(p)??p.name;
+  if(p.demo)item.store=window.UII18n?.locale==='en'?'Products':'商品庫';
+ }
+ return item
+})}
+function libraryRows(){const items=libraryItems(),list=ProductUI.filter(items,libraryState);return list.map(item=>`<button class="store-product" data-store-product="${h(item.id)}" aria-pressed="${item.id===S.id}"><img src="${h(projectPhoto(item))}" alt="" width="42" height="42"><span><strong data-product-name>${h(item.name)}</strong><small>${h(libraryMode==='rollout'&&item.demo?item.category:item.store)} · ${h(item.sku)}</small></span><span class="store-indicator" aria-hidden="true"></span></button>`).join('')||'<div class="empty"><p>沒有符合篩選的商品。</p><button data-library-reset>清除篩選</button></div>'}
 function projectPhoto(item){return products[item.id]&&S.projects[[S.market,S.platform,item.id].join('.')]?.photo||mediaImg(item.id)}
-workspaceCatalog=function(action){libraryMode=action;const items=libraryItems();return `<aside class="store-catalog"><div class="store-catalog-heading"><h2>店鋪商品</h2><span class="store-count">${items.length}</span></div>${ProductUI.filters('trial-library',items,libraryState)}<button class="text-btn" data-library-reset>清除篩選</button><div class="store-product-list">${libraryRows()}</div><p class="store-catalog-note">演示與手動商品共用此目錄。</p></aside>`};
+workspaceCatalog=function(action){libraryMode=action;const items=libraryItems();return `<aside class="store-catalog"><div class="store-catalog-heading"><h2>店鋪商品</h2><span class="store-count">${items.length}</span></div>${ProductUI.filters('trial-library',items,libraryState)}<button class="text-btn" data-library-reset>清除篩選</button><div class="store-product-list">${libraryRows()}</div>${action==='rollout'?'':'<p class="store-catalog-note">演示與手動商品共用此目錄。</p>'}</aside>`};
 function updateLibrary(){document.querySelector('.store-product-list').innerHTML=libraryRows();const count=document.querySelector('.filter-result');if(count)count.textContent=ProductUI.filter(libraryItems(),libraryState).length+' / '+libraryItems().length}
 document.addEventListener('input',e=>{if(e.target.id==='trial-library-search'){libraryState.search=e.target.value;updateLibrary()}});
 document.addEventListener('change',e=>{if(e.target.id==='trial-library-store'||e.target.id==='trial-library-category'){libraryState[e.target.id.endsWith('store')?'store':'category']=e.target.value;updateLibrary()}});
@@ -3650,7 +3666,7 @@ const channelNames={tiktok:'TikTok',amazon:'Amazon',other:'其他平台'};
 const methodData=[
  {id:'tt-video',channel:'tiktok',name:'视频生产',sub:'短视频脚本 · 带货素材',icon:'video',type:'内容'},
  {id:'tt-image',channel:'tiktok',name:'图文生成',sub:'商品图文 · 种草内容',icon:'image',type:'内容'},
- {id:'tt-own',channel:'tiktok',name:'自有 KOL 账号孵化',sub:'账号定位 · 内容矩阵',icon:'users',type:'运营'},
+ {id:'tt-own',channel:'tiktok',name:'自营账号运营',sub:'账号定位 · 内容矩阵',icon:'users',type:'运营'},
  {id:'tt-creator',channel:'tiktok',name:'达人投放',sub:'达人合作 · 联盟带货',icon:'spark',type:'合作'},
  {id:'tt-ads',channel:'tiktok',name:'流量投放',sub:'GMV Max · Spark Ads',icon:'megaphone',type:'广告'},
  {id:'am-aplus',channel:'amazon',name:'A+ 页面生产',sub:'品牌故事 · 商品详情优化',icon:'file',type:'内容'},
@@ -3941,7 +3957,8 @@ refreshCatalog();if(db.context&&!catalog.some(p=>p.id===db.context.id))db.contex
 // A saved selection of a hidden fixture must not leave a stale current item.
 if(!db.context&&catalog.length)db.context={id:catalog[0].id,market:'US'};
 if(db.context)select(db.context.id,db.context.market);ready=true;
-function renderContext(){const p=current();$('#context').innerHTML=`<div><span class="context-label">目前商品</span><strong>${p?esc(p.name):'尚未選擇商品'}</strong>${p?`<span class="badge">${p.demo?'演示商品':'手動資料'}</span>`:''}</div><div class="context-actions"><button data-pick>搜尋／切換商品</button><select id="shared-product" aria-label="目前共用商品"><option value="">選擇商品</option>${catalog.map(x=>`<option value="${esc(x.id)}" ${p?.id===x.id?'selected':''}>${esc(x.name)} · ${x.demo?'演示':esc(x.store)}</option>`).join('')}</select><select id="shared-market" aria-label="目標市場">${[['US','美國'],['GB','英國'],['SG','新加坡']].filter(([id])=>id==='US'||!['fc-listing','fc-promotion','fc-materials'].includes(route)).map(([v,n])=>`<option value="${v}" ${db.context?.market===v?'selected':''}>${n}</option>`).join('')}</select></div>`}
+function renderContext(){const p=current(),promo=['work','fc-promotion','fc-materials'].includes(route);
+$('#context').innerHTML=`<div><span class="context-label">目前商品</span><strong>${p?esc(p.name):'尚未選擇商品'}</strong>${p&&!(promo&&p.demo)?`<span class="badge">${p.demo?'演示商品':'手動資料'}</span>`:''}</div><div class="context-actions"><button data-pick>搜尋／切換商品</button><select id="shared-product" aria-label="目前共用商品"><option value="">選擇商品</option>${catalog.map(x=>`<option value="${esc(x.id)}" ${p?.id===x.id?'selected':''}>${esc(x.name)} · ${x.demo?(promo?esc(x.sku):'演示'):esc(x.store)}</option>`).join('')}</select><select id="shared-market" aria-label="目標市場">${[['US','美國'],['GB','英國'],['SG','新加坡']].filter(([id])=>id==='US'||!['fc-listing','fc-promotion','fc-materials'].includes(route)).map(([v,n])=>`<option value="${v}" ${db.context?.market===v?'selected':''}>${n}</option>`).join('')}</select></div>`}
 const primary=[['home','首頁介紹'],['work','推流工作台'],['research','选品研究'],['cost','货源与成本'],['service','客服反馈'],['monitor','销量与流量监控']];
 const resources=[['catalog','商品中心'],['plans','投流方案'],['stores','店铺与账户'],['sources','平台方式资料']];
 function show(next='home',source,renderEngine=true){next=Navigation.resolve(next);
@@ -3971,8 +3988,8 @@ function renderHome(){if(window.Showcase){$('#home').innerHTML=Showcase.html({pr
  <section class="story-section"><div><p class="eyebrow">成效與回流</p><h2>每一次嘗試，<br>都讓下一步更清楚。</h2><p>對照銷量、花費與轉化，把客服問題帶回商品與內容，逐步調整下一輪試銷。</p><div class="segment">${toggleButton('result','sales','銷售表現',resultTab==='sales')}${toggleButton('result','feedback','客服反饋',resultTab==='feedback')}</div><button data-route="${resultTab==='sales'?'monitor':'service'}">${resultTab==='sales'?'查看成效監控':'查看客服反饋'}</button></div><div class="story-preview"><h3>${resultTab==='sales'?'所選商品的報表':'回流到選品的問題'}</h3>${resultTab==='sales'?`<strong class="big-number">${db.reports.filter(r=>r.productId===p?.id).length}</strong><p>筆帶來源的觀察記錄；未填數值保持待補充。</p><button data-route="data">補充業績資料</button>`:`${summary?.project.feedback.length?summary.project.feedback.map(v=>`<blockquote>${esc(v)}</blockquote>`).join(''):'<p>尚未記錄客服問題。可先用中英文問題起草回覆，再把待驗證問題記入選品。</p>'}`}</div></section>
  <section class="closing"><div class="closing-shape" aria-hidden="true"></div><h2>不用一次準備好，<br>先選一件商品吧。</h2><p>你可以從演示開始，也可以帶上自己的商品，完成第一個小小的試銷計畫。</p><button class="primary" data-next>開始我的試銷</button></section><footer class="home-footer">出海試銷台 × 流序</footer>`;
 }
-function choose(demoOnly=false,then='work'){pickerMode={demoOnly,then};pickerFilters={search:'',store:'all',category:'all'};const d=$('#chooser');d.innerHTML=`<header class="global-modal-header"><div><h2 id="chooser-title">${demoOnly?'選一件演示商品試試':'選擇你的商品'}</h2><p>只切換目前商品，保留你已有的資料與方案。</p></div><button data-close aria-label="關閉商品選擇">×</button></header><div class="global-modal-body">${window.ProductUI?ProductUI.filters('chooser',catalog.filter(p=>!demoOnly||p.demo),pickerFilters):''}<div class="choice-list" id="chooser-products">${catalog.filter(p=>!demoOnly||p.demo).map(p=>`<button data-choose="${esc(p.id)}" data-then="${then}"><strong>${esc(p.name)}</strong><small>${p.demo?'演示商品':esc(p.store)} · ${esc(p.sku)}</small></button>`).join('')}</div></div><footer class="global-modal-footer"><button data-add>加入我的商品</button></footer>`;d.showModal();$('#chooser-search')?.focus({preventScroll:true})}
-let pickerMode={demoOnly:false,then:'work'},pickerFilters={search:'',store:'all',category:'all'};function updatePicker(){const list=ProductUI.filter(catalog.filter(p=>!pickerMode.demoOnly||p.demo),pickerFilters);$('#chooser-products').innerHTML=list.map(p=>`<button data-choose="${esc(p.id)}" data-then="${pickerMode.then}"><strong>${esc(p.name)}</strong><small>${p.demo?'演示商品':esc(p.store)} · ${esc(p.sku)}</small></button>`).join('')||'<p>沒有符合篩選的商品。</p>';const n=$('#chooser .filter-result');if(n)n.textContent=list.length+' / '+catalog.filter(p=>!pickerMode.demoOnly||p.demo).length;}
+function choose(demoOnly=false,then='work'){pickerMode={demoOnly,then};pickerFilters={search:'',store:'all',category:'all'};const d=$('#chooser');d.innerHTML=`<header class="global-modal-header"><div><h2 id="chooser-title">${demoOnly?'選一件演示商品試試':'選擇你的商品'}</h2><p>只切換目前商品，保留你已有的資料與方案。</p></div><button data-close aria-label="關閉商品選擇">×</button></header><div class="global-modal-body">${window.ProductUI?ProductUI.filters('chooser',catalog.filter(p=>!demoOnly||p.demo),pickerFilters):''}<div class="choice-list" id="chooser-products">${catalog.filter(p=>!demoOnly||p.demo).map(p=>`<button data-choose="${esc(p.id)}" data-then="${then}"><strong>${esc(p.name)}</strong><small>${p.demo?(['work','fc-promotion','fc-materials'].includes(route)?esc(p.brand||p.category):'演示商品'):esc(p.store)} · ${esc(p.sku)}</small></button>`).join('')}</div></div><footer class="global-modal-footer"><button data-add>加入我的商品</button></footer>`;d.showModal();$('#chooser-search')?.focus({preventScroll:true})}
+let pickerMode={demoOnly:false,then:'work'},pickerFilters={search:'',store:'all',category:'all'};function updatePicker(){const list=ProductUI.filter(catalog.filter(p=>!pickerMode.demoOnly||p.demo),pickerFilters);$('#chooser-products').innerHTML=list.map(p=>`<button data-choose="${esc(p.id)}" data-then="${pickerMode.then}"><strong>${esc(p.name)}</strong><small>${p.demo?(['work','fc-promotion','fc-materials'].includes(route)?esc(p.brand||p.category):'演示商品'):esc(p.store)} · ${esc(p.sku)}</small></button>`).join('')||'<p>沒有符合篩選的商品。</p>';const n=$('#chooser .filter-result');if(n)n.textContent=list.length+' / '+catalog.filter(p=>!pickerMode.demoOnly||p.demo).length;}
 const value=n=>n==null||n===''?'待補充':Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
 function reportRows(){return db.reports.filter(r=>r.productId===current()?.id&&r.market===(db.context?.market||'US'))}
 function reportTable(rows){return `<div class="table-scroll"><table><thead><tr><th>平台／期間</th><th>訂單／件數／訪問</th><th>轉化率</th><th>店鋪收入／歸因收入</th><th>實際花費／ROAS</th><th>來源與口徑</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.platform)}<small>${esc(r.start)} — ${esc(r.end)}</small></td><td>${value(r.orders)} / ${value(r.units)} / ${value(r.visits)}</td><td>${r.visits>0&&r.orders!=null?(r.orders/r.visits*100).toFixed(2)+'%':'待補充'}</td><td>${esc(r.currency||'幣種待補充')} ${value(r.storeRevenue)} / ${value(r.attributedRevenue)}</td><td>${value(r.spend)} / ${r.spend>0&&r.attributedRevenue!=null?(r.attributedRevenue/r.spend).toFixed(2)+'x':'待補充'}</td><td>${esc(r.source)}<small>${r.demo?'演示':'手動／授權資料'} · ${esc(r.attribution)} · ${esc(r.timeZone)}</small></td></tr>`).join('')||'<tr><td colspan="6">尚無當前商品與市場的報表。可手動新增或匯入 CSV。</td></tr>'}</tbody></table></div>`}
@@ -6145,7 +6162,7 @@ try{
 (()=>{
  const I=window.Integration;if(!I)return;
  const stages=[['research','選商品'],['cost','比貨源與成本'],['work','製作與推廣'],['monitor','看成效']];
- const words={research:'先挑選商品，再比較貨源與成本。',cost:'確認報價與費用後，可前往投流配置。',work:'先配置推廣方式，再生成並確認素材。',monitor:'查看來源與成效，再決定下一輪調整。'};
+ const words={research:'先挑選商品，再比較貨源與成本。',cost:'確認報價與費用後，可前往投流配置。',work:'選擇推廣方式，預覽素材與推廣方案。',monitor:'查看來源與成效，再決定下一輪調整。'};
  const english={research:'Select products',cost:'Compare costs',work:'Create & promote',monitor:'Review results'};
  const descriptions={research:['挑選商品，建立試銷清單','Choose products for your trial'],cost:['比較報價，核對投入成本','Compare quotes and verify costs'],work:['配置方式，準備圖文與影片','Plan channels and prepare content'],monitor:['追蹤銷售，調整下一步','Track sales and plan the next step']};
  function L(tc,en){return window.UII18n?.locale==='en'?en:window.UII18n?.locale==='zh-Hans'?UII18n.toS(tc):tc}

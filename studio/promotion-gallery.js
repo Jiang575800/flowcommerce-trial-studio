@@ -47,8 +47,8 @@ window.FCPromotionGallery = ({el, button, t, readError}) => {
     tabs.append(el('span','','Following'),el('span','','Shop'),el('strong','fc-feed-current','For You'));
     bar.append(live,tabs,glyph('search',true));return bar;
   }
-  function feedRail() {
-    const rail=chrome('fc-feed-rail'),avatar=el('span','fc-feed-avatar','FC');
+  function feedRail(publisher) {
+    const rail=chrome('fc-feed-rail'),avatar=el('span','fc-feed-avatar',Array.from(publisher||'Shop')[0].toUpperCase());
     avatar.append(el('span','fc-feed-follow','+'));rail.append(avatar);
     for(const name of ['heart','comment','bookmark','share'])rail.append(glyph(name));
     const disc=el('span','fc-feed-disc');disc.append(glyph('note'));rail.append(disc);
@@ -68,12 +68,12 @@ window.FCPromotionGallery = ({el, button, t, readError}) => {
     const post=el('div','fc-photo-post');
     // The workbench can be translated; this is the US shopper's view.
     post.lang='en-US'; post.dir='ltr';
-    if(data.post) {
+    if(data.post?.shortTitle) {
       const shop=el('div','fc-post-shop'), icon=el('span','fc-post-shop-icon');
       icon.setAttribute('aria-hidden','true'); shop.title=data.post.fullTitle;
       shop.append(icon,el('span','fc-post-shop-name','Shop · '+data.post.shortTitle)); post.append(shop);
     }
-    const byline=el('p','fc-post-byline'), publisher=el('strong','fc-post-publisher','FlowCommerce Demo');
+    const byline=el('p','fc-post-byline'), publisher=el('strong','fc-post-publisher',data.publisher||'Shop');
     byline.append(publisher,el('span','fc-post-type','Photo'));
     const copy=el('p','fc-result-caption');
     copy.append(el('span','fc-post-copy',data.caption));
@@ -109,7 +109,7 @@ window.FCPromotionGallery = ({el, button, t, readError}) => {
       d.onclick=()=>show(i);
     });
     viewport.append(track);meta.append(dots);
-    feed.append(viewport,meta,photoPost(data),feedRail(),count);
+    feed.append(viewport,meta,photoPost(data),feedRail(data.publisher),count);
     screen.append(feedHeader(),feed,feedFooter());
     layout.append(prev,screen,next);deck.append(layout);panel.append(deck);
     // All slides keep their own space. A turn only translates this strip.
