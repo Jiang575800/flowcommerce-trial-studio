@@ -1331,16 +1331,16 @@ function copyPage(){return copyEditor.workspace()}
 function photoOptions(ids,current){return ids.map(id=>option(id,aname(id),current)).join('')}
 function galleryPage(){
  const d=D(),keys=d.gallery,library=[...new Set([...S.photos,...(sameProduct()?['main','scene']:[]),...d.candidates])].filter(id=>src(id));
- const cards=keys.map((id,i)=>`<article class="media-card" draggable="true" data-drag="${i}">${photoBtn(id)}<div class="media-cap"><strong>${i===0?'主图':'副图 '+i} · ${h(aname(id))}</strong><div class="small">${h(d.reasons[id]||galleryNotes[id]||'商家选定的图片。')}</div><div class="itemtools">${i?button('makeMain','设为主图','',attr('i',i)):''}${button('picUp','前移','',attr('i',i)+(i===0?' disabled':''))}${button('picDown','后移','',attr('i',i)+(i===keys.length-1?' disabled':''))}${button('picRemove','移除','',attr('i',i))}</div></div></article>`).join('');
+ const reason=id=>d.reasons[id]==='白底正面封面，演示样图。'?galleryNotes.main:d.reasons[id]||galleryNotes[id]||'商家选定的图片。';
+ const cards=keys.map((id,i)=>`<article class="media-card" draggable="true" data-drag="${i}">${photoBtn(id)}<div class="media-cap"><strong>${i===0?'主图':'副图 '+i} · ${h(aname(id))}</strong><div class="small">${h(reason(id))}</div><div class="itemtools">${i?button('makeMain','设为主图','',attr('i',i)):''}${button('picUp','前移','',attr('i',i)+(i===0?' disabled':''))}${button('picDown','后移','',attr('i',i)+(i===keys.length-1?' disabled':''))}${button('picRemove','移除','',attr('i',i))}</div></div></article>`).join('');
  const chosenRef=d.imgRef&&S.photos.includes(d.imgRef)?d.imgRef:S.photos[0];
- return `<div class="stack">${promptBox('gallery','选图提示词',isTikTok()?'演示商品可使用模拟样图。正式上架的封面需使用与商品一致的白底正面实拍。':'') }
+ return `<div class="stack">${promptBox('gallery','选图提示词') }
  ${d.photoPlan?`<section class="panel"><div class="panelhead"><h2>商品相册 <span class="small">${keys.length} 张</span></h2>${genButton('重新推荐图片')}</div><div class="media-grid">${cards}</div>${!keys.length?'<p class="empty">当前相册为空，可从素材库添加或返回上传照片。</p>':''}<details><summary>从素材库添加图片</summary><div class="media-grid block-gap">${library.filter(id=>!keys.includes(id)).map(id=>`<div class="media-card">${photoBtn(id)}<div class="media-cap">${h(aname(id))}${button('adopt','加入相册','minor',attr('id',id))}</div></div>`).join('')||'<span class="small">素材库图片已全部加入。</span>'}</div></details></section>`:''}
- <section class="panel"><div class="panelhead"><h2>补一张商品图</h2><span class="meta">${sourceLabel()}</span></div><div class="inputgrid">${field('图片用途','<select data-setting="imgType">'+option('main','方形白底主图',d.imgType)+option('scene','横版场景图',d.imgType)+'</select>')}${field('参考原图','<select data-setting="imgRef">'+photoOptions(S.photos,chosenRef)+'</select>')}</div>
+ <section class="panel"><div class="panelhead"><h2>补一张商品图</h2></div><div class="inputgrid">${field('图片用途','<select data-setting="imgType">'+option('main','方形白底主图',d.imgType)+option('scene','横版场景图',d.imgType)+'</select>')}${field('参考原图','<select data-setting="imgRef">'+photoOptions(S.photos,chosenRef)+'</select>')}</div>
  <div class="candidate">${chosenRef?photoBtn(chosenRef):'<span class="small">先上传商品照</span>'}<div class="small">以自己的商品照为依据，生成后可选择是否加入相册。</div></div>
  ${field('图片提示词（中文）',area('data-prompt="'+h(d.imgType)+'"',d.prompts[d.imgType],3))}
- <div class="row spread block-gap"><span class="small">${mode==='sample'?(sameProduct()?'预制样图来自示例商品的斜前方实拍。':'可直接使用自己的商品照，实时 GPT 模式可以生成新图。'):'将按当前参考图和提示词生成一张新图。'}</span>${button('genImage',mode==='sample'?'查看图片示例':'生成这张图','quiet',chosenRef&&(mode==='live'||sameProduct())?'':'disabled')}</div>
- ${(mode==='sample'&&sameProduct()?'<details><summary>查看本示例的实际制图提示词</summary><p class="small block-gap">内置 ImageGen · 参考原图 03</p><p class="small" lang="en">'+h(B.imagePrompts[d.imgType])+'</p></details>':'')}
- ${d.candidates.map(id=>`<div class="candidate">${photoBtn(id)}<div><strong>${h(aname(id))}</strong><div class="small">${h(asset(id).kind)} · 候选图</div>${button('adopt',keys.includes(id)?'已加入相册':'采用这张图','minor',attr('id',id)+(keys.includes(id)?' disabled':''))}</div></div>`).join('')}</section></div>`;
+ <div class="row block-gap">${button('genImage',mode==='sample'?'查看候选图':'生成这张图','quiet',chosenRef&&(mode==='live'||sameProduct())?'':'disabled')}</div>
+ ${d.candidates.map(id=>`<div class="candidate">${photoBtn(id)}<div><strong>${h(aname(id))}</strong>${button('adopt',keys.includes(id)?'已加入相册':'采用这张图','minor',attr('id',id)+(keys.includes(id)?' disabled':''))}</div></div>`).join('')}</section></div>`;
 }
 function aplusPage(){
  const d=D();const available=[...new Set([...d.gallery,...S.photos,...(sameProduct()?['scene','main','frame08b','frame04b']:[]),...d.candidates])].filter(id=>src(id));
@@ -2576,7 +2576,7 @@ function photoLibrary(){
 function currentOverlayZoom(id,label){
  if(!src(id))return;
  const old=$('#dialog').open?($('#dialog').classList.contains('buyer-dialog')?'buyer':$('#dialogTitle').textContent==='原始商品照片'?'photos':''):'';
- const title=label&&$('.c25-photoarea')?label:
+ const title=label&&($('.c25-photoarea')||D().stage===3)?label:
   listingEnglish()&&B.assets[id]?label||imageLabel(aname(id)):aname(id);
  $('#dialog').classList.remove('buyer-dialog');
  modal(title,`<img class="fullimg" src="${h(src(id))}" alt="${h(title)}">${old?'<div class="block-gap">'+button(old==='buyer'?'fullBuyer':'allPhotos',old==='buyer'?'返回买家预览':'返回照片','quiet')+'</div>':''}`);
@@ -3020,11 +3020,22 @@ function load(id){
  return store.get(id)
 }
 const channel=tt=>tt?'TikTok Shop':'Amazon';
-function base(x,tt,legacy=false){
- const copy=Copy.defaults(x,tt?'tiktok':'amazon').copy;
+const galleryProfile=x=>examples25[x.asin]?.listing?.gallery;
+const defaultPrompt=(x,tt,step)=>(step===3&&galleryProfile(x)?.prompt)||x.prompts[Number(tt)][step-2];
+function originalGallery(x,tt,legacy=false){
  let gallery=[0,...(tt?ttOrder[x.n]:[1,2,3,4,5])].map((i,j)=>({p:i,t:i?x.ah[i-1]:'',b:i?x.features[i-1][1]:'',plain:j===0||tt&&j===1}));
  if(!tt&&!legacy)gallery=[gallery[0],...x.art.gallery.map(s=>amazonRow(x,s))];
  if(!legacy&&x.mock141!=null)gallery[0].p=x.mock141;
+ return gallery
+}
+function upgradeGallery(work,x,tt){
+ const profile=galleryProfile(x);
+ return profile?.prepare(work,x.prompts[Number(tt)],()=>originalGallery(x,tt))||false
+}
+function base(x,tt,legacy=false){
+ const copy=Copy.defaults(x,tt?'tiktok':'amazon').copy;
+ const profile=!legacy&&galleryProfile(x);
+ const gallery=profile?profile.defaults():originalGallery(x,tt,legacy);
  let all=x.features.map(([t,b],i)=>({t,b,p:i+1}));
  if(!tt){all[0].p=6;all[0].b=x.more[0];all[4].p=7;all[4].b=x.more[1];if(x.n===14)all[4].t='Carry it your way';if(x.n===15){all[0].t='Start with the fit';all[4].t='Adjust the strap'}if(x.n===16)all[0].t='Shape, refine and buff';if(x.n===22)all[0].t='Start with a name';if(x.n===23)all[4].t='Find the same shade';if(x.n===7)all[0].t='A low, flowing stream'}
  if(!tt&&!legacy){
@@ -3048,6 +3059,8 @@ function amazonRow(x,s){
 }
 const layouts={nw:'左上角',ne:'右上角',sw:'左下角',se:'右下角',head:'上方留白',side:'右侧留白',dark:'暗底参数',pin:'局部指示线',measure:'尺寸标注',sizes:'双尺寸对照',count:'套装数量',dual:'对照标注',steps:'分步标注',stack:'上下对照'};
 function matchRow(x,p){
+ const profile=galleryProfile(x);
+ if(profile&&typeof p==='string')return profile.row(p);
  const prev=x.art.gallery.find(a=>a.p===p);
  return amazonRow(x,prev||{p,fit:true})
 }
@@ -3168,7 +3181,7 @@ function updateA(root,d,i){
 
 function adapt(x,tt,step,prompt,current){
  if(step===2)return Copy.adapt(x,tt?'tiktok':'amazon',prompt,current);
- const orig=x.prompts[Number(tt)][step-2],q=prompt.replace(orig,'').trim(),v=base(x,tt);
+ const orig=defaultPrompt(x,tt,step),q=prompt.replace(orig,'').trim(),v=base(x,tt);
  const title=q.match(/(?:题目|标题|标题改成|标题改为|标题写成|标题用|标题写|标题设为|标题换成)\s*[：:为]?\s*[「“"《]([^」”"》\n]+)[」”"》]/)
   ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*[“"]([^”"\n]+)[”"]/i)
   ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*‘([^’\n]+)’/i);
@@ -3236,15 +3249,27 @@ async function paint(cv,x,tt,kind,idx,data){
   cv.classList.toggle('a131-bleed',shotRatio>=.94&&shotRatio<=(idx===0||idx===4?2.13:1.92)&&![3,5,15,19,21,23,24,25].includes(x.n)&&typeof r.p==='number');
   const g=cv.getContext('2d',{alpha:false});rect(g,0,0,cv.width,cv.height,'#fff');g.imageSmoothingQuality='high';box(g,x,r.p,im,0,0,cv.width,cv.height,{fit:true});return
  }
- const w=gal?1500:tt?1000:1464,h=gal?1500:tt?1130:[630,650,536][idx];cv.width=w;cv.height=h;
- const c=cv.getContext('2d',{alpha:false});c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';rect(c,0,0,w,h,'#ffffff');
+ const managed=gal&&galleryProfile(x)&&examples25[x.asin].listing.photoIds.includes(rows[0].p);
+ // Compose on a square grid. Limit raster enlargement on narrower source photos.
+ const edge=managed?Math.min(1500,Math.max(600,Math.round(photos[0].naturalWidth*(idx&&rows[0].trim?rows[0].trim[2]:1)))):1500;
+ const w=gal?edge:tt?1000:1464,h=gal?edge:tt?1130:[630,650,536][idx];cv.width=w;cv.height=h;
+ // Render captions in the same detached canvas environment as the JPEG exporter.
+ // Connected canvases can inherit different font metrics from the page.
+ const surface=managed&&idx&&!rows[0].plain&&cv.isConnected?document.createElement('canvas'):cv;
+ if(surface!==cv){surface.width=w;surface.height=h}
+ const c=surface.getContext('2d',{alpha:false});c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';rect(c,0,0,w,h,'#ffffff');
  let r=rows[0],p=r.p,im=photos[0],ink=x.ink,light=mix(ink,.91),dark='#182128',heading=!tt&&serif.includes(x.n)?'book':'head',txt='#30373d';
  let photo=(x0,y0,ww,hh,opt)=>box(c,x,p,im,x0,y0,ww,hh,opt);
  const orient=card(p,x)[1],ratio=im.width*orient[2]/(im.height*orient[3]);
  const whitespace=[3,5,15,21,23,24,25].includes(x.n);
  if(gal){
   if(idx===0){const gap=x.n===11||x.n===20?60:48;photo(gap,gap,w-gap*2,h-gap*2,{fit:true});return}
-  if(!tt&&!data.legacy){drawGallery(c,x,r,im,photos[1]);return}
+  if(managed||(!tt&&!data.legacy)){
+   c.scale(w/1500,h/1500);
+   drawGallery(c,x,r,im,photos[1]);
+   if(surface!==cv)cv.getContext('2d',{alpha:false}).drawImage(surface,0,0);
+   return
+  }
   if(r.plain){photo(0,0,w,h,{fit:true});return}
   const style=tt?3:ratio<.79?2:([1,2,4,6,8,10,11,12,13,14,15,16,21,24].includes(x.n)?1:0);
   if(style===2){
@@ -3312,7 +3337,7 @@ function stage(x,tt,d,which,price,includeFilm=true){
  const highlight=!tt&&cp.highlight?'<p class="lc-buyer-highlight">'+e(cp.highlight)+'</p>':'';
  const facts='<div class="v130-facts">'+x.facts.map(s=>'<span>'+e(s)+'</span>').join('')+'</div>';
  const points=cp.bullets.filter(s=>s.trim()).map(v=>'<li>'+view.point(v)+'</li>').join('');
- return '<article class="v130-shop '+(tt?'v130-tt':'')+'" lang="en"><div class="v130-top"><div class="v130-media"><button type="button" class="v130-large" aria-label="查看大图" data-vfull="'+which+'"><canvas role="img" data-q130="g" data-ix="'+which+'" aria-label="'+e(d.gallery[which].t||cp.title)+'"></canvas></button>'+FG31.box(x,tt,includeFilm)+'<div class="v130-roll">'+thumbs+FG31.thumb(x,tt,includeFilm)+'</div></div>'+
+ return '<article class="v130-shop '+(tt?'v130-tt':'')+'" lang="en"><div class="v130-top"><div class="v130-media">'+(d.gallery[which]?'<button type="button" class="v130-large" aria-label="查看大图" data-vfull="'+which+'"><canvas role="img" data-q130="g" data-ix="'+which+'" aria-label="'+e(d.gallery[which].t||cp.title)+'"></canvas></button>':'')+FG31.box(x,tt,includeFilm)+'<div class="v130-roll">'+thumbs+FG31.thumb(x,tt,includeFilm)+'</div></div>'+
  '<div class="v130-text" data-user-content><h1>'+e(cp.title)+'</h1>'+highlight+(x.brand?'<div class="v130-brand">'+e(x.brand)+'</div>':'')+
  (price?'<div class="v130-price">$'+e(Number(price).toFixed(2))+'</div>':'')+(tt?'':'<h2>Top highlights</h2>')+facts+
  (points?'<h2>'+(tt?'Product Highlights':'About This Item')+'</h2><ul>'+points+'</ul>':'')+'</div></div>'+
@@ -3349,7 +3374,7 @@ async function bundle(x,tt,d){
   loc.push(buf(30,[[0,4,0x04034b50],...hdr]),key,ab);catalog.push(buf(46,[[0,4,0x02014b50],[4,2,20],...hdr.map(([o,z,v])=>[o+2,z,v]),[42,4,off]]),key);off+=30+key.length+ab.length;csize+=46+key.length}
  const n=fileList.length;return new Blob([...loc,...catalog,buf(22,[[0,4,0x06054b50],[8,2,n],[10,2,n],[12,4,csize],[16,4,off]])],{type:'application/zip'})
 }
-return {byID,e,names,channel,photoName,matchRow,arrangement,updateA,aCopy,layouts,base,adapt,paint,draw,strip,stage,file,save,words,bundle,clone,range,card}
+return {byID,e,names,channel,photoName,matchRow,defaultPrompt,upgradeGallery,arrangement,updateA,aCopy,layouts,base,adapt,paint,draw,strip,stage,file,save,words,bundle,clone,range,card}
 })();
 
 const overrides141={"9":{"warn":"空床白底图为 AI 模拟。请核对支架、四个吸盘及外罩件数，正式使用前换成空床实拍。","workingTitle141":"AMOSIJOY Foldable Cat Window Perch, Large Gray Hammock with Metal Frame and 4 Suction Cups","specs":{"安装方式":"4 个吸盘","床面":"绒面与网面","结构":"可折叠"}},"11":{"warn":"选品表标 35 × 24 英寸，相册图标 36 × 24 英寸。默认草稿暂留空，请平铺复量长宽。","workingTitle141":"Motsamla Gray Cat Litter Mat, Looped PVC Litter Trapping Pad for Litter Box Areas","spec":""},"23":{"warn":"每盒 24 支，共两盒 48 支。双盒图由同一张单盒照排版，发布前请补拍两盒同框及实物试色。","workingTitle141":"Crayola Colored Pencils, 2 Boxes of 24 Pre-Sharpened Pencils, 48 Pencils Total for School and Home","spec":"2 盒 × 24 支，共 48 支","specs":{"包装规格":"每盒 24 支，共 2 盒","套装总数":"48 支"}},"24":{"warn":"到手是钩针材料包，玩偶是成品示例。现有局部图取自同一张套装照，需核对配件并补拍材料平铺和起针过程。","workingTitle141":"PIPAPI Beginner Crochet Kit, 3 DIY Animal Patterns with Yarn, Crochet Hook, Accessories and Step-by-Step Video Tutorials","spec":"DIY 材料包 · 3 种动物图案","specs":{"主题":"猫头鹰、企鹅、青蛙","包装内容":"毛线、钩针及辅件，含教程","商品形态":"DIY 材料包"}},"25":{"warn":"白底线盘为 AI 模拟，花瓶仅作打印示例。资料中的品牌和盘型有冲突，品牌栏暂留空，请按实物标签核对品牌、盘型与净重。","workingTitle141":"Silk Purple PLA 3D Printer Filament, 1.75 mm, 1 kg Spool, Glossy Dark Violet Finish for Compatible FDM Printers","name":"1.75 mm 丝绸紫 PLA 3D 打印线材","brand":""}};
@@ -3373,7 +3398,8 @@ const x=()=>V.byID[S.catalog25],tt=()=>isTikTok(),idx=()=>Number(tt());
 let preview=0;
 function read(){
  const d=D();if(!d.w130)d.w130={p:[...x().prompts[idx()]],ran:{},res:{},edited:{}};
- if(Copy.upgrade(d.w130,x(),S.channel))soon();
+ const copyChanged=Copy.upgrade(d.w130,x(),S.channel);
+ if(V.upgradeGallery(d.w130,x(),tt())||copyChanged)soon();
  return d.w130
 }
 function ready(stage){return !!read().res[fieldKeys[stage]]}
@@ -3388,7 +3414,7 @@ function sync(){
  $('#intro').textContent=st===0?'两平台共用商品资料。上架图文优先采用原商品图片与同款使用画面。':st===1?item.name+' · 可选多款对照，展开查看买家看到的内容。':st===7?'预览美国站英文商品页。未生成的部分先展示示例，手动修改以当前草稿为准。':item.name+' · '+(st===2?(tt()?'英文商品名、三条短卖点与描述':'英文标题、商品亮点、卖点、描述与搜索关键词'):st===3?'主图和副图可换图、排序或单张下载。':tt()?'在手机宽度下检查三段详情图文。':'查看完整 A+，编辑图文后可下载每个模块。');
  $('#productName').textContent=case25().brand||item.asin;$('#sideDraft').textContent=item.name;
  $('#count').textContent=platformName()+' 美国站　/　商品上架';
- $('#modeLabel').textContent='离线演示';
+ $('#modeLabel').textContent=st===3?'':'离线演示';
  $('#footstep').textContent='第 '+(n+1)+' 步，共 8 步'+(st===1?'　已选 '+D().selected.length+' 款':'');
  $('#primary').disabled=busy;
  $('#primary').textContent=st===2?copyEditor.primaryLabel():st===7?'下载本款图文包':ps&&!ready(st)?'生成'+name(st):ps&&changed(st)?'按提示词更新'+name(st):'下一步 · '+name(steps[n+1]);
@@ -3397,7 +3423,10 @@ function sync(){
  if(api.materials()&&st>=2){$('#footstep').textContent='素材 '+(st-1)+' / 6';$('#back').disabled=busy||st===2}
 }
 function refs(){
- const item=x(),r=item.ref[S.channel],selected=pickedRefs();
+ const selected=pickedRefs();
+ const chosen=(selected.length?'<details class="v130-proof"><summary>我选的参考商品 · '+selected.length+'</summary><div class="v130-examples">'+selected.map(v=>'<div>'+(v.pictures?.[0]?photoBtn(v.pictures[0],'',v.title||v.short):'')+'<div><span data-user-content>'+h(v.title||v.short)+'</span><br>'+link(v.url,'查看商品 ↗')+'</div></div>').join('')+'</div></details>':'');
+ if(D().stage===3)return chosen;
+ const item=x(),r=item.ref[S.channel];
  const title=a=>listingEnglish()?referenceTitle(a):a.short;
  const original=item.why[idx()],englishNote=window.FCCampaignReferenceNotes?.[item.n]?.[idx()];
  const evidence=listingEnglish()&&!englishNote
@@ -3409,9 +3438,15 @@ function refs(){
  return '<details class="v130-proof"><summary>样稿参考了什么<span>'+h(r.map(title).join(listingEnglish()?' / ':'　/　'))+'</span></summary><div class="v130-evidence">'+evidence+
  '<div class="v130-examples">'+r.map(a=>'<div>'+photoBtn(a.img,'',title(a))+'<div><b>'+h(title(a))+'</b><small>'+h(metrics(a))+'</small>'+link(a.url,'原商品页 ↗')+'</div></div>').join('')+
  '</div><p class="small">样稿依据存档编写。竞品页后来勾选的商品供对照，离线演示不会根据新链接重写。</p></div></details>'+
- (selected.length?'<details class="v130-proof"><summary>我选的参考商品 · '+selected.length+'</summary><div class="v130-examples">'+selected.map(v=>'<div>'+(v.pictures?.[0]?photoBtn(v.pictures[0]):'')+'<div><span data-user-content>'+h(v.title||v.short)+'</span><br>'+link(v.url,'查看商品 ↗')+'</div></div>').join('')+'</div></details>':'');
+ chosen;
 }
 function promptCopy(st,value) {
+ const profile=case25().listing?.gallery;
+ if(st===3&&profile&&(value===profile.prompt||value.startsWith(profile.prompt+'\n'))){
+  const tail=value.slice(profile.prompt.length);
+  if(listingEnglish())return profile.promptEnglish+tail.replace(/\n(副图不加字|只留规格|细节优先|只留四张)。(?=\n|$)/g,(_,line)=>'\n'+listingCopy(line)+'.');
+  if(window.UII18n?.locale==='zh-Hant')return window.UII18n.toT(profile.prompt)+tail.replace(/\n(副图不加字|只留规格|细节优先|只留四张)。(?=\n|$)/g,line=>window.UII18n.toT(line));
+ }
  if(st!==4||!api.materials()||!listingEnglish())return value;
  const original=x().prompts[idx()][st-2],translated=window.FCCampaignRichPrompts?.[x().n-1]?.[idx()];
  if(!translated)return value;
@@ -3421,7 +3456,7 @@ function promptCopy(st,value) {
 
 function prompt(st){
  const current=read(),copy=promptCopy(st,current.p[st-2]),presets=st===3?(tt()?['副图不加字','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]:['副图不加字','只留规格','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]):tt()?['白色背景','深色背景','精简说明']:['白色背景','深色背景','图在左','图在右'];
- if(!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+refs();
+ if(st===3||!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+refs();
  const tip=st===3?(tt()?'可在生成后更换照片、调整顺序或图注。':'生成后可逐张开关标注、更换位置和排序。原片已印的字会保留。'):'还支持写「首屏标题改为“你的英文标题”」。';
  return '<section class="panel v130-request"><div class="panelhead"><h2><label for="v130-prompt">商家给 AI 的提示词</label></h2>'+btn('reset','恢复示例')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help"><span>试试追加</span>'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div><p class="small">离线演示会套用预制英文稿和上方指令。'+tip+' 其他自由要求会保存，未接入实时生成。</p></section>'+refs()+(x().note?'<p class="v130-note">'+h(x().note)+'</p>':'')
 }
@@ -3429,7 +3464,26 @@ function resultHeader(st){
  return '<div class="v130-hd"><h2>'+h(st===3?'商品相册':tt()?'手机详情图文':'A+ 展示效果')+'</h2><div>'+btn('regen','重新生成')+'</div></div>'
 }
 const edit=(label,value,what,i='0',k='',rows=1)=>'<label class="v130-entry"><span>'+h(label)+'</span><textarea data-write130="'+what+'" data-z="'+i+'" data-property="'+k+'" rows="'+rows+'">'+h(value)+'</textarea></label>';
+function galleryOptions(p){
+ const item=x(),listing=case25().listing;
+ if(listing?.gallery){
+  const ids=[...listing.photoIds,...S.photos.filter(id=>S.assetMeta[id]&&src(id))];
+  // An edited legacy row can still be displayed, without making its obsolete
+  // crop or video frame available for new selections.
+  const current=ids.includes(p)?'':'<option hidden disabled selected>'+listingCopy('当前配图')+'</option>';
+  return current+ids.map((id,i)=>option(id,S.assetMeta[id]?'上传图片 '+(i-listing.photoIds.length+1):
+   listingEnglish()?asset(id).english:asset(id).name,p)).join('');
+ }
+ const choices=item.photos.map((v,j)=>{
+  const label=j===item.mock141?'白底主图':j===0?(item.mock141!=null?'场景图':'主图'):V.photoName(item,j);
+  return option(j,label,p);
+ });
+ const photos=S.photos.map((id,i)=>option(id,(S.assetMeta[id]?'上传图片 ':'商品照片 ')+(i+1),p));
+ return '<optgroup label="主图与细节备选">'+choices.join('')+'</optgroup>'+
+  (photos.length?'<optgroup label="商品照片">'+photos.join('')+'</optgroup>':'');
+}
 function choose(p,scope,i){
+ if(scope==='gallery')return '<label class="v130-select"><span>配图</span><select data-switch130="gallery" data-z="'+i+'">'+galleryOptions(p)+'</select></label>';
  return '<label class="v130-select"><span>配图</span><select data-switch130="'+scope+'" data-z="'+i+'"><optgroup label="主图与细节备选">'+x().photos.map((v,j)=>option(j,j===0?(x().mock141!=null?'原始场景图':'主图'):j<6?x().ah[j-1]:j<8?V.names[j]:V.photoName(x(),j),p)).join('')+'</optgroup><optgroup label="商品信息中的其他照片">'+S.photos.map(k=>option(k,name122(k,case25())+(asset(k).simulated?' · 模拟':''),p)).join('')+'</optgroup></select></label>'
 }
 function markControls(r,i){
@@ -3448,7 +3502,7 @@ function refreshMarks(){
  document.querySelectorAll('[data-mark131]').forEach(el=>{const r=g[+el.dataset.mark131];if(r)el.textContent=(!r.t.trim()&&!r.b.trim())?'不叠字':V.arrangement(r)})
 }
 function photos(d){
- return (tt()?'':'<div class="v131-summary"><span id="am131-tally">'+tally(d.gallery)+'</span> '+h(x().art.logic)+'</div>')+'<div class="v130-edit-grid">'+d.gallery.map((r,i)=>'<section><button class="v130-poster" type="button" data-w130="bigg" data-z="'+i+'" aria-label="查看第 '+(i+1)+' 张大图">'+slot('g',i)+'</button><div class="v130-gtitle"><b>'+(i?'副图 '+i:'主图')+(!tt()&&i?'<span class="v131-state" data-mark131="'+i+'">'+h(V.arrangement(r))+'</span>':'')+'</b>'+tool('saveg','下载',i)+'</div><div class="v130-ops">'+(i?tool('front','设为主图',i):'')+(i>1?tool('prev','前移',i):'')+(i>0&&i<d.gallery.length-1?tool('next','后移',i):'')+(i?tool('drop','移除',i):'')+'</div><details><summary>调整图片'+(i?(tt()?'与图注':'与标注'):'')+'</summary>'+choose(r.p,'gallery',i)+(i?markControls(r,i):'<p class="small">主图仅展示图片。</p>')+'</details></section>').join('')+'</div>'+(d.gallery.length<6?'<div class="v130-more">'+btn('add','增加一张副图','','quiet')+'</div>':'')
+ return (tt()?'':'<div class="v131-summary"><span id="am131-tally">'+tally(d.gallery)+'</span></div>')+'<div class="v130-edit-grid">'+d.gallery.map((r,i)=>'<section><button class="v130-poster" type="button" data-w130="bigg" data-z="'+i+'" aria-label="查看第 '+(i+1)+' 张大图">'+slot('g',i)+'</button><div class="v130-gtitle"><b>'+(i?'副图 '+i:'主图')+(!tt()&&i?'<span class="v131-state" data-mark131="'+i+'">'+h(V.arrangement(r))+'</span>':'')+'</b>'+tool('saveg','下载',i)+'</div><div class="v130-ops">'+(i?tool('front','设为主图',i):'')+(i>1?tool('prev','前移',i):'')+(i>0&&i<d.gallery.length-1?tool('next','后移',i):'')+(i?tool('drop','移除',i):'')+'</div><details><summary>调整图片'+(i?(tt()?'与图注':'与标注'):'')+'</summary>'+choose(r.p,'gallery',i)+(i?markControls(r,i):'<p class="small">主图仅展示图片。</p>')+'</details></section>').join('')+'</div>'+(d.gallery.length<6?'<div class="v130-more">'+btn('add','增加一张副图','','quiet')+'</div>':'')
 }
 function story(d){
  return '<div class="v130-pub '+(tt()?'v130-phone-layout':'')+'"><div class="v130-art '+(tt()?'v130-mobile':'')+'">'+V.strip(x(),tt(),d)+'</div><aside class="v130-edit"><div class="v130-hd"><h3>编辑图文</h3></div>'+d.rich.rows.map((r,i)=>'<details '+(!i?'open':'')+'><summary>'+(tt()?'第 '+(i+1)+' 屏':(['首屏','细节一','细节二','细节三','收尾'])[i])+'</summary>'+choose(r.p,'rich',i)+edit('标题',r.t,'rich',i,'t',2)+edit('正文',r.b,'rich',i,'b',4)+'</details>').join('')+'<div class="v130-savearea">'+(tt()?'':'<b>分开下载</b><div>'+btn('copy-a','A+ 正文','','quiet')+[0,1,2,3,4].map(i=>tool('savea','配图 '+(i+1),i,'quiet')).join('')+'</div><p class="small">上方预览中图片与文字分别排版，点图可放大。下方另提供三幅合成效果图。</p>')+'<b>'+(tt()?'下载图文':'下载整幅效果图')+'</b><div>'+[0,1,2].map(i=>tool('saver','第 '+(i+1)+(tt()?' 屏':' 幅'),i,'quiet')).join('')+'</div></div></aside></div>'
@@ -3486,13 +3540,13 @@ function editorWorkspace(st) {
  if(!isReady)view.editing=false;
  const title=st===3?'商品相册':tt()?'手机详情图文':'A+ 图文';
  const output=st===3?albumWorkspace(d,view):richWorkspace(d,view);
- const status=!isReady?'初始底稿':changed(st)?'要求已更改':read().edited[st]?'已编辑':'已生成';
+ const status=!isReady?(st===3?'默认相册':'初始底稿'):changed(st)?'要求已更改':read().edited[st]?'已编辑':'已生成';
  return '<div class="lc-workspace"><section id="v130-output"><header class="lc-output-head"><div><span class="lc-status">'+status+'</span><h2>'+title+'</h2></div><div class="lc-output-actions">'+
- btn('edit-visual',view.editing?'查看效果':isReady?'编辑':'采用底稿并编辑',st,'quiet','aria-pressed="'+String(view.editing)+'"')+
+ btn('edit-visual',view.editing?'查看效果':isReady||st===3?'编辑':'采用底稿并编辑',st,'quiet','aria-pressed="'+String(view.editing)+'"')+
  btn('visual-settings','制作设置',st,'plain','aria-expanded="'+String(view.settings)+'"')+
  '</div></header>'+output+'</section>'+
  (view.settings?'<aside class="lc-settings">'+prompt(st)+'<div class="lc-settings-actions">'+btn('regen',isReady?'按要求更新':'按要求生成',st,'quiet')+'</div></aside>':'')+
- (x().note&&!view.settings?'<p class="lc-source-note">'+h(x().note)+'</p>':'')+'</div>';
+ (st!==3&&x().note&&!view.settings?'<p class="lc-source-note">'+h(x().note)+'</p>':'')+'</div>';
 }
 
 function body(st){
@@ -3503,7 +3557,7 @@ function body(st){
  if(st===7){preview=0;return '<div class="lc-buyer-frame '+(tt()?'lc-phone':'')+'"><div class="lc-buyer-top"><strong>'+V.channel(tt())+'</strong><span>美国站 · 买家视图</span></div><div class="v130-result">'+V.stage(x(),tt(),d,0,offer().price,window.FCVideoLab?true:F31.state().include)+'</div></div>'}
  if(api.materials()&&!ready(st)){
   const preview=st===4?V.strip(x(),tt(),d):'<div class="fc-gallery-preview">'+d.gallery.map((row,i)=>'<button data-vfull="'+i+'" type="button" aria-label="查看第 '+(i+1)+' 张图片">'+slot('g',i)+'</button>').join('')+'</div>';
-  return '<div class="v130-flow">'+prompt(st)+'<div id="v130-output"><div class="fc-preview-note"><strong>样稿预览</strong><span>按上方要求生成后，可在这里编辑。</span></div><div class="fc-material-preview '+(tt()?'is-shop':'')+'">'+preview+'</div></div></div>';
+  return '<div class="v130-flow">'+prompt(st)+'<div id="v130-output">'+(st===3?'':'<div class="fc-preview-note"><strong>样稿预览</strong><span>按上方要求生成后，可在这里编辑。</span></div>')+'<div class="fc-material-preview '+(tt()?'is-shop':'')+'">'+preview+'</div></div></div>';
  }
  return '<div class="v130-flow">'+prompt(st)+'<div id="v130-output">'+(ready(st)?resultHeader(st)+(st===3?photos(d):story(d)):'<div class="v130-await">确认提示词后，点下方「生成'+h(name(st))+'」。</div>')+'</div></div>'
 }
@@ -3515,7 +3569,7 @@ function display(){
  if(inPromotion())return P140.display();
  const st=D().stage;if(!steps.includes(st)){D().stage=7;return display()}
  read();nav();$('.actions').hidden=false;
- $('#pageTools').innerHTML=(st===7?button('nav','查看分镜','plain',attr('i',5))+button('pm-open','推广这件商品','primary'):btn('preview','查看成品','','plain'))+action25('open','切换演示商品','quiet');
+ $('#pageTools').innerHTML=(st===7?button('nav','查看分镜','plain',attr('i',5))+button('pm-open','推广这件商品','primary'):btn('preview','查看成品','','plain'))+action25('open',st===3?'切换商品':'切换演示商品','quiet');
  $('#notice').innerHTML=flash?'<div class="notice warn">'+h(flash)+'</div>':'';
  if(st===1)return renderCompetitors();
  $('#body').innerHTML=st===0?facts25(case25()):(st===7&&x().review141?'<p class="c25-conflict"><strong>发布前核对</strong>　'+h(x().note)+'</p>':'')+body(st);paint()
@@ -3525,7 +3579,7 @@ function generate(st,force=false){
  if(w.edited[st]&&!force){modal('保留手动修改吗？','<p>重新生成会替换本步骤已经编辑的内容，其他步骤不变。</p><div class="v130-ops">'+button('close','保留修改','quiet')+btn('redo','替换本步内容',st,'primary')+'</div>');return}
  const q=w.p[st-2];if(!q.trim()){toast('请先填写提示词');$('#v130-prompt')?.focus();return}
  w.res[fieldKeys[st]]=V.adapt(x(),tt(),st,q,w.res.copy);w.ran[st]=q;w.edited[st]=false;mark(st);save();render();
- $('#v130-output')?.scrollIntoView({block:'start'});toast('已生成'+name(st)+' · 离线示例')
+ $('#v130-output')?.scrollIntoView({block:'start'});toast(st===3?'已更新商品相册':'已生成'+name(st)+' · 离线示例')
 }
 async function primary(){
  const st=D().stage;
@@ -3566,7 +3620,7 @@ document.addEventListener('click',async ev=>{
   if(a==='edit-visual'){
    if(!ready(st)){
     w.res[fieldKeys[st]]=V.clone(data()[fieldKeys[st]]);
-    w.ran[st]=x().prompts[idx()][st-2];
+    w.ran[st]=V.defaultPrompt(x(),tt(),st);
     mark(st);save();
    }
    view.editing=!view.editing;
@@ -3578,7 +3632,7 @@ document.addEventListener('click',async ev=>{
    const input=$('#v130-prompt');if(!input)return;
    const previous=w.p[st-2];
    const hasPreset=previous.split('\n').some(line=>line===z+'。'||line===listingCopy(z)+'.');
-   const next=a==='reset'?x().prompts[idx()][st-2]:hasPreset?previous:previous.trim()+'\n'+z+'。';
+   const next=a==='reset'?V.defaultPrompt(x(),tt(),st):hasPreset?previous:previous.trim()+'\n'+z+'。';
    w.p[st-2]=next;input.value=promptCopy(st,next);sync();renderIndex();soon();input.focus();return;
  }
  if(a==='regen')return generate(st);
@@ -3587,6 +3641,7 @@ document.addEventListener('click',async ev=>{
  if(a==='saveg'||a==='saver'||a==='savea'){const k=a.at(-1),item=x(),flag=tt();return V.save(await V.file(item,flag,data(),k,i),api.product().asin+'-'+V.channel(flag)+'-'+(k==='g'?'Gallery':k==='a'?'Aplus-Photo':flag?'Details':'Aplus')+'-'+(i+1)+'.jpg')}
  let g=w.res.gallery;if(!g)return;
  if(a==='default-photo'){g[i]=V.matchRow(x(),g[i].p)}
+ else if(a==='front'&&case25().listing?.gallery){[g[0],g[i]]=[g[i],g[0]]}
  else if(a==='front'){[g[0],g[i]]=[g[i],g[0]];if(!g[i].t){g[i].t=x().facts[0];g[i].b=x().facts.slice(1).join(' · ')}g[i].plain=true;if(!tt()){g[0].plain=true;g[i]=V.matchRow(x(),g[i].p);if(!g[i].p){g[i].t=x().facts[0];g[i].plain=true;g[i].fit=true;delete g[i].style;delete g[i].pair}}}
  else if(a==='prev'||a==='next')move(g,i,i+(a==='next'?1:-1));
  else if(a==='drop')g.splice(i,1);
@@ -3619,6 +3674,10 @@ document.addEventListener('change',ev=>{
  const w=read(),k=el.dataset.switch130;
  if(el.dataset.place131!==undefined){let i=+el.dataset.place131;w.res.gallery[i].place=el.value;refreshMarks();markEdit(3);paint();return}
  if(k){let i=+el.dataset.z,r=(k==='rich'?w.res.rich.rows:w.res.gallery)[i],p=/^\d+$/.test(el.value)?Number(el.value):el.value;
+  if(k==='gallery'&&case25().listing?.gallery){
+   if(r.p===p)return;
+   w.res.gallery[i]=V.matchRow(x(),p);markEdit(3);reroot();return
+  }
   if(!tt()&&k==='gallery'&&i>0){w.res.gallery[i]=V.matchRow(x(),p);
    const details=el.closest('details');
    if(details)details.innerHTML='<summary>调整图片与标注</summary>'+choose(p,'gallery',i)+markControls(w.res.gallery[i],i);

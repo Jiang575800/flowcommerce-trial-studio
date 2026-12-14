@@ -31,18 +31,18 @@
   // Keep the native studio reference URL format. These files contain the full,
   // unmodified originals. Register URLs only, leaving image loading to the browser.
   const album = [
-    ['FC-12-O01', 'p121.jpg', '白底商品主图'],
-    ['FC-12-O02', 'p122.jpg', '洗手台使用场景'],
-    ['FC-12-O03', 'p123.jpg', '主仓内部收纳展示'],
-    ['FC-12-O04', 'p124.jpg', '双手操作洗漱包'],
-    ['FC-12-O05', 'p125.jpg', '放入行李箱场景'],
-    ['FC-12-A01', 'p126.png', '空主仓及内部网袋细节'],
-    ['FC-12-A02', 'p127.png', '装满洗漱用品的内部展示'],
-    ['FC-12-A03', 'p128.png', '前拉链袋收纳展示'],
-    ['FC-12-A04', 'p129.png', '底面及侧提环展示']
+    ['FC-12-O01', 'p121.jpg', '白底商品主图', 'Full view on white'],
+    ['FC-12-O02', 'p122.jpg', '洗手台使用场景', 'Bag by the sink'],
+    ['FC-12-O03', 'p123.jpg', '主仓内部收纳展示', 'Packed bag from above'],
+    ['FC-12-O04', 'p124.jpg', '双手操作洗漱包', 'Using the bag'],
+    ['FC-12-O05', 'p125.jpg', '放入行李箱场景', 'Packing in a suitcase'],
+    ['FC-12-A01', 'p126.png', '空主仓及内部网袋细节', 'Mesh pockets inside'],
+    ['FC-12-A02', 'p127.png', '装满洗漱用品的内部展示', 'Filled main compartment'],
+    ['FC-12-A03', 'p128.png', '前拉链袋收纳展示', 'Front zip pocket'],
+    ['FC-12-A04', 'p129.png', '底面及侧提环展示', 'Base and side handle']
   ];
-  for (const [key, file, name] of album) {
-    const asset = {src: 'studio/thumbs/' + file, name, kind: 'own'};
+  for (const [key, file, name, english] of album) {
+    const asset = {src: 'studio/thumbs/' + file, name, english, kind: 'own'};
     cat.assets[key] = bundle.assets[key] = asset;
   }
 
@@ -88,5 +88,56 @@
       state.intakeOfferRevisions[key] = revision;
     }
   }
-  item.listing = {prepare, photoIds: album.map(([key]) => key)};
+  // The source files and their identities belong to the intake album above.
+  // The fourth step stores only its order, framing and editable captions.
+  const galleryOrder = ['FC-12-O01', 'FC-12-O02', 'FC-12-A01', 'FC-12-A02', 'FC-12-A03', 'FC-12-O05'];
+  const suggestions = {
+    'FC-12-O02': {t: 'At the sink', trim: [0.23, 0, 0.66, 1]},
+    'FC-12-A01': {t: 'Four mesh pockets', b: 'Three open pockets and one zippered pocket.', plain: false, style: 'nw', light: true},
+    'FC-12-A02': {t: 'Room for daily essentials'},
+    'FC-12-A03': {t: 'Quick-access front pocket', b: 'Keep small essentials within reach.', plain: false, style: 'nw', light: true},
+    'FC-12-O05': {t: 'Packed for travel', b: 'Medium · 10 × 5 × 5.5 in', plain: false, style: 'head', trim: [0.15, 0, 0.60, 1]},
+    'FC-12-O03': {t: 'Inside the main compartment'},
+    'FC-12-O04': {t: 'Front zip pocket'},
+    'FC-12-A04': {t: 'Side handle and base'}
+  };
+  const gallery = {
+    revision: 1,
+    defaults: () => galleryOrder.map(id => gallery.row(id)),
+    prompt: '白底主图完整展示包身和侧提环，不加文字。副图依次展示洗手台场景、内部网袋、主仓收纳、前置拉链袋和行李箱场景。用简短英文标注网袋结构、前袋用途和中号尺寸，避开商品主体。',
+    promptEnglish: 'Show the entire bag and side handle on white with no text. Follow with the sink, mesh pockets, packed compartment, front pocket and suitcase. Keep English labels for the pockets and medium dimensions clear of the bag.',
+    row(id) {
+      const row = {p: id, t: '', b: '', plain: true, fit: true, place: 'auto', ...suggestions[id]};
+      if (row.trim) row.trim = row.trim.slice();
+      return row;
+    },
+    prepare(work, prompts, originalGallery) {
+      if ((work.galleryRevision ?? 0) >= gallery.revision) return false;
+      work.p ??= [...prompts];
+      work.ran ??= {};
+      work.edited ??= {};
+      const previous = prompts[1];
+      const update = value => typeof value === 'string' && (value === previous || value.startsWith(previous + '\n'))
+        ? gallery.prompt + value.slice(previous.length) : value;
+      work.p[1] = update(work.p[1] ?? previous);
+      if (work.ran[3] != null) work.ran[3] = update(work.ran[3]);
+
+      // Some earlier drafts have no edit flag. Require the full old row, in its
+      // original position, before replacing any part of a saved album.
+      const saved = work.res.gallery;
+      if (Array.isArray(saved) && !work.edited[3]) {
+        const original = originalGallery();
+        const untouched = saved.length === original.length && original.every((row, i) => {
+          const current = saved[i];
+          return current && Object.keys(current).length === Object.keys(row).length &&
+            Object.keys(row).every(k => JSON.stringify(current[k]) === JSON.stringify(row[k]));
+        });
+        if (untouched) work.res.gallery = gallery.defaults();
+        else work.edited[3] = true;
+      }
+      work.galleryRevision = gallery.revision;
+      return true;
+    }
+  };
+  item.listing = {prepare, photoIds: album.map(([key]) => key), gallery};
 })();
