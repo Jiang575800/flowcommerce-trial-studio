@@ -46,6 +46,7 @@
     tiers:'M3 18h6v-5h6V8h6M3 5v16h18', grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     table:'M3 4h18v16H3zM3 9h18M3 14h18M10 4v16', box:'m3 7 9-4 9 4-9 4zM3 7v10l9 4 9-4V7m-9 4v10',
     settings:'M4 6h8m5 0h3M4 12h2m5 0h9M4 18h10m5 0h1M12 3v6M7 9v6m9 0v6',
+    external:'M6 18 18 6M6 6h12v12',
     check:'m4 12 5 5L20 6'
   };
   function icon(key) {
@@ -118,21 +119,21 @@
     line.append(el('strong','',fmt(cost.landed)),el('small','','CNY'));
     drawing.append(line);
     const parts = [
-      [['採購','Purchase'],cost.cost,'blue'],[['運費','Freight'],data.freight,'lilac'],
-      [['包裝','Packaging'],data.pack,'sand'],[['稅費','Tax'],data.customs,'grey'],[['退稅抵減','Rebate deduction'],data.rebate ?? 0,'coral']
+      [['採購','Purchase'],cost.cost,'purchase'],[['運費','Freight'],data.freight,'freight'],
+      [['包裝','Packaging'],data.pack,'pack'],[['稅費','Tax'],data.customs,'tax'],[['退稅抵減','Rebate deduction'],data.rebate ?? 0,'rebate']
     ];
     const stack = el('div','sc-stack');
     stack.setAttribute('aria-hidden','true');
     const key = el('ul','sc-legend');
-    for (const [label,value,color] of parts) {
+    for (const [label,value,part] of parts) {
       const amount = value === null || value === '' || value === undefined ? null : Number(value);
-      if (amount > 0 && color !== 'coral') {
-        const bar = el('i','sc-' + color);
+      if (amount > 0 && part !== 'rebate') {
+        const bar = el('i','sc-' + part);
         bar.style.flexGrow = String(amount);
         stack.append(bar);
       }
       const row = el('li');
-      row.append(el('i','sc-' + color),el('span','',label),el('b','',fmt(color === 'coral' && amount > 0 ? -amount : amount)));
+      row.append(el('i','sc-' + part),el('span','',label),el('b','',fmt(part === 'rebate' && amount > 0 ? -amount : amount)));
       key.append(row);
     }
     drawing.append(stack,key);
@@ -212,7 +213,9 @@
     const nav = el('div','sc-switch');
     nav.dataset.noI18n = '';
     nav.setAttribute('aria-label',t('成本參數','Cost inputs'));
+    let previous, reveal;
     const switchTo = key => {
+      if (key === previous) return;
       costTabs.set(productKey,key);
       const ids = groups.find(row => row[0] === key)[2];
       for (const input of fields.querySelectorAll('input')) {
@@ -220,6 +223,14 @@
         if (field && groups.some(row => row[2].includes(input.id))) field.hidden = !ids.includes(input.id);
       }
       for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed',String(button.dataset.scTab === key));
+      // Only an explicit group change should move the fields, never an input update or re-render.
+      reveal?.cancel();
+      if (previous && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const offset = groups.findIndex(g => g[0] === key) > groups.findIndex(g => g[0] === previous) ? 6 : -6;
+        reveal = fields.animate?.([{opacity:.45,transform:'translateX(' + offset + 'px)'},{opacity:1,transform:'none'}],
+          {duration:165,easing:'cubic-bezier(.2,.7,.2,1)'});
+      }
+      previous = key;
     };
     const active = costTabs.get(productKey) || 'scale';
     tabs(nav, groups.map(([key,name]) => [key,name]), active, switchTo);
@@ -242,14 +253,39 @@
     if (!view || !quotes || view.dataset.scQuick) return;
     const hero = view.querySelector('[data-cost-hero]');
     const metrics = view.querySelector('.quick-metrics');
-    const workspace = view.querySelector('.quick-workspace');
+    const breakdown = view.querySelector('[data-cost-breakdown]');
     const heading = view.querySelector('.quick-heading');
-    if (!hero || !metrics || !workspace || !heading) return;
+    const controls = view.querySelector('.quick-controls');
+    if (!hero || !metrics || !breakdown || !heading || !controls) return;
     view.dataset.scQuick = 'true';
     const summary = el('div','sc-quick-overview');
-    summary.append(hero,metrics);
     heading.after(summary);
-    heading.querySelector('h2')?.prepend(icon('coins'));
+    summary.append(heading,hero,metrics);
+    // Preserve the native disclosure order. The locale switch saves open details by index.
+    controls.append(breakdown);
+    heading.append(el('small','sc-demo',['公開演示 · 參數為試算值','Public demo · Illustrative inputs']));
+    // The text arrow has no glyph in some locale fonts. Keep the original link and label.
+    function sourceLinks() {
+      for (const link of quotes.querySelectorAll('.quick-quote-links a[target="_blank"]')) {
+        if (!link.textContent.endsWith(' ↗')) continue;
+        link.textContent = link.textContent.slice(0,-2);
+        link.append(icon('external'));
+      }
+    }
+    new MutationObserver(sourceLinks).observe(quotes,{childList:true});
+    sourceLinks();
+    // Price edits, manual switches, and newly loaded quotes all update aria-valuetext.
+    // Observe those three controls rather than listening to every input in the workspace.
+    const ranges = [...controls.querySelectorAll('[data-cost-range]')];
+    function paintRanges() {
+      for (const range of ranges) {
+        const fraction = (range.valueAsNumber - range.min) / (range.max - range.min);
+        range.style.setProperty('--sc-fill', 100 * fraction + '%');
+      }
+    }
+    const progress = new MutationObserver(paintRanges);
+    for (const range of ranges) progress.observe(range,{attributeFilter:['aria-valuetext','max']});
+    paintRanges();
   }
 
   function emptyBatch(view) {
@@ -382,7 +418,7 @@
     row.append(panelTitle('sources',t('供應商報價','Supplier quotes')));
     const nav = el('div','sc-switch');
     nav.setAttribute('aria-label',t('報價顯示方式','Quote view'));
-    tabs(nav, [['cards',t('報價卡','Cards'),'grid'],['table',t('指標表','Metrics'),'table']], active, next => {
+    tabs(nav, [['cards',t('並排比較','Compare'),'grid'],['table',t('指標表','Metrics'),'table']], active, next => {
       modes.set(context,next);
       if (next === 'cards' && state.differences) {
         const checkbox = scope.querySelector('[data-source-diff]');
@@ -423,6 +459,31 @@
         head.classList.add('sc-single-title');
         const img = image(I.current?.()?.image,'sc-product-image');
         if (img) head.prepend(img);
+        // Preserve the complete listing for inspection. Compact historical titles come from
+        // the selected record, never by splitting translated or user-provided names.
+        const title = head.querySelector('h1');
+        if (!window.FCStaticDemo && title && title.textContent.length > 80) {
+          const record = window.NativeBackend?.record?.(I.current?.()?.id);
+          const asin = record?.selectionRef?.sourceAsin;
+          if (record?.sourceMode === 'historical' && record.productType && asin && record.month) {
+            const identity = el('span','sc-record');
+            const source = el('small','',['美國 Amazon · 歷史樣本 ' + record.month,'Amazon US · Historical sample ' + record.month]);
+            identity.append(el('span','',record.productType),source,el('small','','ASIN ' + asin));
+            const listing = el('span','sc-record-listing');
+            listing.append(...title.childNodes);
+            title.append(identity,listing);
+          }
+          const toggle = btn(null, () => {
+            const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+            toggle.setAttribute('aria-expanded', String(expanded));
+            costLabel(toggle, expanded ? ['收起標題','Collapse title'] : ['完整標題','Full title']);
+          }, 'sc-title-toggle');
+          costLabel(toggle, ['完整標題','Full title']);
+          title.id ||= 'sc-product-title';
+          toggle.setAttribute('aria-controls', title.id);
+          toggle.setAttribute('aria-expanded', 'false');
+          head.append(toggle);
+        }
       }
       if (window.FCStaticDemo) {
         quickDashboard(trial);
@@ -431,6 +492,10 @@
       paintSingle(trial,I);
     }
     const panel = document.querySelector('#ops-panel');
+    // Locale updates can reinsert the batch panel ahead of the live search.
+    // Keep the same reading order without rebuilding or interrupting the draft.
+    const live = document.querySelector('#ops-panel ~ #native-live-sourcing');
+    if (live && !live.contains(document.activeElement)) panel.before(live);
     watch(panel);
     watch(document.querySelector('#content'));
     const view = panel?.querySelector('.sourcing-v6');

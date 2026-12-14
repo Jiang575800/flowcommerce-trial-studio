@@ -1,5 +1,8 @@
+import {buildListingAssets} from './server/listing-assets.mjs';
 import {composeStudio as composeMonitor} from './frontend/monitor/compose-studio.mjs';
+import {retailSnapshotScript} from './server/studio-assets.mjs';
 import {cp, copyFile, mkdir, readdir, readFile, writeFile} from 'node:fs/promises';
+import {basename} from 'node:path';
 
 const project = new URL('./', import.meta.url);
 const [html, routes] = await Promise.all([
@@ -14,16 +17,22 @@ await Promise.all([
   mkdir(new URL('server/demo-api/', server), {recursive: true}),
   mkdir(new URL('frontend/monitor/', server), {recursive: true}),
   mkdir(hosting, {recursive: true}),
+  mkdir(new URL('studio/packs/',publicDir), {recursive:true}),
+  mkdir(new URL('studio/offline/',publicDir), {recursive:true}),
   mkdir(new URL('static-demo/',publicDir), {recursive:true}),
 ]);
 await Promise.all([
-  writeFile(new URL('index.html',publicDir),html),
+  writeFile(new URL('index.html',publicDir),html.replace('<script src="studio/bridge.js">','<script data-offline-archive="offline/" src="studio/bridge.js">')),
+  retailSnapshotScript().then(script => writeFile(new URL('studio/retail-snapshot.js',publicDir),script)),
   copyFile(new URL('static-demo/supplier-quotes.json',project),new URL('static-demo/supplier-quotes.json',publicDir)),
-  ...['00-START-HERE.html','商品视频索引.html','studio','商品视频','成片与分镜'].map(name =>
+  // Projected HTTP assets and the file:// archives have distinct paths.
+  cp(new URL('studio/',project),new URL('studio/',publicDir),{recursive:true,
+    filter:p=>!['.DS_Store','offline','packs','data.js','portable-monitor-data.js'].includes(basename(p))}),
+  ...['00-START-HERE.html','商品视频索引.html','商品视频','成片与分镜'].map(name =>
     cp(new URL(name,project),new URL(name,publicDir),{recursive:true,filter:p=>!p.endsWith('/offline')&&!p.endsWith('/.DS_Store')})),
   copyFile(new URL('server/studio-assets.mjs',project),new URL('server/studio-assets.mjs',server)),
   ...(await readdir(new URL('server/', project)))
-    .filter(name => name==='video-lab' || name.startsWith('video-generation') || name.startsWith('video-storyboard'))
+    .filter(name => name==='listing-assets.mjs' || name==='video-lab' || name.startsWith('video-generation') || name.startsWith('video-storyboard'))
     .map(name => cp(new URL('server/' + name, project), new URL('server/' + name, server), {recursive:true})),
   writeFile(new URL('index.js', server), [
     'const SITE_HTML = ' + JSON.stringify(html) + ';',
@@ -54,3 +63,8 @@ await Promise.all([
   copyFile(new URL('server/demo-api/supplier-adapter.mjs', project), new URL('server/demo-api/supplier-adapter.mjs', server)),
   copyFile(new URL('.openai/hosting.json', project), new URL('hosting.json', hosting)),
 ]);
+
+// Local file:// previews keep embedded images for untainted canvas exports.
+await cp(new URL('studio/packs/', project), new URL('studio/offline/packs/', publicDir), {recursive:true});
+await copyFile(new URL('studio/data.js', project), new URL('studio/offline/data.js', publicDir));
+await buildListingAssets(publicDir);

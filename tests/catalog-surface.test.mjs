@@ -25,7 +25,7 @@ const closureEnd = surfaceSource.lastIndexOf('})();');
 assert(closureEnd > 0);
 const surfaceScript = new vm.Script(surfaceSource.slice(0, closureEnd) + `
   window.__catalogTest = {
-    handleAction, variantsHTML, schedule,
+    handleAction, variantsHTML, productHTML, displaySwitch, schedule,
     replaceRenderer(fn) { render = fn; }
   };
 ` + surfaceSource.slice(closureEnd));
@@ -273,6 +273,30 @@ test('native validation keeps SKU uniqueness and protects the unspecified placeh
   await assert.rejects(O.tx(s => O.saveVariant(s, {id:'merchant-m-copy',productId:catalog[0].id,sku:'MERCHANT-M',price:5,mode:'live'})), /duplicateSKU/);
   assert.equal(state().variants.find(v => v.id === 'merchant-m').price, 0);
   assert.equal(state().variants.find(v => v.id === placeholder.id).unspecified, true);
+});
+
+test('changing catalog layout preserves selection and only one layout is pressed', async () => {
+  const {surface,context,calls} = harness();
+  const selected = context.Integration.current();
+  const selectedView = () => [...surface.displaySwitch().matchAll(/data-fc-catalog-action="layout-(\w+)" aria-pressed="true"/g)].map(m => m[1]);
+  assert.deepEqual(selectedView(), ['list']);
+  await surface.handleAction('layout-grid');
+  assert.deepEqual(selectedView(), ['grid']);
+  await surface.handleAction('layout-list');
+  assert.deepEqual(selectedView(), ['list']);
+  assert.equal(context.Integration.current(), selected);
+  assert.deepEqual(calls, []);
+});
+
+test('the list and gallery share a product button with escaped store metadata and prices', () => {
+  const item = product('one', {name:'Label <img>', category:'A & B', sku:'SKU"1', price:0});
+  const {surface,M} = harness([item]);
+  const [row] = M.products([item], [{id:'one', brand:'<brand>', platforms:['Amazon']}]);
+  const markup = surface.productHTML(row, item.id);
+  assert.match(markup,/aria-pressed="true"/);
+  assert.match(markup,/aria-label="[^"]*Label &lt;img&gt;[^"]*SKU&quot;1[^"]*&lt;brand&gt;[^"]*A &amp; B[^"]*Amazon[^"]*\$0.00[^"]*USD"/);
+  assert.doesNotMatch(markup,/<img>|<brand>/);
+  assert.match(surface.productHTML(row, 'another'), /aria-pressed="false"/);
 });
 
 test('new add and import buttons call the retained native modal API', async () => {

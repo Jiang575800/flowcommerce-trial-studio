@@ -1,3 +1,4 @@
+import {createListingAssets} from '../server/listing-assets.mjs';
 import {readFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
 import {composeStaticDemo} from './compose.mjs';
@@ -13,7 +14,6 @@ const files = new Map([
   ['/static-demo/supplier-quotes.json', ['supplier-quotes.json', 'application/json']],
   ['/static-demo/supplier-price-examples.json', ['supplier-price-examples.json', 'application/json']],
   ['/studio/catalog.js', ['../studio/catalog.js', 'text/javascript', displayCatalog]],
-  ['/studio/data.js', ['../studio/data.js', 'text/javascript', displayStudio]],
   ['/成片与分镜/media-manifest.json', ['../成片与分镜/media-manifest.json', 'application/json']],
   ['/frontend/monitor/original-data.js', ['../frontend/monitor/original-data.js', 'text/javascript']],
   ['/frontend/monitor/monitor-data.mjs', ['../frontend/monitor/monitor-data.mjs', 'text/javascript']],
@@ -41,6 +41,7 @@ function readDisplayAsset(file, transform) {
 }
 
 export async function createStaticDemoResponse() {
+  const listing = createListingAssets(displayStudio);
   const html = Buffer.from(await composeStaticDemo());
   const compressed = gzipSync(html);
   const headers = {'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache'};
@@ -68,6 +69,8 @@ export async function createStaticDemoResponse() {
         Vary: 'Accept-Encoding', ...(useGzip ? {'Content-Encoding': 'gzip'} : {}),
       }});
     }
+    const listingResponse = await listing(request);
+    if (listingResponse) return listingResponse;
     let entry;
     try {
       entry = files.get(decodeURIComponent(path).normalize('NFC'));

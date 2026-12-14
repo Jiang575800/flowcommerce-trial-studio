@@ -1,0 +1,77 @@
+historical 2023-09 kaggle-v17 36285 36244
+PASS native 1400 #1 B0BR15BWFM → cost, #2 B01ETS3HGC → cost → fc-listing → work, US/Amazon
+PASS native manual return, unsaved edits, invalid request, 503, empty, retry, unavailable market, custom ranking and second pick
+historical 2023-09 kaggle-v17 36285 36244
+PASS native 390 #1 B0BR15BWFM → cost, #2 B01ETS3HGC → cost → fc-listing → work, US/Amazon
+PASS native 1400 / → cost B0BR15BWFM
+PASS native 把美国站 Amazon 上适合试销的商品整理给我 → research 20 B0BR15BWFM
+PASS native 请帮我调研美区 Amazon 的候选商品 → research 20 B0BR15BWFM
+PASS native 帮我整理一下美区 Amazon 的推荐商品 → research 20 B0BR15BWFM
+PASS native context 503 → research → retry → cost B0BR15BWFM
+PASS native stop pending selection → kept B0BR15BWFM → explicit reselect B01ETS3HGC
+PASS 1400×850 {"research":4,"cost":2,"fc-listing":11,"catalog":4,"work":23,"fc-promotion":4,"fc-materials":4,"creators":5,"creative":1,"plans":2,"sources":2,"monitor":6,"service":4,"data":4,"stores":3,"warehouse":7,"risks":4}
+PASS 390×850 {"research":4,"cost":2,"fc-listing":11,"catalog":4,"work":23,"fc-promotion":4,"fc-materials":4,"creators":5,"creative":1,"plans":2,"sources":2,"monitor":6,"service":4,"data":4,"stores":3,"warehouse":7,"risks":4}
+PASS static 1400 #1 B0BR15BWFM → cost, #2 B01ETS3HGC → cost → fc-listing → work, US/Amazon
+PASS static 503, empty, retry, manual confirmation and first eligible item after filtering FC-21 B01ETS3HGC
+PASS static 390 #1 B0BR15BWFM → cost, #2 B01ETS3HGC → cost → fc-listing → work, US/Amazon
+PASS static 1400 / → cost B0BR15BWFM
+PASS static 把美国站 Amazon 上适合试销的商品整理给我 → research 22 B0BR15BWFM
+PASS static 请帮我调研美区 Amazon 的候选商品 → research 22 B0BR15BWFM
+PASS static 帮我整理一下美区 Amazon 的推荐商品 → research 22 B0BR15BWFM
+PASS static skipped unscored sample FC-26
+1366 navigation, strategies, language and keyboard checks complete
+1366 eight editor entries checked
+1366 catalog and monitor counts 26 2
+1366 first configuration button and multi-product row at y = 568 532
+PASS checkWorkspace · Chromium 158.0.8127.0 · 1366×900
+390 navigation, strategies, language and keyboard checks complete
+390 eight editor entries checked
+390 catalog and monitor counts 26 2
+390 first configuration button and multi-product row at y = 658 621
+PASS checkWorkspace · Chromium 158.0.8127.0 · 390×844
+PASS checkPlans · Chromium 158.0.8127.0 · 1366×900
+PASS checkPlans · Chromium 158.0.8127.0 · 390×844
+1366 normal single 4 entries
+1366 normal single selection 0 entries
+1366 normal multiple 8 entries
+1366 normal method, filter and product selection 0 entries
+1366 normal plans 2 entries
+1366 normal sources 1 entries
+1366 normal promotional images 2 entries
+1366 normal return to multiple 8 entries
+1366 reduce single 0 entries
+1366 reduce single selection 0 entries
+1366 reduce multiple 0 entries
+1366 reduce method, filter and product selection 0 entries
+1366 reduce plans 0 entries
+1366 reduce sources 0 entries
+1366 reduce promotional images 0 entries
+1366 reduce return to multiple 0 entries
+PASS checkMotion · Chromium 158.0.8127.0 · 1366×900
+390 normal single 4 entries
+390 normal single selection 0 entries
+390 normal multiple 8 entries
+390 normal method, filter and product selection 0 entries
+390 normal plans 2 entries
+390 normal sources 1 entries
+390 normal promotional images 2 entries
+390 normal return to multiple 8 entries
+390 reduce single 0 entries
+390 reduce single selection 0 entries
+390 reduce multiple 0 entries
+390 reduce method, filter and product selection 0 entries
+390 reduce plans 0 entries
+390 reduce sources 0 entries
+390 reduce promotional images 0 entries
+390 reduce return to multiple 0 entries
+PASS checkMotion · Chromium 158.0.8127.0 · 390×844
+1366 trial {"distance":900,"replacements":0,"retained":true,"medianMs":16.7,"over50ms":1}
+1366 flow {"distance":900,"replacements":0,"retained":true,"medianMs":16.7,"over50ms":0}
+PASS checkScrolling · Chromium 158.0.8127.0 · 1366×900
+390 trial {"distance":900,"replacements":0,"retained":true,"medianMs":16.7,"over50ms":0}
+390 flow {"distance":900,"replacements":0,"retained":true,"medianMs":16.7,"over50ms":0}
+PASS checkScrolling · Chromium 158.0.8127.0 · 390×844
+PASS native · FC-01 draft, return, 8 stages, canvas export, TikTok, #26 · data + pack retry, delayed #2 → #3 → #2 → #1
+PASS public · FC-01 draft, return, 8 stages, canvas export, TikTok, #26 · data + pack retry, delayed #2 → #3 → #2 → #1
+PASS . · FC-01 draft, return, 8 stages, canvas export, TikTok, #26
+PASS dist/public · FC-01 draft, return, 8 stages, canvas export, TikTok, #26

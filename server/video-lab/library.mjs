@@ -40,7 +40,8 @@ export function resource(file) {
 export const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 export function register(p,src,id,revision,expected) {
   let bytes
-  if(/^data:image\/(png|jpeg|webp|gif|avif);base64,/i.test(src)) bytes=Buffer.from(src.split(',')[1],'base64')
+  if(Buffer.isBuffer(src)) bytes=src
+  else if(/^data:image\/(png|jpeg|webp|gif|avif);base64,/i.test(src)) bytes=Buffer.from(src.split(',')[1],'base64')
   else {
     const file=decodeURIComponent(src.split(/[?#]/)[0]).replace(/^\.?\//,'')
     if(!/\.(png|jpe?g|webp|gif|avif)$/i.test(file)) fail('IMAGE_FORMAT')

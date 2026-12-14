@@ -7,7 +7,14 @@ const editorText=(zh,en)=>editorEnglish()?en:zh;
 const productName=p=>window.UII18n?.productName('flow:'+p.id,p.name)||p.name;
 const byN=n=>list.find(p=>p.n===Number(n)),match=p=>p?.demo&&list.find(q=>q.id===p.flowId||p.id==='flow:'+q.id||(p.source==='flow'&&q.id===p.sourceId));
 const promos=['home','creators','ads','calendar','reports'],inStudio=()=>['fc-promotion','fc-listing','fc-materials'].includes(I()?.route);
-const loading=new Map(),loaded=new Set(),summaries=new Map();
+// Card previews are resized copies of the current ASIN photo, never the older
+// reference ASIN in the editor's comparison archive. Keep originals for export.
+window.FCCardImage=src=>typeof src==='string'
+ ? src.replace(/^studio\/thumbs\/(p(?:0[1-9]|1\d|2[0-5]))\.jpg$/, 'studio/cards/$1.webp')
+ : src;
+const loading=new Map(),packs=new Map(),summaries=new Map();
+const archive=location.protocol==='file:' ? document.currentScript?.dataset.offlineArchive || '' : '';
+let enterQueue=Promise.resolve(),retry;
 let attaching=false;
 let host,shadow,engine,panel,hero,product=null,platform=FCStoreListings.editorPlatform(),locationState,entering=false,ready=false,lock=false,visible=false,seq=0,category='',search='',pending,originalHash=location.hash;
 const $s=s=>shadow.querySelector(s),materials=()=>I()?.route==='fc-materials';
@@ -15,10 +22,20 @@ let libraryStep=0, libraryKind='', pickerRecords=[], listingObserver, buyerVideo
 const returnTo=new Map(),recentTab=new Map(),recentMaterial=new Map();
 const key=(p=product,m=platform)=>p.n+'-'+m;
 
-function script(src){
+function script(src, valid=()=>true){
  if(!loading.has(src))loading.set(src,new Promise((resolve,reject)=>{
- const tag=document.createElement('script');tag.src='studio/'+src;tag.onload=()=>resolve();tag.onerror=()=>{loading.delete(src);reject(Error('请检查本地预览文件是否齐全。缺少 '+src))};document.head.appendChild(tag)
- }));return loading.get(src)
+  const tag=document.createElement('script');
+  const fail=()=>{
+   tag.remove();
+   loading.delete(src);
+   reject(Error(FCStoreListings.text('加载失败，请重试。','Failed to load. Please retry.')+' '+src));
+  };
+  tag.src='studio/'+src;
+  tag.onload=()=>valid()?resolve():fail();
+  tag.onerror=fail;
+  document.head.appendChild(tag);
+ }));
+ return loading.get(src);
 }
 function css(name){
  return new Promise((resolve,reject)=>{const l=document.createElement('link');l.rel='stylesheet';l.href='studio/'+name;l.onload=resolve;l.onerror=reject;shadow.append(l)})
@@ -54,7 +71,7 @@ function renderCards(prev=match(I().current())){
   return;
  }
  const all=list.filter(p=>(!category||p.category===category)&&FCSearch.match(p,search));
- $s('#fc-grid').innerHTML=all.map(p=>`<button data-sample="${p.n}" class="fc-card" aria-label="${esc(p.name)}"><div class="fc-photo"><img src="${p.image}" alt=""><span>${String(p.n).padStart(2,'0')}</span>${p===prev?'<b>当前商品</b>':''}</div><div class="fc-caption"><div><small>${esc(p.brand)||p.category}</small><strong>${esc(p.name)}</strong></div><span class="fc-arrow">↗</span></div></button>`).join('')||'<div class="fc-empty">没有匹配的商品。<button data-clear>清除筛选</button></div>';
+ $s('#fc-grid').innerHTML=all.map(p=>`<button data-sample="${p.n}" class="fc-card" aria-label="${esc(p.name)}"><div class="fc-photo"><img loading="lazy" decoding="async" src="${FCCardImage(p.image)}" alt=""><span>${String(p.n).padStart(2,'0')}</span>${p===prev?'<b>当前商品</b>':''}</div><div class="fc-caption"><div><small>${esc(p.brand)||p.category}</small><strong>${esc(p.name)}</strong></div><span class="fc-arrow">↗</span></div></button>`).join('')||'<div class="fc-empty">没有匹配的商品。<button data-clear>清除筛选</button></div>';
 }
 function showLibrary(step){
  document.body.classList.remove('fc-merchant-listing');
@@ -145,7 +162,8 @@ function sync(st){
   const method=window.UII18n?.translate(leaf.title)||leaf.title;
   const videoTabs=playing?`<nav class="fc-steps" aria-label="${editorText('视频生产','Video production')}">${leaf.steps.map(x=>
    `<button data-step="${x}" aria-current="${x===sel?'step':'false'}">${x===5?editorText('视频分镜','Storyboard'):editorText('视频成片','Finished video')}</button>`).join('')}</nav>`:'';
-  const toolbar=`<div class="fc-leaf-head"><button type="button" data-tree-back>← ${editorText('返回推广方式导图','Back to promotion map')}</button><div><img src="${esc(product.image)}" alt=""><span><strong>${esc(title)}</strong><small>${esc(product.sku)} · ${tag} · ${esc(method)}</small></span></div></div>${videoTabs}`;
+  const saveButton=playing?'':`<button type="button" data-tree-save ${st.busy?'disabled':''}>${FCStoreListings.text('保存草稿并返回','Save draft and return')}</button>`;
+  const toolbar=`<div class="fc-leaf-head"><button type="button" data-tree-back>← ${editorText('返回推广方式导图','Back to promotion map')}</button><div><img src="${esc(FCCardImage(product.image))}" alt=""><span><strong>${esc(title)}</strong><small>${esc(product.sku)} · ${tag} · ${esc(method)}</small></span></div>${saveButton}</div>${videoTabs}`;
   if(hero._html!==toolbar||!hero.querySelector('[data-tree-back]')){hero.innerHTML=toolbar;hero._html=toolbar}
   panel.dataset.leafStep=String(sel);
   if(leaf.steps.includes(sel))saveUrl(FCTree.leafURL(leaf,sel));updateLeafFooter();saveSummary();return
@@ -161,10 +179,19 @@ function sync(st){
  const activeStep=hero.querySelector('[aria-current=step]');if(activeStep){const track=activeStep.parentNode;const edge=activeStep.offsetLeft-track.offsetLeft;if(edge<track.scrollLeft||edge+activeStep.offsetWidth>track.scrollLeft+track.clientWidth)track.scrollLeft=Math.max(0,edge-track.clientWidth/2+activeStep.offsetWidth/2)}
  saveSummary();
 }
-window.FCpack=(n,data)=>{engine.supply(n,data);loaded.add(n)};
+// Downloads may finish out of order. Only the winning activation can install assets.
+window.FCpack=(n,data)=>{if(data?.assets&&data.pix)packs.set(n,data)};
+function ensurePack(n){
+ if(n===26||packs.has(n))return;
+ return script(archive+'packs/'+n+'.js',()=>packs.has(n));
+}
 async function ensureEngine(){
  if(engine)return;
- await Promise.all([script('data.js'),script('engine.js'),script('listing/rich-content.js')]);
+ await Promise.all([
+  script(archive+'data.js',()=>!!window.FCsampleData?.cat?.items?.length),
+  script('listing/rich-content.js',()=>!!window.FCListingRich),
+  script('engine.js',()=>!!window.FCmarkup&&typeof window.FCmount==='function')
+ ]);
  if(engine)return;
  window.FCListingCopy.bind(window.FCsampleData.art.items);
  panel.innerHTML=window.FCmarkup;
@@ -178,28 +205,47 @@ async function activate(p,m,step){
  if(engine?.isBusy())return;
  if(visible)saveSummary();
  engine?.leave();const ticket=++seq;
- entering=true;visible=false;
+ entering=true;visible=false;retry=null;product=null;locationState=null;
  const name=productName(p);
- hero.innerHTML='<div class="fc-status">'+(editorEnglish()?'Loading '+esc(name)+'…':'正在整理 '+esc(p.name)+' 的商品资料…')+'</div>';panel.hidden=true;
+ const escapeButton=FCTree.active
+  ? '<button type="button" data-tree-back>'+FCStoreListings.text('返回推广方式导图','Back to promotion map')+'</button>'
+  : '<button type="button" data-library>'+FCStoreListings.text('切换商品','Change product')+'</button>';
+ hero.innerHTML='<div class="fc-status" role="status">'+esc(name)+' · '+FCStoreListings.text('正在加载商品资料…','Loading product details…')+' '+escapeButton+'</div>';
+ panel.hidden=true;
  try{
   const did=I().current()?.flowId===p.id&&I().db().context?.market==='US'||I().select('flow:'+p.id,'US');
   if(!did)throw Error('无法选中这件商品，请返回样品库重试。');
   I().refreshStudioContext();
-  await ensureEngine();if(ticket!==seq)return;
-  const assets=[];
-  if(p.n!==26&&!loaded.has(p.n))assets.push(script('packs/'+p.n+'.js'));
-  if(p.n===12)assets.push(script('listing/fc12.js'));
-  if(p.original==='B08NC27SNG')assets.push(script('listing/fc12-copy.js'),script('listing/fc12-rich.js'));
-  await Promise.all(assets);
+  await Promise.all([ensureEngine(),ensurePack(p.n)]);
   if(ticket!==seq)return;
-  product=p;platform=m;panel.hidden=false;
-  await engine.enter(p,m,step);
+  // Register product overrides after the catalogue and rich-content module load.
+  if(p.original==='B08NC27SNG'){
+   await Promise.all([
+    script('listing/fc12.js',()=>!!window.FCsampleData.cat.items.find(row=>row.n===12)?.listing),
+    script('listing/fc12-copy.js'),script('listing/fc12-rich.js')
+   ]);
+  }
   if(ticket!==seq)return;
+  // The existing editor has one mutable draft. Serialize draft restoration only,
+  // while the script requests and the product picker stay independent.
+  const job=enterQueue.then(async()=>{
+   if(ticket!==seq)return;
+   if(p.n!==26)engine.supply(p.n,packs.get(p.n));
+   product=p;platform=m;
+   await engine.enter(p,m,step);
+  });
+  enterQueue=job.catch(()=>{});
+  await job;
+  if(ticket!==seq)return;
+  panel.hidden=false;
   visible=true;entering=false;engine.sync();focusEditor();
   requestAnimationFrame(()=>{if(seq===ticket&&visible)focusEditor()})
  }catch(e){
-  console.error(e);if(ticket!==seq)return;entering=false;visible=false;panel.hidden=true;
-  hero.innerHTML='<div class="fc-status">无法打开这件商品。'+esc(e.message)+' <button data-library>返回商品库</button></div>'
+  if(ticket!==seq)return;
+  entering=false;visible=false;panel.hidden=true;
+  retry=()=>{if(ticket===seq)activate(p,m,step)};
+  hero.innerHTML='<div class="fc-status" role="alert">'+esc(name)+' · '+esc(e.message)+' <button type="button" data-retry-product>'+FCStoreListings.text('重试','Retry')+'</button> '+escapeButton+'</div>';
+
  }
 }
 function open(n,m=FCStoreListings.editorPlatform(),step=0,area,fromTree=false){
@@ -301,6 +347,7 @@ function attach(){
 function handle(e){
  const a=e.target.closest('button');if(!a)return;
  const d=a.dataset;
+ if('retryProduct'in d)return retry?.();
  if(window.FCVideoLab&&visible&&locationState?.area==='listing'&&locationState.stage===6&&a.id==='primary'){
   e.preventDefault();e.stopImmediatePropagation();return FCTree.active?FCTree.back():engine.go(7);
  }
@@ -311,6 +358,14 @@ function handle(e){
    const editor=$s('#body .vi-panel');editor?.querySelector('[data-vi-act="open"]')?.click();
    editor?.querySelector('[data-vi-field="feedback"],[data-vi-field="requirements"]')?.focus();return;
   }
+ }
+ if('treeSave' in d && FCTree.active){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!visible||engine.isBusy())return;
+  if(!engine.save())return I().notify(FCStoreListings.text('无法保存，请检查本机存储或其他窗口的改动。','Could not save. Check storage or changes in another window.'));
+  saveSummary();
+  I().notify(FCStoreListings.text('已保存当前商品的平台草稿。','Platform draft saved for this product.'));
+  return FCTree.back()
  }
  if('treeBack'in d){e.preventDefault();e.stopImmediatePropagation();if(visible)saveSummary();return FCTree.back()}
  if(FCTree.active){
@@ -367,8 +422,11 @@ document.addEventListener('click',e=>{
 function updateLeafFooter(){
  const leaf=FCTree.active,actions=$s('.actions'),primary=$s('#primary');if(!actions||!primary)return;
  if(!actions.querySelector('[data-tree-done]')){
-  const end=document.createElement('button');end.type='button';end.dataset.treeDone='';end.className='primary';end.textContent=editorText('完成并返回导图','Done and back to the map');actions.append(end);
+  const end=document.createElement('button');end.type='button';end.dataset.treeDone='';end.className='primary';actions.append(end);
  }
+ const done=actions.querySelector('[data-tree-done]');
+ const label=FCStoreListings.text('完成并返回导图','Done and back to the map');
+ if(done.textContent!==label)done.textContent=label;
  const txt=window.UII18n?.source(primary)||primary.textContent||'';
  const finished=leaf&&locationState&&!locationState.busy&&locationState.stage===leaf.steps.at(-1)&&/^(下一步|查看商品页|全屏预览|Next|View product page|Full-screen preview)/.test(txt);
  panel.classList.toggle('fc-leaf-finished',!!finished);
@@ -376,7 +434,8 @@ function updateLeafFooter(){
 document.addEventListener('integration-route-change',navigate);
 document.addEventListener('ui-language-change',()=>{
  if(!ready||!inStudio()||host.hidden||entering)return;
- if(!visible){chooseUI();return;}
+ if(!visible&&!hero.querySelector('[data-retry-product]')){chooseUI();return;}
+ if(!visible)return;
  if(!engine.isBusy())engine.refresh();
 });
 window.addEventListener('hashchange',()=>{if(ready&&(!location.hash||/^#(studio|materials|library|samples|flow|tree)\//.test(location.hash)))deepLink(location.hash)});
@@ -397,10 +456,10 @@ function focusEditor(library=false){
 }
 window.FCHub={open,listingLibrary,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return inStudio()?platform:FCStoreListings.editorPlatform()},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
 for(const [base, modules] of [
- ['product-section.js', ['research-workspace.js']],
+ ['product-section.js', ['research-workspace.js','campaign-workspace.js','campaign-plans.js']],
  ['product-operations.js', ['sourcing-workspace.js','warehouse-workspace.js']]
 ]){
- script(base).then(()=>Promise.all(modules.map(script))).catch(error=>console.warn(base,error.message));
+ script(base).then(()=>Promise.all(modules.map(name=>script(name)))).catch(error=>console.warn(base,error.message));
 }
 script('home-experience.js').catch(error=>console.warn('Home tutorial:',error.message));
 // The original downloadable HTML carries an older embedded monitor.
@@ -422,7 +481,7 @@ script('catalog-model.js').then(()=>script('catalog-surface.js')).catch(error=>c
   css.rel = 'stylesheet'
   css.href = 'studio/guided/layout.css'
   document.head.append(css)
-  for (const name of ['icons', 'commands', 'monitor', 'monitor-steps', 'trial-steps', 'more-steps', 'spotlight', 'dock']) {
+  for (const name of ['icons', 'commands', 'market', 'monitor', 'monitor-steps', 'trial-steps', 'more-steps', 'spotlight', 'dock']) {
     const script = document.createElement('script')
     script.async = false
     script.src = 'studio/guided/' + name + '.js'

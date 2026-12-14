@@ -1,7 +1,8 @@
 // The native navigation owns routing, focus and the selected product.
 (() => {
   'use strict';
-  const icons = {research:'research',cost:'cost',catalog:'catalog','fc-listing':'plans',warehouse:'stores'};
+  const icons = {research:'research',cost:'cost',catalog:'catalog','fc-listing':'plans',warehouse:'stores',work:'work',plans:'plans',sources:'sources'};
+  const campaignRoutes = new Set(['work','plans','sources','fc-promotion','fc-materials','creative','creators']);
   const stylesheet = new URL('product-section.css', document.currentScript?.src || new URL('studio/product-section.js', location.href));
   let observer, observedApp, frame = 0;
 
@@ -127,12 +128,15 @@
     trigger.setAttribute('aria-expanded',String(open));
     if (open && focusTab) nav.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
   }
-  function decorateNav(route) {
+  function decorateNav(route, campaign) {
     const nav = document.querySelector('#subnav .area-navigation');
     const tabs = nav?.querySelector('.area-tabs');
     if (!tabs) return;
     nav.classList.add('pm-product-nav');
-    const text = copy(), routeIndex = Object.keys(icons).indexOf(route);
+    const text = copy();
+    const page = campaign ? window.UII18n.translate(window.Navigation.label(
+      ['plans','sources'].includes(route) ? route : 'work'
+    )) : text.pages[Object.keys(icons).indexOf(route)];
     let moduleButton = nav.querySelector('.pm-module-trigger');
     if (!moduleButton) {
       moduleButton = document.createElement('button');
@@ -149,10 +153,21 @@
         if (e.key === 'ArrowDown') {e.preventDefault(); toggleModules(nav,true,true);}
       });
     }
-    moduleButton.querySelector('.pm-module-name').textContent = text.pages[routeIndex];
-    const section = window.Navigation?.group(route)?.id === 'stores'
+    moduleButton.querySelector('.pm-module-name').textContent = page;
+    const section = campaign ? window.UII18n.translate('投流工作台') : window.Navigation?.group(route)?.id === 'stores'
       ? FCStoreListings.text('店铺管理','Store management') : text.section;
-    moduleButton.setAttribute('aria-label',section+' · '+text.pages[routeIndex]);
+    moduleButton.setAttribute('aria-label',section+' · '+page);
+    const brand = document.querySelector('.site-header .brand');
+    if (brand) {
+      let crumb = brand.parentElement.querySelector('.pm-crumb');
+      if (!crumb) {
+        crumb = document.createElement('span');
+        crumb.className = 'pm-crumb';
+        crumb.dataset.noI18n = '';
+        brand.after(crumb);
+      }
+      crumb.textContent = section;
+    }
 
     const context = document.getElementById('context');
     context?.querySelector('.context-label')?.parentElement?.remove();
@@ -194,9 +209,36 @@
       tabs[(tabs.indexOf(e.target)+(e.key === 'ArrowDown' ? 1 : tabs.length-1)) % tabs.length].focus();
     }
   });
+  // Routing can rebuild the entire tab list. Read both endpoints once, then
+  // leave the underline to the compositor. A resize or data refresh never moves it.
+  let tabFrame;
+  function followTab(tab) {
+    if (!tab || !matchMedia('(min-width:1024px) and (prefers-reduced-motion:no-preference)').matches) return;
+    const active = '.pm-product-nav .area-tabs [aria-selected=true]';
+    const before = document.querySelector(active)?.getBoundingClientRect();
+    if (!before?.width) return;
+    cancelAnimationFrame(tabFrame);
+    tabFrame = requestAnimationFrame(() => {
+      const selected = document.querySelector(active);
+      const after = selected?.getBoundingClientRect();
+      if (!after?.width || Math.abs(before.x-after.x)<1) return;
+      selected.style.setProperty('--tab-dx',before.x-after.x+'px');
+      selected.style.setProperty('--tab-ratio',before.width/after.width);
+      selected.dataset.tabSlide = '';
+      const done = event => {
+        if (event.animationName !== 'desk-tab-slide') return;
+        delete selected.dataset.tabSlide;
+        selected.removeEventListener('animationend',done);
+        selected.removeEventListener('animationcancel',done);
+      };
+      selected.addEventListener('animationend',done);
+      selected.addEventListener('animationcancel',done);
+    });
+  }
   // Native routing replaces the tablist. Keep focus in the visible compact navigation.
   function focusAfterNavigation(e) {
     if (e.type === 'keydown' && !['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+    followTab(e.target.closest?.('.pm-product-nav [role=tab]'));
     if (e.target.closest?.('.pm-product-nav[data-modules-open] [role=tab]')) {
       requestAnimationFrame(() => document.querySelector('.pm-module-trigger')?.focus({preventScroll:true}));
     }
@@ -208,15 +250,18 @@
     const app = window.Integration;
     if (!app || !document.body) return;
     const route = app.route;
-    const productArea = Object.hasOwn(icons,route);
+    const campaign = campaignRoutes.has(route);
+    const productArea = !campaign && Object.hasOwn(icons,route);
+    if (campaign) document.body.dataset.campaignArea = route;
+    else delete document.body.dataset.campaignArea;
     if (productArea) document.body.dataset.productArea = route;
     else delete document.body.dataset.productArea;
     const trial = app.roots?.['trial-host'];
     const trialHost = document.getElementById('trial-host');
     trialHost?.toggleAttribute('data-product-research',route === 'research');
-    if (productArea) {
+    if (productArea || campaign) {
       addStyles(document.head);
-      decorateNav(route);
+      decorateNav(route, campaign);
       const tabs = document.querySelectorAll('#subnav .area-tabs button[data-route]');
       for (const tab of tabs) {
         if (icons[tab.dataset.route] && !tab.querySelector('.pm-route-icon') && window.ProductUI?.icon) {

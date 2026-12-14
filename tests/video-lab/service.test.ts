@@ -25,6 +25,29 @@ test('独立工作区及维度隔离、草稿并发、跨站拒绝与付费门�
   }
 })
 
+test('按需加载的相册原图可用于视频，内容标识与离线原图一致，跨商品切换不会错配', async()=>{
+  const {createListingAssets}=await import('../../server/listing-assets.mjs')
+  const listing=createListingAssets()
+  const result=await post('state'), cookie=result.headers.get('set-cookie')!.split(';')[0]
+  const ids=new Set()
+  for(const n of [1,3]){
+    const pack=await listing(new Request(base+'/studio/packs/'+n+'.js'))
+    const data=JSON.parse((await pack.text()).slice(('window.FCpack('+n+',').length,-2))
+    const src=Object.values<any>(data.assets)[0].src
+    assert.ok(src.startsWith('studio/listing-media/'+n+'/'))
+    const image=await listing(new Request(base+'/'+src))
+    const inline='data:'+image.headers.get('content-type')+';base64,'+Buffer.from(await image.arrayBuffer()).toString('base64')
+    const product={...scope,product:'sample-'+n}
+    const photo=await (await post('image',{scope:product,src},cookie)).json()
+    assert.ok(photo.width>0&&photo.height>0)
+    assert.deepEqual(photo,await (await post('image',{scope:product,src:inline},cookie)).json())
+    ids.add(photo.asset_id)
+    const missing=src.replace(/[a-f0-9]{32}\./,'0'.repeat(32)+'.')
+    assert.ok(!(await post('image',{scope:product,src:missing},cookie)).ok)
+  }
+  assert.equal(ids.size,2)
+})
+
 import {after} from 'node:test'
 import {input,creative,cleanup,options} from './fixture.ts'
 import {setTimeout as wait} from 'node:timers/promises'

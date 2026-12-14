@@ -262,7 +262,7 @@ function renderSelection() {
         text(`第 ${rank} 名 · ${scoreText} ${value} / 100`, `Rank ${rank} · ${scoreText} ${value} / 100`);
       const searchTerms = [product.name, sampleName(product, 'en'), product.sku, product.category, i18n.toEnglish(product.category), product.brand];
       return `<article class="panel" data-static-search="${esc(normalizeSearch(searchTerms.join(' ')))}">
-        <img data-static-image src="${esc(rootAsset(product.image))}" alt="${esc(name)}" width="320" height="160" loading="lazy" decoding="async">
+        <img data-static-image src="${esc(rootAsset(FCCardImage(product.image)))}" alt="${esc(name)}" width="320" height="160" loading="lazy" decoding="async">
         <h3>${esc(name)}</h3><p class="hint">${esc(product.sku)} · ${esc(category)}</p>
         <p class="hint" data-static-score data-rank="${rank}" data-score-value="${value}" data-score-label="${esc(scoreText)}">${scoreLine}</p>
         <div class="static-actions">
@@ -288,7 +288,7 @@ function renderSelection() {
     detail.dataset.result = `${focused}:${resultKey}`;
     detail.innerHTML = `<section class="panel" aria-label="${label}" tabindex="-1">
       <div class="static-actions">
-        <img class="static-summary-image" src="${esc(rootAsset(product.image))}" width="112" height="112" alt="${esc(name)}">
+        <img class="static-summary-image" src="${esc(rootAsset(FCCardImage(product.image)))}" width="112" height="112" alt="${esc(name)}">
         <div><h2>${esc(name)} · ${label}</h2><p class="hint">${esc(product.sku)} · ${esc(categoryName(product))}</p></div>
       </div>
       ${selectionEvidence(evidence.products[product.n], score, destination)}
@@ -561,6 +561,9 @@ function refreshRoute() {
   if (app.route === 'research' && !evidence) {
     evidenceFailed = false;
     evidenceRequest ||= json(new URL('evidence.json', import.meta.url)).then(data => {
+      if (!data?.products || !Array.isArray(data.weightLabels) || !data.destinationMarkets) {
+        throw Error('选品依据不完整。');
+      }
       evidence = data;
       schedule();
     }).catch(() => {
@@ -583,6 +586,36 @@ function refreshRoute() {
   if (app.route === 'monitor' && !window.FlowMonitorData) loadMonitor();
 }
 let evidenceRequest, quotesRequest, evidenceFailed = false, quotesFailed = false;
+
+// Both entry points confirm the current screened sample. Do not mutate a
+// separately maintained trial list or let it replace an explicit selection.
+function confirmSelection(n, {market, platform, alive} = app.bridge.a.current()) {
+  const scope = app.bridge.a.current();
+  if (app.route !== 'research' || !evidence || scope.locked ||
+      scope.market !== market || scope.platform !== platform || (alive && !alive())) return false;
+  const product = samples.find(item => item.n === n);
+  if (!product || heldPolicy(product)) return false;
+  const panel = root.querySelector('[data-static-ready="true"]');
+  if (panel?.dataset.staticRanking !== `${market}:${app.bridge.a.selectionWeights().join(',')}:${i18n.locale}` ||
+      !panel.querySelector(`[data-static-search]:not([hidden]) [data-static-view="${n}"]:not(:disabled)`)) return false;
+  const id = 'flow:' + product.id;
+  if (!app.select(id, market)) return false;
+  confirmedProductId = id;
+  app.show('cost', 'trial');
+  return app.route === 'cost' && app.current()?.id === id;
+}
+window.FCStaticSelection = {
+  confirm: confirmSelection,
+  basis(n) {
+    const entry = evidence?.products[n];
+    if (!entry) return {};
+    return {reason:evidenceCopy(entry).reason, factors:entry.factors?.slice(), comparable:entry.relation === 'comparison'};
+  },
+  retry() {
+    if (app.route === 'research' && evidenceFailed) refreshRoute();
+    return evidenceRequest;
+  },
+};
 
 root.addEventListener('click', async event => {
   const quoteProduct = event.target.closest('button[data-supplier-product]');
@@ -619,13 +652,8 @@ root.addEventListener('click', async event => {
     renderSelection();
     opener?.focus();
   } else if (button.hasAttribute('data-static-confirm')) {
-    const product = samples.find(item => item.n === +button.dataset.staticConfirm);
-    if (!product) return;
-    const {market} = app.bridge.a.current();
-    const id = 'flow:' + product.id;
-    if (!heldPolicy(product) && app.select(id, market)) {
-      confirmedProductId = id;
-      app.show('cost', 'trial');
+    if (!confirmSelection(+button.dataset.staticConfirm)) {
+      app.notify(text('推荐已变化，请从当前结果重新选择。', 'Recommendations changed. Choose a current result.'));
     }
   }
 });

@@ -183,3 +183,24 @@ test('本地 HTTP 服务在评分请求正文传输完毕前拒绝超限和错�
     if (allow) assert.equal(response.headers.get('Allow'), allow);
   }
 });
+
+test('本机缓冲正文与 Fetch 入口的来源、编码、参数和错误行为相同', async () => {
+  const {selectionRankingBuffer,selectionRankingFetch} = await import('../../server/demo-api/selection-ranking-http.mjs');
+  for (const [path,method,from,bytes] of [
+    ['recommendations','POST','https://example.org','{}'],
+    ['recommendations?x=1','POST',origin,'{}'],
+    ['recommendations','POST',origin,Buffer.from([34,255,34])],
+    ['recommendations','POST',origin,'{"page":0}'],
+    ['recommendations','POST',origin,' '.repeat(65537)],
+    ['recommendations','GET',origin,undefined],
+  ]) {
+    const req = request(path,method,{headers:{Origin:from},body:bytes});
+    const fetchResult = await selectionRankingFetch(req);
+    const result = await selectionRankingBuffer({url:new URL(req.url),method,origin:from,
+      body:bytes && Buffer.from(bytes),signal:req.signal});
+    assert.equal(result.status,fetchResult.status);
+    assert.equal(result.headers['Cache-Control'],'no-store');
+    const data = await fetchResult.json();
+    assert.deepEqual({...result.body, requestId:data.requestId},data);
+  }
+});

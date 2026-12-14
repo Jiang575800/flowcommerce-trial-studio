@@ -11,6 +11,16 @@ export function connectHomeEntry(html) {
 // Only the connected Node entry uses these native recommendation hooks.
 // Direct file opening continues to use the unchanged offline selection screen.
 const replacements = [
+  // Retained products share the editable evidence form. Enter the original
+  // ranking view without selecting a removed legacy trial product.
+  [
+    'if(!prod()._shared)return originalSelection();',
+    'if(window.NativeBackend?.showingRecommendations)return originalSelection();if(!prod()._shared)return originalSelection();'
+  ],
+  [
+    "if(action==='back'){const anchor=saved().categoryAnchor;",
+    "if(action==='back'&&window.NativeBackend){window.NativeBackend.openRecommendations();return}if(action==='back'){const anchor=saved().categoryAnchor;"
+  ],
   [
     '<script src="studio/bridge.js"></script>',
     '<script src="studio/video-iteration-model.js"></script>' +
@@ -65,5 +75,6 @@ export async function composeStudio(html) {
     const video = ['model','board','film','controller'].map(name => '<script src="studio/video-lab/'+name+'.js"></script>').join('');
     html = html.replace('<script src="studio/video-iteration.js"></script>',video);
   }
-  return composeMonitor(connectListingRoute(connectHomeEntry(html)));
+  // The store-scoped dashboard only consumes UCI transactions on “View sales example”.
+  return composeMonitor(connectListingRoute(connectHomeEntry(html)), {lazyRetail: true});
 }

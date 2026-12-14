@@ -80,7 +80,7 @@ window.FCTree=(()=>{
   const settle=()=>{if(seq!==turn||!onTree()||window.FlowPromotionBranch?.active)return;
    const root=I().roots['trial-host'],map=root.querySelector('.rollout-map');
    if(!map)return;
-   const node=mark&&root.querySelector('[data-config="'+mark.platform+'"][data-start-module="'+mark.module+'"]');
+   const node=mark?.platform==='Amazon' && mark.module==='video' ? root.querySelector('[data-vi-promo="amazon"]') : mark&&root.querySelector('[data-config="'+mark.platform+'"][data-start-module="'+mark.module+'"]');
    if(node){node.focus({preventScroll:true});node.scrollIntoView({block:'center',behavior:'instant',inline:'nearest'})}
    else{
     const content=document.querySelector('#content'),head=document.querySelector('.site-header');
@@ -98,7 +98,10 @@ window.FCTree=(()=>{
  }
  function onRoute(){
   if(onTree()){requestAnimationFrame(decorateVideoTree);const mark=returnMark||active;active=null;returnMark=null;
-   replace(rootURL());focusTree(mark&&actual()?.n===mark.n?mark:null);return}
+   replace(rootURL());
+   // Keep the section navigator visible on entry. Restore the trigger only on editor return.
+   if(mark&&actual()?.n===mark.n)focusTree(mark);
+   return}
   if(!['fc-promotion','fc-materials'].includes(I()?.route)){active=null;returnMark=null}
  }
  function enter(n,k,mod,stage,push=false){

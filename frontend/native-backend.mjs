@@ -223,7 +223,7 @@ export function installNativeBackend(win) {
   const keywordJobs = new Map(), costJobs = new Map(), keywordDrafts = new Map();
   const managed = new Map();
   let searchSerial = 0, searchController, statusMessage = '', modes;
-  let recommendation, renderedRecommendation, renderedPanel;
+  let recommendation, renderedRecommendation, renderedPanel, showingRecommendations = false;
   const registry = () => O.data().nativeBackend || {version: 1, records: {}};
   const recordFor = id => registry().records[id];
   const selected = () => recordFor(I.current()?.id);
@@ -438,8 +438,12 @@ export function installNativeBackend(win) {
     const escape = win.ProductUI.esc;
     const {L, table} = win.OperationsUI;
     const active = keywordJobs.has(id), checkingCost = costJobs.has(id);
-    if (section.dataset.product !== id) {
+    // The cost form persists across language changes. Its input handler
+    // already keeps per-product drafts, so use them when rebuilding labels.
+    const locale = win.UII18n?.locale || 'zh-Hans';
+    if (section.dataset.product !== id || section.dataset.locale !== locale) {
       section.dataset.product = id;
+      section.dataset.locale = locale;
       const draft = keywordDrafts.get(id);
       const defaultKeyword = record?.researchKeyword ||
         (record?.rank ? record.productType : record?.query || (!product?.demo && product?.name)) || '';
@@ -536,6 +540,13 @@ export function installNativeBackend(win) {
     renderedRecommendation = state;
     const escape = win.ProductUI.esc;
     const content = panel.querySelector('[data-recommendation-content]');
+    if (!panel.querySelector('[data-recommendation-detail]') && I.current()) {
+      const back = win.document.createElement('button');
+      back.type = 'button';
+      back.dataset.recommendationDetail = '';
+      back.textContent = win.OperationsUI?.L('返回当前商品资料','Back to product details') || '返回当前商品资料';
+      panel.insertBefore(back, content);
+    }
     content.setAttribute('aria-busy', String(state.status === 'loading'));
     if (state.status === 'loading') {
       content.innerHTML = '<p role="status">正在按当前权重排序…</p>';
@@ -552,13 +563,14 @@ export function installNativeBackend(win) {
         <button type="button" data-recommendation-page="${page + 1}" ${hasMore ? '' : 'disabled'}>下一页</button>
       </nav>` : '';
       content.innerHTML = `${destinationScreeningMarkup(destinationScreening, escape)}
+        <p class="hint">${scopeMatches() ? '' : '没有该站点历史样本。以下美国 Amazon 商品仅供目的地初筛对照。'}五维评分采用模拟或人工维护值，当前销量和价格待核。</p>
         <p class="hint">${escape(month)} 美国 Amazon 历史商品 · 共 ${total.toLocaleString('zh-CN')} 款 · 每页 ${pageSize} 款</p>
         ${pagination}
         ${records.length ? '' : '<p role="status">本轮暂无可推荐商品。</p>'}
         <div class="productGrid">${records.map(record => `
           <article class="panel" data-recommended-asin="${escape(record.selectionRef.sourceAsin)}" data-recommendation-rank="${record.rank}">
             ${record.imageUrl ? `<img data-recommendation-image src="${escape(record.imageUrl)}" alt="${escape(record.query + '商品图片')}"
-              referrerpolicy="no-referrer" width="320" height="160" style="display:block;width:100%;object-fit:contain">` : ''}
+              loading="lazy" decoding="async" referrerpolicy="no-referrer" width="320" height="160" style="display:block;width:100%;object-fit:contain">` : ''}
             <p class="hint" data-recommendation-image-fallback ${record.imageUrl ? 'hidden' : ''}>图片暂不可用</p>
             <h3>${record.rank}. ${escape(record.productType || record.title)}</h3>
             ${record.productType ? `<p>${escape(record.title)}</p>` : ''}
@@ -589,9 +601,9 @@ export function installNativeBackend(win) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]);
     const page = sameScope ? navigation?.page || 1 : 1;
     const scoreRevision = page > 1 ? recommendation.result.scoreRevision : undefined;
-    recommendation = {key, controller, status: 'loading'};
+    recommendation = {key, controller, page, status: 'loading'};
     renderRecommendations(panel, recommendation);
-    void loadSelectionRecommendations(client, weights, {page, scoreRevision, signal, destination}).then(result => {
+    recommendation.pending = loadSelectionRecommendations(client, weights, {page, scoreRevision, signal, destination}).then(result => {
       if (recommendation?.controller !== controller) return;
       recommendation = {key, status: 'ready', result};
       updateRecommendations();
@@ -600,6 +612,61 @@ export function installNativeBackend(win) {
       recommendation = {key, status: 'error', message: error.message};
       updateRecommendations();
     });
+  }
+  // The guide and the page share a request, a result set and the same import
+  // path. A changed page or filter always invalidates the earlier response.
+  function openRecommendations() {
+    if (I.route !== 'research' || I.bridge.a.current().locked) return false;
+    if ([...root.querySelectorAll('#sharedFacts input')].some(el => el.value !== el.defaultValue)) {
+      message('请先保存当前商品依据。');
+      return false;
+    }
+    if (!showingRecommendations) {
+      showingRecommendations = true;
+      I.bridge.a.refresh();
+    }
+    return true;
+  }
+  async function recommendations() {
+    updateRecommendations();
+    if (!recommendation) fail('请先进入选品研究。');
+    if (recommendation.status !== 'loading' || recommendation.page !== 1) updateRecommendations({page: 1});
+    const request = recommendation;
+    await request.pending;
+    if (recommendation?.key !== request.key || recommendation.status === 'loading') fail('筛选条件已改变，请重新查询。');
+    if (recommendation.status === 'error') fail(recommendation.message);
+    return clone(recommendation.result);
+  }
+  async function viewRecommendation(id, current, expected) {
+    const request = recommendation;
+    const record = request?.result?.records.find(item => item.id === id);
+    const valid = () => I.route === 'research' && recommendation === request && scopeMatches()
+      && !I.bridge.a.current().locked && (!current || current());
+    if (!record || !valid() || (expected && (expected.rank !== record.rank || expected.asin !== record.selectionRef.sourceAsin))) {
+      fail('候选已更新，请重新查看。');
+    }
+    const existing = recordFor(record.id);
+    await save(record.id, {...record, ...(existing?.product ? {product: existing.product} : {}),
+      queries: mergeSearchAliases(existing?.queries, record.query)});
+    if (!valid()) return false;
+    if (current) {
+      // Prepare the candidate before changing the active product. Use that
+      // product’s own trial quantity or the trial engine's new-project default.
+      // Creating a context never starts supplier or community collection.
+      const project = I.bridge.a.state().projects?.['US.Amazon.flow-' + record.product.id];
+      if (!existing?.contextId && record.productType) await ensureContext(id, project?.qty ?? 100);
+      else if (existing?.contextId && !existing.workflow) await refreshWorkflow(id, existing.contextId);
+      if (!valid()) return false;
+      hydrate([recordFor(id)]);
+      if (!valid() || !I.select(id,'US')) return false;
+      showingRecommendations = false;
+      initializeProject(record);
+      return true;
+    }
+    hydrate([recordFor(id)]);
+    await view(id);
+    mountLiveResearch();
+    return true;
   }
   function showRecommendationPage(page) {
     const pagination = recommendation?.result?.pagination;
@@ -611,6 +678,7 @@ export function installNativeBackend(win) {
     const record = recordFor(id); if (!record) return;
     if (!scopeMatches()) fail('此商品来自美国 Amazon 历史原表，请使用对应市场与平台查看。');
     if (!I.select(id, 'US')) fail('当前商品暂时无法切换，请完成正在进行的操作。');
+    showingRecommendations = false;
     initializeProject(record); I.show('research', 'trial'); renderStatus();
     // 普通详情只建立本机研究上下文；实时上游仅在用户点击原查询按钮后调用。
     if (!record.contextId && (record.productType || !record.rank)) await ensureContext(id, currentQuantity(id));
@@ -757,21 +825,18 @@ export function installNativeBackend(win) {
     ++searchSerial; searchController?.abort(); statusMessage = '';
   }, true);
   root.addEventListener('click', event => {
+    if (event.target.closest('[data-recommendation-detail]')) {
+      showingRecommendations = false;
+      I.bridge.a.refresh();
+      return;
+    }
     const retry = event.target.closest('[data-recommendation-retry]');
     if (retry) { updateRecommendations({page: 1}); return; }
     const page = event.target.closest('[data-recommendation-page]');
     if (page) { showRecommendationPage(Number(page.dataset.recommendationPage)); return; }
     const recommend = event.target.closest('[data-recommendation-view]');
     if (recommend) {
-      const record = recommendation?.result?.records.find(item => item.id === recommend.dataset.recommendationView);
-      if (record) void (async () => {
-        const existing = recordFor(record.id);
-        await save(record.id, {...record, ...(existing?.product ? {product: existing.product} : {}),
-          queries: mergeSearchAliases(existing?.queries, record.query)});
-        hydrate([recordFor(record.id)]);
-        await view(record.id);
-        mountLiveResearch();
-      })().catch(error => message(error.message));
+      void viewRecommendation(recommend.dataset.recommendationView).catch(error => message(error.message));
       return;
     }
     const button = event.target.closest('[data-category-action="view"]');
@@ -824,13 +889,15 @@ export function installNativeBackend(win) {
       win.localStorage.setItem(key, JSON.stringify(merged));
     } catch { /* 保留原目录；Operations 中的来源记录仍可恢复，不能覆盖损坏的用户数据。 */ }
   });
-  const api = {search, view, suppliers, selectQuote, researchKeyword, selectLiveCost, record: recordFor, sourceSummary, renderStatus};
+  const api = {search, view, openRecommendations, get showingRecommendations(){return showingRecommendations;},
+    recommendations, viewRecommendation, suppliers, selectQuote, researchKeyword, selectLiveCost, record: recordFor, sourceSummary, renderStatus};
   win.NativeBackend = api;
   const researchApp = root.querySelector('#app');
   const update = () => { updateRecommendations(); mountLiveResearch(); };
   if (researchApp) {
     new win.MutationObserver(update).observe(researchApp, {childList: true});
     win.document.addEventListener('integration-route-change', update);
+    win.document.addEventListener('ui-language-change', mountLiveResearch);
     win.document.addEventListener('operations-updated', mountLiveResearch);
     win.document.addEventListener('operations-progress', mountLiveResearch);
     if (I.route === 'research') I.bridge.a.refresh();

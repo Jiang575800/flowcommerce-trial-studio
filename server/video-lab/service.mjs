@@ -1,4 +1,5 @@
 import {release} from './catalogue.mjs'
+import {readListingImage} from '../listing-assets.mjs'
 import {randomBytes} from 'node:crypto'
 import {createReadStream,statSync} from 'node:fs'
 import {Readable} from 'node:stream'
@@ -62,7 +63,13 @@ async function action(p,name,d){
       const current=films.map(v=>remember(p,v)).filter(Boolean)
       return {...state(p,preset),current}
     }
-    case 'image':return register(p,d.src)
+    case 'image':{
+      if(typeof d.src!=='string')fail('IMAGE_FORMAT')
+      if(!d.src.startsWith('studio/listing-media/'))return register(p,d.src)
+      const bytes=await readListingImage(d.src)
+      if(!bytes)fail('IMAGE_FORMAT')
+      return register(p,bytes)
+    }
     case 'draft':
       draftCheck(p,d)
       update(p,{revision:d.revision+1,draft:d.draft})

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {stat, realpath} from 'node:fs/promises';
+import {stat, realpath, readFile} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {Readable} from 'node:stream';
 
@@ -22,11 +22,25 @@ function byteRange(header,size){
   const start=m[1]?n1:Math.max(0,size-n2),end=m[1]&&m[2]?Math.min(n2,size-1):size-1;
   return start>=size||start>end?false:[start,end];
 }
-export function createStudioAssets(directory=new URL('../',import.meta.url)){
+// Development serves the same classic script emitted by build.mjs, without
+// keeping a second checked-in copy of the transaction archive.
+const sourceRoot = new URL('../',import.meta.url);
+export async function retailSnapshotScript() {
+  const json = await readFile(new URL('frontend/monitor/public-snapshot.json',sourceRoot),'utf8');
+  return 'window.FlowPublicSnapshot=' + json + ';\n';
+}
+export function createStudioAssets(directory=sourceRoot){
   const root=realpath(fileURLToPath(directory));
   return async function studioAsset(request){
     const name=assetName(request.url);if(!name)return null;
     if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+    if(name==='studio/retail-snapshot.js' && directory.href===sourceRoot.href) {
+      const script=await retailSnapshotScript();
+      return new Response(request.method==='HEAD'?null:script,{headers:{
+        'Content-Type':types['.js'],'Content-Length':String(Buffer.byteLength(script)),
+        'X-Content-Type-Options':'nosniff'
+      }});
+    }
     let info,location;
     try{
       const base=await root;location=await realpath(path.join(base,name));

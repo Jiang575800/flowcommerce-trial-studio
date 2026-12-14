@@ -3023,7 +3023,7 @@ const ttOrder=[null,[1,2,4,3,5],[1,2,5,3,4],[1,2,4,3,5],[1,2,3,5,4],[1,4,3,2,5],
 const store=new Map(),clone=v=>JSON.parse(JSON.stringify(v));
 function load(id){
  if(!store.has(id)){if(store.size>28)store.delete(store.keys().next().value);
-  store.set(id,new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('图片读取失败 '+id));im.src=C130.pix[id]||(typeof src==='function'?src(id):'')}))}
+  store.set(id,new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>{store.delete(id);reject(Error('图片读取失败 '+id))};im.src=C130.pix[id]||(typeof src==='function'?src(id):'')}))}
  return store.get(id)
 }
 const channel=tt=>tt?'TikTok Shop':'Amazon';
@@ -4375,6 +4375,7 @@ function supply(n,pack){
   C130.pix[id]=src;if(B.assets[id])B.assets[id].src=src;
  }
  const x=C25.items[n-1];
+ if(pack.references)Object.assign(x,pack.references);
  for(const id of x.shots122)if(B.assets[id])B.assets[id].simulated=true;
 }
 async function enter(p,platform,step){
@@ -4411,7 +4412,7 @@ function videoContext(){
  const images=[];
  for(const id of S.photos){
   const im=asset(id);
-  if(!im.src||im.simulated||!/^data:image\/(?:png|jpeg|webp);base64,/i.test(im.src))continue;
+  if(!im.src||im.simulated||!/^(?:data:image\/(?:png|jpeg|webp);base64,|studio\/listing-media\/)/i.test(im.src))continue;
   // An archived public product image is already available for this sample; keep additional merchant uploads.
   if(item?.live?.image && !S.assetMeta[id])continue;
   images.push({url:im.src,label:im.name||aname(id)||p.name});
@@ -4454,7 +4455,7 @@ function summary({forHandoff=false}={}){
  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,facts:summaryFacts(),copyRevision:D().w130?.copyRevision,title:d.copy.title,highlight:d.copy.highlight||'',bullets:[...d.copy.bullets],desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().film31?.rows?.length||0,include:D().film31?.include!==false,video:F31.film()?.file};
 }
 closeNavigation();refreshProducts();
-return {supply,enter,leave,refresh:render,sync:fcSync,go,promoGo,summary,videoContext,chooseChannel,async reset(){
+return {supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,summary,videoContext,chooseChannel,async reset(){
  const p=api.product(),ch=S.channel;
  newDemo();await enter(p,ch,0)
 },isBusy:()=>busy};

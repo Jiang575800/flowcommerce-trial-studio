@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {mkdirSync, statSync} from 'node:fs';
+import {accessSync, constants, existsSync, mkdirSync, statSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -108,7 +108,30 @@ function validateUpdate(items, options) {
   }
 }
 
+function fileStamp(file, stats) {
+  if (!stats?.isFile()) return null;
+  return [file, stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join('|');
+}
+
+// A prepared first page can be read without reopening SQLite only while
+// both database files are unchanged and no transaction sidecar is present.
+// WAL stores never generate an index. If the state is uncertain use SQLite.
+export function preparedFiles() {
+  const source = resolve(marketSourcePath('historical'));
+  const scores = resolve(process.env.SELECTION_SCORES_DB_PATH || defaultScorePath);
+  const files = [];
+  for (const path of [source,scores]) {
+    const stamp = fileStamp(path,statSync(path,{throwIfNoEntry:false,bigint:true}));
+    if (!stamp || existsSync(path+'-wal') || existsSync(path+'-journal') || existsSync(path+'-shm')) return;
+    accessSync(path,constants.R_OK);
+    files.push(stamp);
+  }
+  return {path:scores+'.us-amazon.rank',files};
+}
+
 export class SelectionScoreStore {
+  #openedFiles;
+
   constructor({
     sourcePath = marketSourcePath('historical'),
     scorePath = process.env.SELECTION_SCORES_DB_PATH || defaultScorePath,
@@ -124,6 +147,8 @@ export class SelectionScoreStore {
       throw new RequestError(409, 'SELECTION_SCORE_SOURCE_PATH_CONFLICT', '评分库与美国站历史母表须使用不同文件。');
     }
 
+    this.rankingIndexPath = scorePath + '.us-amazon.rank';
+    this.#openedFiles = [[sourcePath, fileStamp(sourcePath, source)], [scorePath, fileStamp(scorePath, destination)]];
     mkdirSync(dirname(scorePath), {recursive: true});
     this.db = new DatabaseSync(scorePath);
     try {
@@ -180,6 +205,19 @@ export class SelectionScoreStore {
 
   close() {
     this.db.close();
+  }
+
+  // Compare with the identity BEFORE opening, after both databases have been
+  // pinned by reads in BEGIN. A newly opened connection's PRAGMA data_version
+  // is not comparable to the previous connection. WAL writes may not update
+  // the main file, so use the ordinary uncached query in that mode.
+  rankingFiles() {
+    if (['main','market_source'].some(schema =>
+      this.db.prepare('PRAGMA ' + schema + '.journal_mode').get().journal_mode === 'wal')) return null;
+    for (const [file, stamp] of this.#openedFiles) {
+      if (!stamp || stamp !== fileStamp(file, statSync(file, {bigint:true, throwIfNoEntry:false}))) return null;
+    }
+    return this.#openedFiles.map(([,stamp]) => stamp);
   }
 
   getRevision() {

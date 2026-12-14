@@ -54,7 +54,7 @@ function trialSteps(frame) {
     const retainedQuantity = flow === 'cost' && key === 'qty' && retainedSample()
     if (!(win.FlowBasicFrontend || win.FCStaticDemo) || app.route !== flow || app.engine !== 'trial' ||
         trial.viewPage() !== (flow === 'cost' ? 1 : 0) || trial.current().locked ||
-        (!demo(state().id) && !retainedQuantity && !(win.FCStaticDemo && flow==='research'))) {
+        (!demo(state().id) && !retainedQuantity && !((win.FCStaticDemo || win.NativeBackend) && flow==='research'))) {
       throw Error('请先打开演示商品对应的试销页面。')
     }
     if (flow === 'cost') {
@@ -133,7 +133,8 @@ function trialSteps(frame) {
     read: () => state()[key] || 'all',
     locate: value => button('[data-filter="' + key + '"]', 'value', value === 'all' ? '' : value),
   })
-  const market = filter('market', '销售市场', '准备在哪个市场试销？', '市场会影响商品评分、零售价币种和汇率。',
+  const autoPickHint = '同时输入市场和平台，助手将选用排名最靠前的可选商品，进入「货源与成本」。可随时换商品。'
+  const market = filter('market', '销售市场', '准备在哪个市场试销？', win.FCStaticDemo || win.NativeBackend ? autoPickHint : '市场会影响商品评分、零售价币种和汇率。',
     [['US', '美国'], ['GB', '英国'], ['SG', '新加坡']])
   const platform = filter('platform', '销售平台', '准备在哪个平台试销？', '平台有各自的默认权重和成本记录。',
     [['Amazon', 'Amazon'], ['TikTok', 'TikTok Shop']])
@@ -226,7 +227,7 @@ function trialSteps(frame) {
     },
     get min() { return key === 'qty' ? selectedQuote()?.moq || 1 : ['retail', 'fx'].includes(key) ? 0.01 : 0 },
     ...(key === 'fee' ? { max: 100 } : {}),
-    read: () => Number(project()[key] ?? 0),
+    read: () => project()[key] == null || project()[key] === '' ? null : Number(project()[key]),
     locate: () => find('#' + key),
   }, (value, input) => {
     fill(input, value)
@@ -234,7 +235,7 @@ function trialSteps(frame) {
   }))
   const supplier = editable('cost', {
     key: 'offer', label: '样例供应商', group: '采购方案',
-    visible: () => !retainedSample(),
+    visible: () => !retainedSample() && quotes().length > 0,
     question: '使用哪家样例供应商的阶梯价？', hint: '切换后查看单价和首批资金变化。这里只试算，不会询价或下单。',
     get options() {
       return quotes().map((q, value) => ({
@@ -268,9 +269,21 @@ function trialSteps(frame) {
   const manual = (key, label, group, selector, hint) => ({
     key, label, group, manual:true, question:label, hint,
     visible:() => { const el=find(selector); return !!el && !el.closest('[hidden]') },
-    read:() => find(selector)?.value || '',
+    read:() => find(selector)?.value ?? '人工核对',
     locate:() => reveal(find(selector))
   })
+  const facts = [
+    {...manual('outline','市场与平台','选品研究','#sharedFacts',(win.NativeBackend ? autoPickHint : '填写市场和平台，查看本机样品目录。')+'当前商品资料如有修改请先保存。'),
+      question:'准备在哪个市场试销？',read:()=>market.options.find(o=>o.value===state().market)?.label+' · '+state().platform,
+      locate:()=>find('[data-category-action="back"]') || find('#sharedFacts')},
+    manual('basis','补充商品依据','商品资料','#sharedEn','按实际规格补充英文品名、尺寸、材质和已核实依据。历史资料不作为当前商品承诺。'),
+    manual('saveBasis','保存商品依据','商品资料','#sharedFacts button.primary','核对并由你本人保存资料，再查看货源与成本。'),
+  ]
+  const history = [
+    manual('results','加权推荐','选品研究','[data-destination-screening], [data-recommendation-content] [role]','按当前权重回读美国 Amazon 的历史来源和候选。其他站点单独标注数据缺口。'),
+    {...manual('keyword','关键词研究','选品研究','[data-live-keyword-form] [name="keyword"]','检查采购数量和关键词。点击原页面查询按钮才会请求外部服务。'),
+      locate:()=>find('[data-rw-view="sources"][aria-pressed="false"]') || find('[data-live-keyword-form] [name="keyword"]')}
+  ]
   const staticResearch = [
     market, platform, category, budget, scheme, ...weights,
     manual('search','搜索候选商品','选品研究','[data-static-query]','输入商品名、类目或 SKU。'),
@@ -318,7 +331,7 @@ function trialSteps(frame) {
   ]
   if(win.FCStoreListings)quickCost.push(manual('listing','前往商品上架','测算复核','[data-quick-cost] [data-cost-next]','核价后，手动点击「下一步 · 商品上架」。核对上架资料并完成演示上架，再配置投流。'))
   return {
-    research: win.FCStaticDemo ? staticResearch : [market, platform, category, budget, scheme, ...weights, candidate, review],
+    research: [...facts, ...(win.FCStaticDemo ? staticResearch : [market, platform, category, budget, scheme, ...weights, candidate, review, ...history])],
     cost: win.FCStaticDemo ? quickCost : [numeric[0], supplier, ...numeric.slice(1), result, ...(win.FCStoreListings ? [] : [quote])],
   }
 }
