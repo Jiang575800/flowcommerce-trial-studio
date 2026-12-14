@@ -83,14 +83,15 @@
     const d=v.edit,c=d.creative
     if(!c.shots.length)throw Error('INVALID_INPUT')
     if(c.shots.some(s=>s.duration_ms%1000)){
-      if(!confirm(t('原片按帧剪辑。制作方案将按整秒对齐镜头和字幕，原片与对应分镜保持不变。继续保存？','Round each shot and its cues to whole seconds for production? The original cut remains intact.')))return false
-      for(const s of c.shots)L.retime(c,s,Math.max(1,Math.round(s.duration_ms/1000))*1000)
+      const lengths=L.wholeSeconds(c),duration=lengths.reduce((a,b)=>a+b,0)
+      if(!confirm(t('原片按帧剪辑。制作方案将按整秒对齐镜头和字幕，总长 '+duration+' 秒。原片与对应分镜保持不变。继续保存？','Align shots and captions to whole seconds for a '+duration+' s plan? The original cut remains intact.')))return false
+      c.shots.forEach((s,i)=>L.retime(c,s,lengths[i]*1000))
       d.input.target.duration_ms=L.total(c)
     }
     if(v.state.active===d.board&&!v.state.draft&&!v.dirty&&d.board&&!v.saving&&JSON.stringify(d)===JSON.stringify(L.load(v,d.board)))return true
-    const {note,range,fields,review}=d
+    const {note,range,fields,review,reviewSource}=d
     await change(v,'save',d)
-    use(v,{...L.load(v,v.state.active),note,range,fields,review})
+    use(v,{...L.load(v,v.state.active),note,range,fields,review,reviewSource})
     return true
   }
   async function approve(v){
@@ -110,7 +111,12 @@
     const {board,input,note,range,fields,video}=v.edit
     const feedback=v.state.feedback.find(r=>r.feedback_id===d.feedback)
     const scopeEdit={feedback:note,shot_ids:range||[],allowed_fields:fields||[],video_id:video,at_ms:video?feedback?.at_ms:undefined}
-    await change(v,a,{board,input,video,requirements:note||input.creative_notes||'',scopeEdit,key:L.key(),authorized:true})
+    const payload={board,input,video,requirements:note||input.creative_notes||'',scopeEdit,key:L.key(),authorized:true}
+    delete v.state.previous
+    await change(v,a,payload)
+    if(v.state.previous&&confirm(t('已找到相同请求。请先核对已有结果，另行发起将再次计费。仍要重新创作？','This request already exists. Review the previous result first. Start a separate paid request?'))){
+      await change(v,a,{...payload,key:L.key(),repeatOf:v.state.previous})
+    }
     render(v)
   }
   function sync(v){

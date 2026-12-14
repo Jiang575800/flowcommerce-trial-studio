@@ -23,7 +23,7 @@ function state(p,preset=materials(p)) {
     ({operation_id,board_id,status,result_board_id,mode}))
   return {p,preset,boards,inputs:inputs(p),approved:approved(p),proposals,operations,
     feedback:all(p,'feedback'),adopted:row.adopted_video_id,archive:row.archive,
-    active:row.active,draft:row.draft,revision:row.revision,...production(p)}
+    active:row.active,links:row.links||{},accepted:row.accepted||[],draft:row.draft,revision:row.revision,...production(p)}
 }
 function remember(p,film) {
   if(!film)return
@@ -41,8 +41,17 @@ async function action(p,name,d){
   const ctx={request_id:uid('req'),p}
   const base=()=>get(p,'board',d.board)
   const saved=board=>{
-    const revision=project(p).revision+1
-    update(p,{active:board.board_id,draft:null,revision})
+    const row=project(p),revision=row.revision+1
+    const links=row.links||{},accepted=row.accepted||[]
+    const parent=links[board.parent_board_id]
+    if(!links[board.board_id]){
+      const prior=parent||{}
+      const source=row.archive.find(f=>f.id===d.source)?.id
+      links[board.board_id]={source:source||prior.source,originRevision:d.originRevision||prior.originRevision,
+        reviewSource:d.reviewSource||prior.reviewSource,review:d.review||prior.review}
+    }
+    if(board.source==='deepseek'&&!accepted.includes(board.board_id))accepted.push(board.board_id)
+    update(p,{active:board.board_id,draft:null,revision,links,accepted})
   }
   switch(name){
     case 'state':{
@@ -82,8 +91,10 @@ async function action(p,name,d){
       requireSettings('deepseek')
       const spec=name==='generate'?{input_id:snapshot(p,d.input).input_id,requirements:d.requirements,
         parent_board_id:d.board||undefined,video_id:d.video}:d.scopeEdit
-      startStory(ctx,d.key,spec,name==='suggest'?d.board:undefined,d.repeatOf)
-      break
+      const {operation,reused}=startStory(ctx,d.key,spec,name==='suggest'?d.board:undefined,d.repeatOf)
+      const result=state(p)
+      if(reused&&!['preparing','running'].includes(operation.status))result.previous=operation.operation_id
+      return result
     }
     case 'accept':
     case 'reject':{

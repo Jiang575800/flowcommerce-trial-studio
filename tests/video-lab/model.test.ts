@@ -56,3 +56,19 @@ test('分组镜头共享实测片段起点，原片精确剪辑与制作方案�
   assert.equal(m.position(list[1],true),9.82)
   assert.equal(m.position(m.source({},{shots:[{start:3.024}]})[0]),3.024)
 })
+
+test('原片转整秒制作方案保留最接近的总时长，字幕时间随镜头同步',()=>{
+  const clips=[1.54,1.29,4.80,2.58,1.12,1.63,1.70,1.30,1.45,1.38]
+  let clock=0
+  const shots=clips.map((n,i)=>{
+    const start=clock
+    clock+=n
+    return {shot_id:String(i),title:'shot',start,end:clock,caption:'line'}
+  })
+  const cut=m.archiveCreative({shots})
+  const lengths=m.wholeSeconds(cut)
+  assert.equal(lengths.reduce((a,b)=>a+b,0),Math.round(clock))
+  cut.shots.forEach((s,i)=>m.retime(cut,s,lengths[i]*1000))
+  assert.ok(cut.shots.every((s,i)=>s.duration_ms>=1000&&s.duration_ms===cut.subtitles[i].out_ms))
+  assert.equal(shots[0].end,1.54)
+})

@@ -14,7 +14,7 @@ import {storeImage,localFile} from './core/media/assets.ts'
 const key=z.string().min(1).max(250)
 const Scope=z.strictObject({workspace:key,shop:key,product:key,variant:key,
   platform:z.enum(['amazon','tiktok']),entry:z.enum(['listing','promotion'])})
-export const root=fileURLToPath(new URL(existsSync(new URL('../../studio/',import.meta.url))?'../../':'../../public/',import.meta.url))
+export const root=fileURLToPath(new URL(existsSync(new URL('../../studio/',import.meta.url))?'../../':'../../../public/',import.meta.url))
 export const fail=(code,status=409)=>{throw new Problem(code,code,null,status)}
 export function workspace(owner,raw) {
   const scope=parse(Scope,raw), p='project_'+hash({owner,scope})

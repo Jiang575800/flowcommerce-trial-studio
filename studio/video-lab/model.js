@@ -48,6 +48,23 @@
         shot_id:s.shot_id,cue_id:'caption-'+s.shot_id,in_ms:0,out_ms:ms(s.end)-ms(s.start),text:s.caption}))}
   }
   // Keep source frames on the film. Only derive whole-second shots on explicit save.
+  function wholeSeconds(c){
+    const raw=c.shots.map(s=>s.duration_ms/1000)
+    const target=Math.max(raw.length,Math.round(total(c)/1000))
+    const sizes=raw.map(n=>Math.max(1,Math.floor(n)))
+    let delta=target-sizes.reduce((a,b)=>a+b,0)
+    while(delta){
+      const step=Math.sign(delta)
+      let best=-1
+      for(let i=0;i<sizes.length;i++){
+        if(sizes[i]+step<1)continue
+        if(best<0||step*(raw[i]-sizes[i])>step*(raw[best]-sizes[best]))best=i
+      }
+      sizes[best]+=step
+      delta-=step
+    }
+    return sizes
+  }
   function retime(c,s,n){
     if(!Number.isFinite(n)||n<1000)return
     const fraction=n/s.duration_ms
@@ -94,10 +111,13 @@
     const a=ctx.intake||{},p=ctx.product,defaults=preset.defaults||{},props=compact(p.facts||{})
     const info=compact({...defaults.product_info,sku:p.sku,asin:ctx.original||p.asin,
       brand:p.brand,category:p.category,variant:p.variant,...props,title:a.title,description:a.description||p.info})
+    // The listing editor owns the current facts. Retain preset evidence cited
+    // by the saved storyboard and keep descriptive copy separate from claims.
     const facts=[...(defaults.facts||[])]
     const unique=new Set(facts.map(f=>f.text))
     for(const [kind,rows] of [['selling_point',p.highlights||[]],['top_highlight',Object.values(p.topHighlights||{})],
-      ['feature',Object.values(props)],['use_case',[info.用途,info.使用场景,info.use_cases]]]){
+      ['feature',[props.material,props.color,props.size,props.capacity,props.features,props.功能特点]],
+      ['use_case',[info.用途,info.使用场景,info.使用方式,info.use_cases]]]){
       for(const row of rows){
         const text=value(row)
         if(!text||unique.has(text))continue
@@ -121,13 +141,15 @@
       t('保持商品外观和使用动作一致。','Keep product appearance and actions consistent.'),warnings:[],subtitles:[]}
     const input=structuredClone(v.latest)
     if(creative.shots.length)input.target.duration_ms=total(creative)
-    return {input,creative,locks:[],source:!c?f?.id:undefined}
+    return {input,creative,locks:[],source:!c?f?.id:undefined,originRevision:v.state.preset.revision}
   }
   function load(v,id){
     const b=v.state.boards.find(r=>r.board_id===id)
     if(!b)return fresh(v)
+    const link=v.state.links?.[id]
     return structuredClone({board:id,hash:b.content_hash,input:v.state.inputs[b.input_id],creative:b.creative,
+      source:link?.source,reviewSource:link?.reviewSource,review:link?.review,
       locks:b.locked_shot_ids,video:b.source_video_id||undefined,feedback:b.feedback_id})
   }
-  Object.assign(lab,{identity,film,album,input,fresh,load,request,archiveCreative,retime,key,ms,total,seconds,pad,t,esc,media,clean,assetKey})
+  Object.assign(lab,{identity,film,album,input,fresh,load,request,archiveCreative,wholeSeconds,retime,key,ms,total,seconds,pad,t,esc,media,clean,assetKey})
 })()

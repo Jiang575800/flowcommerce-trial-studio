@@ -115,7 +115,7 @@
         <dl><dt>${t('时长','Length')}</dt><dd data-duration>${f.duration.toFixed(2)} s</dd>
         <dt>${t('比例','Aspect ratio')}</dt><dd data-ratio>${f.w>f.h?'16:9':'9:16'}</dd>
         <dt>${t('分辨率','Resolution')}</dt><dd data-size>${f.w&&f.h?f.w+' × '+f.h:'—'}</dd>
-        ${f.fps?`<dt>${t('帧率','Frame rate')}</dt><dd>${e(f.fps)} fps</dd>`:''}
+        ${f.fps?`<dt>${t('帧率','Frame rate')}</dt><dd>${Number(f.fps.toFixed(2))} fps</dd>`:''}
         <dt>${t('镜头数量','Shots')}</dt><dd>${shots.length}</dd>
         ${f.music?`<dt>${t('背景音乐','Music')}</dt><dd>${e(f.music)}</dd>`:''}</dl>
         <div class="vl-actions"><a href="${media(f.src)}" download="${e(v.ctx.product.sku||'video')}-${v.ctx.platform}.mp4">${t('下载 MP4','Download MP4')}</a>
@@ -163,8 +163,8 @@
     const numbers=shots.flatMap((s,i)=>body.shot_ids.includes(s.shot_id)?[pad(i)]:[])
     const note=version(v,f)+' · '+sec(time)+' s'+(numbers.length?' · '+t('镜头 ','Shots ')+numbers.join(', '):'')+'　'+body.feedback
     d.review=note
-    d.note=note
-    d.reviewSource={film:f.id,board:f.board||f.id,at:time,shots:body.shot_ids}
+    d.note=f.shots&&d.source!==f.id?t('以下意见针对所选成片。请按内容定位，镜头序号以来源视频为准。','Use the visual description to locate the change. Numbers refer to the source film.')+' '+note:note
+    d.reviewSource={film:f.id,board:f.board||f.id,editing:d.board||v.state.preset.revision,at:time,shots:body.shot_ids}
     d.range=body.shot_ids.filter(id=>d.creative.shots.some(s=>s.shot_id===id)&&!d.locks.includes(id))
     if(f.board){d.video=f.id;d.feedback=v.state.feedback[0].feedback_id}
     v.index=Math.max(0,d.creative.shots.findIndex(s=>d.range.includes(s.shot_id)))

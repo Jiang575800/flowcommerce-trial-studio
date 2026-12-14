@@ -15,7 +15,17 @@
   const image=(url,label='')=>media(url)?`<img src="${media(url)}" alt="${e(label)}">`:''
   const photo=(v,s)=>v.edit.input.assets.find(a=>s.reference_ids.includes(a.asset_id))||
     v.edit.input.assets.find(a=>a.role==='core')||v.edit.input.assets[0]
-  const frame=(v,s)=>v.state.archive.find(a=>a.id===v.edit.source)?.shots.find(a=>a.shot_id===s.shot_id)?.thumb
+  const frame=(v,s)=>!s.reference_ids.length&&v.state.archive.find(a=>a.id===v.edit.source)?.shots.find(a=>a.shot_id===s.shot_id)?.thumb
+  const attributes={
+    name:['商品名称','Product'],brand:['品牌','Brand'],category:['品类','Category'],color:['颜色','Color'],
+    specifications:['规格','Specifications'],description:['已保存文案','Saved copy'],usage:['使用场景','Usage'],
+    instructions:['使用方法','Instructions'],package_contents:['包装说明','Contents'],sku:['SKU','SKU'],asin:['ASIN','ASIN'],
+    variant:['款式','Variant'],en:['英文名称','English name'],dims:['尺寸','Dimensions'],material:['材质','Material'],
+    hook:['核心卖点','Benefit'],spec:['产品规格','Specification'],modelNumber:['型号','Model'],manufacturer:['制造商','Manufacturer'],
+    style:['风格','Style'],size:['尺码','Size'],weight:['净重','Net weight'],capacity:['容量','Capacity'],
+    pack:['包装','Package'],idType:['编码类型','Identifier type'],gtin:['商品条码','Barcode'],brief:['商品描述','Description'],
+    title:['上架标题','Listing title'],使用方式:['使用方式','How to use'],用途:['用途','Use case']
+  }
   const settings=v=>{
     const {input:x,creative:c}=v.edit, {target:g,assets}=x
     const channel=g.platform==='amazon'?'Amazon':'TikTok Shop'
@@ -39,14 +49,16 @@
         }).join('')}</div>
         ${v.photos.unavailable?`<small>${t('部分图片无法读取，请在商品相册中核对格式。','Some images could not be read. Check the album.')}</small>`:''}
         <details><summary>${e(x.product_title)} · ${t('商品资料','Product facts')}</summary>
-          <dl>${Object.entries(x.product_info).map(([k,val])=>`<dt>${e(clean(k))}</dt><dd>${e(clean(val))}</dd>`).join('')}</dl>
+          <dl>${Object.entries(x.product_info).map(([k,val])=>`<dt>${e(Object.hasOwn(attributes,k)?t(...attributes[k]):clean(k))}</dt><dd>${e(clean(val))}</dd>`).join('')}</dl>
           <ul>${x.facts.map(f=>`<li>${e(clean(f.text))}</li>`).join('')}</ul>
         </details>
+        ${field(t('片名','Video title'),'creative.title',clean(c.title))}
         ${field(t('创作要求','Creative direction'),'input.creative_notes',clean(x.creative_notes)||v.ctx.legacyNotes,3)}
         <details><summary>${t('商品外观与创作限制','Appearance and creative constraints')}</summary>
           ${field(t('画面要求','Visual direction'),'input.visual_brief',clean(x.visual_brief),2)}
           ${field(t('避免出现','Avoid'),'input.avoid',clean(x.avoid),2)}
           ${field(t('全片画面与连续性','Visual continuity'),'creative.global_visual',clean(c.global_visual),3)}
+          <ul>${c.warnings.map(w=>`<li>${e(clean(w))}</li>`).join('')}</ul>
         </details>
         <div class="vl-line">${btn('sync',t('同步最新商品资料','Sync product details'))}
           ${btn('generate',c.shots.length?t('重新创作分镜','Recreate storyboard'):t('生成视频分镜','Generate storyboard'),'','dark')}</div>
@@ -126,7 +138,7 @@
   function comparisons(v){
     const {edit:d,state:s}=v
     const pending=s.proposals.filter(q=>q.board_id===d.board&&q.status==='pending')
-    const full=s.boards.filter(b=>b.source==='deepseek'&&b.parent_board_id===(d.board||null)&&b.board_id!==s.active&&!s.dismissed.includes(b.board_id))
+    const full=s.boards.filter(b=>b.source==='deepseek'&&b.parent_board_id===(d.board||null)&&b.board_id!==s.active&&!s.dismissed.includes(b.board_id)&&!s.accepted.includes(b.board_id))
     return pending.map(q=>`<section class="vl-card vl-content"><b>${t('修改建议','Proposed edits')}</b>
       ${[...q.patch.conflicts,...q.patch.questions,...q.patch.related.map(r=>r.reason)].map(msg=>`<p>${e(clean(msg))}</p>`).join('')}
       ${q.changes.map(change=>{
@@ -154,7 +166,7 @@
   function board(v){
     const {edit:d,state:s}=v,c=d.creative,shots=c.shots
     v.index=Math.max(0,Math.min(v.index||0,shots.length-1))
-    const rows=s.boards.filter(b=>b.source!=='deepseek'||b.board_id===s.active||s.boards.some(a=>a.parent_board_id===b.board_id))
+    const rows=s.boards.filter(b=>b.source!=='deepseek'||b.board_id===s.active||s.accepted.includes(b.board_id)||s.boards.some(a=>a.parent_board_id===b.board_id))
     return `${settings(v)}
       <div class="vl-line"><div class="vl-actions"><h3>${t('镜头时间线','Storyboard timeline')}</h3>
         <small>${shots.length} ${t('镜','shots')} · ${sec(total(c))} s · ${d.input.target.aspect_ratio} · ${c.subtitles.length} ${t('条字幕','captions')}</small></div>
