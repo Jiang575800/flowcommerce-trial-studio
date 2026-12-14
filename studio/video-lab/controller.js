@@ -263,6 +263,28 @@
     })
     stop.observe(v.host.parentElement,{childList:true})
   }
+  function promotionHeader(v){
+    const content=document.getElementById('content')
+    const subnav=document.getElementById('subnav')
+    if(!content||!subnav)return
+    const studio=v.host.getRootNode().host
+    if(!studio)return
+    const tag=document.createElement('style')
+    tag.textContent='body[data-fco-route=fc-materials] #content:has(>#fc-content:not([hidden])) #context .badge{display:none!important}'
+    document.head.append(tag)
+    const end=new MutationObserver(()=>{
+      if(v.host.isConnected)return
+      end.disconnect()
+      tag.remove()
+    })
+    end.observe(v.host.parentElement,{childList:true})
+    requestAnimationFrame(()=>{
+      if(!v.host.isConnected)return
+      const top=document.querySelector('.site-header')?.getBoundingClientRect().bottom||0
+      const delta=subnav.getBoundingClientRect().top-top-10
+      if(delta>0)content.scrollBy({top:delta,behavior:'instant'})
+    })
+  }
   function mount(container,ctx,mode,native){
     const old=views.get(container)
     const scope=identity(ctx)
@@ -309,6 +331,7 @@
       wire(v)
       render(v)
       if(!standalone)avoidOverlap(v)
+      if(!standalone&&ctx.entry==='promotion')promotionHeader(v)
     })().catch(()=>{
       host.textContent=t('视频资料读取失败，请刷新重试。','Could not open the video. Refresh to try again.')
     })

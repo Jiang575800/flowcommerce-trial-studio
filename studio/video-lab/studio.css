@@ -116,3 +116,12 @@
   .actions:has([data-vl-save]:not([hidden])) { gap:5px!important; padding:8px!important }
   .actions:has([data-vl-save]:not([hidden])) button { font-size:12px!important; padding:7px 9px!important; min-width:0!important }
 }
+
+.fc-tree-editor:has(.vl) .actions :is(#primary,[data-tree-done]) { background:#171717!important; color:white!important; border-color:#171717!important }
+.fc-tree-editor:has(.vl) .actions [data-vl-save] { margin-left:auto; margin-right:0 }
+.fc-tree-editor:has(.vl) #primary { margin-left:0!important }
+@media (max-width:620px) {
+  .vl .vl-settings>summary { display:grid; grid-template-columns:1fr auto; gap:6px }
+  .vl .vl-settings>summary:after { grid-column:2; grid-row:1 }
+  .vl .vl-settings>summary span { grid-column:1 / -1 }
+}
