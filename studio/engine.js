@@ -1331,16 +1331,16 @@ function copyPage(){return copyEditor.workspace()}
 function photoOptions(ids,current){return ids.map(id=>option(id,aname(id),current)).join('')}
 function galleryPage(){
  const d=D(),keys=d.gallery,library=[...new Set([...S.photos,...(sameProduct()?['main','scene']:[]),...d.candidates])].filter(id=>src(id));
- const cards=keys.map((id,i)=>`<article class="media-card" draggable="true" data-drag="${i}">${photoBtn(id)}<div class="media-cap"><strong>${i===0?'主图':'副图 '+i} · ${h(aname(id))}</strong><div class="small">${h(d.reasons[id]||galleryNotes[id]||'商家选定的图片。')}</div><div class="itemtools">${i?button('makeMain','设为主图','',attr('i',i)):''}${button('picUp','前移','',attr('i',i)+(i===0?' disabled':''))}${button('picDown','后移','',attr('i',i)+(i===keys.length-1?' disabled':''))}${button('picRemove','移除','',attr('i',i))}</div></div></article>`).join('');
+ const reason=id=>d.reasons[id]==='白底正面封面，演示样图。'?galleryNotes.main:d.reasons[id]||galleryNotes[id]||'商家选定的图片。';
+ const cards=keys.map((id,i)=>`<article class="media-card" draggable="true" data-drag="${i}">${photoBtn(id)}<div class="media-cap"><strong>${i===0?'主图':'副图 '+i} · ${h(aname(id))}</strong><div class="small">${h(reason(id))}</div><div class="itemtools">${i?button('makeMain','设为主图','',attr('i',i)):''}${button('picUp','前移','',attr('i',i)+(i===0?' disabled':''))}${button('picDown','后移','',attr('i',i)+(i===keys.length-1?' disabled':''))}${button('picRemove','移除','',attr('i',i))}</div></div></article>`).join('');
  const chosenRef=d.imgRef&&S.photos.includes(d.imgRef)?d.imgRef:S.photos[0];
- return `<div class="stack">${promptBox('gallery','选图提示词',isTikTok()?'演示商品可使用模拟样图。正式上架的封面需使用与商品一致的白底正面实拍。':'') }
+ return `<div class="stack">${promptBox('gallery','选图提示词') }
  ${d.photoPlan?`<section class="panel"><div class="panelhead"><h2>商品相册 <span class="small">${keys.length} 张</span></h2>${genButton('重新推荐图片')}</div><div class="media-grid">${cards}</div>${!keys.length?'<p class="empty">当前相册为空，可从素材库添加或返回上传照片。</p>':''}<details><summary>从素材库添加图片</summary><div class="media-grid block-gap">${library.filter(id=>!keys.includes(id)).map(id=>`<div class="media-card">${photoBtn(id)}<div class="media-cap">${h(aname(id))}${button('adopt','加入相册','minor',attr('id',id))}</div></div>`).join('')||'<span class="small">素材库图片已全部加入。</span>'}</div></details></section>`:''}
- <section class="panel"><div class="panelhead"><h2>补一张商品图</h2><span class="meta">${sourceLabel()}</span></div><div class="inputgrid">${field('图片用途','<select data-setting="imgType">'+option('main','方形白底主图',d.imgType)+option('scene','横版场景图',d.imgType)+'</select>')}${field('参考原图','<select data-setting="imgRef">'+photoOptions(S.photos,chosenRef)+'</select>')}</div>
+ <section class="panel"><div class="panelhead"><h2>补一张商品图</h2></div><div class="inputgrid">${field('图片用途','<select data-setting="imgType">'+option('main','方形白底主图',d.imgType)+option('scene','横版场景图',d.imgType)+'</select>')}${field('参考原图','<select data-setting="imgRef">'+photoOptions(S.photos,chosenRef)+'</select>')}</div>
  <div class="candidate">${chosenRef?photoBtn(chosenRef):'<span class="small">先上传商品照</span>'}<div class="small">以自己的商品照为依据，生成后可选择是否加入相册。</div></div>
  ${field('图片提示词（中文）',area('data-prompt="'+h(d.imgType)+'"',d.prompts[d.imgType],3))}
- <div class="row spread block-gap"><span class="small">${mode==='sample'?(sameProduct()?'预制样图来自示例商品的斜前方实拍。':'可直接使用自己的商品照，实时 GPT 模式可以生成新图。'):'将按当前参考图和提示词生成一张新图。'}</span>${button('genImage',mode==='sample'?'查看图片示例':'生成这张图','quiet',chosenRef&&(mode==='live'||sameProduct())?'':'disabled')}</div>
- ${(mode==='sample'&&sameProduct()?'<details><summary>查看本示例的实际制图提示词</summary><p class="small block-gap">内置 ImageGen · 参考原图 03</p><p class="small" lang="en">'+h(B.imagePrompts[d.imgType])+'</p></details>':'')}
- ${d.candidates.map(id=>`<div class="candidate">${photoBtn(id)}<div><strong>${h(aname(id))}</strong><div class="small">${h(asset(id).kind)} · 候选图</div>${button('adopt',keys.includes(id)?'已加入相册':'采用这张图','minor',attr('id',id)+(keys.includes(id)?' disabled':''))}</div></div>`).join('')}</section></div>`;
+ <div class="row block-gap">${button('genImage',mode==='sample'?'查看候选图':'生成这张图','quiet',chosenRef&&(mode==='live'||sameProduct())?'':'disabled')}</div>
+ ${d.candidates.map(id=>`<div class="candidate">${photoBtn(id)}<div><strong>${h(aname(id))}</strong>${button('adopt',keys.includes(id)?'已加入相册':'采用这张图','minor',attr('id',id)+(keys.includes(id)?' disabled':''))}</div></div>`).join('')}</section></div>`;
 }
 function aplusPage(){
  const d=D();const available=[...new Set([...d.gallery,...S.photos,...(sameProduct()?['scene','main','frame08b','frame04b']:[]),...d.candidates])].filter(id=>src(id));
@@ -2576,7 +2576,7 @@ function photoLibrary(){
 function currentOverlayZoom(id,label){
  if(!src(id))return;
  const old=$('#dialog').open?($('#dialog').classList.contains('buyer-dialog')?'buyer':$('#dialogTitle').textContent==='原始商品照片'?'photos':''):'';
- const title=label&&$('.c25-photoarea')?label:
+ const title=label&&($('.c25-photoarea')||D().stage===3)?label:
   listingEnglish()&&B.assets[id]?label||imageLabel(aname(id)):aname(id);
  $('#dialog').classList.remove('buyer-dialog');
  modal(title,`<img class="fullimg" src="${h(src(id))}" alt="${h(title)}">${old?'<div class="block-gap">'+button(old==='buyer'?'fullBuyer':'allPhotos',old==='buyer'?'返回买家预览':'返回照片','quiet')+'</div>':''}`);
@@ -3388,7 +3388,7 @@ function sync(){
  $('#intro').textContent=st===0?'两平台共用商品资料。上架图文优先采用原商品图片与同款使用画面。':st===1?item.name+' · 可选多款对照，展开查看买家看到的内容。':st===7?'预览美国站英文商品页。未生成的部分先展示示例，手动修改以当前草稿为准。':item.name+' · '+(st===2?(tt()?'英文商品名、三条短卖点与描述':'英文标题、商品亮点、卖点、描述与搜索关键词'):st===3?'主图和副图可换图、排序或单张下载。':tt()?'在手机宽度下检查三段详情图文。':'查看完整 A+，编辑图文后可下载每个模块。');
  $('#productName').textContent=case25().brand||item.asin;$('#sideDraft').textContent=item.name;
  $('#count').textContent=platformName()+' 美国站　/　商品上架';
- $('#modeLabel').textContent='离线演示';
+ $('#modeLabel').textContent=st===3?'':'离线演示';
  $('#footstep').textContent='第 '+(n+1)+' 步，共 8 步'+(st===1?'　已选 '+D().selected.length+' 款':'');
  $('#primary').disabled=busy;
  $('#primary').textContent=st===2?copyEditor.primaryLabel():st===7?'下载本款图文包':ps&&!ready(st)?'生成'+name(st):ps&&changed(st)?'按提示词更新'+name(st):'下一步 · '+name(steps[n+1]);
@@ -3397,7 +3397,10 @@ function sync(){
  if(api.materials()&&st>=2){$('#footstep').textContent='素材 '+(st-1)+' / 6';$('#back').disabled=busy||st===2}
 }
 function refs(){
- const item=x(),r=item.ref[S.channel],selected=pickedRefs();
+ const selected=pickedRefs();
+ const chosen=(selected.length?'<details class="v130-proof"><summary>我选的参考商品 · '+selected.length+'</summary><div class="v130-examples">'+selected.map(v=>'<div>'+(v.pictures?.[0]?photoBtn(v.pictures[0],'',v.title||v.short):'')+'<div><span data-user-content>'+h(v.title||v.short)+'</span><br>'+link(v.url,'查看商品 ↗')+'</div></div>').join('')+'</div></details>':'');
+ if(D().stage===3)return chosen;
+ const item=x(),r=item.ref[S.channel];
  const title=a=>listingEnglish()?referenceTitle(a):a.short;
  const original=item.why[idx()],englishNote=window.FCCampaignReferenceNotes?.[item.n]?.[idx()];
  const evidence=listingEnglish()&&!englishNote
@@ -3409,7 +3412,7 @@ function refs(){
  return '<details class="v130-proof"><summary>样稿参考了什么<span>'+h(r.map(title).join(listingEnglish()?' / ':'　/　'))+'</span></summary><div class="v130-evidence">'+evidence+
  '<div class="v130-examples">'+r.map(a=>'<div>'+photoBtn(a.img,'',title(a))+'<div><b>'+h(title(a))+'</b><small>'+h(metrics(a))+'</small>'+link(a.url,'原商品页 ↗')+'</div></div>').join('')+
  '</div><p class="small">样稿依据存档编写。竞品页后来勾选的商品供对照，离线演示不会根据新链接重写。</p></div></details>'+
- (selected.length?'<details class="v130-proof"><summary>我选的参考商品 · '+selected.length+'</summary><div class="v130-examples">'+selected.map(v=>'<div>'+(v.pictures?.[0]?photoBtn(v.pictures[0]):'')+'<div><span data-user-content>'+h(v.title||v.short)+'</span><br>'+link(v.url,'查看商品 ↗')+'</div></div>').join('')+'</div></details>':'');
+ chosen;
 }
 function promptCopy(st,value) {
  if(st!==4||!api.materials()||!listingEnglish())return value;
@@ -3421,7 +3424,7 @@ function promptCopy(st,value) {
 
 function prompt(st){
  const current=read(),copy=promptCopy(st,current.p[st-2]),presets=st===3?(tt()?['副图不加字','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]:['副图不加字','只留规格','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]):tt()?['白色背景','深色背景','精简说明']:['白色背景','深色背景','图在左','图在右'];
- if(!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+refs();
+ if(st===3||!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+refs();
  const tip=st===3?(tt()?'可在生成后更换照片、调整顺序或图注。':'生成后可逐张开关标注、更换位置和排序。原片已印的字会保留。'):'还支持写「首屏标题改为“你的英文标题”」。';
  return '<section class="panel v130-request"><div class="panelhead"><h2><label for="v130-prompt">商家给 AI 的提示词</label></h2>'+btn('reset','恢复示例')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help"><span>试试追加</span>'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div><p class="small">离线演示会套用预制英文稿和上方指令。'+tip+' 其他自由要求会保存，未接入实时生成。</p></section>'+refs()+(x().note?'<p class="v130-note">'+h(x().note)+'</p>':'')
 }
@@ -3429,7 +3432,18 @@ function resultHeader(st){
  return '<div class="v130-hd"><h2>'+h(st===3?'商品相册':tt()?'手机详情图文':'A+ 展示效果')+'</h2><div>'+btn('regen','重新生成')+'</div></div>'
 }
 const edit=(label,value,what,i='0',k='',rows=1)=>'<label class="v130-entry"><span>'+h(label)+'</span><textarea data-write130="'+what+'" data-z="'+i+'" data-property="'+k+'" rows="'+rows+'">'+h(value)+'</textarea></label>';
+function galleryOptions(p){
+ const item=x();
+ const choices=item.photos.map((v,j)=>{
+  const label=j===item.mock141?'白底主图':j===0?(item.mock141!=null?'场景图':'主图'):V.photoName(item,j);
+  return option(j,label,p);
+ });
+ const photos=S.photos.map((id,i)=>option(id,(S.assetMeta[id]?'上传图片 ':'商品照片 ')+(i+1),p));
+ return '<optgroup label="主图与细节备选">'+choices.join('')+'</optgroup>'+
+  (photos.length?'<optgroup label="商品照片">'+photos.join('')+'</optgroup>':'');
+}
 function choose(p,scope,i){
+ if(scope==='gallery')return '<label class="v130-select"><span>配图</span><select data-switch130="gallery" data-z="'+i+'">'+galleryOptions(p)+'</select></label>';
  return '<label class="v130-select"><span>配图</span><select data-switch130="'+scope+'" data-z="'+i+'"><optgroup label="主图与细节备选">'+x().photos.map((v,j)=>option(j,j===0?(x().mock141!=null?'原始场景图':'主图'):j<6?x().ah[j-1]:j<8?V.names[j]:V.photoName(x(),j),p)).join('')+'</optgroup><optgroup label="商品信息中的其他照片">'+S.photos.map(k=>option(k,name122(k,case25())+(asset(k).simulated?' · 模拟':''),p)).join('')+'</optgroup></select></label>'
 }
 function markControls(r,i){
@@ -3448,7 +3462,7 @@ function refreshMarks(){
  document.querySelectorAll('[data-mark131]').forEach(el=>{const r=g[+el.dataset.mark131];if(r)el.textContent=(!r.t.trim()&&!r.b.trim())?'不叠字':V.arrangement(r)})
 }
 function photos(d){
- return (tt()?'':'<div class="v131-summary"><span id="am131-tally">'+tally(d.gallery)+'</span> '+h(x().art.logic)+'</div>')+'<div class="v130-edit-grid">'+d.gallery.map((r,i)=>'<section><button class="v130-poster" type="button" data-w130="bigg" data-z="'+i+'" aria-label="查看第 '+(i+1)+' 张大图">'+slot('g',i)+'</button><div class="v130-gtitle"><b>'+(i?'副图 '+i:'主图')+(!tt()&&i?'<span class="v131-state" data-mark131="'+i+'">'+h(V.arrangement(r))+'</span>':'')+'</b>'+tool('saveg','下载',i)+'</div><div class="v130-ops">'+(i?tool('front','设为主图',i):'')+(i>1?tool('prev','前移',i):'')+(i>0&&i<d.gallery.length-1?tool('next','后移',i):'')+(i?tool('drop','移除',i):'')+'</div><details><summary>调整图片'+(i?(tt()?'与图注':'与标注'):'')+'</summary>'+choose(r.p,'gallery',i)+(i?markControls(r,i):'<p class="small">主图仅展示图片。</p>')+'</details></section>').join('')+'</div>'+(d.gallery.length<6?'<div class="v130-more">'+btn('add','增加一张副图','','quiet')+'</div>':'')
+ return (tt()?'':'<div class="v131-summary"><span id="am131-tally">'+tally(d.gallery)+'</span></div>')+'<div class="v130-edit-grid">'+d.gallery.map((r,i)=>'<section><button class="v130-poster" type="button" data-w130="bigg" data-z="'+i+'" aria-label="查看第 '+(i+1)+' 张大图">'+slot('g',i)+'</button><div class="v130-gtitle"><b>'+(i?'副图 '+i:'主图')+(!tt()&&i?'<span class="v131-state" data-mark131="'+i+'">'+h(V.arrangement(r))+'</span>':'')+'</b>'+tool('saveg','下载',i)+'</div><div class="v130-ops">'+(i?tool('front','设为主图',i):'')+(i>1?tool('prev','前移',i):'')+(i>0&&i<d.gallery.length-1?tool('next','后移',i):'')+(i?tool('drop','移除',i):'')+'</div><details><summary>调整图片'+(i?(tt()?'与图注':'与标注'):'')+'</summary>'+choose(r.p,'gallery',i)+(i?markControls(r,i):'<p class="small">主图仅展示图片。</p>')+'</details></section>').join('')+'</div>'+(d.gallery.length<6?'<div class="v130-more">'+btn('add','增加一张副图','','quiet')+'</div>':'')
 }
 function story(d){
  return '<div class="v130-pub '+(tt()?'v130-phone-layout':'')+'"><div class="v130-art '+(tt()?'v130-mobile':'')+'">'+V.strip(x(),tt(),d)+'</div><aside class="v130-edit"><div class="v130-hd"><h3>编辑图文</h3></div>'+d.rich.rows.map((r,i)=>'<details '+(!i?'open':'')+'><summary>'+(tt()?'第 '+(i+1)+' 屏':(['首屏','细节一','细节二','细节三','收尾'])[i])+'</summary>'+choose(r.p,'rich',i)+edit('标题',r.t,'rich',i,'t',2)+edit('正文',r.b,'rich',i,'b',4)+'</details>').join('')+'<div class="v130-savearea">'+(tt()?'':'<b>分开下载</b><div>'+btn('copy-a','A+ 正文','','quiet')+[0,1,2,3,4].map(i=>tool('savea','配图 '+(i+1),i,'quiet')).join('')+'</div><p class="small">上方预览中图片与文字分别排版，点图可放大。下方另提供三幅合成效果图。</p>')+'<b>'+(tt()?'下载图文':'下载整幅效果图')+'</b><div>'+[0,1,2].map(i=>tool('saver','第 '+(i+1)+(tt()?' 屏':' 幅'),i,'quiet')).join('')+'</div></div></aside></div>'
@@ -3486,13 +3500,13 @@ function editorWorkspace(st) {
  if(!isReady)view.editing=false;
  const title=st===3?'商品相册':tt()?'手机详情图文':'A+ 图文';
  const output=st===3?albumWorkspace(d,view):richWorkspace(d,view);
- const status=!isReady?'初始底稿':changed(st)?'要求已更改':read().edited[st]?'已编辑':'已生成';
+ const status=!isReady?(st===3?'默认相册':'初始底稿'):changed(st)?'要求已更改':read().edited[st]?'已编辑':'已生成';
  return '<div class="lc-workspace"><section id="v130-output"><header class="lc-output-head"><div><span class="lc-status">'+status+'</span><h2>'+title+'</h2></div><div class="lc-output-actions">'+
- btn('edit-visual',view.editing?'查看效果':isReady?'编辑':'采用底稿并编辑',st,'quiet','aria-pressed="'+String(view.editing)+'"')+
+ btn('edit-visual',view.editing?'查看效果':isReady||st===3?'编辑':'采用底稿并编辑',st,'quiet','aria-pressed="'+String(view.editing)+'"')+
  btn('visual-settings','制作设置',st,'plain','aria-expanded="'+String(view.settings)+'"')+
  '</div></header>'+output+'</section>'+
  (view.settings?'<aside class="lc-settings">'+prompt(st)+'<div class="lc-settings-actions">'+btn('regen',isReady?'按要求更新':'按要求生成',st,'quiet')+'</div></aside>':'')+
- (x().note&&!view.settings?'<p class="lc-source-note">'+h(x().note)+'</p>':'')+'</div>';
+ (st!==3&&x().note&&!view.settings?'<p class="lc-source-note">'+h(x().note)+'</p>':'')+'</div>';
 }
 
 function body(st){
@@ -3503,7 +3517,7 @@ function body(st){
  if(st===7){preview=0;return '<div class="lc-buyer-frame '+(tt()?'lc-phone':'')+'"><div class="lc-buyer-top"><strong>'+V.channel(tt())+'</strong><span>美国站 · 买家视图</span></div><div class="v130-result">'+V.stage(x(),tt(),d,0,offer().price,window.FCVideoLab?true:F31.state().include)+'</div></div>'}
  if(api.materials()&&!ready(st)){
   const preview=st===4?V.strip(x(),tt(),d):'<div class="fc-gallery-preview">'+d.gallery.map((row,i)=>'<button data-vfull="'+i+'" type="button" aria-label="查看第 '+(i+1)+' 张图片">'+slot('g',i)+'</button>').join('')+'</div>';
-  return '<div class="v130-flow">'+prompt(st)+'<div id="v130-output"><div class="fc-preview-note"><strong>样稿预览</strong><span>按上方要求生成后，可在这里编辑。</span></div><div class="fc-material-preview '+(tt()?'is-shop':'')+'">'+preview+'</div></div></div>';
+  return '<div class="v130-flow">'+prompt(st)+'<div id="v130-output">'+(st===3?'':'<div class="fc-preview-note"><strong>样稿预览</strong><span>按上方要求生成后，可在这里编辑。</span></div>')+'<div class="fc-material-preview '+(tt()?'is-shop':'')+'">'+preview+'</div></div></div>';
  }
  return '<div class="v130-flow">'+prompt(st)+'<div id="v130-output">'+(ready(st)?resultHeader(st)+(st===3?photos(d):story(d)):'<div class="v130-await">确认提示词后，点下方「生成'+h(name(st))+'」。</div>')+'</div></div>'
 }
@@ -3515,7 +3529,7 @@ function display(){
  if(inPromotion())return P140.display();
  const st=D().stage;if(!steps.includes(st)){D().stage=7;return display()}
  read();nav();$('.actions').hidden=false;
- $('#pageTools').innerHTML=(st===7?button('nav','查看分镜','plain',attr('i',5))+button('pm-open','推广这件商品','primary'):btn('preview','查看成品','','plain'))+action25('open','切换演示商品','quiet');
+ $('#pageTools').innerHTML=(st===7?button('nav','查看分镜','plain',attr('i',5))+button('pm-open','推广这件商品','primary'):btn('preview','查看成品','','plain'))+action25('open',st===3?'切换商品':'切换演示商品','quiet');
  $('#notice').innerHTML=flash?'<div class="notice warn">'+h(flash)+'</div>':'';
  if(st===1)return renderCompetitors();
  $('#body').innerHTML=st===0?facts25(case25()):(st===7&&x().review141?'<p class="c25-conflict"><strong>发布前核对</strong>　'+h(x().note)+'</p>':'')+body(st);paint()
@@ -3525,7 +3539,7 @@ function generate(st,force=false){
  if(w.edited[st]&&!force){modal('保留手动修改吗？','<p>重新生成会替换本步骤已经编辑的内容，其他步骤不变。</p><div class="v130-ops">'+button('close','保留修改','quiet')+btn('redo','替换本步内容',st,'primary')+'</div>');return}
  const q=w.p[st-2];if(!q.trim()){toast('请先填写提示词');$('#v130-prompt')?.focus();return}
  w.res[fieldKeys[st]]=V.adapt(x(),tt(),st,q,w.res.copy);w.ran[st]=q;w.edited[st]=false;mark(st);save();render();
- $('#v130-output')?.scrollIntoView({block:'start'});toast('已生成'+name(st)+' · 离线示例')
+ $('#v130-output')?.scrollIntoView({block:'start'});toast(st===3?'已更新商品相册':'已生成'+name(st)+' · 离线示例')
 }
 async function primary(){
  const st=D().stage;
