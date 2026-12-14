@@ -68,3 +68,114 @@ test('composition connects only the static warehouse renderer and preserves the 
   assert.equal(connectWarehouseBook(result),result);
   assert.ok(!raw.includes('id="fc-warehouse-book"'));
 });
+
+// Run the same pure calculations that feed the register and the preview dialog.
+const workspaceScript=await readFile(new URL('../studio/warehouse-workspace.js',import.meta.url),'utf8');
+const env={window:{}, URL, queueMicrotask(){}, document:{
+  currentScript:{src:'https://localhost/studio/warehouse-workspace.js'},createElement:()=>({}),
+  head:{append(){}},addEventListener(){}
+}};
+runInContext(workspaceScript,createContext(env));
+const {sellable,recentSales,incomingStock,recommend}=env.window.FCWarehouseWorkspace;
+const preview={units:21,window:7,warning:14,urgent:7,air:5,sea:20,target:60,moq:12};
+const onHand=qty=>({known:true,available:qty,backlog:0});
+
+test('warehouse availability counts committed orders once across reservation, shipment and cancellation',()=>{
+  const {book,op}=workspace(),s=book.data();
+  const balance=(index,warehouseId)=>{
+    const vid=s.variants[index].id;
+    return sellable(op.balance(s,vid,warehouseId),s.outbounds,vid,warehouseId);
+  };
+  const west=balance(2,'WH-LA');
+  assert.deepEqual([west.onHand,west.pending,west.allocated,west.available],[30,7,7,23]);
+  const check=(onHand,pending,reserved,available)=>{
+    const b=balance(4,'WH-SZ');
+    assert.deepEqual([b.onHand,b.pending,b.allocated,b.available],[onHand,pending,reserved,available]);
+    assert.equal(b.available+b.reserved+b.unavailable,b.onHand);
+  };
+  check(45,5,0,40);
+  op.fulfill(s,'SO-2003',0,'reserve',3,'operator','reserve-test');
+  check(45,5,3,40);
+  op.fulfill(s,'SO-2003',0,'ship',2,'operator','ship-test');
+  check(43,3,1,40);
+  op.cancelOutbound(s,'SO-2003','operator','cancel-test');
+  check(43,0,0,43);
+  assert.equal(balance(0,'WH-LA').available,40); // Two units awaiting inspection.
+  assert.equal(balance(4,'WH-LA').available,12);
+});
+
+test('sales use completed days, isolate warehouses and distinguish missing records from zero sales',()=>{
+  const s=workspace().book.data(),v=s.variants[2];
+  const end=new Date(Date.parse(s.warehouseBook.openingDate)+8*86400000).toISOString().slice(0,10);
+  assert.equal(recentSales(s,v,'WH-LA',6,end).units,7);
+  assert.equal(recentSales(s,s.variants[0],'WH-LA',7,end).units,8);
+  assert.equal(recentSales(s,v,'WH-SZ',7,end).units,0);
+  assert.equal(recentSales(s,v,'WH-LA',14,end).units,null);
+  const live={warehouses:s.warehouses,sales:[]};
+  const row={productId:v.productId,variantId:v.id,units:3};
+  for(let i=0;i<=7;i++) {
+    const date=new Date(Date.parse(end)-i*86400000).toISOString().slice(0,10);
+    live.sales.push({...row,date},{...row,date,warehouseId:'WH-SZ',demo:true},{...row,date,warehouseId:'WH-LA'});
+  }
+  assert.equal(recentSales(live,v,'WH-LA',7,end).units,21);
+  assert.equal(recentSales(live,v,'WH-SZ',7,end).units,null);
+  live.sales.pop();
+  assert.equal(recentSales(live,v,'WH-LA',7,end).units,null);
+});
+
+test('试销账切回七天时仍使用标明来源的洛杉矶模拟销量，完整记录优先',()=>{
+  const {book,op}=workspace(),s=book.data(),v=s.variants[2];
+  const end=new Date(Date.parse(s.warehouseBook.openingDate)+8*86400000).toISOString().slice(0,10);
+  const b=sellable(op.balance(s,v.id,'WH-LA'),s.outbounds,v.id,'WH-LA');
+  assert.equal(recentSales(s,v,'WH-LA',14,end).units,null);
+  const sales=recentSales(s,v,'WH-LA',7,end);
+  assert.deepEqual({...sales},{source:'example',units:21});
+  const plan=recommend(b,{...preview,...sales},incomingStock(s,v.id,'WH-LA',end));
+  assert.deepEqual([plan.cover,plan.alert,plan.airUnits,plan.seaUnits,plan.total],[23/3,'warning',37,60,97]);
+  assert.equal(s.sales.length,0);
+  for(let i=1;i<=7;i++)s.sales.push({date:new Date(Date.parse(end)-i*86400000).toISOString().slice(0,10),
+    productId:v.productId,variantId:v.id,warehouseId:'WH-LA',units:2});
+  assert.equal(recentSales(s,v,'WH-LA',7,end).units,14);
+});
+
+test('自有仓不能用模拟或试销记录补齐缺失的销量',()=>{
+  const s=workspace().book.data(), v=s.variants[2];
+  const own={warehouses:s.warehouses,sales:[]};
+  for(let i=1;i<=7;i++) {
+    const row={date:'2026-12-0'+i,productId:v.productId,variantId:v.id,warehouseId:'WH-LA',units:3};
+    own.sales.push({...row,sourceType:'simulation'},{...row,mode:'trial'});
+  }
+  assert.deepEqual({...recentSales(own,v,'WH-LA',7,'2026-12-08')},{source:'missing',units:null});
+});
+
+test('日均销量为小数时，刚好七天和十四天仍触发对应预警',()=>{
+  const params={...preview,units:17};
+  assert.equal(recommend(onHand(17),params,[]).alert,'urgent');
+  assert.equal(recommend(onHand(34),params,[]).alert,'warning');
+  assert.equal(recommend(onHand(35),params,[]).alert,'');
+});
+
+test('stockout simulation preserves the split, distinguishes no demand and warns about gaps before air arrival',()=>{
+  const p=recommend(onHand(23),preview,[]);
+  assert.deepEqual([p.cover,p.alert,p.total,p.airUnits,p.seaUnits,p.earlyGap],[23/3,'warning',97,37,60,0]);
+  assert.equal(recommend(onHand(42),preview,[]).alert,'warning');
+  assert.equal(recommend(onHand(21),preview,[]).alert,'urgent');
+  assert.equal(recommend(onHand(150),preview,[]).total,0);
+  assert.equal(recommend(onHand(0),preview,[]).alert,'out');
+  assert.equal(recommend(onHand(9),preview,[]).earlyGap,6);
+  assert.equal(recommend(onHand(23),{...preview,units:0},[]).cover,null);
+  assert.equal(recommend(onHand(23),{...preview,units:null},[]).total,undefined);
+  assert.equal(recommend({...onHand(0),known:false},preview,[]).alert,'');
+});
+
+test('receipts reduce only gaps they can cover, without counting transfers twice',()=>{
+  const s=workspace().book.data();
+  const end=new Date(Date.parse(s.warehouseBook.openingDate)+8*86400000).toISOString().slice(0,10);
+  const arriving=incomingStock(s,s.variants[6].id,'WH-LA',end);
+  assert.deepEqual(Array.from(arriving,r=>[r.days,r.qty]),[[3,10],[4,24]]);
+  assert.equal(recommend(onHand(23),preview,arriving).airUnits,3);
+  assert.equal(recommend(onHand(23),preview,[{days:1,qty:100}]).total,0);
+  const late=recommend(onHand(23),preview,[{days:15,qty:60}]);
+  assert.deepEqual([late.total,late.airUnits,late.seaUnits],[37,22,15]);
+  assert.equal(recommend(onHand(23),preview,[{days:21,qty:100}]).total,97);
+});

@@ -115,6 +115,12 @@
   function nativeButton(label, op, key, val, cls) {
     const b = action(label,null,null,cls);
     b.dataset.op = op; b.dataset[key] = val;
+    // Let the native table apply its search/store/warehouse filters only.
+    // The displayed status must use the same outstanding-order deductions as the rows.
+    if(op==='inventory-filter')b.addEventListener('click',event=>{
+      event.stopPropagation();
+      window.OperationsUI.mount();
+    });
     return b;
   }
   function title(text, glyph) {
@@ -124,7 +130,7 @@
     return h;
   }
   const segments = [
-    ['available','可售','Available'],['reserved','預留','Reserved'],['inspection','待檢','Inspection'],
+    ['available','可售','Available'],['reserved','待發佔用','Committed'],['inspection','待檢','Inspection'],
     ['frozen','凍結','Frozen'],['damaged','破損','Damaged']
   ];
   const types = [
@@ -139,37 +145,143 @@
   const pagerKeys = new Map();
   let returnFocus = null;
   const pieces = (p,v) => JSON.stringify([p,v]);
+  // Adjustable previews. Keeping them outside the operations book prevents a
+  // what-if calculation from changing orders, sales, or warehouse policy.
+  const scenarios = new Map();
+  const preview = {window:7,warning:14,urgent:7,air:5,sea:20};
+  const dayMs = 86400000;
+  const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
+  const offsetDay = (date,offset) => new Date(Date.parse(date)+offset*dayMs).toISOString().slice(0,10);
+
+  function sellable(balance, orders, vid, wid) {
+    let pending=0, unallocated=0;
+    for(const order of orders) {
+      if(order.warehouseId!==wid || ['draft','cancelled','shipped'].includes(order.status))continue;
+      for(const line of order.lines) {
+        if(line.variantId!==vid)continue;
+        const left=Math.max(0,line.qty-line.shipped);
+        pending+=left;
+        unallocated+=Math.max(0,left-line.reserved);
+      }
+    }
+    // The native ledger already removes reserved, inspection, frozen and damaged units.
+    // Charge only the rest of open orders. Excess demand is a backlog, not physical stock.
+    const held=Math.min(balance.available,unallocated);
+    return {...balance,pending,unallocated,allocated:balance.reserved,
+      reserved:balance.reserved+held, available:balance.available-held, backlog:unallocated-held};
+  }
+
+  function recentSales(s, variant, wid, days, end) {
+    const start=offsetDay(end,-days), trial=s.warehouseBook?.id==='trial';
+    const sales=s.sales.filter(r=>r.variantId===variant.id && r.productId===variant.productId &&
+      (r.warehouseId===wid || (!r.warehouseId && s.warehouses.length===1)) &&
+      (trial || (!r.demo && r.mode!=='demo' && r.mode!=='trial' && r.sourceType!=='simulation')) &&
+      r.date>=start && r.date<end);
+    if(new Set(sales.map(r=>r.date)).size===days) {
+      return {source:'sales',units:sales.reduce((sum,row)=>sum+row.units,0)};
+    }
+    // 试销示例只补足指定仓和规格的七天窗口，不写入销售或出库记录。
+    if(trial && variant.sourceType==='simulation' && s.warehouseBook.openingDate<=start) {
+      if(wid==='WH-LA' && variant.id==='W-FC-02-03' && days===7)return {source:'example',units:21};
+      // 其余试销规格按订单创建日期统计，同一笔发货不再另计销量。
+      let units=0;
+      for(const doc of s.outbounds) {
+        if(doc.warehouseId!==wid || ['cancelled','draft'].includes(doc.status) || !doc.createdAt)continue;
+        const sold=new Date(Date.parse(doc.createdAt)+8*3600000).toISOString().slice(0,10);
+        if(sold>=start && sold<end) for(const line of doc.lines)if(line.variantId===variant.id)units+=line.qty;
+      }
+      return {source:'trial',units};
+    }
+    return {source:'missing',units:null};
+  }
+
+  function incomingStock(s,vid,wid,end) {
+    const arrivals=[];
+    function add(eta,line) {
+      const days=(Date.parse(eta)-Date.parse(end))/dayMs, qty=line.qty-line.received;
+      if(line.variantId===vid && days>=0 && qty>0)arrivals.push({days,qty});
+    }
+    for(const order of s.purchases)if(order.warehouseId===wid && !['closed','draft','cancelled','received'].includes(order.status))
+      for(const line of order.lines)add(order.eta,line);
+    for(const t of s.transfers)if(t.to===wid && ['transit','partial'].includes(t.status))add(t.eta,t);
+    return arrivals.sort((a,b)=>a.days-b.days);
+  }
+
+  function recommend(b,params,arrivals) {
+    const {units,window:days,warning,urgent,air,sea,target,moq}=params;
+    const rate=units==null ? null : units/days;
+    const cover=!b.known ? null : b.available===0 ? 0 : rate>0 ? b.available*days/units : null;
+    const alert=cover==null ? '' : cover===0 ? 'out' : cover<=urgent ? 'urgent' : cover<=warning ? 'warning' : '';
+    const base={rate,cover,alert};
+    if(!b.known || !rate || target==null)return base;
+    const stock=b.available-b.backlog;
+    // Measure the peak uncovered demand *before* each receipt. A late shipment
+    // cannot cover an earlier interruption. Receipts on sea day reduce the target only.
+    function gapUntil(horizon) {
+      let received=0, gap=0;
+      for(const entry of arrivals) {
+        if(entry.days>horizon)break;
+        gap=Math.max(gap,Math.ceil(units*entry.days/days)-stock-received);
+        received+=entry.qty;
+      }
+      const net=Math.ceil(units*horizon/days)-stock-received;
+      return {gap:Math.max(gap,net),net,received};
+    }
+    const {gap,net,received}=gapUntil(sea);
+    const need=alert ? Math.max(gap,net+target,0) : 0;
+    const total=need>0 ? Math.max(moq||1,need) : 0;
+    const airUnits=Math.min(total,gap);
+    return {...base,received,total,airUnits,seaUnits:total-airUnits,earlyGap:gapUntil(air).gap};
+  }
+
+  function scenario(m,v,w,b) {
+    const key=pieces(v.id,w.id), policy=m.policies.get(key);
+    const id=JSON.stringify([m.s.warehouseBook?.id||'own',v.productId,key]);
+    const saved=scenarios.get(id);
+    const params={...preview,target:policy?.target??null,...saved,moq:policy?.moq};
+    if(params.source!=='manual')Object.assign(params,recentSales(m.s,v,w.id,params.window,m.today));
+    const arrivals=b.arrivals;
+    return {params,id,arrivals,plan:recommend(b,params,arrivals)};
+  }
+
   function model(s) {
     const op = window.Operations, live = s.variants.filter(v=>!v.demo && v.mode!=='demo');
     const zeros = () => Object.fromEntries(segments.map(([key])=>[key,0]));
     const totals = zeros(), balances = new Map(), warehouses = new Map();
-    const latest = new Map(), policies = new Map();
+    const latest = new Map(), policies = new Map(), date=today();
     for (const l of s.ledger) latest.set(pieces(l.variantId,l.warehouseId),l);
     for (const p of s.policies) policies.set(pieces(p.variantId,p.warehouseId),p);
     let known = 0, unknown = 0;
     for (const w of s.warehouses) {
       const rollup = {known:0,unknown:0,units:0}; warehouses.set(w.id,rollup);
       for (const v of live) {
-        const b = op.balance(s,v.id,w.id); balances.set(pieces(v.id,w.id),b);
+        const b = sellable(op.balance(s,v.id,w.id),s.outbounds,v.id,w.id);
+        b.arrivals=incomingStock(s,v.id,w.id,date);
+        balances.set(pieces(v.id,w.id),b);
         if (!b.known) { unknown++; rollup.unknown++; continue; }
         known++; rollup.known++; rollup.units += b.onHand;
         for (const [key] of segments) totals[key] += b[key];
       }
     }
-    return {s, totals, balances, warehouses, known, unknown, latest, policies,
+    return {s, today:date, totals, balances, warehouses, known, unknown, latest, policies,
       variants:new Map(s.variants.map(v=>[v.id,v])),locations:new Map(s.warehouses.map(w=>[w.id,w]))};
   }
   const statusText = () => L('待核實','Unverified');
   function group(label) {const n=node('div','wh-group');n.setAttribute('role','group');n.setAttribute('aria-label',label);return n;}
   function rackCard(m) {
     const card=node('section','wh-card wh-stock-overview');
-    card.append(title(L('現有庫存','Stock on hand'),'warehouse'));
+    card.append(title(L('現有庫存','Current inventory'),'warehouse'));
     const counts=node('div','wh-rack-content'), totalBlock=node('div','wh-balance-total');
     const total = Object.values(m.totals).reduce((sum, qty) => sum + qty, 0);
     const balanceButton = nativeButton('', 'inventory-filter','filter','stock','wh-balance-value');
     balanceButton.replaceChildren(node('strong','', number(m.known ? total : null)));
     balanceButton.setAttribute('aria-label', L('篩選實體在庫','Filter on-hand stock') + ' · ' + balanceButton.textContent);
-    totalBlock.append(balanceButton);
+    const availableButton=nativeButton('', 'inventory-filter','filter','available','wh-balance-value');
+    availableButton.append(node('strong','',number(m.known ? m.totals.available : null)));
+    availableButton.setAttribute('aria-label',L('篩選可售庫存','Filter available stock')+' · '+availableButton.textContent);
+    for(const [label,button] of [[L('在庫量','On hand'),balanceButton],[L('可售量','Available'),availableButton]]) {
+      const item=node('div');item.append(node('small','',label),button);totalBlock.append(item);
+    }
     const strip=node('div','wh-stock-strip');
     strip.setAttribute('aria-hidden','true');
     if (total > 0) for (const [key] of segments) {
@@ -348,18 +460,30 @@
     }).catch(() => {}); // A missing external price sheet must not block warehouse operations.
     return card;
   }
-  function projections(forecast, m) {
+  function projections(m) {
     const card=node('section','wh-card wh-forecast'), head=node('div','wh-row-head');
     const chooser=group(L('預估期間','Forecast period'));chooser.classList.add('wh-segments');
     head.append(title(L('庫存預測','Stock forecast'),'trend'),chooser);card.append(head);
     const content=node('div','wh-forecast-content');
-    const rows=[...forecast.querySelectorAll('tbody tr')].map(r=>[...r.children].slice(1).map(c=>{
-      const txt=Array.from(c.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
-      return /^[\d,.\s\u202f\u00a0-]+$/.test(txt)?Number(txt.replace(/[,\s\u00a0\u202f]/g,'')):null;
-    }));
-    const max=Math.max(0,...rows.flatMap(row=>row.slice(0,2).filter(n=>n!=null)));
+    const rows=[0,7,30].map(days=>{
+      let incoming=0,outgoing=0,available=m.totals.available;
+      // All open orders, including those due after the selected date, already
+      // consume sellable units. Dispatch does not release the commitment.
+      for(const b of m.balances.values()) {
+        const due=b.arrivals.filter(t=>t.days<=days).reduce((n,t)=>n+t.qty,0);
+        incoming+=due;
+        available+=Math.max(0,due-b.backlog);
+      }
+      const end=offsetDay(m.today,days);
+      for(const order of m.s.outbounds) {
+        if(!order.date || order.date>end || ['draft','cancelled','shipped'].includes(order.status))continue;
+        for(const line of order.lines)if(m.balances.has(pieces(line.variantId,order.warehouseId)))outgoing+=line.qty-line.shipped;
+      }
+      return {days,incoming,outgoing,available};
+    });
+    const max=Math.max(0,...rows.flatMap(r=>[r.incoming,r.outgoing]));
     function draw() {
-      const [incoming,outgoing,available]=rows[[0,7,30].indexOf(horizon)]||[];
+      const {incoming,outgoing,available}=rows.find(r=>r.days===horizon);
       content.replaceChildren();
       const plots=node('div','wh-flow-bars');
       for(const [zh,en,key,n] of [['預計到貨','Inbound','purchase',incoming],['預計出貨','Outbound','outbound',outgoing]]){
@@ -376,7 +500,7 @@
     for(const [d,zh,en] of [[0,'今日','Today'],[7,'7 天','7d'],[30,'30 天','30d']]) {
       const b=action(L(zh,en),null,()=>{horizon=d;draw();});b.dataset.days=String(d);chooser.append(b);
     }
-    content.setAttribute('aria-live','polite');card.append(content);draw();return card;
+    content.setAttribute('aria-live','polite');card.append(content,node('p','wh-forecast-note',L('待發訂單已扣減可售量。預測假設按期到貨並驗收通過。','Open orders are already deducted. Forecasts assume on-time receipt and inspection.')));draw();return card;
   }
   function toolPanel(kind,count) {
     const base=node('section','wh-panel'), head=node('div','wh-row-head');
@@ -428,8 +552,130 @@
     });
   }
   function csvTools(el) {if(!el)return;el.classList.add('wh-csv');return el;}
-  const filteredTabs = [['all','全部','All'],['stock','在庫','On hand'],['available','可售','Available'],['low','低庫存','Low'],['out','缺貨','Out of stock'],
-    ['stale','積壓','Ageing'],['reserved','預留','Reserved'],['held','不可售','Unavailable'],['unknown','待核實','Unverified']];
+  const filteredTabs = [['all','全部','All'],['warning','售罄預警','Stockout alerts'],['stock','在庫','On hand'],['available','可售','Available'],['low','低庫存','Low'],['out','缺貨','Out of stock'],
+    ['stale','積壓','Ageing'],['reserved','待發','Pending'],['held','不可售','Unavailable'],['unknown','待核實','Unverified']];
+  const decimal = n => number(Math.round(n*10)/10);
+  const coverText = (b,plan) => !b.known ? statusText() : plan.cover!=null ?
+    (plan.cover>0 && plan.cover<.1 ? '<0.1' : decimal(plan.cover))+L(' 天',' d') :
+    plan.rate===0 ? L('無銷量','No sales') : L('暫無法估算','Insufficient data');
+  const alertText = alert => L(...({
+    out:['已售罄','Out of stock'],urgent:['緊急補貨','Urgent'],warning:['售罄預警','Stockout alert']
+  }[alert] || ['補貨試算','Plan stock']));
+
+  function planningDialog(m,v,w,b,trial,product,location) {
+    const {params,id,arrivals,plan}=trial;
+    const dialog=node('dialog','wh-dialog wh-plan'),heading=title(L('補貨建議','Replenishment plan'),'trend');
+    heading.id='wh-plan-'+(++formId);dialog.setAttribute('aria-labelledby',heading.id);
+    const trigger=action(alertText(plan.alert),plan.alert?'alert':null,openPlan,'wh-open-plan');
+    trigger.dataset.alert=plan.alert;
+    trigger.setAttribute('aria-label',[trigger.textContent,v.sku,location].join(' · '));
+    const head=node('div','wh-dialog-head');
+    head.append(heading,action(L('關閉','Close'),'close',()=>dialog.close(),'wh-icon-button'));
+    const body=node('div','wh-read-body'),summary=node('div','wh-plan-summary');
+    summary.append(node('strong','',product),node('small','',v.sku+' · '+location));
+    const data=node('div','wh-detail-metrics');
+    for(const [name,qty] of [[L('在庫量','On hand'),b.onHand],[L('已售未發','Sold, unshipped'),b.pending],[L('可售量','Available'),b.available]])
+      data.append(fact(name,number(b.known?qty:null)));
+    const result=node('div','wh-plan-result');result.setAttribute('aria-live','polite');
+    const form=node('form','wh-plan-form');
+    const legend=node('strong','',L('試算參數','What-if settings'));
+    const fields=node('div','wh-plan-fields'),inputs={};
+    for(const [key,zh,en,minimum] of [
+      ['window','統計天數','Sales window (days)',1],['units','期間銷量（件）','Units sold',0],
+      ['target','到貨後目標（件）','Target on arrival',0],['air','空運天數','Air (days)',1],
+      ['sea','海運天數','Sea (days)',1],['warning','預警天數','Alert (days)',1],['urgent','緊急天數','Urgent (days)',1]
+    ]) {
+      const label=node('label','',L(zh,en)),input=node('input');
+      Object.assign(input,{type:'number',name:key,min:minimum,max:['units','target'].includes(key)?1e9:365,required:true,defaultValue:params[key]??''});
+      inputs[key]=input;label.append(input);fields.append(label);
+    }
+    const actions=node('div','wh-plan-actions'),save=node('button','wh-button wh-primary',L('應用試算','Apply preview'));
+    actions.append(action(L('還原','Reset'),null,()=>{scenarios.delete(id);finish();}),save);
+    const note=node('p','wh-plan-source',L('試算只在本頁生效，不改動庫存或訂單。','Previews stay on this page and leave inventory and orders unchanged.'));
+    form.append(legend,note,fields,actions);
+    let source;
+    function openPlan() {
+      // 关闭后放弃未应用的输入，重开时与库存行保持一致。
+      form.reset();
+      source=params.source;
+      calculate();
+      dialog.showModal();
+      dialog.scrollTop=0;
+    }
+    function finish() {
+      dialog.close();window.OperationsUI.mount();
+      requestAnimationFrame(()=>{
+        const row=Array.from(document.querySelectorAll('.wh-stock-row')).find(el=>el.dataset.stockKey===id && !el.hidden);
+        (row?.querySelector('.wh-open-plan') || document.querySelector('.wh-chip[aria-pressed=true]'))?.focus();
+      });
+    }
+    function calculate() {
+      const values=Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.valueAsNumber]));
+      const {window:days,units,air,sea,warning,urgent,target}=values;
+      const error=air>=sea ? L('空運天數應少於海運天數。','Air delivery must be faster than sea.') :
+        urgent>warning ? L('緊急天數不能高於預警天數。','Urgent days must not exceed alert days.') : '';
+      const sourceText=L(...({
+        example:['模擬銷量','Simulated sales'],
+        manual:['手動試算銷量','Manually entered sales'],
+        trial:['試銷帳模擬訂單','Simulated orders in the trial book'],
+        sales:['分倉銷量記錄','Warehouse sales history'],
+        missing:['缺少完整的分倉銷量','Incomplete warehouse sales history']
+      }[source]));
+      result.replaceChildren(node('span','wh-plan-origin',sourceText));
+      save.disabled=!!error || !form.checkValidity() || !b.known;
+      if(save.disabled) {
+        result.append(node('p','wh-plan-note',!b.known ? L('請先核實在庫量。','Verify on-hand stock first.') :
+          error || (source==='missing' ? L('暫無法估算。可填入期間銷量和目標庫存進行試算。','Insufficient data. Enter sales and target stock for a preview.') :
+            L('請填寫有效銷量和目標庫存。','Enter sales and target stock to calculate.'))));
+        return;
+      }
+      const next={...params,...values,source};
+      const calc=recommend(b,next,arrivals);
+      if(!calc.rate) {
+        result.append(node('p','wh-plan-note',L('近 '+days+' 天銷量為零，暫不推算補貨量。','No sales in the last '+days+' days. No volume estimate.')));
+        return next;
+      }
+      result.append(node('p','wh-rate',L('近 '+days+' 天售出 '+units+' 件，日均 '+number(calc.rate)+' 件，預計可售 '+coverText(b,calc)+'。',
+        units+' sold in '+days+' days · '+number(calc.rate)+' per day · '+coverText(b,calc)+' of cover')));
+      const metrics=node('div','wh-detail-metrics wh-split');
+      metrics.append(fact(L('建議補貨（件）','Reorder units'),number(calc.total)),
+        fact(L('空運 · '+air+' 天','Air · '+air+' d'),number(calc.airUnits)),
+        fact(L('海運 · '+sea+' 天','Sea · '+sea+' d'),number(calc.seaUnits)));
+      result.append(metrics);
+      const demand=Math.ceil(units*sea/days);
+      let explanation;
+      if(!calc.alert) {
+        explanation=L('可售時長高於預警線，暫不補貨。','Cover exceeds the alert threshold. No order needed.');
+      } else if(!calc.received && !b.backlog && calc.airUnits>0) {
+        const gap=number(demand)+' − '+number(b.available)+' = '+number(calc.airUnits);
+        explanation=L('海運到達前預計售出 '+number(demand)+' 件，需空運 '+gap+' 件。海運到貨後目標留存 '+number(target)+' 件。',
+          'Expected demand before sea delivery is '+number(demand)+' units. Send '+gap+' units by air. Target stock after sea delivery is '+number(target)+' units.');
+      } else {
+        explanation=L('海運到達前預計售出 '+number(demand)+' 件，另有 '+number(calc.received)+' 件預計到貨。空運補足期間缺口，其餘走海運，目標留存 '+number(target)+' 件。',
+          'Expect '+number(demand)+' sales and '+number(calc.received)+' inbound units by day '+sea+'. Air covers the interim gap. Ship the balance by sea to keep '+number(target)+' units on hand.');
+      }
+      result.append(node('p','wh-plan-note',explanation));
+      if(calc.earlyGap>0 && calc.alert)result.append(node('p','wh-plan-risk',L('空運到達前仍可能短缺 '+calc.earlyGap+' 件，建議先調撥現貨。','A shortfall of '+calc.earlyGap+' units may occur before air arrival. Consider a stock transfer.')));
+      if(params.moq>1 && calc.total>0)result.append(node('small','wh-metadata',L('台帳最低起訂量 '+params.moq+' 件。','Minimum order from this book: '+params.moq+' units.')));
+      return next;
+    }
+    form.addEventListener('input',event=>{
+      if(event.target===inputs.window) {
+        const days=inputs.window.valueAsNumber;
+        const recent=inputs.window.validity.valid ? recentSales(m.s,v,w.id,days,m.today) : {source:'missing'};
+        inputs.units.value=recent.units??'';source=recent.source;
+      }else if(event.target===inputs.units)source='manual';
+      calculate();
+    });
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      const values=calculate();
+      if(values){scenarios.set(id,values);finish();}
+    });
+    body.append(summary,data,result,form);dialog.append(head,body);
+    dialog.addEventListener('close',()=>trigger.focus({preventScroll:true}));
+    return [trigger,dialog];
+  }
   function inventory(view,after,m,source) {
     const panel=node('section','wh-panel'), head=node('div','wh-row-head');
     const rows=[...source.querySelectorAll('tbody tr')].filter(r=>r.querySelector('form[data-ops-form="stock-action"]'));
@@ -450,32 +696,42 @@
     panel.append(filterGroup);
     const headers=node('div','wh-stock-columns');
     headers.setAttribute('aria-hidden','true');
-    for(const label of [L('商品／倉庫','Product / warehouse'),L('可售／在庫','Available / on hand')])
-      headers.append(node('span','',label));
-    const flowHead=node('div','wh-stock-flow-head');
-    for(const label of [L('在途','In transit'),L('待到','Expected in'),L('待出','Expected out')])
-      flowHead.append(node('span','',label));
-    headers.append(flowHead,node('span','',L('操作','Actions')));
-    if(rows.length)panel.append(headers);
+    const columnLabels=[L('在庫量','On hand'),L('已售未發','Unshipped'),L('可售量','Available'),L('預計可售時長','Est. cover')];
+    const quantities=node('div','wh-stock-units');
+    for(const label of columnLabels)quantities.append(node('span','',label));
+    headers.append(node('span','',L('商品／倉庫','Product / warehouse')),quantities,node('span','',L('補貨建議','Replenishment')),node('span','',L('操作','Actions')));
+    panel.append(headers);
     const list=node('div','wh-stock-list');panel.append(list);view.append(panel);
     const entries=[];
+    let alerts=0;
     for(const row of rows){
       const form=row.querySelector('[data-ops-form="stock-action"]'), vid=form.querySelector('[name=variantId]').value,wid=form.querySelector('[name=warehouseId]').value;
       const key=pieces(vid,wid),v=m.variants.get(vid),w=m.locations.get(wid),b=m.balances.get(key);
       if(!v||!w||!b)continue;
+      const trial=scenario(m,v,w,b), policy=m.policies.get(key), last=m.latest.get(key);
+      const risk=trial.plan.alert;
+      if(risk)alerts++;
+      const low=b.known && b.available<(policy?.safety||0);
+      if(!({all:true,warning:risk,stock:b.onHand>0,available:b.known && b.available>0,low,
+        out:b.known && b.available===0,unknown:!b.known,held:b.unavailable>0,reserved:b.pending>0,
+        stale:b.onHand>0 && last && Date.now()-Date.parse(last.at)>90*dayMs})[activeFilter])continue;
       const cells=[...row.children],card=node('article','wh-stock-row');
+      card.dataset.stockKey=trial.id;
       const first=node('div','wh-stock-id'), mark=node('span','wh-mark');mark.append(icon('barcode'));
       const id=node('div','wh-identity'),product=cells[0].firstChild?.textContent || v.productId;
       const location=warehouseName(m,w.id);
       id.append(node('strong','',product),node('small','',[v.sku,...variantSpecs(v,['color','size']),location].filter(Boolean).join(' · ')));
       const attributes=[...variantSpecs(v,['size','color']),location].filter(Boolean).join(' · ');
       first.append(mark,id);
-      const units=node('div','wh-stock-units'),policy=m.policies.get(key);
-      const badge=node('span','wh-badge',!b.known?statusText():b.available===0?L('缺貨','Out of stock'):b.available<(policy?.safety||0)?L('低庫存','Low stock'):L('可售','Available'));
-      badge.dataset.state=!b.known?'unknown':b.available<(policy?.safety||0)||b.available===0?'low':'available';
-      const levels=fact(L('可售 / 在庫','Available / on hand'),b.known?number(b.available)+' / '+number(b.onHand):'—');
-      units.append(levels,badge);
-      const flow=node('div','wh-stock-flow');
+      const units=node('div','wh-stock-units');
+      [b.onHand,b.pending,b.available].forEach((qty,index)=>units.append(fact(columnLabels[index],number(b.known?qty:null))));
+      const cover=fact(columnLabels[3],coverText(b,trial.plan));
+      cover.dataset.alert=risk;
+      if(trial.params.source==='manual')cover.append(node('span','wh-source',L('手動試算','Manual preview')));
+      else if(['example','trial'].includes(trial.params.source) && trial.plan.rate>0)
+        cover.append(node('span','wh-source',L('模擬銷量','Simulated sales')));
+      units.append(cover);
+      const flow=node('div','wh-detail-metrics');
       const move=cells[2]?.textContent.trim().split(/\s*\/\s*/)||[];
       [[L('在途','In transit'),move[0]],[L('待到','Expected in'),move[1]],[L('待出','Expected out'),move[2]]].forEach(([text,value])=>flow.append(fact(text,value||'—')));
       const safety=node('div','wh-stock-detail'), switches=group(L('庫存操作','Inventory actions'));
@@ -486,7 +742,10 @@
       const close=action(L('關閉','Close'),'close',()=>{if(detailDialog.close)detailDialog.close();else detailDialog.removeAttribute('open');read.focus();},'wh-icon-button');
       const dialogHead=node('div','wh-dialog-head');dialogHead.append(heading,close);
       const rest=node('div','wh-read-body');rest.append(node('p','',attributes),metrics);
-      const stockMeta=cells[3];if(stockMeta){const history=node('div','wh-read-history');history.append(title(L('補貨依據','Replenishment basis')),stockMeta.querySelector('small')?.cloneNode(true) || node('span','','—'));const noteText=stockMeta.lastChild?.nodeType===3?stockMeta.lastChild.textContent:'';if(noteText)history.append(node('p','',noteText));rest.append(history);}
+      rest.append(node('p','',L('已售未發 '+number(b.pending)+' 件，含已預留 '+number(b.allocated)+' 件、待分配 '+number(b.unallocated)+' 件。待發佔用只扣一次。',
+        number(b.pending)+' unshipped, including '+number(b.allocated)+' reserved and '+number(b.unallocated)+' unallocated. Each is deducted once.')));
+      if(b.known && b.backlog>0)rest.append(node('p','wh-plan-risk',L('現貨還差 '+b.backlog+' 件。',b.backlog+' units still to fill.')));
+      rest.append(title(L('未來 30 天的單據','Next 30 days')),flow,node('small','wh-metadata',last?.at||'—'));
       detailDialog.append(dialogHead,rest);
       const read=action(L('庫存明細','Stock details'),'trend',()=>{if(detailDialog.showModal)detailDialog.showModal();else detailDialog.setAttribute('open','');});
       read.setAttribute('title',L('庫存明細','Stock details'));
@@ -501,9 +760,19 @@
         btn.title=label;btn.setAttribute('aria-label',label+' · '+v.sku);
         switches.append(control);
       }
-      safety.append(switches);card.append(first,units,flow,safety);list.append(card);entries.push(card);
+      const advise=node('div','wh-plan-cell');
+      advise.append(...planningDialog(m,v,w,b,trial,product,location));
+      if(low && !risk)advise.prepend(node('small','wh-source',L('低庫存','Low stock')));
+      safety.append(switches);card.append(first,units,advise,safety);entries.push(card);
     }
-    if(!rows.length) list.append(empty(!m.s.warehouses.length?L('尚未建立倉庫','No warehouses yet'):!m.variants.size?L('尚未建立變體','No SKUs yet'):L('沒有符合條件的庫存','No matching stock'),'warehouse',!m.s.warehouses.length?emptySetup('warehouse'):!m.variants.size?emptySetup('variant'):null));
+    head.querySelector('.wh-counter').textContent=number(entries.length);
+    headers.hidden=!entries.length;
+    const warning=filterGroup.querySelector('[data-filter=warning]');
+    warning.append(node('b','',number(alerts)));
+    if(alerts)warning.classList.add('wh-has-risk');
+    entries.sort((a,b)=>Number(!!b.querySelector('.wh-open-plan').dataset.alert)-Number(!!a.querySelector('.wh-open-plan').dataset.alert));
+    list.append(...entries);
+    if(!entries.length) list.append(empty(!m.s.warehouses.length?L('尚未建立倉庫','No warehouses yet'):!m.variants.size?L('尚未建立變體','No SKUs yet'):L('沒有符合條件的庫存','No matching stock'),'warehouse',!m.s.warehouses.length?emptySetup('warehouse'):!m.variants.size?emptySetup('variant'):null));
     paginate(list,entries,'stock:'+activeFilter);
   }
   function movementProgress(actual,total,parts) {
@@ -665,7 +934,7 @@
     }
     head.append(nav);
     if(active==='stock'){
-      const dashboard=node('div','wh-dashboard');dashboard.append(rackCard(m),projections(overview,m));shell.append(dashboard);
+      const dashboard=node('div','wh-dashboard');dashboard.append(rackCard(m),projections(m));shell.append(dashboard);
       const notes=[...overview.querySelectorAll(':scope > .ops-note')].slice(1);
       const undated=Array.from(page.children).find(el=>el.matches('p.ops-note') && el.previousElementSibling?.matches('.ops-section,.fco-inventory-overview'));
       if(undated)notes.push(undated);
@@ -708,6 +977,6 @@
   },true);
   document.addEventListener('change',e=>{if(e.target.closest?.('.wh-filters'))pagerKeys.delete('stock:'+activeFilter);},true);
   for(const event of ['integration-route-change','flow-basic-ready','DOMContentLoaded','ui-language-change'])document.addEventListener(event,schedule);
-  window.FCWarehouseWorkspace=Object.freeze({refresh:schedule});
+  window.FCWarehouseWorkspace=Object.freeze({refresh:schedule,sellable,recentSales,incomingStock,recommend});
   schedule();
 })();

@@ -47,28 +47,39 @@ test('切换到单选或清空批次时移除报价索引', () => {
   assert.equal(render(['flow:sample-2']), undefined);
   assert.ok(render(['flow:sample-2', 'flow:sample-24']));
   assert.equal(render(['flow:sample-2']), undefined);
+  assert.equal(render(['flow:sample-4','flow:sample-24']), undefined, '旧清单不包含本次单选商品');
   assert.equal(render([]), undefined);
   assert.equal(render(null), undefined);
 });
 
-test('成本页恢复当前批次商品，避免沿用批次外的旧选择', () => {
+test('成本页保留单独确认的商品，直接进入时恢复清单中的商品', () => {
+  let selected = {id:'flow:new-item'};
+  const back = {};
   const calls = [];
   const batch = {productIds:['flow:frame', 'flow:bag']};
   const app = {
-    current: () => ({id:'flow:unselected'}),
+    current: () => selected,
     select: (id, market) => { calls.push(['select', id, market]); return true; },
     show: (...args) => calls.push(['show', ...args]),
     bridge:{a:{current:() => ({market:'US', platform:'Amazon'}), summary:() => ({project:{}, product:{}})}},
   };
   const costStart = source.indexOf('function renderCost()');
   const draftStart = source.indexOf('  const currency =', costStart);
-  const render = runInNewContext(source.slice(costStart, draftStart) + '}\nrenderCost', {
-    app, root:{querySelector:() => ({querySelector:() => ({closest:() => ({})})})},
+  const render = confirmedProductId => runInNewContext(source.slice(costStart, draftStart) + '}\nrenderCost()', {
+    confirmedProductId,
+    app, samples:[], text:value=>value,
+    root:{querySelector:() => ({querySelector:() => ({querySelector:() => back})})},
     window:{Operations:{activeBatch:() => batch}, CompactUI:{activeProduct:() => 'flow:bag'}},
-    renderQuoteIndex() {}, mountBatchComparison() {},
+    renderQuoteIndex() { calls.push(['index',selected.id]); },
   });
-  render();
-  assert.deepEqual(calls, [['select', 'flow:bag', 'US'], ['show', 'cost', 'trial']]);
+  render(selected.id);
+  assert.deepEqual(calls, [['index','flow:new-item']]);
+  assert.equal(back.textContent, '返回补选');
+  for (selected of [{id:'flow:old-item'},null]) {
+    calls.length = 0;
+    render(null);
+    assert.deepEqual(calls, [['select', 'flow:bag', 'US'], ['show', 'cost', 'trial']]);
+  }
 });
 
 test('批次切换卡省略未选报价占位，并保留实际已选供应商', async () => {

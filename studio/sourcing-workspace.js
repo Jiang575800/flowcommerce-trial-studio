@@ -11,10 +11,24 @@
   const t = (zh, en) => window.OperationsUI?.L(zh, en) ?? zh;
   const fmt = n => n != null && n !== '' && Number.isFinite(Number(n))
     ? new Intl.NumberFormat(window.UII18n?.locale || 'zh-Hans', {maximumFractionDigits: 2}).format(Number(n)) : '—';
+  // 原报价表单沿用现有输入框。切换语言只更新标签，保留未提交的报价。
+  function costLabel(node, [zh,en]) {
+    node.dataset.noI18n = '';
+    node.dataset.scZh = zh;
+    node.dataset.scEn = en;
+    node.textContent = t(zh,en);
+  }
+  function translateCosts(root) {
+    for (const node of root.querySelectorAll('[data-sc-zh]')) {
+      node.textContent = t(node.dataset.scZh,node.dataset.scEn);
+    }
+    root.querySelector('.sc-calculator .sc-switch')?.setAttribute('aria-label',t('成本參數','Cost inputs'));
+  }
   const el = (tag, cls, text) => {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
-    if (text != null) node.textContent = text;
+    if (Array.isArray(text)) costLabel(node,text);
+    else if (text != null) node.textContent = text;
     return node;
   };
   const image = (url, cls) => {
@@ -99,13 +113,13 @@
   }
   function breakdown(cost, data) {
     const drawing = el('figure','sc-composition');
-    drawing.append(panelTitle('tiers',t('單件到貨成本','Landed cost / unit')));
+    drawing.append(panelTitle('tiers',['單件到貨成本','Landed cost / unit']));
     const line = el('div','sc-cost-total');
     line.append(el('strong','',fmt(cost.landed)),el('small','','CNY'));
     drawing.append(line);
     const parts = [
-      [t('採購','Purchase'),cost.cost,'blue'],[t('運費','Freight'),data.freight,'lilac'],
-      [t('包裝','Packaging'),data.pack,'sand'],[t('稅費','Tax'),data.customs,'grey'],[t('退稅抵減','Rebate deduction'),data.rebate ?? 0,'coral']
+      [['採購','Purchase'],cost.cost,'blue'],[['運費','Freight'],data.freight,'lilac'],
+      [['包裝','Packaging'],data.pack,'sand'],[['稅費','Tax'],data.customs,'grey'],[['退稅抵減','Rebate deduction'],data.rebate ?? 0,'coral']
     ];
     const stack = el('div','sc-stack');
     stack.setAttribute('aria-hidden','true');
@@ -148,12 +162,6 @@
     const {project, cost, product} = snapshot;
     const current = I.current?.();
     const productKey = current?.id || product.name;
-    const head = app.querySelector('.head');
-    if (head) {
-      head.classList.add('sc-single-title');
-      const img = image(current?.image,'sc-product-image');
-      if (img) head.prepend(img);
-    }
     offersPanel.classList.add('sc-offers');
     calculator.classList.add('sc-calculator');
     const title = offersPanel.querySelector('h2');
@@ -190,18 +198,19 @@
     }
     const overview = el('div','sc-single-dashboard');
     const facts = el('div','sc-totals');
-    facts.append(stat(t('首批備貨資金','Batch capital'),fmt(cost.capital),'CNY','sc-cash'),
-      stat(t('每件推廣空間','Marketing margin / unit'),fmt(cost.margin),'CNY',cost.margin < 0 ? 'sc-loss' : 'sc-margin'));
+    facts.append(stat(['首批備貨資金','Batch capital'],fmt(cost.capital),'CNY','sc-cash'),
+      stat(['每件推廣空間','Marketing margin / unit'],fmt(cost.margin),'CNY',cost.margin < 0 ? 'sc-loss' : 'sc-margin'));
     overview.append(breakdown(cost,project),facts);
     const calcTitle = calculator.querySelector('h2');
     calcTitle?.prepend(icon('coins'));
     if (calcTitle) calcTitle.after(overview); else calculator.prepend(overview);
     const groups = [
-      ['scale',t('數量與售價','Quantity & price'),['qty','retail','fx']],
-      ['delivery',t('到貨費用','Landed fees'),['freight','pack','customs','rebate']],
-      ['selling',t('銷售費用','Selling fees'),['fee','loss','fixed']]
+      ['scale',['數量與售價','Quantity & price'],['qty','retail','fx']],
+      ['delivery',['到貨費用','Landed fees'],['freight','pack','customs','rebate']],
+      ['selling',['銷售費用','Selling fees'],['fee','loss','fixed']]
     ];
     const nav = el('div','sc-switch');
+    nav.dataset.noI18n = '';
     nav.setAttribute('aria-label',t('成本參數','Cost inputs'));
     const switchTo = key => {
       costTabs.set(productKey,key);
@@ -218,8 +227,8 @@
     switchTo(active);
     if (finite(cost.margin) && finite(cost.rev)) {
       const detail = el('dl','sc-equation');
-      for (const [label,value] of [[t('銷售收入','Sales revenue'),cost.rev],[t('平台費','Platform fees'),cost.rev * Number(project.fee) / 100],
-        [t('售後預留','After-sales reserve'),project.loss],[t('固定費分攤','Fixed cost / unit'),Number(project.fixed) / Number(project.qty)]]) {
+      for (const [label,value] of [[['銷售收入','Sales revenue'],cost.rev],[['平台費','Platform fees'],cost.rev * Number(project.fee) / 100],
+        [['售後預留','After-sales reserve'],project.loss],[['固定費分攤','Fixed cost / unit'],Number(project.fixed) / Number(project.qty)]]) {
         const item = el('div'); item.append(el('dt','',label),el('dd','','CNY ' + fmt(value))); detail.append(item);
       }
       fields.after(detail);
@@ -241,31 +250,6 @@
     summary.append(hero,metrics);
     heading.after(summary);
     heading.querySelector('h2')?.prepend(icon('coins'));
-    const nativeGrid = root.querySelector('.quick-raw > .grid');
-    const offers = nativeGrid?.querySelector('.sc-offers');
-    const entry = offers?.querySelector('#quoteform');
-    if (offers && entry && !offers.querySelector('.sc-original-records')) {
-      const records = el('div','sc-original-records');
-      for (const child of [...offers.children]) if (child !== entry) records.append(child);
-      offers.prepend(records);
-      const title = records.querySelector('h2');
-      if (title) title.textContent = t('原始報價','Original quotes');
-      const spec = records.querySelector(':scope > p');
-      if (spec?.textContent.trim()) {
-        const details = el('details','sc-original-spec');
-        spec.before(details);
-        details.append(el('summary','',t('商品規格','Product specifications')),spec);
-      }
-      const formTitle = entry.querySelector('.sc-inline-heading');
-      if (formTitle) formTitle.textContent = t('人工錄價','Record a quote');
-    }
-    const originalCalc = nativeGrid?.querySelector(':scope > .sc-calculator');
-    if (originalCalc) {
-      const details = el('details','sc-source-calc');
-      const label = el('summary','',t('原始報價測算','Original quote calculation'));
-      originalCalc.before(details);
-      details.append(label,originalCalc);
-    }
   }
 
   function emptyBatch(view) {
@@ -434,8 +418,17 @@
     if (trial) {
       trial.host.setAttribute('data-sc-cost','');
       watch(trial.querySelector('#app'));
+      const head = trial.querySelector('#app > .head');
+      if (head && !head.classList.contains('sc-single-title')) {
+        head.classList.add('sc-single-title');
+        const img = image(I.current?.()?.image,'sc-product-image');
+        if (img) head.prepend(img);
+      }
+      if (window.FCStaticDemo) {
+        quickDashboard(trial);
+        return;
+      }
       paintSingle(trial,I);
-      quickDashboard(trial);
     }
     const panel = document.querySelector('#ops-panel');
     watch(panel);
@@ -446,21 +439,18 @@
     const batch = O?.activeBatch();
     if (!batch?.productIds?.length) {emptyBatch(view);return}
     if (!S || !view.classList.contains('compact-sourcing')) return;
-    const moved = document.querySelector('.quick-batch-comparison');
-    if (moved && !moved.dataset.scBatch) {
-      moved.dataset.scBatch = 'true';
-      moved.open = true;
-    }
-    const anchor = view.querySelector('.compact-source-product') ? view : moved || view;
-    batchSummary(anchor,batch,S);
-    const scope = anchor.querySelector('[data-source-product]');
+    batchSummary(view,batch,S);
+    const scope = view.querySelector('[data-source-product]');
     if (scope) compare(scope,batch,S,O);
     watch(scope?.querySelector('.source-compare-frame'),true);
   }
-  function onRoute() {
+  function onRoute(event) {
     const I = window.Integration;
     I?.roots?.['trial-host']?.host.toggleAttribute('data-sc-cost',I.route === 'cost');
-    if (I?.route === 'cost') {refresh();schedule()}
+    if (I?.route === 'cost') {
+      if (event?.type === 'ui-language-change') translateCosts(I.roots['trial-host']);
+      refresh();schedule();
+    }
   }
   ['DOMContentLoaded','integration-route-change','flow-basic-ready','ui-language-change'].forEach(name => document.addEventListener(name,onRoute));
   document.addEventListener('input',event => {

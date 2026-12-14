@@ -348,6 +348,19 @@
         finally{if(change.isConnected)change.disabled=false;}
       });
       headerActions.prepend(change);
+      if (window.Integration.route === 'fc-listing') {
+        const id = window.Integration.current().id;
+        const publish = create('button','primary',FCStoreListings.actionTitle(id));
+        publish.type = 'button';
+        publish.dataset.fcListProduct = FCStoreListings.scopeKey();
+        publish.addEventListener('click', async () => {
+          publish.disabled = true;
+          try { await window.FlowListing.flush(); FCStoreListings.listAndPromote(id, publish.dataset.fcListProduct); }
+          catch (error) { window.Integration.notify(error.message); }
+          finally { publish.disabled = false; }
+        });
+        headerActions.append(publish);
+      }
     }
     shortButton(panel,'preview','买家预览','Buyer preview');shortButton(panel,'export','导出','Export');
     shortButton(panel,'confirm','确认版本','Confirm version');
