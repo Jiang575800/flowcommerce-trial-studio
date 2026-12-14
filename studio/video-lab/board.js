@@ -87,16 +87,31 @@
         <div class="vl-facts">${input.facts.map((f,i)=>check('fact',i,s.fact_ids.includes(f.fact_id),e(clean(f.text)))).join('')}</div></fieldset>
     </details>`
   }
+  function timeField(label,name,value,disabled=false){
+    return `<label class="vl-time" title="${e(label)}">
+      <input type="number" inputmode="decimal" data-num="${name}" min="0" step="0.01" value="${sec(value)}" aria-label="${e(label)}" ${disabled?'disabled':''}>
+      <span aria-hidden="true">${t('秒','s')}</span>
+    </label>`
+  }
   function actionCue(beat,i){
     const time=t('动作 '+(i+1)+' 的时间点（秒）','Action '+(i+1)+' time in seconds')
     const remove=t('删除动作时间点','Remove action cue')
     return `<div class="vl-beat">
-      <label class="vl-time">
-        <input type="number" inputmode="decimal" data-num="beat.${i}" min="0" step="0.01" value="${sec(beat.at_ms)}" aria-label="${time}" ${i===0?'disabled':''}>
-        <span aria-hidden="true">${t('秒','s')}</span>
-      </label>
+      ${timeField(time,'beat.'+i,beat.at_ms,i===0)}
       <textarea aria-label="${t('动作','Action')} ${i+1}" data-bind="shot.beats.${i}.action" rows="2">${e(clean(beat.action))}</textarea>
       ${i?`<button type="button" data-v="removeBeat" data-i="${i}" aria-label="${remove} ${i+1}" title="${remove}">×</button>`:''}
+    </div>`
+  }
+  function captionCue(cue,index){
+    const label=t('字幕','Caption')+' '+(index+1)
+    const remove=t('删除字幕','Remove caption')
+    return `<div class="vl-cue">
+      <div class="vl-range">
+        ${timeField(label+t(' 的开始时间（秒）',' start time in seconds'),'in_ms.'+cue.i,cue.in_ms)}
+        ${timeField(label+t(' 的结束时间（秒）',' end time in seconds'),'out_ms.'+cue.i,cue.out_ms)}
+      </div>
+      <textarea aria-label="${label}" data-bind="creative.subtitles.${cue.i}.text" rows="2">${e(cue.text)}</textarea>
+      <button type="button" data-v="removeCue" data-i="${cue.i}" aria-label="${remove} ${index+1}" title="${remove}">×</button>
     </div>`
   }
   function shot(v,s){
@@ -123,9 +138,7 @@
           <div class="vl-line"><b>${t('画面与动作','Visuals and action')}</b>${btn('addBeat',t('＋ 添加时间点','＋ Add cue'),'','link')}</div>
           <div class="vl-beats">${s.beats.map(actionCue).join('')}</div>
           <div class="vl-line"><b>${input.target.language==='en'?t('英文字幕','English captions'):t('字幕','Captions')}</b>${btn('addCue',t('＋ 添加字幕','＋ Add caption'),'','link')}</div>
-          ${cues.map(q=>`<div class="vl-cue">${number(t('起','In'),'in_ms.'+q.i,q.in_ms)}
-            ${number(t('止','Out'),'out_ms.'+q.i,q.out_ms)}${field(t('字幕','Caption'),'creative.subtitles.'+q.i+'.text',q.text,2)}
-            ${btn('removeCue','−',q.i,'link')}</div>`).join('')}
+          ${cues.map(captionCue).join('')}
         </fieldset>
         ${details(v,s,locked)}
         <div class="vl-actions">${btn('left',t('前移','Earlier'),'','',locked||!i||locks.includes(c.shots[i-1]?.shot_id))}

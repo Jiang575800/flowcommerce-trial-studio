@@ -235,7 +235,12 @@
       const el=ev.target,d=el.dataset
       if(d.vCheck||d.vSelect)run(v,d.vCheck||d.vSelect,d.vCheck?d.i:el.value)
       if(d.num){
-        try{L.bind(v,el);render(v)}catch(err){render(v);toast(v,error(err))}
+        try{
+          L.bind(v,el)
+          // Keep the next time or text field in place when focus moves between cues.
+          if(el.closest('.vl-time'))el.value=L.seconds(L.ms(el.value))
+          else render(v)
+        }catch(err){render(v);toast(v,error(err))}
       }
     })
     h.addEventListener('input',ev=>{
