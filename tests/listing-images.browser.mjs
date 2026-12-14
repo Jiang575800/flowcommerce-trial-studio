@@ -65,6 +65,15 @@ async function actions(platform) {
     assert.deepEqual(await hashes('.lc-photo-hero canvas'), [initial[index]]);
   }
   await select(2);
+  for (const language of ['en','zh-Hant','zh-Hans']) {
+    await page.evaluate(language => window.UII18n.set(language), language);
+    await paint();
+    const text = await find('#body').innerText();
+    const prompt = await find('#v130-prompt').inputValue();
+    if (language === 'en') assert.doesNotMatch(text + prompt, /\p{Script=Han}/u);
+    if (language === 'zh-Hant') assert.match(prompt, /白底主圖/);
+    assert.equal(await picker.inputValue(), expected[2]);
+  }
   await click('bigg');
   await find('#dialogBody canvas[data-valid="1"]').waitFor();
   assert.deepEqual(await hashes('#dialogBody canvas'), [initial[2]]);
