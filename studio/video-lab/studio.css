@@ -59,7 +59,10 @@
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; align-items:end; margin:0
 }
 .vl .vl-pair { grid-template-columns:1fr 102px }
-.vl .vl-beat { grid-template-columns:72px 1fr 18px; align-items:center; gap:8px }
+.vl .vl-beat { grid-template-columns:92px 1fr 18px; align-items:center; gap:8px }
+.vl .vl-beat .vl-field { flex-direction:row-reverse; align-items:center; color:#666; font-weight:400 }
+.vl .vl-beat .vl-field > span { flex:none }
+.vl .vl-beat input[type=number] { padding-inline:8px; font-variant-numeric:tabular-nums }
 .vl .vl-cue { grid-template-columns:70px 70px 1fr 18px; gap:8px; align-items:center }
 .vl .vl-compare { grid-template-columns:1fr 1fr; align-items:start; padding:10px; background:#f8f8f8; border-radius:10px }
 .vl .vl-compare img { width:70px; height:62px; object-fit:contain }
