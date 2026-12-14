@@ -118,3 +118,34 @@ test('a requirements-only upgrade leaves saved fields, user additions and indepe
   assert.equal(upgrade(draft,product,'amazon'),false);
   assert.equal(draft.p[0],'old');
 });
+
+test('promotion can read current defaults before Studio loads and upgrade old summaries without writing them', async () => {
+  const product = {id:'test-bag',original:'TEST-BAG',name:'Bag'};
+  const window = {FCproducts:[product],FCbrief:{'test-bag':{amazon:am,tiktok:tt}}};
+  const video = await readFile(new URL('../studio/video-iteration-model.js',import.meta.url),'utf8');
+  vm.runInNewContext(source + '\n' + video,{window,structuredClone});
+  const revised = {...am,title:'New default',highlight:'Top pocket',bullets:['One','Two']};
+  const model = window.FCListingCopy;
+  model.register(product.original,{amazon:{revision:1,copy:revised}});
+  const promo = platform => window.FCVideoIterationModel.sampleContext(product,platform,'promotion').product;
+  assert.equal(promo('amazon').title,revised.title);
+  assert.equal(promo('tiktok').title,tt.title);
+  const previous = {...am,bullets:['one','Custom'],desc:'Saved',id:product.id,platform:'amazon',facts:{size:'Large'}};
+  window.localStorage = {getItem:() => JSON.stringify(previous)};
+  const value = promo('amazon');
+  assert.equal(value.title,revised.title);
+  assert.equal(value.highlight,revised.highlight);
+  assert.deepEqual([...value.bullets],['One','Custom']);
+  assert.equal(value.description,'Saved');
+  assert.equal(value.facts.size,'Large');
+  assert.equal(promo('tiktok').title,tt.title);
+  assert.equal(previous.title,am.title);
+  previous.copyRevision = 1;
+  previous.highlight = '';
+  assert.equal(promo('amazon').title,am.title);
+  assert.equal(promo('amazon').highlight,'');
+  const target = {...item,asin:product.original};
+  model.bind([target]);
+  assert.deepEqual(target.am,am);
+  assert.deepEqual(model.defaults(target,'amazon').copy,revised);
+});

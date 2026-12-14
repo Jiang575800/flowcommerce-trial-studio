@@ -155,6 +155,7 @@ async function ensureEngine(){
  if(engine)return;
  await Promise.all([script('data.js'),script('engine.js')]);
  if(engine)return;
+ window.FCListingCopy.bind(window.FCsampleData.art.items);
  panel.innerHTML=window.FCmarkup;
  listingObserver=new MutationObserver(decorateListing);
  engine=window.FCmount(isolate(),window.FCsampleData,{product:()=>product,top:focusEditor,materials,sync,listingEnglish:editorEnglish});

@@ -27,8 +27,11 @@
     if (local.title == null && entry === 'promotion') {
       try {
         const saved = JSON.parse(window.localStorage?.getItem('fc-handoff.' + product.id + '-' + platform) || 'null');
-        if (saved?.id === product.id && saved.platform === platform)
-          local = {...local, title:saved.title, highlight:saved.highlight, bullets:saved.bullets, description:saved.desc};
+        if (saved?.id === product.id && saved.platform === platform) {
+          const copy = window.FCListingCopy?.handoff(product, platform, saved) ?? saved;
+          local = {...local, title:copy.title, highlight:copy.highlight, bullets:copy.bullets,
+            description:copy.desc, facts:{...copy.facts,...local.facts}};
+        }
       } catch { /* Storage may be unavailable. The catalog remains usable. */ }
     }
     const film = local.film || sample;

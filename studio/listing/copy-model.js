@@ -23,6 +23,38 @@
     return {count, min, max, short, over, near: !over && count >= max * 0.9};
   }
 
+  // The promotion workspace can be opened before Studio's larger data file.
+  // Keep the original catalog strings for reading old, unversioned summaries.
+  const catalog = new Map();
+  function register(asin, profiles) {
+    const product = window.FCproducts?.find(p => p.original === asin);
+    const brief = window.FCbrief?.[product?.id];
+    if (!product || !brief || catalog.has(asin)) return;
+    const previous = {};
+    for (const [platform, profile] of Object.entries(profiles)) {
+      previous[platform] = brief[platform];
+      brief[platform] = structuredClone(profile.copy);
+    }
+    catalog.set(asin, {id:product.id, profiles, previous});
+    bind(window.FCsampleData?.art?.items);
+  }
+
+  function bind(items = []) {
+    for (const item of items) {
+      const entry = catalog.get(item.asin);
+      if (entry) item.copyDefaults = entry.profiles;
+    }
+  }
+
+  function handoff(product, platform, saved) {
+    const entry = catalog.get(product.original);
+    const profile = entry?.profiles[platform];
+    if (!profile || entry.id !== product.id || (saved.copyRevision ?? 0) >= profile.revision) return saved;
+    const updated = {...saved};
+    upgradeFields(updated, entry.previous[platform], profile.copy);
+    return updated;
+  }
+
   function defaults(item, platform) {
     const tt = platform === 'tiktok';
     const profile = item.copyDefaults?.[platform];
@@ -59,18 +91,17 @@
       work.copyPromptRevision = promptRevision;
     }
     if (copyRevision >= profile.revision) return updatePrompt;
-    const previous = tt ? item.tt : item.am;
-    const saved = work.res.copy;
-    if (saved) {
-      const next = profile.copy;
-      for (const key of ['title', 'highlight', 'desc', 'keywords']) {
-        if (key in next && (saved[key] == null || saved[key] === previous[key])) saved[key] = next[key];
-      }
-      saved.bullets = saved.bullets?.map((text, i) =>
-        text === previous.bullets[i] ? next.bullets[i] ?? text : text) ?? [...next.bullets];
-    }
+    if (work.res.copy) upgradeFields(work.res.copy, tt ? item.tt : item.am, profile.copy);
     work.copyRevision = profile.revision;
     return true;
+  }
+
+  function upgradeFields(saved, previous, next) {
+    for (const key of ['title', 'highlight', 'desc', 'keywords']) {
+      if (key in next && (saved[key] == null || saved[key] === previous?.[key])) saved[key] = next[key];
+    }
+    saved.bullets = saved.bullets?.map((text, i) =>
+      text === previous?.bullets?.[i] ? next.bullets[i] ?? text : text) ?? [...next.bullets];
   }
 
   function present(copy) {
@@ -125,5 +156,5 @@
       copy.keywords].join('\n');
   }
 
-  window.FCListingCopy = Object.freeze({rules, measure, defaults, upgrade, present, adapt, exportText});
+  window.FCListingCopy = Object.freeze({rules, measure, register, bind, handoff, defaults, upgrade, present, adapt, exportText});
 })();
