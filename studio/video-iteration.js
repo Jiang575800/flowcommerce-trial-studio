@@ -228,7 +228,68 @@
         input(text('验收依据','Supporting evidence'),'highlight.'+i+'.evidence',h.evidence)).join('')+
       b.references.map((r,i)=>input(text('图 '+r.imageIndex+' 的用途','Purpose of image '+r.imageIndex),'reference.'+i+'.role',r.role,1)).join('')+'</details></section>';
   }
-  function result(s,mode){
+  // The same review sheet also runs with the optional Video Lab service.
+  function reviewView(s,view){
+    if(!window.FCFilmReview||s.ctx.entry!=='listing'||view.mode==='story')return;
+    const v=selected(s);
+    if(v && (!v.mediaUrl||v.status!=='succeeded'))return;
+    if(!v&&!originalMedia(s))return;
+    const source=window.FCFilmReview.legacy(s.ctx,v);
+    return source.shots.length?source:null;
+  }
+  function reviewListing(view,s,cut){
+    const {host,native}=view,{film,shots}=cut,R=window.FCFilmReview;
+    const revision=String(film.sha256||film.revision||film.src);
+    const notes=(s.state?.reviews||[]).filter(r=>r.versionId===film.id&&r.revisionKey===revision);
+    if(native){
+      // Keep the existing visibility, credits and export actions, without a second decoder.
+      const old=native.querySelector('.lc-film-stage video');
+      if(old){old.pause();old.removeAttribute('src');old.load();old.remove();}
+      const actions=host.querySelector('.fr-meta');
+      view.controls??=Array.from(native.querySelectorAll('.lc-film-switch,[data-f31=export],.lc-film-credits'));
+      if(film.id==='original')actions.append(...view.controls);
+    }
+    const slot=host.querySelector('[data-review-slot]');
+    const scope=R.identify(s.key,s.ctx);
+    const save=async record=>{
+      if(!s.state||s.busy||!slot.isConnected)throw Error('请先连接视频服务。');
+      const current=selected(s);
+      const existing=s.board&&s.dirty&&s.source!==film.id;
+      if(existing&&!confirm(text('要切换到此成片的分镜吗？尚未保存的修改将被替换。','Switch storyboards and replace unsaved edits?')))return false;
+      const board=current?.storyboard || M.archiveBoard(s.ctx,Math.max(3,Math.min(30,Math.round(film.duration))),
+        M.platformRatio(s.ctx.platform),english()?'en':undefined);
+      if(!board)throw Error('请先确认一份分镜。');
+      s.busy='review';
+      try{
+        await change(s,'/review',{...record,versionId:film.id,revisionKey:revision});
+        if(!slot.isConnected)return;
+        if(!s.board||s.source!==film.id){
+          s.source=film.id;s.board=M.copy(board);s.duration=board.duration;s.ratio=board.ratio;
+          s.images=(current?.draft?.images||s.ctx.images).map(i=>({...i}));
+          s.requirements=current?.draft?.requirements||'';
+        }
+        s.targets=shots.flatMap((shot,i)=>record.shotIds.includes(shot.shot_id)?[i+1]:[]);
+        s.shot=s.targets[0]-1;
+        const title=host.querySelector('[data-vi-field=selected]')?.selectedOptions[0]?.textContent;
+        s.feedback=[title,R.clock(record.atMs/1000),R.links(s.targets.map(i=>i-1)),record.text].join(' · ');
+        s.opened=true;s.archiveView=false;s.dirty=true;
+        const back=host.getRootNode().querySelector('button[data-step="5"]');
+        if(view.mode==='film'&&back)back.click();
+        else {view.plan=true;render(view,s);host.querySelector('[data-vi-field=feedback]')?.focus();}
+      }finally{s.busy='';}
+    };
+    R.mount(slot,{film,shots,scope,save,notes,
+      metadata:video=>{
+        const meta=host.querySelector('[data-review-info]');
+        meta.textContent=[video.videoWidth+' × '+video.videoHeight,film.fps?film.fps+' fps':'',film.music].filter(Boolean).join(' · ');
+      },
+      error:err=>err.status===409?text('成片已更新，请核对后再保存。','Version changed. Check and save again.'):
+        text('意见未保存，请检查连接并重试。','Could not save. Check your connection and retry.')});
+    const plan=host.querySelector('.fr-plan');
+    plan.open=!!view.plan;
+    plan.ontoggle=()=>{if(plan.isConnected)view.plan=plan.open;};
+  }
+  function result(s,mode,review=false){
     const versions=s.state?.versions||[],v=selected(s);
     if(!versions.length && !originalMedia(s))return '';
     const own=!!v?.mediaUrl && v.status==='succeeded';
@@ -239,7 +300,7 @@
         (i+(originalMedia(s)?2:1))+' · '+esc(statusText(version))+(version.id===s.state.adoptedId?adopted:'')+'</option>').join('')+'</select></label>';
     const src=own?v.mediaUrl:(!v&&(mode==='standalone'||mode==='film-fallback')?originalMedia(s):'');
     const error=v?.error?errorCopy(v.error):null;
-    return '<section class="vi-version">'+choice+(src?'<video controls playsinline preload="metadata" src="'+esc(src)+'"></video>':'')+
+    return '<section class="vi-version">'+choice+(src&&!review?'<video controls playsinline preload="metadata" src="'+esc(src)+'"></video>':'')+
       (v?'<p role="status" data-vi-progress="'+esc(v.id)+'">'+esc(statusText(v))+'</p>':'')+
       (error?'<p class="vi-error">'+esc(error.message)+'</p>'+(error.source?sourceMessage(error.source):''):'')+
       '<div class="vi-actions">'+(own||src?'<a download href="'+esc(own?(v.downloadUrl||v.mediaUrl):src)+'">'+text('下载 MP4','Download MP4')+'</a>':'')+
@@ -254,9 +315,11 @@
   function render(view,s){
     const {host,mode}=view;
     if(!host.isConnected)return;
+    const cut=reviewView(s,view);
+    host.classList.toggle('fr-listing',!!cut);
     const showBoard=(s.opened||s.board) && !s.archiveView, hasNative=view.native?.isConnected;
     if(hasNative){
-      const replaced=mode==='film'?!stableUI(s):mode==='story'&&Boolean(showBoard&&s.board);
+      const replaced=mode==='film'?!!cut||!!view.controls||!stableUI(s):mode==='story'&&Boolean(showBoard&&s.board);
       view.native.hidden=replaced; view.native.toggleAttribute('data-vi-covered',replaced);
     }
     const edit=(!s.archiveView || mode!=='story') && (s.opened || Boolean(s.board && mode==='story') || (!s.ctx.film && mode==='standalone'));
@@ -265,11 +328,14 @@
     const base=s.board || selected(s)?.storyboard || s.ctx.film?.shots?.length || s.ctx.legacyNotes;
     const heading=mode==='story'?text('分镜制作','Storyboard editing'):mode==='film'?text('视频版本','Video versions'):text('视频制作','Video production');
     const imageNote=s.state?.draft?.imageInputNote;
-    host.innerHTML='<header class="vi-head"><h3>'+heading+'</h3>'+
+    host.innerHTML=(cut?'<div data-review-slot></div><div class="fr-tools">'+result(s,'film-fallback',true)+
+      '</div><div class="fr-meta"><span data-review-info></span></div><details class="fr-plan"><summary>'+
+      text('视频制作计划','Production plan')+'</summary>':'')+
+      '<header class="vi-head"><h3>'+(cut?text('制作设置','Production settings'):heading)+'</h3>'+
       '<div class="vi-actions">'+(mode==='story' && s.board && hasNative?btn('archive',s.archiveView?text('返回分镜草稿','Back to storyboard draft'):
         text('查看原片分镜','View original storyboard'),!!s.busy):'')+
       (edit?'':btn('open',base?text('修改分镜或视频','Edit storyboard or video'):text('制作新视频','Create a video')))+'</div></header>'+
-      (mode!=='story'?result(s,mode==='film' && !view.native?.querySelector('video')?'film-fallback':mode):'')+
+      (!cut&&mode!=='story'?result(s,mode==='film' && !view.native?.querySelector('video')?'film-fallback':mode):'')+
       (edit?'<fieldset class="vi-editor" '+(s.busy?'disabled':'')+'>'+settings(s)+
         (base?input(text('对这一版的评价或修改要求','Feedback or revision requests'),'feedback',s.feedback):'')+
         (s.board?'<details class="vi-targets"><summary>'+text('限定要修订的镜头','Choose shots to revise')+'</summary>'+
@@ -283,8 +349,9 @@
         '</fieldset>':'')+
       (mode==='story'&&s.state?.versions?.length?result(s,mode):'')+
       '<p class="vi-note" role="status" aria-live="polite" data-vi-note></p>'+sourceMessage('','data-vi-source-message')+
-      (!s.state&&!s.loading?btn('retry',text('重新连接','Reconnect')):'');
-    note(view,s.error||label);
+      (!s.state&&!s.loading?btn('retry',text('重新连接','Reconnect')):'')+(cut?'</details>':'');
+    if(cut)reviewListing(view,s,cut);
+    note(view,s.error||(cut&&s.state?.configured===false?text('生成服务尚未配置。','Production is not configured.'):label));
   }
   function bindValue(target,s){
     if(target.hasAttribute('data-vi-url')){s.imageUrl=target.value;return;}
@@ -466,7 +533,10 @@
           for(const shot of s.board.shots)shot.referenceIndices=shot.referenceIndices.filter(n=>n!==index+1).map(n=>n>index+1?n-1:n);}
         s.dirty=true;return renderAll(s);
       }
-      if(d.viAct)void act(s,view,b,d.viAct).catch(onerror);
+      if(d.viAct){
+        if(d.viAct==='open'||d.viAct==='version-edit')view.plan=true;
+        void act(s,view,b,d.viAct).catch(onerror);
+      }
     });
     render(view,s);if(!s.state&&!s.loading)void setup(s);else schedule(s);
   }

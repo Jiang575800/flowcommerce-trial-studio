@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -130,6 +130,9 @@ test('manual edit, paid actions, restart, polling, media range, adoption and sco
   const done = await s(route + '/refresh', {});
   assert.equal(done.data.versions[0].status, 'succeeded');
   assert.ok(!JSON.stringify(done.data).includes('signature='));
+  const stamp = done.data.versions[0].mediaRevision;
+  assert.ok(stamp);
+  assert.equal((await s()).data.versions[0].mediaRevision, stamp);
   const media = await s(route + '/media', undefined, { headers: { Range: 'bytes=4-7' } });
   assert.equal(media.res.status, 206);
   assert.equal(await media.res.text(), 'ftyp');
@@ -144,6 +147,14 @@ test('manual edit, paid actions, restart, polling, media range, adoption and sco
     env,
   );
   assert.equal((await promo.json()).adoptedId, null);
+  assert.equal(f.calls.length, 4);
+  const note = {versionId:version.id, revisionKey:stamp, revision:adopted.data.revision,
+    shotIds:['shot-1'], atMs:250, text:'Focus on the zipper'};
+  assert.equal((await s('/review',note)).data.reviews[0].versionId, version.id);
+  await appendFile(path.join(f.directory, 'media', version.id + '.mp4'), Buffer.from([0]));
+  const replaced = (await s()).data;
+  assert.notEqual(replaced.versions[0].mediaRevision, stamp);
+  assert.equal(replaced.reviews[0].revisionKey, stamp);
   assert.equal(f.calls.length, 4);
 });
 

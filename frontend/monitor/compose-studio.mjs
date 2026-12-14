@@ -13,7 +13,11 @@ export function connectHomeEntry(html) {
 const replacements = [
   [
     '<script src="studio/bridge.js"></script>',
-    '<script src="studio/video-iteration-model.js"></script><script src="studio/video-iteration.js"></script><script src="studio/bridge.js"></script>'
+    '<script src="studio/video-iteration-model.js"></script>' +
+    // Explicit rollback restores the entire archived player as well as its service.
+    (process.env.FC_VIDEO_LAB_ENABLED === '0' ? '' :
+      ['review-model','review-titles','review-frames','review'].map(name => '<script src="studio/video-lab/'+name+'.js"></script>').join('')) +
+    '<script src="studio/video-iteration.js"></script><script src="studio/bridge.js"></script>'
   ],
   [
     "bridge.a={\n sync(items)",

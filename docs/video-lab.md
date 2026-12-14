@@ -4,7 +4,7 @@
 
 使用 Node.js 24，本地已验证 24.21.0。依赖由根目录的 package-lock.json 固定。使用 Node 自带的 TypeScript 类型擦除和 node:sqlite。FFmpeg、ffprobe 供拼接和媒体检测使用。完整检出后若尚无依赖，先在这个检出目录执行 `npm ci --ignore-scripts --cache .demo-data/cache`。
 
-正常启动时只有 `FC_VIDEO_LAB_ENABLED=1` 才加载新界面与新服务。未设置或值为 0 时仍走原有 `studio/video-iteration.js` 和 `server/video-generation.mjs`。直接打开本地离线 HTML 继续使用离线路径。公开模式与开发模式分别由 `FLOW_PUBLIC_STATIC_DEMO=1` 和 `0` 控制。开关变更后重启自己的 Node 进程并刷新页面。使用构建产物时，构建和运行进程要使用相同的开关，切换后需重新构建 HTML。
+正常启动时只有 `FC_VIDEO_LAB_ENABLED=1` 才加载新界面与新服务。未设置或值为 0 时仍走原有 `studio/video-iteration.js` 和 `server/video-generation.mjs`。未设置时，共用审片组件也支持原有视频服务。显式设为 `0` 可同时恢复原播放器与原服务，设为 `1` 使用 Video Lab 和共用审片组件。切换后重启本地服务并刷新页面。直接打开本地离线 HTML 继续使用离线路径。公开模式与开发模式分别由 `FLOW_PUBLIC_STATIC_DEMO=1` 和 `0` 控制。开关变更后重启自己的 Node 进程并刷新页面。使用构建产物时，构建和运行进程要使用相同的开关，切换后需重新构建 HTML。
 
 在视频 Worktree 运行以下命令即可在 127.0.0.1 的 43386 端口验收。此专用启动器清空模型凭据，使用公开模式，数据存放于 `.demo-data/video-preview/`。无需启动独立 Video Lab。
 
