@@ -1,0 +1,135 @@
+name: 出海试销台自动发布
+on:
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 仅演练（检查 PR、全量测试、构建和验证云端权限，不合并或发布）
+        type: boolean
+        default: true
+        required: true
+
+permissions: {}
+concurrency:
+  group: flowcommerce-production
+  cancel-in-progress: false
+env:
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+
+jobs:
+  scan:
+    name: 检查并合并 PR
+    if: >-
+      github.repository == 'Jiang575800/flowcommerce-trial-studio' &&
+      github.ref == 'refs/heads/main' &&
+      (vars.FLOWCOMMERCE_ACTIONS == 'enabled' || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+      checks: read
+      statuses: read
+    outputs:
+      sha: ${{ steps.merge.outputs.sha }}
+      base: ${{ steps.plan.outputs.base }}
+      run: ${{ steps.plan.outputs.run }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: /.github/automation/
+          sparse-checkout-cone-mode: false
+      - name: 自检自动化脚本
+        run: python3 -m unittest discover -s .github/automation
+      - id: merge
+        name: 逐个核对并锁定 PR 提交
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/automation/merge.py
+      - id: plan
+        name: 检查本轮合并及未完成发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.merge.outputs.sha }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+        run: python3 .github/automation/plan.py
+
+  test:
+    name: 测试合并后的 main
+    needs: scan
+    if: needs.scan.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.scan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --no-fund --no-audit --replace-registry-host=always --registry=https://registry.npmjs.org/
+      - run: npm run demo:setup
+      - run: node --test
+        env:
+          FLOW_NATIVE_COMMUNITY_MODE: simulation
+          FLOW_NATIVE_SOURCING_MODE: simulation
+      - run: npm run build
+
+  publish:
+    name: 核对云托管并验收公网
+    needs: [scan, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: flowcommerce-production
+      url: https://flowcommerce-demo-361156-4-1394722350.sh.run.tcloudbase.com/
+    permissions:
+      contents: read
+    steps:
+      # 使用触发本轮的主线脚本，独立读取测试过的提交。此任务不执行应用代码。
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: /.github/automation/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: 准备已测试版本与固定版本的发布工具
+        env:
+          BASE: ${{ needs.scan.outputs.base }}
+          HEAD_SHA: ${{ needs.scan.outputs.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE" "$HEAD_SHA"
+          npm install --prefix "$RUNNER_TEMP/cloud-cli" --no-audit --no-fund --ignore-scripts @cloudbase/cli@3.9.5
+      - name: 检查服务、按需部署、验证线上版本
+        env:
+          CLOUDBASE_API_KEY: ${{ secrets.CLOUDBASE_API_KEY }}
+          CLOUDBASE_ENV_ID: ${{ vars.CLOUDBASE_ENV_ID }}
+          BASE: ${{ needs.scan.outputs.base }}
+          HEAD_SHA: ${{ needs.scan.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/automation/publish.py
+
+  record:
+    name: 记录验收通过的提交
+    needs: [scan, publish]
+    if: success() && (github.event_name == 'schedule' || !inputs.dry_run)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: 仅快进已发布分支，失败或取消时下轮重试
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.scan.outputs.sha }}
+        run: |
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/codex/flowcommerce-published" -f sha="$HEAD_SHA" -F force=false --jq .object.sha
