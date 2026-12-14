@@ -36,13 +36,30 @@
   // list and any additional merchant fields survive a revision.
   function upgrade(work, item, platform) {
     const profile = item.copyDefaults?.[platform];
-    if (!profile || (work.copyRevision || 0) >= profile.revision) return false;
+    if (!profile) return false;
     const tt = platform === 'tiktok';
+    const copyRevision = work.copyRevision ?? 0;
+    const promptRevision = profile.promptRevision ?? profile.revision;
+    const updatePrompt = (work.copyPromptRevision ?? copyRevision) < promptRevision;
+    if (updatePrompt) {
+      // Requirements can change without reopening any saved buyer-facing fields.
+      const previous = item.prompts[Number(tt)];
+      const migrate = value => {
+        if (!value) return value;
+        if (previous[0] && value.includes(previous[0])) return value.replace(previous[0], () => profile.prompt);
+        for (const [source, replacement] of profile.legacyPromptParts || []) {
+          if (previous[0].includes(source)) value = value.replace(source, () => replacement);
+        }
+        return value || profile.prompt;
+      };
+      work.p ??= [...previous];
+      work.ran ??= {};
+      work.p[0] = migrate(work.p[0]) ?? profile.prompt;
+      if (work.ran[2] != null) work.ran[2] = migrate(work.ran[2]);
+      work.copyPromptRevision = promptRevision;
+    }
+    if (copyRevision >= profile.revision) return updatePrompt;
     const previous = tt ? item.tt : item.am;
-    const oldPrompt = item.prompts[Number(tt)][0];
-    const migrate = value => value?.startsWith(oldPrompt) ? profile.prompt + value.slice(oldPrompt.length) : value;
-    work.p[0] = migrate(work.p[0]) ?? profile.prompt;
-    if (work.ran[2] != null) work.ran[2] = migrate(work.ran[2]);
     const saved = work.res.copy;
     if (saved) {
       const next = profile.copy;

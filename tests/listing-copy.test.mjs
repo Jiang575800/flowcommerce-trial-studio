@@ -106,3 +106,15 @@ test('title suggestions respect the current category and Unicode character bound
   assert.equal(adapt(item,'amazon','精简标题',current).title,'𐐀'.repeat(75));
   assert.equal(current.title,'𐐀'.repeat(105));
 });
+
+test('a requirements-only upgrade leaves saved fields, user additions and independent settings intact', () => {
+  const draft = {copyRevision:1, p:['My intro\nold + my change','photos'], ran:{2:'old'},res:{copy:structuredClone(am)}};
+  const product = {...item,copyDefaults:{amazon:{revision:1,promptRevision:2,prompt:'new',copy:{...am,title:'Changed'}}}};
+  assert.equal(upgrade(draft,product,'amazon'),true);
+  assert.deepEqual(draft.p,['My intro\nnew + my change','photos']);
+  assert.equal(draft.ran[2],'new');
+  assert.deepEqual(draft.res.copy,am);
+  draft.p[0]='old';
+  assert.equal(upgrade(draft,product,'amazon'),false);
+  assert.equal(draft.p[0],'old');
+});
