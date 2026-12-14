@@ -3508,7 +3508,7 @@ function richWorkspace(d,view) {
  const names=tt()?rows.map((_,idx)=>'第 '+(idx+1)+' 屏'):['首屏','细节一','细节二','细节三','收尾'];
  const tabs=names.map((n,idx)=>optionButton('select-asset',n,idx,i===idx)).join('');
  const editPanel=view.editing&&r?'<aside class="lc-inspector"><div class="lc-selector-bar" aria-label="图文模块">'+tabs+'</div>'+choose(r.p,'rich',i)+edit('标题',r.t,'rich',i,'t',2)+edit('正文',r.b,'rich',i,'b',4)+(tt()?tool('saver','下载本屏',i):tool('savea','下载配图',i))+'</aside>':'';
- const downloads='<div class="lc-rich-downloads">'+(tt()?'':btn('copy-a','导出正文'))+[0,1,2].map(n=>tool('saver','下载第 '+(n+1)+(tt()?' 屏':' 幅'),n)).join('')+'</div>';
+ const downloads='<div class="lc-rich-downloads">'+btn('copy-a','导出正文')+[0,1,2].map(n=>tool('saver','下载第 '+(n+1)+(tt()?' 屏':' 幅'),n)).join('')+'</div>';
  return '<div class="lc-rich '+(view.editing?'lc-editing ':'')+(tt()?'lc-phone':'')+'"><div class="lc-rich-stage"><div class="v130-art '+(tt()?'v130-mobile':'')+'">'+V.strip(x(),tt(),d)+'</div></div>'+editPanel+'</div>'+downloads;
 }
 function editorWorkspace(st) {
@@ -3589,7 +3589,7 @@ document.addEventListener('click',async ev=>{
  if(el.hasAttribute('data-vfull'))return light('g',Number(el.dataset.vfull));
  if(el.tagName==='CANVAS'){if(!el.closest('#dialog'))light('r',Number(el.dataset.ix));return}
  if(el.hasAttribute('data-open-a'))return light('a',+el.dataset.openA);
- if(a==='copy-a')return V.save(new Blob([V.aCopy(data())],{type:'text/plain;charset=utf-8'}),api.product().asin+'-Aplus-Copy.txt');
+ if(a==='copy-a')return V.save(new Blob([V.aCopy(data())],{type:'text/plain;charset=utf-8'}),api.product().asin+(tt()?'-Details-Copy.txt':'-Aplus-Copy.txt'));
  if(a==='preview')return go(7);
  if(['edit-visual','visual-settings','select-asset'].includes(a)){
   const view=workView(st);

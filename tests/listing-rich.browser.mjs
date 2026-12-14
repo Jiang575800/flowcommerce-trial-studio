@@ -61,11 +61,37 @@ async function download(action) {
   return readFile(await (await pending).path());
 }
 
+async function checkTextExport(rows, tt) {
+  const event = page.waitForEvent('download');
+  await act('copy-a');
+  const file = await event;
+  assert.ok(file.suggestedFilename().endsWith(tt ? '-Details-Copy.txt' : '-Aplus-Copy.txt'));
+  const expected = rows.map(([title,body],i) => String(i+1).padStart(2,'0')+'   '+title+'\n'+body);
+  assert.equal(await readFile(await file.path(),'utf8'),expected.join('\n\n'));
+}
+
+async function checkNarrowLayout() {
+  const locale = page.locator('#ui-language');
+  const previous = await locale.inputValue();
+  await locale.selectOption('en');
+  for (const [width,height] of [[390,844],[667,375]]) {
+    await page.setViewportSize({width,height});
+    const content = page.locator('#content:has(> #fc-content)');
+    assert.ok(await content.evaluate(el => el.scrollWidth <= el.clientWidth+1));
+    await find('[data-w130="copy-a"]').click({trial:true});
+    await find('#primary').click({trial:true});
+  }
+  await page.setViewportSize({width:1440,height:1024});
+  await locale.selectOption(previous);
+}
+
 async function checkContent(platform) {
   const tt = platform==='tiktok';
   const expected = tt ? ['FC-12-A02','FC-12-A03','5'] : ['FC-12-O02','FC-12-A01','FC-12-A03','4','FC-12-O05'];
   const original = await rich();
   assert.equal(original.length,expected.length);
+  await checkNarrowLayout();
+  await checkTextExport(original,tt);
   await act('edit-visual');
   const picker = find('[data-switch130="rich"]');
   for (const [i,photo] of expected.entries()) {
@@ -91,6 +117,7 @@ async function checkContent(platform) {
   const title = 'Merchant title for '+platform;
   await find('[data-write130="rich"][data-property="t"]').fill(title);
   await picker.selectOption('FC-12-O03');
+  await checkTextExport([[title,original[0][1]],...original.slice(1)],tt);
   await act('preview');
   await find('.v130-shop .v130-art canvas[data-valid="1"]').first().waitFor();
   assert.equal((await rich())[0][0],title);
