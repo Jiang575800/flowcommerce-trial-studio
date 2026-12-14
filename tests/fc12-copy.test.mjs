@@ -45,5 +45,25 @@ for (const mode of ['public','local']) {
     assert.equal(legacy.res.copy.highlight,am.copy.highlight);
     assert.equal(legacy.res.copy.title,am.copy.title);
     assert.equal(copy.adapt(target,'amazon',am.prompt + '\n精简描述。').desc,am.copy.desc.split('\n')[0]);
+
+    const tt = copy.defaults(target,'tiktok');
+    assert.equal(tt.copy.title,'Vorspack Travel Toiletry Bag with Mesh Pockets and a Front Zip Pocket');
+    assert.equal(tt.copy.bullets.length,3);
+    assert.equal(tt.copy.desc.split('\n\n').length,6);
+    assert.equal(copy.measure('desc',tt.copy.desc,copy.rules('tiktok')).count,84);
+    assert.doesNotMatch(tt.prompt,/皮革/);
+    assert.equal(hash(tt),'9d5cf960f8e11e42d0ad9fc46af54ed0e2fbb40ec727b81c0209247c4423ae44');
+    assert.deepEqual(window.FCbrief[product.id].tiktok,tt.copy);
+    assert.ok(target.facts.includes('Black') && target.facts.includes('Medium'));
+    const mobile = {p:[target.prompts[1][0] + '\n用途优先。'],ran:{2:target.prompts[1][0]},res:{copy:structuredClone(target.tt)}};
+    const original = JSON.stringify(legacy);
+    mobile.res.copy.desc = 'My own description.';
+    copy.upgrade(mobile,target,'tiktok');
+    assert.equal(mobile.p[0],tt.prompt + '\n用途优先。');
+    assert.equal(mobile.ran[2],tt.prompt);
+    assert.equal(mobile.res.copy.title,tt.copy.title);
+    assert.equal(mobile.res.copy.desc,'My own description.');
+    assert.equal(mobile.res.copy.highlight,undefined);
+    assert.equal(JSON.stringify(legacy),original);
   });
 }
