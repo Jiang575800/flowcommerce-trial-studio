@@ -46,6 +46,7 @@
     tiers:'M3 18h6v-5h6V8h6M3 5v16h18', grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     table:'M3 4h18v16H3zM3 9h18M3 14h18M10 4v16', box:'m3 7 9-4 9 4-9 4zM3 7v10l9 4 9-4V7m-9 4v10',
     settings:'M4 6h8m5 0h3M4 12h2m5 0h9M4 18h10m5 0h1M12 3v6M7 9v6m9 0v6',
+    external:'M6 18 18 6M6 6h12v12',
     check:'m4 12 5 5L20 6'
   };
   function icon(key) {
@@ -254,12 +255,37 @@
     const metrics = view.querySelector('.quick-metrics');
     const breakdown = view.querySelector('[data-cost-breakdown]');
     const heading = view.querySelector('.quick-heading');
-    if (!hero || !metrics || !breakdown || !heading) return;
+    const controls = view.querySelector('.quick-controls');
+    if (!hero || !metrics || !breakdown || !heading || !controls) return;
     view.dataset.scQuick = 'true';
     const summary = el('div','sc-quick-overview');
     heading.after(summary);
-    summary.append(heading,hero,metrics,breakdown);
-    heading.querySelector('h2')?.prepend(icon('coins'));
+    summary.append(heading,hero,metrics);
+    // Preserve the native disclosure order. The locale switch saves open details by index.
+    controls.append(breakdown);
+    heading.append(el('small','sc-demo',['公開演示 · 參數為試算值','Public demo · Illustrative inputs']));
+    // The text arrow has no glyph in some locale fonts. Keep the original link and label.
+    function sourceLinks() {
+      for (const link of quotes.querySelectorAll('.quick-quote-links a[target="_blank"]')) {
+        if (!link.textContent.endsWith(' ↗')) continue;
+        link.textContent = link.textContent.slice(0,-2);
+        link.append(icon('external'));
+      }
+    }
+    new MutationObserver(sourceLinks).observe(quotes,{childList:true});
+    sourceLinks();
+    // Price edits, manual switches, and newly loaded quotes all update aria-valuetext.
+    // Observe those three controls rather than listening to every input in the workspace.
+    const ranges = [...controls.querySelectorAll('[data-cost-range]')];
+    function paintRanges() {
+      for (const range of ranges) {
+        const fraction = (range.valueAsNumber - range.min) / (range.max - range.min);
+        range.style.setProperty('--sc-fill', 100 * fraction + '%');
+      }
+    }
+    const progress = new MutationObserver(paintRanges);
+    for (const range of ranges) progress.observe(range,{attributeFilter:['aria-valuetext','max']});
+    paintRanges();
   }
 
   function emptyBatch(view) {
@@ -392,7 +418,7 @@
     row.append(panelTitle('sources',t('供應商報價','Supplier quotes')));
     const nav = el('div','sc-switch');
     nav.setAttribute('aria-label',t('報價顯示方式','Quote view'));
-    tabs(nav, [['cards',t('報價卡','Cards'),'grid'],['table',t('指標表','Metrics'),'table']], active, next => {
+    tabs(nav, [['cards',t('並排比較','Compare'),'grid'],['table',t('指標表','Metrics'),'table']], active, next => {
       modes.set(context,next);
       if (next === 'cards' && state.differences) {
         const checkbox = scope.querySelector('[data-source-diff]');

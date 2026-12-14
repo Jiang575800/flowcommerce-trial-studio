@@ -10,6 +10,7 @@ async function desktop(page,url,{width,height}) {
     window.feedbackEvents = [];
     for (const scope of [document,...Object.values(Integration.roots)]) {
       scope?.addEventListener('animationstart',event => {
+        if (event.animationName === 'campaign-update' && !event.target.matches('[data-choice-feedback=summary]')) return;
         if (['campaign-choice','campaign-update','campaign-mode','desk-tab-slide'].includes(event.animationName))
           window.feedbackEvents.push(event.animationName);
       });
@@ -36,10 +37,24 @@ async function desktop(page,url,{width,height}) {
   const methods = await box('#trial-host .rollout-map');
   const summary = await box('#trial-host .rollout-summary');
   assert(summary.x >= methods.x+methods.width && Math.abs(summary.y-methods.y)<2);
+  const picker = await box('#trial-host .native-picker .unified-select-trigger');
+  assert(picker.x+picker.width <= methods.x+methods.width,'The platform selector must stay inside the editor');
   await field('#trial-host [data-tree-module="Amazon:ads"]').click();
   assert(await field('#trial-host [data-work=saveRollout]').isEnabled());
   assert.match(await field('#trial-host .rollout-pills').innerText(),/Amazon/);
   await expectFeedback('campaign-choice','campaign-update');
+  assert.equal(await page.locator('#trial-host .campaign-network path.connected').count(),1);
+  const amazon = field('#trial-host .campaign-node.connected');
+  assert.match(await amazon.innerText(),/Amazon/);
+  await amazon.press('Enter');
+  assert(await field('#trial-host [data-tree-module="Amazon:detail"]').evaluate(el => el.matches(':focus')));
+  const other = field('#trial-host .campaign-related');
+  await other.press('Enter');
+  assert(await field('#trial-host .rollout-summary .listing-actions button').isVisible());
+  await other.press('Enter');
+  assert(!(await field('#trial-host .rollout-summary .listing-actions button').isVisible()));
+  assert.equal(await page.evaluate(()=>window.scrollX),0,'The rail should stay in view');
+  await page.evaluate(()=>document.querySelector('#content').scrollTop=0);
   await field('#subnav [data-engine=flow]').click();
   await field('#flow-host #budget').waitFor();
   await expectFeedback('campaign-mode');
@@ -57,12 +72,33 @@ async function desktop(page,url,{width,height}) {
   await method.click();
   await expectFeedback();
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await field('#flow-host #budget').fill('135');
+  const daily = field('#flow-host #budget');
+  const dates = page.locator('#flow-host .date-pair input');
+  const estimate = field('#flow-host .campaign-estimate strong');
+  const checkEstimate = async expected => assert.equal(await estimate.innerText(),expected);
+  const start = await dates.first().inputValue();
+  const end = await dates.last().inputValue();
+  await daily.fill('135');
+  await dates.first().fill('2026-03-07');
+  await dates.last().fill('2026-03-09');
+  await checkEstimate('$405');
+  await dates.last().fill('2026-03-06');
+  await checkEstimate('—');
+  await dates.last().fill('2026-03-07');
+  await checkEstimate('$135');
+  await daily.fill('');
+  await checkEstimate('—');
+  await daily.fill('135');
+  await dates.first().fill(start);
+  await dates.last().fill(end);
+  const beforeTranslation = await estimate.innerText();
   await field('.site-header .language-control .unified-select-trigger').click();
   await field('.unified-select-popup [data-option-index="2"]').click();
   await page.waitForFunction(()=>document.documentElement.lang==='en');
   await verify();
   assert.equal(await field('#flow-host #budget').inputValue(),'135');
+  assert.equal(await field('#flow-host .config-panel .input-unit span').innerText(),'USD / day');
+  await checkEstimate(beforeTranslation);
   await field('#flow-guide #launch').click();
   await field('#flow-guide #collapse').click();
   await verify();

@@ -101,6 +101,151 @@
     }
   }
 
+  // The brief can own the workflow links after a method is selected.
+  // In that state, provide shortcuts to the existing controls in the inspector.
+  // Leave the brief and the native handlers intact, including on smaller screens.
+  const toolsOpen = {trial:false,flow:false};
+  function disclosure(root,panel,engine) {
+    let button = panel.querySelector('.campaign-related');
+    const refresh = () => {
+      if (!panel.isConnected) return;
+      const open = toolsOpen[engine];
+      button.setAttribute('aria-expanded',String(open));
+      panel.querySelector('.campaign-shortcuts')?.remove();
+      if (!open || panel.querySelector('[data-workflow-links]')) return;
+      const originals = root.querySelectorAll('[data-listing-brief] [data-workflow-links] button');
+      if (!originals.length) return;
+      const shortcuts = document.createElement('div');
+      shortcuts.className = 'listing-actions campaign-shortcuts';
+      for (const original of originals) {
+        const entry = action('campaign-shortcut',() => original.click());
+        entry.textContent = original.textContent;
+        entry.disabled = original.disabled;
+        shortcuts.append(entry);
+      }
+      button.after(shortcuts);
+    };
+    if (!button) {
+      button = action('campaign-related',() => {
+        toolsOpen[engine] = !toolsOpen[engine];
+        refresh();
+      });
+      panel.append(button);
+    }
+    button.textContent = label('上架、排期与复盘','Listing, schedule & reporting');
+    button.setAttribute('aria-expanded',String(toolsOpen[engine]));
+    if (toolsOpen[engine]) requestAnimationFrame(refresh);
+  }
+
+  // Read the live date inputs, not the saved draft. UTC date values avoid DST
+  // shifts. A missing/invalid date or budget must never look like a quotation.
+  function schedule(panel) {
+    const budget = panel.querySelector('#budget');
+    const [from,to] = panel.querySelectorAll('.date-pair input');
+    if (!budget || !to) return;
+    const unit = budget.closest('.input-unit')?.querySelector('span');
+    if (unit) {
+      unit.dataset.noI18n = '';
+      unit.textContent = label('USD / 天','USD / day');
+    }
+    let forecast = panel.querySelector('.campaign-estimate');
+    if (!forecast) {
+      forecast = document.createElement('output');
+      forecast.className = 'campaign-estimate';
+      forecast.dataset.noI18n = '';
+      forecast.innerHTML = '<span></span><strong></strong>';
+      to.closest('.field').after(forecast);
+      panel.addEventListener('input',e => {
+        if (e.target === budget || e.target === from || e.target === to) {
+          const old = forecast.lastElementChild.textContent;
+          update();
+          if (old !== forecast.lastElementChild.textContent) feedback(forecast.lastElementChild,'amount');
+        }
+      });
+    }
+    function update() {
+      const days = 1 + (to.valueAsNumber-from.valueAsNumber)/86400000;
+      const total = budget.valueAsNumber*days;
+      const valid = days >= 1 && budget.validity.valid && Number.isFinite(total) && total > 0;
+      const copy = valid ? label('计划预算 · '+days+' 天','Planned · '+days+(days===1?' day':' days')) :
+        label('请核对日预算和日期','Check daily budget and dates');
+      const amount = valid ? new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',
+        minimumFractionDigits:0,maximumFractionDigits:2}).format(total) : '—';
+      forecast.firstElementChild.textContent = copy;
+      forecast.lastElementChild.textContent = amount;
+    }
+    update();
+  }
+
+  // This small route map is also an index. Each destination is bound to the
+  // corresponding live group, including a merchant's chosen third platform.
+  function channelMap(root,panel) {
+    const branches = Array.from(root.querySelectorAll('.tree-branch'));
+    if (branches.length !== 3) return;
+    let chart = panel.querySelector('.campaign-network');
+    if (!chart) {
+      chart = document.createElement('div');
+      chart.className = 'campaign-network';
+      chart.dataset.noI18n = '';
+      chart.innerHTML = '<svg viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true">'+
+        '<path d="M150 0 V14 C150 44 50 23 50 72"/><path d="M150 0 V72"/><path d="M150 0 V14 C150 44 250 23 250 72"/></svg>';
+      const image = root.querySelector('.tree-root img')?.cloneNode();
+      if (image) {
+        image.removeAttribute('id');
+        image.alt = '';
+        chart.prepend(image);
+      }
+      panel.querySelector('.rollout-summary-heading')?.after(chart);
+    }
+    const paths = chart.querySelectorAll('path');
+    branches.forEach((branch,index) => {
+      const mark = branch.querySelector('.branch-mark');
+      const name = branch.querySelector('.native-picker select')?.selectedOptions[0]?.textContent ||
+        branch.querySelector('h3')?.textContent || '';
+      const count = branch.querySelectorAll('input:checked').length;
+      let button = chart.querySelectorAll('button')[index];
+      if (!button) {
+        button = action('campaign-node',() => {
+          const first = branch.querySelector('.tree-tactic input,.tree-config');
+          first?.focus({preventScroll:true});
+          branch.scrollIntoView({block:'nearest',behavior:motion.matches?'smooth':'instant'});
+        });
+        if (mark) button.append(mark.cloneNode(true));
+        button.append(document.createElement('small'));
+        chart.append(button);
+      }
+      paths[index].classList.toggle('connected',count>0);
+      button.classList.toggle('connected',count>0);
+      button.lastElementChild.textContent = name + (count ? ' · '+count : '');
+      button.title = label('定位到 ','Jump to ')+name;
+    });
+  }
+
+  function desktopLayout(root,engine) {
+    const single = engine === 'trial';
+    const panel = root.querySelector(single ? '.rollout-summary' : '.config-panel');
+    if (!panel) return;
+    disclosure(root,panel,engine);
+    if (single) {
+      channelMap(root,panel);
+    } else {
+      const header = root.querySelector('.map-card .map-toolbar');
+      const current = root.querySelector('.map-canvas > .map-root');
+      if (current && header) header.before(current);
+      // Use the engine's full selection, including items hidden by filters.
+      const summary = root.querySelector('.map-card .map-root');
+      const count = Number(summary?.querySelector('.root-bottom span')?.textContent.match(/\d+/)?.[0]);
+      const caption = summary?.querySelector('.root-sku');
+      if (caption && count > 1) {
+        caption.dataset.noI18n = '';
+        const more = count - 1;
+        caption.textContent = label('另有 '+more+' 件商品共同配置',
+          'Shared settings with '+more+(more === 1 ? ' other product' : ' other products'));
+      }
+      schedule(panel);
+    }
+  }
+
   function controls() {
     const {route,engine,roots} = app();
     if (route !== 'work') return;
@@ -115,6 +260,7 @@
         title.textContent = label('推广方式','Promotion methods');
       }
     }
+    desktopLayout(root,engine);
     group.dataset.noI18n = '';
     group.setAttribute('aria-label',label('商品数量','Product scope'));
     group.querySelector('[data-engine=trial]').textContent = label('单商品','Single product');
@@ -247,10 +393,17 @@
       if (previous === selected(current) || !motion.matches) return;
       if (!previous) feedback(current.matches('input') ? current :
         current.querySelector('.tiny-check,.check,.store-indicator'),'mark');
+      else if (name === 'data-method') feedback(current,'off');
       const product = name === 'data-product' || name === 'data-store-product';
-      const changed = product ? '.tree-root img,.map-root .root-product' :
+      const changed = product ? '.tree-root img,.map-card > .map-root' :
         '.rollout-summary-heading p,.footer-summary';
       feedback(root.querySelector(changed),'summary');
+      if (!product && engine === 'trial') {
+        const branches = [...root.querySelectorAll('.tree-branch')];
+        const index = branches.indexOf(current.closest('.tree-branch'));
+        const line = root.querySelectorAll('.campaign-network path')[index];
+        if (line?.classList.contains('connected')) feedback(line,'path');
+      }
     });
   },true);
   for (const event of ['integration-route-change','flow-basic-ready','ui-language-change']) document.addEventListener(event,mount);

@@ -19,7 +19,10 @@
     upload:'M12 15V3m-4 4 4-4 4 4M4 14v6h16v-6', download:'M12 3v12m-4-4 4 4 4-4M4 15v6h16v-6',
     edit:'m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15v5Z',
     list:'M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h11',
-    right:'m9 6 6 6-6 6',
+    right:'m9 6 6 6-6 6', left:'m15 6-6 6 6 6',
+    panel:'M4 4h16v16H4zM14 4v16',
+    tag:'M3 4h9l9 9-8 8-10-10zM8 8h.1',
+    barcode:'M3 5v14M7 5v14M10 5v14M16 5v14M20 5v14',
     grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     image:'M3 3h18v18H3zM3 16l5-5 5 5 3-3 5 5M14 7h.01',
     price:'M12 3v18m5-15H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6',
@@ -33,7 +36,7 @@
   const icon = key => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key] || paths.box}"/></svg>`;
   const action = (key, label, glyph, extra = '', primary = false) => `<button type="button" class="fcc-btn${primary ? ' fcc-primary' : ''}" data-fc-catalog-action="${key}" ${extra}>${glyph ? icon(glyph) : ''}${label}</button>`;
   const state = { search:'', store:'all', category:'all', sort:'original', incomplete:false };
-  let visiblePane = 'library', presentation = 'list';
+  let visiblePane = 'library', presentation = 'list', samplesOpen = true;
   let root, host, surface, installed = false, installing = false, scheduled = false, fullRenderPending = false, items = [], shown = [], listingOpen = false, editing = false;
   const cssURL = new URL('catalog-surface.css', document.currentScript?.src || new URL('studio/catalog-surface.js', location.href)).href;
 
@@ -71,6 +74,11 @@
     return [['all', L('全部', 'All')], ...categories.map(c => [c, categoryLabel(c)])].map(([key, label]) => `<button type="button" data-fc-catalog-category="${E(key)}" aria-pressed="${state.category === key}">${E(label)}<small>${N(key === 'all' ? scoped.length : scoped.filter(p => p.category === key).length)}</small></button>`).join('');
   }
 
+  function priceHTML(product, value = money(product.price,product.currency)) {
+    if (value === '—') return `<small>${L('未提供','Not provided')}</small>`;
+    return `${value} <small>${E(product.currency || L('币种未填写','Currency missing'))}</small>`;
+  }
+
   function productHTML(product, selectedId) {
     const selected = product.id === selectedId;
     const title = name(product);
@@ -78,13 +86,54 @@
     const category = categoryLabel(product.category || '') || L('未分类','Uncategorized');
     const metadata = [product.sku,product.original.brand].filter(Boolean).join(' · ');
     const description = [L('查看','View') + ' ' + title, metadata, category, product.platforms.join(', '), price,product.currency].filter(Boolean).join(' · ');
-    return `<button type="button" class="fcc-product" data-fc-catalog-product="${E(product.id)}" aria-pressed="${selected}" aria-label="${E(description)}">
-      <span class="fcc-product-photo">${photo(product)}</span>
-      <span class="fcc-product-info"><strong class="fcc-product-name">${E(title)}</strong><span class="fcc-product-sku">${E(metadata) || '—'}</span></span>
-      <span class="fcc-product-category">${E(category)}</span>
-      <span class="fcc-platforms">${product.platforms.map(p => `<span>${E(p)}</span>`).join('')}</span>
-      <span class="fcc-price">${price} <small>${E(product.currency || '')}</small></span>
-      <span class="fcc-indicator">${icon(selected ? 'check' : 'right')}</span></button>`;
+    return `<tr class="fcc-record" data-current="${selected}">
+      <td class="fcc-identity">
+        <button type="button" class="fcc-product" data-fc-catalog-product="${E(product.id)}" aria-pressed="${selected}" aria-label="${E(description)}">
+          <span class="fcc-product-photo">${photo(product)}</span>
+          <span class="fcc-product-info"><strong class="fcc-product-name">${E(title)}</strong><span class="fcc-brand">${E(product.original.brand || product.sku || '—')}</span></span>
+        </button>
+      </td>
+      <td class="fcc-product-sku">${E(product.sku || '—')}</td>
+      <td class="fcc-product-category">${E(category)}</td>
+      <td class="fcc-platforms">${product.platforms.map(p => `<span>${E(p)}</span>`).join('')}</td>
+      <td class="fcc-price">${priceHTML(product,price)}</td>
+      <td class="fcc-indicator" aria-hidden="true">${icon(selected ? 'check' : 'right')}</td>
+    </tr>`;
+  }
+
+  // This shelf is separate from the store's listings, totals, filters and current selection.
+  function samplePreview() {
+    if (!items.length || state.search || state.incomplete || state.category !== 'all' || state.sort !== 'original') return [];
+    const catalog = I().catalog();
+    if (!I().current()?.demo || catalog.some(p => !p.demo || window.FCListingMerchantView?.isMerchant(p))) return [];
+    const listed = new Set(items.map(p => p.id));
+    const records = new Map(catalog.map(p => [p.id, p]));
+    return (window.FCproducts || []).flatMap(sample => {
+      const record = records.get('flow:' + sample.id);
+      if (!sample.demo || !sample.n || !record || listed.has(record.id)) return [];
+      return [{ ...record, n:sample.n, brand:sample.brand, image:window.FCCardImage?.(sample.image) || sample.image }];
+    }).slice(0,5);
+  }
+
+  function samplesHTML() {
+    const samples = samplePreview();
+    if (!samples.length) return '';
+    return `<div class="fcc-sample-heading">
+        <button type="button" data-fc-catalog-action="toggle-samples" aria-expanded="${samplesOpen}" aria-controls="fcc-sample-strip">
+          ${icon('right')}${L('本店未上架样品', 'Unlisted samples')}</button>
+        <span>${L('出海试销 · 演示样品库', 'Trial Commerce · Demo samples')}</span>
+        ${action('sample-library',L('查看商品库','View library'),'launch')}
+      </div>
+      <div id="fcc-sample-strip" ${samplesOpen ? '' : 'hidden'}>${samples.map(sample => {
+        const title = name(sample);
+        const price = money(sample.price,sample.currency);
+        const open = L('编辑上架资料', 'Listing details') + ' · ' + title;
+        return `<button type="button" data-fc-catalog-action="open-sample" data-sample-n="${Number(sample.n)}" title="${E(open)}" aria-label="${E(open)}">
+          <span class="fcc-product-photo">${photo(sample)}${icon('launch')}</span>
+          <strong>${E(title)}</strong>
+          <small>${E(sample.sku)}<span>${price === '—' ? E(sample.brand) : price + ' ' + E(sample.currency)}</span></small>
+        </button>`;
+      }).join('')}</div>`;
   }
 
   function displaySwitch() {
@@ -131,14 +180,21 @@
     const media = product.image
       ? `<button type="button" class="fcc-detail-photo" data-fc-catalog-action="zoom" aria-label="${E(L('查看大图','Enlarge image') + ' · ' + name(product))}">${photo(product,true)}${icon('zoom')}</button>`
       : `<div class="fcc-detail-photo">${photo(product,true)}</div>`;
-    return `<div class="fcc-detail-head">
+    const index = shown.findIndex(p => p.id === product.id);
+    const paging = index < 0 ? L('筛选范围外', 'Outside current filter') : `
+      <span>${N(index+1)} / ${N(shown.length)}</span>
+      <button type="button" class="fcc-icon-btn" aria-label="${L('上一件商品','Previous product')}" data-fc-catalog-action="previous" ${index === 0 ? 'disabled' : ''}>${icon('left')}</button>
+      <button type="button" class="fcc-icon-btn" aria-label="${L('下一件商品','Next product')}" data-fc-catalog-action="next" ${index === shown.length-1 ? 'disabled' : ''}>${icon('right')}</button>`;
+    return `<div class="fcc-inspector-bar">${icon('panel')}<strong>${L('商品详情','Product details')}</strong>${paging}</div>
+      <div class="fcc-detail-head">
         ${media}
-        <div class="fcc-detail-heading"><small>${E(product.original.brand || storeName(product.store) || '')}${!shown.some(p => p.id === product.id) ? ' · ' + L('筛选范围外', 'Outside current filter') : ''}</small>
-          <h2>${E(name(product))}</h2>
-          <div class="fcc-detail-price">${money(product.price, product.currency)} <small>${E(product.currency || L('币种未填写', 'Currency missing'))}</small></div>
+        <div class="fcc-detail-heading">
+          <div><small>${E(product.original.brand || storeName(product.store) || '')}</small><h2>${E(name(product))}</h2></div>
+          <div class="fcc-detail-price">${priceHTML(product)}</div>
         </div>
+        <div class="fcc-detail-meta"><span>SKU <strong>${E(product.sku || '—')}</strong></span><span>${icon('platform')}${E(storeName(product.store) || '—')}</span></div>
       </div>
-      <div class="fcc-detail-meta"><div class="fcc-meta-row"><span>${L('店铺', 'Store')}</span><strong>${E(storeName(product.store) || '—')}</strong></div><div class="fcc-meta-row"><span>SKU</span><strong>${E(product.sku || '—')}</strong></div></div>
+      <div class="fcc-detail-actions">${action('listing', L('编辑上架资料', 'Listing details'), 'edit', '', true)}${action('promote', L('商品投流', 'Promote'), 'launch')}${action('monitor', L('查看监控', 'Monitor'), 'chart')}</div>
       <section class="fcc-channels"><h3>${L('销售渠道','Sales channels')}</h3>${listingRows(product)}</section>
       <section class="fcc-readiness"><div class="fcc-readiness-heading"><strong>${L('基础资料', 'Core details')}</strong><span>${product.complete} / 4</span></div>
         <div class="fcc-checks">${checks.map(([key, label]) => {
@@ -147,13 +203,13 @@
           return `<span class="fcc-check" data-complete="${complete}" title="${description}" role="img" aria-label="${description}">${icon(complete ? 'check' : 'alert')}<span>${label}</span></span>`;
         }).join('')}</div>
       </section>
-      ${risks.length ? `<div class="fcc-risk">${action('risks', L('商品预警', 'Product alerts') + ' · ' + N(risks.length), 'alert')}</div>` : ''}<div class="fcc-detail-actions">${action('listing', L('编辑上架资料', 'Listing details'), 'edit', '', true)}${action('promote', L('商品投流', 'Promote'), 'launch')}${action('monitor', L('查看监控', 'Monitor'), 'chart')}</div>${variantsHTML(product)}`;
+      ${risks.length ? `<div class="fcc-risk">${action('risks', L('商品预警', 'Product alerts') + ' · ' + N(risks.length), 'alert')}</div>` : ''}${variantsHTML(product)}`;
   }
 
   function skeleton() {
     return `<section class="fc-catalog" data-no-i18n data-pane="${visiblePane}">
       <header class="fcc-header"><div class="fcc-title">
-        <h1>${L('商品中心', 'Product center')}</h1><span class="fcc-source">${L('演示上架','Demo listings')}</span>
+        <h1>${L('商品中心', 'Product library')}</h1><span class="fcc-source">${L('演示上架','Demo listings')}</span>
         <div class="fcc-summary" data-fcc-summary></div></div><div class="fcc-actions">${action('list-product', L('去上架', 'List a product'), 'launch')}${action('import', L('导入商品', 'Import products'), 'upload')}${action('add', L('新增商品', 'Add product'), 'plus', '', true)}</div></header>
       <div class="fcc-view-switch" role="group" aria-label="${E(L('商品视图', 'Product view'))}">
         ${action('show-library', L('商品目录', 'Product library'), 'grid', 'aria-pressed="true"')}
@@ -165,8 +221,20 @@
       <div class="fcc-toolbar"><label class="fcc-search">${icon('search')}<input id="fcc-search" data-fc-catalog-search type="search" value="${E(state.search)}" placeholder="${E(L('搜索商品、SKU、品牌', 'Search product, SKU or brand'))}" aria-label="${E(L('搜索商品、SKU、品牌', 'Search product, SKU or brand'))}"></label>
       <div class="fcc-select"><select id="fcc-sort" data-fc-catalog-filter="sort" aria-label="${E(L('排序', 'Sort'))}">${[['original',L('默认排序', 'Default order')], ['name',L('商品名称', 'Product name')], ['price-asc',L('价格由低到高', 'Price: low to high')], ['price-desc',L('价格由高到低', 'Price: high to low')]].map(([value, label]) => `<option value="${value}" ${state.sort === value ? 'selected' : ''}>${label}</option>`).join('')}</select></div>
       <button type="button" class="fcc-filter-reset" data-fc-catalog-action="incomplete" aria-pressed="${state.incomplete}">${icon('alert')}${L('待补资料', 'Missing details')}</button><button type="button" class="fcc-filter-reset" data-fc-catalog-action="reset" title="${E(L('清除筛选', 'Clear filters'))}">${icon('reset')}<span>${L('重置', 'Reset')}</span></button></div>
-      <div class="fcc-column-labels" aria-hidden="true"><span>${L('商品','Product')}</span><span class="fcc-product-category">${L('类目','Category')}</span><span>${L('销售渠道','Channels')}</span><span>${L('售价','Price')}</span></div>
-      <div class="fcc-grid" data-fcc-grid></div></section><aside class="fcc-detail" data-fcc-detail aria-label="${E(L('当前商品详情', 'Selected product details'))}"></aside></div></section>`;
+      <table class="fcc-records" aria-label="${L('已上架商品','Listed products')}">
+        <thead class="fcc-column-labels"><tr>
+          <th scope="col"><span>${icon('box')}${L('商品','Product')}</span></th>
+          <th scope="col" class="fcc-product-sku"><span>${icon('barcode')}SKU</span></th>
+          <th scope="col" class="fcc-product-category"><span>${icon('tag')}${L('类目','Category')}</span></th>
+          <th scope="col" class="fcc-platforms"><span>${icon('platform')}${L('销售渠道','Channels')}</span></th>
+          <th scope="col" class="fcc-price"><span>${icon('price')}${L('售价','Price')}</span></th>
+          <th scope="col" class="fcc-indicator" aria-label="${L('已选','Selected')}"></th>
+        </tr></thead>
+        <tbody class="fcc-grid" data-fcc-grid></tbody>
+      </table>
+      <section class="fcc-samples" data-fcc-samples></section>
+      </section>
+      <aside class="fcc-detail" data-fcc-detail aria-label="${E(L('当前商品详情', 'Selected product details'))}"></aside></div></section>`;
   }
 
   function render(full = false) {
@@ -185,9 +253,12 @@
     surface.classList.toggle('fcc-no-listings', !items.length);
     surface.querySelector('[data-fcc-categories]').innerHTML = categoriesHTML();
     surface.querySelector('[data-fcc-count]').textContent = shown.length === items.length ? '' : `${N(shown.length)} / ${N(items.length)}`;
-    surface.querySelector('[data-fcc-grid]').innerHTML = !items.length
+    const records = shown.map(item => productHTML(item,selectedId)).join('');
+    const empty = records ? '' : !items.length
       ? `<div class="fcc-empty">${icon('box')}<h3>${L('当前店铺暂无上架商品', 'No listings in this store')}</h3>${action('list-product', L('选择商品上架', 'Choose a product to list'), 'launch')}</div>`
-      : shown.map(item => productHTML(item,selectedId)).join('') || `<div class="fcc-empty">${icon('search')}<h3>${L('没有匹配的商品', 'No matching products')}</h3>${action('reset', L('清除筛选', 'Clear filters'), 'reset')}</div>`;
+      : `<div class="fcc-empty">${icon('search')}<h3>${L('没有匹配的商品', 'No matching products')}</h3>${action('reset', L('清除筛选', 'Clear filters'), 'reset')}</div>`;
+    surface.querySelector('[data-fcc-grid]').innerHTML = records || `<tr><td colspan="6">${empty}</td></tr>`;
+    surface.querySelector('[data-fcc-samples]').innerHTML = samplesHTML();
     surface.querySelector('[data-fcc-detail]').innerHTML = detailHTML(items.find(p => p.id === selectedId));
     surface.querySelector('[data-fc-catalog-action="incomplete"]').setAttribute('aria-pressed', String(state.incomplete));
     surface.querySelector('#fcc-sort').value = state.sort;
@@ -235,15 +306,19 @@
       {duration:190, easing:'cubic-bezier(.2,.75,.25,1)'});
   }
 
-  async function choose(id) {
+  async function choose(id, paging) {
     if (id !== I().current()?.id) {
       await window.FlowListing?.flush();
       if (I().route !== 'catalog' || !I().select(id)) return false;
       I().refreshStudioContext();
       render();
+      surface.querySelector('.fcc-detail').scrollTop = 0;
       reveal('.fcc-detail-head');
     }
-    focusSelection(id);
+    if (paging) {
+      const control = surface.querySelector(`[data-fc-catalog-action="${paging}"]:enabled`) || surface.querySelector('.fcc-inspector-bar button:enabled');
+      control?.focus({preventScroll:true});
+    } else focusSelection(id);
     return true;
   }
 
@@ -348,6 +423,27 @@
   }
 
   async function handleAction(key, button) {
+    if (key === 'previous' || key === 'next') {
+      const index = shown.findIndex(p => p.id === I().current()?.id);
+      const target = shown[index + (key === 'next' ? 1 : -1)];
+      if (index >= 0 && target) return choose(target.id,key);
+      return;
+    }
+    if (key === 'toggle-samples') {
+      samplesOpen = !samplesOpen;
+      button.setAttribute('aria-expanded',String(samplesOpen));
+      surface.querySelector('#fcc-sample-strip').hidden = !samplesOpen;
+      if (samplesOpen) reveal('#fcc-sample-strip');
+      return;
+    }
+    if (key === 'open-sample') {
+      const store = FCStoreListings.storeKey();
+      await window.FlowListing?.flush();
+      if (I().route !== 'catalog' || store !== FCStoreListings.storeKey() || !button.isConnected) return;
+      const sample = samplePreview().find(p => p.n === Number(button.dataset.sampleN));
+      if (sample && window.FCHub?.ready) window.FCHub.open(sample.n,FCStoreListings.editorPlatform(),0);
+      return;
+    }
     if (key === 'layout-list' || key === 'layout-grid') {
       if (key === 'layout-' + presentation) return;
       presentation = key === 'layout-list' ? 'list' : 'grid';
@@ -370,7 +466,7 @@
     if (key === 'incomplete') { state.incomplete = !state.incomplete; render(); return; }
     if (key === 'add-variant') return variantDialog(null, button);
     if (key === 'variant-io') return ioDialog(button);
-    if (key === 'list-product') return window.FCHub.listingLibrary();
+    if (key === 'list-product' || key === 'sample-library') return window.FCHub.listingLibrary();
     if (key === 'listing' || key === 'list-on') return openListing(button.dataset.platform);
     if (key === 'delist') {
       const item = items.find(p => p.id === I().current()?.id);
@@ -418,7 +514,8 @@
     catch (error) { console.warn('Catalogue kept its native layout:', error.message); installing = false; return; }
     installed = true;
     root.addEventListener('click', event => {
-      const button = event.target.closest('[data-fc-catalog-action],[data-fc-catalog-product],[data-fc-catalog-category],[data-fc-catalog-variant]');
+      const button = event.target.closest('[data-fc-catalog-action],[data-fc-catalog-product],[data-fc-catalog-category],[data-fc-catalog-variant]')
+        || event.target.closest('.fcc-record')?.querySelector('[data-fc-catalog-product]');
       if (!button || button.closest('.fcc-dialog') || I().route !== 'catalog') return;
       const data = button.dataset;
       if (data.fcCatalogCategory) {
@@ -430,6 +527,19 @@
       if (data.fcCatalogProduct) { choose(data.fcCatalogProduct).catch(error => I().notify(error.message)); return; }
       if (data.fcCatalogVariant) { try { variantDialog(data.fcCatalogVariant, button); } catch(error) { I().notify(error.message); } return; }
       Promise.resolve(handleAction(data.fcCatalogAction, button)).catch(error => I().notify(error.message));
+    });
+    root.addEventListener('keydown', event => {
+      const row = event.target.closest('[data-fc-catalog-product]');
+      if (!row || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || I().route !== 'catalog') return;
+      const keys = presentation === 'list' ? ['ArrowUp','ArrowDown'] : ['ArrowLeft','ArrowRight'];
+      const direction = keys.indexOf(event.key);
+      if (direction === -1) return;
+      event.preventDefault();
+      const index = shown.findIndex(p => p.id === row.dataset.fcCatalogProduct);
+      const target = shown[index + (direction ? 1 : -1)];
+      if (index >= 0 && target) choose(target.id).then(ok => {
+        if (ok) root.activeElement?.scrollIntoView({block:'nearest'});
+      }).catch(error => I().notify(error.message));
     });
     root.addEventListener('input', event => { if (event.target.hasAttribute('data-fc-catalog-search')) { state.search = event.target.value; render(); } });
     root.addEventListener('change', event => { const key = event.target.dataset.fcCatalogFilter; if (key) { state[key] = event.target.value; render(); } });

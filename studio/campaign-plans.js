@@ -95,12 +95,12 @@
     const byId = new Map(methods.map(method => [method.id, method]));
     const emptyState = (message,multiple) => `<div class="cp-empty">
       <svg aria-hidden="true" viewBox="0 0 76 54" fill="none" stroke-width="1.4" stroke-linejoin="round">
-        <path d="M4 49h68" stroke="#d8d6ce"/>
-        ${multiple ? '<rect x="25" y="7" width="43" height="39" rx="5" fill="#fdebe3" stroke="#f7cab6" transform="rotate(8 46 27)"/>' : ''}
-        <rect x="11" y="10" width="45" height="39" rx="5" fill="white" stroke="#76766b"/>
-        <path d="M18 19h20" stroke="#24241f"/>
-        <path d="M18 26h30M18 32h22M18 38h15" stroke="#d8d6ce"/>
-        <circle cx="54" cy="38" r="10" fill="#e6532d" stroke="#e6532d"/>
+        <path d="M4 49h68" stroke="#d9d8df"/>
+        ${multiple ? '<rect x="25" y="7" width="43" height="39" rx="5" fill="#f1ecfb" stroke="#f1ecfb" transform="rotate(8 46 27)"/>' : ''}
+        <rect x="11" y="10" width="45" height="39" rx="5" fill="white" stroke="#6b6976"/>
+        <path d="M18 19h20" stroke="#201e26"/>
+        <path d="M18 26h30M18 32h22M18 38h15" stroke="#d9d8df"/>
+        <circle cx="54" cy="38" r="10" fill="#6941b2" stroke="#6941b2"/>
         <path d="M54 33v10M49 38h10" stroke="#ffffff"/>
       </svg>
       <span>${message}</span>

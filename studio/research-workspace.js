@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const stylesheet = new URL('research-workspace.css', document.currentScript.src).href;
-  const tone = ['#24241f', '#e6532d', '#dcab67', '#a79786', '#78796e'];
+  const tone = ['#201e26', '#6941b2', '#9584ba', '#c2b8da', '#73717d'];
   const icons = {
     country:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
     channel:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 20h8m-4-3v3"/>',
@@ -339,7 +339,8 @@
       if(!el?.isConnected || !scroller || typeof scroller.scrollBy!=='function')return;
       const bounds=scroller.getBoundingClientRect();
       if(bounds.height<=0)return;
-      let visibleTop=Math.max(0,bounds.top);
+      const header=document.querySelector('.site-header');
+      let visibleTop=Math.max(0,bounds.top,header?.getBoundingClientRect().bottom||0);
       for(const id of ['subnav','ops-panel']){
         const bar=document.getElementById(id);
         if(!bar || window.getComputedStyle(bar).position!=='sticky')continue;
@@ -388,6 +389,21 @@
       view='candidates';render();
     }
   }
+  // The shell owns the sticky toolbar and the scroll container. Measure on
+  // resize only, so showing a shortlist or switching language keeps both rails aligned.
+  let sizing;
+  function sizeWorkspace() {
+    if(!app?.isConnected)return;
+    const scroll=document.getElementById('content'), host=app.getRootNode().host;
+    if(!scroll || !host)return;
+    const viewport=scroll.getBoundingClientRect();
+    const start=host.getBoundingClientRect().top+scroll.scrollTop;
+    const sticky=document.getElementById('ops-panel');
+    const header=document.querySelector('.site-header');
+    const pin=sticky && getComputedStyle(sticky).position==='sticky' ? start : header?.getBoundingClientRect().bottom;
+    app.style.setProperty('--rw-available',Math.max(0,viewport.bottom-start)+'px');
+    app.style.setProperty('--rw-pinned',Math.max(0,(pin||0)-viewport.top)+'px');
+  }
   function mount() {
     const integration=window.Integration;
     if(!integration?.roots)return;
@@ -396,10 +412,15 @@
     root?.host.toggleAttribute('data-rw-research',active);
     const next=active?root?.getElementById('app'):null;
     if(app!==next){
+      sizing?.disconnect();
       observer?.disconnect();app?.removeEventListener('click',clicked,true);app?.removeEventListener('input',input);
       app=next;
       if(next){
         addStyle(root);addStyle(document.head);app.addEventListener('click',clicked,true);app.addEventListener('input',input);
+        if(window.ResizeObserver) {
+          sizing=new ResizeObserver(sizeWorkspace);
+          for(const el of document.querySelectorAll('#content,#subnav,#ops-panel,.site-header'))sizing.observe(el);
+        }
         observer=new MutationObserver(schedule);
         observer.observe(app,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['hidden','aria-pressed']});
       }

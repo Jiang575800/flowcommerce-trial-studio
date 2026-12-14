@@ -16,7 +16,7 @@
 }
 .campaign-plans .section-card .section-heading {padding:0;margin:0 0 12px;border:0}
 .campaign-plans .section-card .section-heading h2 {font-size:16px!important;display:flex;align-items:center;gap:8px}
-.campaign-plans .section-heading .badge {background:#edece6;color:#696960;border-radius:6px;padding:2px 6px}
+.campaign-plans .section-heading .badge {background:#f1f1f4;color:#6b6976;border-radius:6px;padding:2px 6px}
 .campaign-plans .cp-list {
   display:grid;
   grid-template-columns:repeat(auto-fit, minmax(min(100%, 310px), 1fr));
@@ -28,10 +28,10 @@
   gap:10px;
   min-width:0;
   padding:14px;
-  border:1px solid #e6e4dd;
+  border:1px solid #e9e8ed;
   border-radius:14px;
   background:white;
-  color:#24241f;
+  color:#201e26;
   overflow-wrap:anywhere;
   line-height:1.5;
 }
@@ -49,18 +49,18 @@
   gap:6px 10px;
   justify-content:space-between;
   font-size:13px;
-  color:#696960;
+  color:#6b6976;
 }
 .campaign-plans .cp-meta span {
-  background:#fcebe3;
-  color:#24241f;
+  background:#f1ecfb;
+  color:#201e26;
   border-radius:6px;
   padding:3px 9px;
 }
 .campaign-plans .cp-tags {justify-content:flex-start;gap:5px}
 .campaign-plans .cp-tags span {
   background:white;
-  border:1px solid #e5e5e0;
+  border:1px solid #e9e8ed;
   padding:3px 8px;
   border-radius:8px;
   max-width:100%;
@@ -70,11 +70,11 @@
   font-weight:600;
   cursor:pointer;
   padding-block:11px;
-  border-top:1px solid #e6e4dd;
+  border-top:1px solid #e9e8ed;
   min-height:44px;
 }
 .campaign-plans .campaign-single summary:focus-visible {
-  outline:2px solid #24241f;
+  outline:2px solid #201e26;
   outline-offset:2px;
   border-radius:6px;
 }
@@ -85,15 +85,15 @@
   margin:0 0 8px;
   font-size:14px;
   line-height:1.55;
-  color:#696960;
+  color:#6b6976;
 }
 .campaign-plans .section-card .cp-empty {
   display:grid;justify-items:center;gap:12px;padding:32px 8px 24px;margin:0;
-  border-top:1px solid #dedcd4;color:#696960;
+  border-top:1px solid #e9e8ed;color:#6b6976;
 }
 .campaign-plans .cp-empty svg {width:75px;height:53px;display:block}
-.campaign-plans .cp-empty button.btn {border-color:#e6e4dd;color:#24241f;font-size:13px!important}
-.campaign-plans .cp-footer {padding-top:8px;border-top:1px solid #e6e4dd}
+.campaign-plans .cp-empty button.btn {border-color:#e9e8ed;color:#201e26;font-size:13px!important}
+.campaign-plans .cp-footer {padding-top:8px;border-top:1px solid #e9e8ed}
 .campaign-plans .cp-budget strong {font-size:15px;color:#222}
 .campaign-monitor-notice {
   margin:8px 0;
