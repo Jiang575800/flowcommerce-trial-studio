@@ -163,7 +163,7 @@ function sync(st){
 window.FCpack=(n,data)=>{engine.supply(n,data);loaded.add(n)};
 async function ensureEngine(){
  if(engine)return;
- await Promise.all([script('data.js'),script('engine.js')]);
+ await Promise.all([script('data.js'),script('engine.js'),script('listing/rich-content.js')]);
  if(engine)return;
  window.FCListingCopy.bind(window.FCsampleData.art.items);
  panel.innerHTML=window.FCmarkup;

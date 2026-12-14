@@ -469,6 +469,13 @@ const link=(url,label)=>{const ok=safeWeb(url);return ok?`<a class="source" href
 const field=(label,content,wide=false)=>`<label class="field ${wide?'wide':''}"><span>${h(label)}</span>${content}</label>`;
 const input=(attrs,v='',placeholder='',type='text')=>`<input type="${type}" ${attrs} value="${h(v)}" placeholder="${h(placeholder)}">`;
 const area=(attrs,v='',rows=3)=>`<textarea ${attrs} rows="${rows}">${h(v)}</textarea>`;
+function richReferences(){
+ const refs=pickedRefs().filter(r=>case25()||r.manual||D().copyRefIds?.includes(r.id));
+ if(!refs.length)return '';
+ const text=window.FCListingRich.text;
+ return '<details class="v130-proof"><summary>'+text('参考竞品','Selected competitors')+' · '+refs.length+'</summary><div class="v130-examples">'+
+  refs.map(r=>'<div>'+(r.pictures?.[0]?photoBtn(r.pictures[0],'',r.title||r.short):'')+'<div><span data-user-content>'+h(r.title||r.short)+'</span><br>'+link(r.url,text('查看商品 ↗','View product ↗'))+'</div></div>').join('')+'</div></details>';
+}
 function pickedRefs(){return (D().refs||[]).filter(r=>D().selected.includes(r.id))}
 function draftLang(){return localeBase()==='de'?'德语':'英语'}
 function promptBox(k,title,sub=''){
@@ -1346,8 +1353,8 @@ function aplusPage(){
  const d=D();const available=[...new Set([...d.gallery,...S.photos,...(sameProduct()?['scene','main','frame08b','frame04b']:[]),...d.candidates])].filter(id=>src(id));
  const cards=(d.aplus||[]).map((m,i)=>`<article class="module"><div class="panelhead"><h2>${i+1}. ${isTikTok()?'详情段落':m.role==='banner'?'主视觉':'细节图文'}</h2><div class="itemtools">${button('modUp','上移','',attr('i',i)+(i===0?' disabled':''))}${button('modDown','下移','',attr('i',i)+(i===d.aplus.length-1?' disabled':''))}${button('modRemove','移除','',attr('i',i)+(m.locked?' disabled':''))}<label class="choice lock"><input type="checkbox" data-module-lock="${i}" ${m.locked?'checked':''}>锁定</label></div></div>
  <div class="module-grid"><div>${m.image?photoBtn(m.image):''}${field('模块配图','<select aria-label="模块 '+(i+1)+' 配图" '+(m.locked?'disabled ':'')+' data-module="image" data-i="'+i+'">'+option('','不配图',m.image)+photoOptions(available,m.image)+'</select>')}</div><div>${field('标题',input('data-module="title" data-i="'+i+'" '+(m.locked?'readonly':''),m.title))}${field('正文',area('data-module="body" data-i="'+i+'" '+(m.locked?'readonly':''),m.body,2))}</div></div>
- <details><summary>修改本模块的提示词</summary><div class="block-gap">${field('模块提示词',area('data-module="prompt" data-i="'+i+'"',m.prompt,2))}</div>${button('modRewrite','仅重写本模块文字','minor',attr('i',i)+(m.locked?' disabled':''))}<div class="line"></div>${field('配图提示词',area('data-module="imagePrompt" data-i="'+i+'" '+(m.locked?'readonly':''),m.imagePrompt||(m.role==='banner'?d.prompts.scene:'以所选配图为参考，拍清这个细节，保持商品结构与颜色，不加文字。'),2))}<div class="block-gap">${button('modImage',mode==='live'?'生成模块配图':sameProduct()?'查看示例候选图':'生成新图需实时 GPT','minor',attr('i',i)+(m.locked||!(mode==='live'||sameProduct())||!m.image?' disabled':''))}</div>${m.candidate?'<div class="candidate">'+photoBtn(m.candidate)+'<div><p>'+h(aname(m.candidate))+'</p>'+button('useModImage','采用此配图','minor',attr('i',i)+(m.locked?' disabled':''))+'</div></div>':''}</details></article>`).join('');
-return `<div class="stack"><section class="panel skip"><label class="choice"><input type="checkbox" data-setting="aplusOn" ${d.aplusOn?'checked':''}>${isTikTok()?'在商品描述中加入图文段落':'在商品详情页展示 A+ 图文'}</label></section>${d.aplusOn?promptBox('aplus',channelAspects()+'提示词')+(d.aplus?`<section class="aplus-stage" id="aplusResult"><div class="aplus-toolbar"><h2>${isTikTok()?'手机端详情图文':'买家看到的 A+ 图文'}</h2><div class="row">${button('editCreative','编辑模块','quiet')}${genButton('重新生成图文')}</div></div><div id="aplusLive">${channelModules(d.aplus)}</div></section><details id="creativeEditor" class="form-fold creative-editor"><summary>编辑图文模块</summary><div class="stack"><div class="row spread"><h2>模块内容</h2>${button('modAdd','添加模块','minor')}</div>${cards||'<p class="empty">可以添加第一个模块。</p>'}</div></details>`:''):'<div class="soft">商品详情页将显示普通商品描述。</div>'}</div>`;
+ <details><summary>修改本模块的提示词</summary><div class="block-gap">${field('模块提示词',area('data-module="prompt" data-i="'+i+'"',m.prompt,2))}</div>${button('modRewrite','仅重写本模块文字','minor',attr('i',i)+(m.locked?' disabled':''))}<div class="line"></div>${field('配图提示词',area('data-module="imagePrompt" data-i="'+i+'" '+(m.locked?'readonly':''),m.imagePrompt||(m.role==='banner'?d.prompts.scene:'以所选配图为参考，拍清这个细节，保持商品结构与颜色，不加文字。'),2))}<div class="block-gap">${button('modImage',mode==='live'?'生成模块配图':sameProduct()?window.FCListingRich.text('查看备选图','View alternative image'):'生成模块配图','minor',attr('i',i)+(m.locked||!(mode==='live'||sameProduct())||!m.image?' disabled':''))}</div>${m.candidate?'<div class="candidate">'+photoBtn(m.candidate)+'<div><p>'+h(aname(m.candidate))+'</p>'+button('useModImage','采用此配图','minor',attr('i',i)+(m.locked?' disabled':''))+'</div></div>':''}</details></article>`).join('');
+return `<div class="stack"><section class="panel skip"><label class="choice"><input type="checkbox" data-setting="aplusOn" ${d.aplusOn?'checked':''}>${isTikTok()?'在商品描述中加入图文段落':'在商品详情页展示 A+ 图文'}</label></section>${d.aplusOn?promptBox('aplus','制作要求')+richReferences()+(d.aplus?`<section class="aplus-stage" id="aplusResult"><div class="aplus-toolbar"><h2>${isTikTok()?'手机端详情图文':'买家看到的 A+ 图文'}</h2><div class="row">${button('editCreative','编辑模块','quiet')}${genButton('重新生成图文')}</div></div><div id="aplusLive">${channelModules(d.aplus)}</div></section><details id="creativeEditor" class="form-fold creative-editor"><summary>编辑图文模块</summary><div class="stack"><div class="row spread"><h2>模块内容</h2>${button('modAdd','添加模块','minor')}</div>${cards||'<p class="empty">可以添加第一个模块。</p>'}</div></details>`:''):'<div class="soft">商品详情页将显示普通商品描述。</div>'}</div>`;
 }
 
 function storyboardReference(){
@@ -3008,7 +3015,7 @@ by121('next').onclick=()=>play121(at121+1);
 screen121.addEventListener('close',()=>{playing121=null;vstop121()});
 screen121.addEventListener('click',e=>{if(e.target===screen121){const r=screen121.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)screen121.close()}});
 
-const C130=state.art,Copy=window.FCListingCopy;
+const C130=state.art,Copy=window.FCListingCopy,Rich=window.FCListingRich;
 const V130=(()=>{
 const byID=Object.fromEntries(C130.items.map(x=>[x.asin,x])),e=v=>String(v??'').replace(/[<>&"']/g,a=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[a]));
 const names=['主图','场景与全貌','细节一','细节二','使用方式','补充视角','详情首图','详情收尾'];
@@ -3391,7 +3398,7 @@ function sync(){
  $('#modeLabel').textContent='离线演示';
  $('#footstep').textContent='第 '+(n+1)+' 步，共 8 步'+(st===1?'　已选 '+D().selected.length+' 款':'');
  $('#primary').disabled=busy;
- $('#primary').textContent=st===2?copyEditor.primaryLabel():st===7?'下载本款图文包':ps&&!ready(st)?'生成'+name(st):ps&&changed(st)?'按提示词更新'+name(st):'下一步 · '+name(steps[n+1]);
+ $('#primary').textContent=st===2?copyEditor.primaryLabel():st===7?'下载本款图文包':ps&&!ready(st)?'生成'+name(st):ps&&changed(st)?st===4&&!api.materials()?'按要求更新':'按提示词更新'+name(st):'下一步 · '+name(steps[n+1]);
  $('#back').disabled=busy||st===0;
  if(st===5||st===6)F31.sync(st);
  if(api.materials()&&st>=2){$('#footstep').textContent='素材 '+(st-1)+' / 6';$('#back').disabled=busy||st===2}
@@ -3412,16 +3419,17 @@ function refs(){
  (selected.length?'<details class="v130-proof"><summary>我选的参考商品 · '+selected.length+'</summary><div class="v130-examples">'+selected.map(v=>'<div>'+(v.pictures?.[0]?photoBtn(v.pictures[0]):'')+'<div><span data-user-content>'+h(v.title||v.short)+'</span><br>'+link(v.url,'查看商品 ↗')+'</div></div>').join('')+'</div></details>':'');
 }
 function promptCopy(st,value) {
- if(st!==4||!api.materials()||!listingEnglish())return value;
+ if(st!==4)return value;
  const original=x().prompts[idx()][st-2],translated=window.FCCampaignRichPrompts?.[x().n-1]?.[idx()];
- if(!translated)return value;
+ if(!api.materials())return Rich.requestText(value,original,translated);
+ if(!listingEnglish()||!translated)return value;
  const copy=value===original||value.startsWith(original+'\n')?translated+value.slice(original.length):value;
  return copy.replace(/\n(白色背景|深色背景|精简说明|图在左|图在右)。(?=\n|$)/g,(_,line)=>'\n'+listingCopy(line)+'.');
 }
 
 function prompt(st){
  const current=read(),copy=promptCopy(st,current.p[st-2]),presets=st===3?(tt()?['副图不加字','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]:['副图不加字','只留规格','细节优先','只留四张',...(x().mock141!=null?['恢复原主图']:[])]):tt()?['白色背景','深色背景','精简说明']:['白色背景','深色背景','图在左','图在右'];
- if(!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+refs();
+ if(!api.materials())return '<section class="v130-request"><div class="lc-settings-heading"><label for="v130-prompt">制作要求</label>'+btn('reset','恢复默认')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help">'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div></section>'+(st===4?richReferences():refs());
  const tip=st===3?(tt()?'可在生成后更换照片、调整顺序或图注。':'生成后可逐张开关标注、更换位置和排序。原片已印的字会保留。'):'还支持写「首屏标题改为“你的英文标题”」。';
  return '<section class="panel v130-request"><div class="panelhead"><h2><label for="v130-prompt">商家给 AI 的提示词</label></h2>'+btn('reset','恢复示例')+'</div><textarea rows="3" id="v130-prompt" data-write130="request">'+h(copy)+'</textarea><div class="v130-help"><span>试试追加</span>'+presets.map(v=>btn('append',v,v,'quiet')).join('')+'</div><p class="small">离线演示会套用预制英文稿和上方指令。'+tip+' 其他自由要求会保存，未接入实时生成。</p></section>'+refs()+(x().note?'<p class="v130-note">'+h(x().note)+'</p>':'')
 }
@@ -3430,6 +3438,14 @@ function resultHeader(st){
 }
 const edit=(label,value,what,i='0',k='',rows=1)=>'<label class="v130-entry"><span>'+h(label)+'</span><textarea data-write130="'+what+'" data-z="'+i+'" data-property="'+k+'" rows="'+rows+'">'+h(value)+'</textarea></label>';
 function choose(p,scope,i){
+ if(scope==='rich'&&!api.materials()){
+  const item=x(),t=Rich.text;
+  const choices=item.photos.map((_,j)=>option(j,Rich.photoLabel(item,j,j,V.photoName(item,j)),p));
+  const photos=S.photos.map((id,j)=>option(id,Rich.photoLabel(item,id,j,asset(id).shot||aname(id)),p));
+  return '<label class="v130-select" data-no-i18n><span>'+t('配图','Image')+'</span><select data-switch130="rich" data-z="'+i+'">'+
+   '<optgroup label="'+t('主图与细节备选','Main and detail images')+'">'+choices.join('')+'</optgroup>'+
+   '<optgroup label="'+t('商品信息中的其他照片','Product photos')+'">'+photos.join('')+'</optgroup></select></label>';
+ }
  return '<label class="v130-select"><span>配图</span><select data-switch130="'+scope+'" data-z="'+i+'"><optgroup label="主图与细节备选">'+x().photos.map((v,j)=>option(j,j===0?(x().mock141!=null?'原始场景图':'主图'):j<6?x().ah[j-1]:j<8?V.names[j]:V.photoName(x(),j),p)).join('')+'</optgroup><optgroup label="商品信息中的其他照片">'+S.photos.map(k=>option(k,name122(k,case25())+(asset(k).simulated?' · 模拟':''),p)).join('')+'</optgroup></select></label>'
 }
 function markControls(r,i){
@@ -3486,13 +3502,13 @@ function editorWorkspace(st) {
  if(!isReady)view.editing=false;
  const title=st===3?'商品相册':tt()?'手机详情图文':'A+ 图文';
  const output=st===3?albumWorkspace(d,view):richWorkspace(d,view);
- const status=!isReady?'初始底稿':changed(st)?'要求已更改':read().edited[st]?'已编辑':'已生成';
+ const status=!isReady?(st===4?Rich.text('草稿','Draft'):'初始底稿'):changed(st)?'要求已更改':read().edited[st]?'已编辑':'已生成';
  return '<div class="lc-workspace"><section id="v130-output"><header class="lc-output-head"><div><span class="lc-status">'+status+'</span><h2>'+title+'</h2></div><div class="lc-output-actions">'+
- btn('edit-visual',view.editing?'查看效果':isReady?'编辑':'采用底稿并编辑',st,'quiet','aria-pressed="'+String(view.editing)+'"')+
+ btn('edit-visual',view.editing?'查看效果':st===4?Rich.text('编辑图文','Edit content'):isReady?'编辑':'采用底稿并编辑',st,'quiet','aria-pressed="'+String(view.editing)+'"')+
  btn('visual-settings','制作设置',st,'plain','aria-expanded="'+String(view.settings)+'"')+
  '</div></header>'+output+'</section>'+
  (view.settings?'<aside class="lc-settings">'+prompt(st)+'<div class="lc-settings-actions">'+btn('regen',isReady?'按要求更新':'按要求生成',st,'quiet')+'</div></aside>':'')+
- (x().note&&!view.settings?'<p class="lc-source-note">'+h(x().note)+'</p>':'')+'</div>';
+ (st===3&&x().note&&!view.settings?'<p class="lc-source-note">'+h(x().note)+'</p>':'')+'</div>';
 }
 
 function body(st){
@@ -3523,9 +3539,9 @@ function display(){
 function generate(st,force=false){
  const w=read();
  if(w.edited[st]&&!force){modal('保留手动修改吗？','<p>重新生成会替换本步骤已经编辑的内容，其他步骤不变。</p><div class="v130-ops">'+button('close','保留修改','quiet')+btn('redo','替换本步内容',st,'primary')+'</div>');return}
- const q=w.p[st-2];if(!q.trim()){toast('请先填写提示词');$('#v130-prompt')?.focus();return}
+ const q=w.p[st-2];if(!q.trim()){toast(st===4&&!api.materials()?Rich.text('请填写制作要求','Enter production requirements'):'请先填写提示词');$('#v130-prompt')?.focus();return}
  w.res[fieldKeys[st]]=V.adapt(x(),tt(),st,q,w.res.copy);w.ran[st]=q;w.edited[st]=false;mark(st);save();render();
- $('#v130-output')?.scrollIntoView({block:'start'});toast('已生成'+name(st)+' · 离线示例')
+ $('#v130-output')?.scrollIntoView({block:'start'});toast(st===4&&!api.materials()?Rich.text('图文已更新','Content updated'):'已生成'+name(st)+' · 离线示例')
 }
 async function primary(){
  const st=D().stage;
