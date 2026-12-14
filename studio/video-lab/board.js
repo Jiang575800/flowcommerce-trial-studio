@@ -87,6 +87,18 @@
         <div class="vl-facts">${input.facts.map((f,i)=>check('fact',i,s.fact_ids.includes(f.fact_id),e(clean(f.text)))).join('')}</div></fieldset>
     </details>`
   }
+  function actionCue(beat,i){
+    const time=t('动作 '+(i+1)+' 的时间点（秒）','Action '+(i+1)+' time in seconds')
+    const remove=t('删除动作时间点','Remove action cue')
+    return `<div class="vl-beat">
+      <label class="vl-time">
+        <input type="number" inputmode="decimal" data-num="beat.${i}" min="0" step="0.01" value="${sec(beat.at_ms)}" aria-label="${time}" ${i===0?'disabled':''}>
+        <span aria-hidden="true">${t('秒','s')}</span>
+      </label>
+      <textarea aria-label="${t('动作','Action')} ${i+1}" data-bind="shot.beats.${i}.action" rows="2">${e(clean(beat.action))}</textarea>
+      ${i?`<button type="button" data-v="removeBeat" data-i="${i}" aria-label="${remove} ${i+1}" title="${remove}">×</button>`:''}
+    </div>`
+  }
   function shot(v,s){
     const {creative:c,locks,input}=v.edit,i=v.index,locked=locks.includes(s.shot_id)
     const thumb=frame(v,s)||photo(v,s)?.url
@@ -108,11 +120,8 @@
           <div class="vl-pair">${field(t('镜头名称','Shot name'),'shot.title',clean(s.title))}
             ${number(t('时长（秒）','Seconds'),'length',s.duration_ms,1,1)}</div>
           ${field(t('镜头目标','Objective'),'shot.goal',clean(s.goal),2)}
-          <b>${t('画面与动作','Visuals and action')}</b>
-          ${s.beats.map((b,j)=>`<div class="vl-beat">${number('s','beat.'+j,b.at_ms,0,.01,j===0)}
-            <textarea aria-label="${t('动作','Action')} ${j+1}" data-bind="shot.beats.${j}.action" rows="2">${e(clean(b.action))}</textarea>
-            ${j?btn('removeBeat','−',j,'link'):''}</div>`).join('')}
-          ${btn('addBeat',t('＋ 动作时间点','＋ Action cue'),'','link')}
+          <div class="vl-line"><b>${t('画面与动作','Visuals and action')}</b>${btn('addBeat',t('＋ 添加时间点','＋ Add cue'),'','link')}</div>
+          <div class="vl-beats">${s.beats.map(actionCue).join('')}</div>
           <div class="vl-line"><b>${input.target.language==='en'?t('英文字幕','English captions'):t('字幕','Captions')}</b>${btn('addCue',t('＋ 添加字幕','＋ Add caption'),'','link')}</div>
           ${cues.map(q=>`<div class="vl-cue">${number(t('起','In'),'in_ms.'+q.i,q.in_ms)}
             ${number(t('止','Out'),'out_ms.'+q.i,q.out_ms)}${field(t('字幕','Caption'),'creative.subtitles.'+q.i+'.text',q.text,2)}
