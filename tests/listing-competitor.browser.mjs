@@ -239,8 +239,15 @@ async function legacy() {
   assert.ok(!(await copyReferences()).includes(href));
   await visit(12);
   await checked(2);
-  await click('[data-switch]');
+  const selected = await page.evaluate(()=>Integration.current().id);
+  await click('[data-fc-list-product]');
   await page.waitForURL('**/#tree/12');
+  const handoff = await page.evaluate(()=>({
+    id: Integration.current().id,
+    listed: FCStoreListings.isListed(Integration.current().id),
+    promoted: Integration.bridge.b.draft().productIds
+  }));
+  assert.deepEqual(handoff,{id:selected, listed:true, promoted:[selected.slice('flow:'.length)]});
   console.log('legacy restore, product/platform isolation, empty selection, promotion routing verified');
 }
 
