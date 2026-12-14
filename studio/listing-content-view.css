@@ -134,6 +134,15 @@
 #body .lc-legacy .aplus-stage,#body .lc-legacy #buyerMount {background:#fff;border-radius:16px;border:1px solid #ddd;overflow:hidden}
 #body .lc-legacy #creativeEditor {border:1px solid #ddd;border-radius:12px;padding:12px}
 #body .lc-unavailable-image {display:grid;place-items:center;color:#727272;background:#efefef;width:100%;height:100%;font:13px/1.45 system-ui}
+/* Keep the gallery actions clear of the floating workflow guide. */
+@media (min-width:721px) {
+  .fc-canvas #main:has(.lc-album) .actions {padding-inline-end:178px!important}
+}
+@media (max-width:720px) {
+  .fc-canvas #main:has(.lc-album) .actions {flex-wrap:wrap;justify-content:space-between;gap:6px;padding:9px 10px 32px!important}
+  .fc-canvas #main:has(.lc-album) .actions .footstep {display:block;order:1;flex-basis:100%;font-size:12px;text-align:left}
+  .fc-canvas #main:has(.lc-album) .actions #primary {min-width:0;white-space:normal}
+}
 @container listing-content (max-width:660px){
   #body .lc-film-board,#body .lc-shot-detail,#body .lc-album.lc-editing,#body .lc-rich.lc-editing {grid-template-columns:minmax(0,1fr)}
   #body .lc-album .lc-thumbs {grid-row:2}

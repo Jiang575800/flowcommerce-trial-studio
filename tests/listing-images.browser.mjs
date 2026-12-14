@@ -73,6 +73,16 @@ async function actions(platform) {
     if (language === 'en') assert.doesNotMatch(text + prompt, /\p{Script=Han}/u);
     if (language === 'zh-Hant') assert.match(prompt, /白底主圖/);
     assert.equal(await picker.inputValue(), expected[2]);
+    for (const width of [390,1440]) {
+      await page.setViewportSize({width,height:844});
+      const reachable = await find('#primary').evaluate(button => {
+        const b = button.getBoundingClientRect();
+        const g = document.querySelector('#flow-guide')?.shadowRoot?.querySelector('#launch')?.getBoundingClientRect();
+        return document.documentElement.scrollWidth <= innerWidth && b.right <= innerWidth &&
+          (!g?.width || b.right <= g.left || b.bottom <= g.top || b.top >= g.bottom);
+      });
+      assert.ok(reachable, platform + ' ' + language + ' gallery footer at ' + width);
+    }
   }
   await click('bigg');
   await find('#dialogBody canvas[data-valid="1"]').waitFor();
