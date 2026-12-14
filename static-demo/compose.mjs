@@ -40,6 +40,10 @@ export function connectStaticProductPages(html) {
       "case 'to-cost':if(!O.activeBatch()?.productIds.length)throw Error('selectProducts');if(I.route==='research'&&O.activeBatch().productIds.some(id=>window.FCStaticHold?.(id))){I.notify('试销清单中有当前市场暂缓的商品，请先在管理清单中取消勾选。');break;}I.select(CompactUI.activeProduct(),I.bridge.a.current().market);")
     .replace("await save('sourcing',b.id,pid);U.mount();",
       "await save('sourcing',b.id,pid);if(I.route==='cost'&&I.engine==='trial'&&I.select(pid,I.bridge.a.current().market)){I.bridge.a.open(1);I.refreshStudioContext();}U.mount();")
+    // 速算直接接在商品标题后。保留共用风险提示，不生成旧单品表单和批次录价面板。
+    .replace('[selection,supply,overview,kols,service,monitor]',
+      '[selection,()=>headline(sellingProduct().name+" · "+pageNames[1],""),overview,kols,service,monitor]')
+    .replace('const views={research,cost,work:', "const views={research,cost:()=>'',work:")
     .replace("if(I.route==='cost'&&O.activeBatch()?.productIds.length){if(!wrap){",
       "if(!window.FCStaticDemo&&I.route==='cost'&&O.activeBatch()?.productIds.length){if(!wrap){")
     .replace("window.NativeBackend&&['research','cost'].includes(next)",

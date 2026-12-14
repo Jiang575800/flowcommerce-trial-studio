@@ -1,3 +1,5 @@
+/* 展开依据后，指针可能正好落在确认按钮的边缘，避免悬停位移反复改变命中区域。 */
+:host #app .static-actions button[data-static-confirm]:hover { transform:none }
 [data-static-demo] .static-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 [data-static-demo] .static-facts { display: grid; gap: 8px; }
 [data-static-demo] .static-facts li { display: grid; grid-template-columns: 6em minmax(0, 1fr) 6em; align-items: center; gap: 8px; }
@@ -243,8 +245,8 @@
 }
 .quick-manual { margin-block: -8px 18px; }
 .quick-manual[open] > summary { margin-block-end: 8px; }
-.quick-assumptions > summary, .quick-raw > summary, .quick-quote summary, .quick-manual > summary { cursor: pointer; }
-.quick-assumptions > summary, .quick-raw > summary { padding-block: 10px; font-weight: 650; }
+.quick-assumptions > summary, .quick-quote summary, .quick-manual > summary { cursor: pointer; }
+.quick-assumptions > summary { padding-block: 10px; font-weight: 650; }
 .quick-assumption-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -332,8 +334,6 @@
 .quick-metrics dt { font-size: .76rem; color: #4d5549; }
 .quick-metrics dd { margin: 0; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .quick-cost .static-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.quick-raw { margin-block: 12px; }
-.quick-batch-comparison > summary { cursor: pointer; font-size: .9rem; padding-block: 8px; }
 @media (max-width: 900px) {
   .quick-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

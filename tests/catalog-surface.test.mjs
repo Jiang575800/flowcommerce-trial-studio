@@ -17,6 +17,7 @@ const operationsEnd = html.indexOf('</script>', operationsStart);
 assert(operationsStart >= 0 && operationsEnd > operationsStart);
 const operationsScript = new vm.Script(html.slice(operationsStart, operationsEnd));
 const modelScript = new vm.Script(modelSource);
+const listingsScript = new vm.Script(await readFile(new URL('../studio/store-listings.js',import.meta.url),'utf8'));
 
 // Expose closed presentation functions only inside the VM. The shipped module
 // and its public API are unchanged; no DOM/browser implementation is mocked.
@@ -53,24 +54,28 @@ function harness(catalog = [product('one')]) {
     },
     notify(message) { calls.push(['notify', message]); },
     show(route, engine) { calls.push(['show', route, engine]); this.route = route; },
-    bridge:{b:{
+    bridge:{a:{current:()=>({locked:false})},b:{
       products:() => [],
       modal(type) { calls.push(['modal', type]); },
       draft:() => draft,
     }},
   };
+  const records = new Map();
   const context = vm.createContext({
+    localStorage:{getItem:key=>records.get(key)??null,setItem:(key,value)=>records.set(key,value)},
+    CustomEvent,
     Integration:integration, crypto:webcrypto, structuredClone, URL, Intl,
     location:{href:'https://example.test/'},
     document:{
       currentScript:{src:'https://example.test/studio/catalog-surface.js'},
-      addEventListener() {},
+      addEventListener() {}, dispatchEvent() {}, getElementById() { return null; },
     },
     addEventListener() {},
     setTimeout(fn) { timers.push(fn); return timers.length; },
     UII18n:{locale:'zh-Hans', productName:(_id, value) => value, toT:value => value},
   });
   context.window = context;
+  listingsScript.runInContext(context);
   modelScript.runInContext(context);
   operationsScript.runInContext(context);
   state = context.Operations.blank();
@@ -282,10 +287,22 @@ test('promotion and monitoring use the selected canonical product and native rou
   for (const [action, route] of [['promote','work'],['monitor','monitor']]) {
     const {context, surface, calls, draft} = harness(catalog);
     context.FlowListing = {async flush() { calls.push(['flush']); }};
+    const listings = context.FCStoreListings;
+    assert.ok(listings.setListed(catalog[0].id, true,'A.amazon'));
+    assert.ok(listings.setListed(catalog[0].id, true,'A.tiktok'));
+    calls.length = 0;
     await surface.handleAction(action);
+    assert.equal(listings.scopeKey(),'A.all');
     assert.deepEqual(Array.from(draft.productIds), action === 'promote' ? [catalog[0].flowId] : []);
     assert.deepEqual(calls, [['flush'],['show',route,'flow']]);
   }
+});
+
+test('商品未上架时，旧的投流与监控按钮不会进入工作台', async () => {
+  const {surface, calls, draft} = harness();
+  for (const action of ['promote','monitor']) await surface.handleAction(action);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(Array.from(draft.productIds),[]);
 });
 
 test('leaving the catalog while a draft flush is pending does not navigate back or change the plan', async () => {
@@ -305,6 +322,24 @@ test('leaving the catalog while a draft flush is pending does not navigate back 
     assert.deepEqual(Array.from(draft.productIds), []);
     assert.equal(context.Integration.route, 'risks');
   }
+});
+
+test('同款在两店均已上架，保存期间切换店铺会取消前一家店的跳转',async () => {
+  const {context,surface,calls,catalog,draft} = harness();
+  const api = context.FCStoreListings;
+  api.setListed(catalog[0].id,true);
+  api.switchStore('B');
+  api.setListed(catalog[0].id,true);
+  api.switchStore('A');
+  let resume;
+  context.FlowListing={flush:()=>new Promise(resolve=>{resume=resolve;})};
+  const pending=surface.handleAction('promote');
+  api.switchStore('B');
+  calls.length=0;
+  resume();
+  await pending;
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(Array.from(draft.productIds),[]);
 });
 
 test('a queued data refresh cannot swallow the full repaint required by a locale change', () => {

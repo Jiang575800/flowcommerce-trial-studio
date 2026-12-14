@@ -282,6 +282,7 @@ function trialSteps(frame) {
     const field = () => quick('[data-cost-value="' + key + '"]')
     return {
       key,label,unit,group:'成本速算',question:label,hint:'调整试算值，查看成本变化。',
+      canWrite:()=>!win.FCStoreListings || !!app.current()?.demo,
       get min(){return Number(field()?.min || 0)},
       get max(){return Number(field()?.max || 99999999)},
       get step(){return Number(field()?.step || 1)},
@@ -289,6 +290,7 @@ function trialSteps(frame) {
       read:() => field()?.value === '' ? null : Number(field()?.value),
       locate:() => reveal(field()),
       async write(value){
+        if(!this.canWrite())throw Error('自有商品的成本请在原页面手动核对。')
         if (stale || app.route !== 'cost' || trial.current().locked || !field()) throw Error('成本速算已更新，请重新选择。')
         value = checkNumber(this,value)
         const input = field()
@@ -312,11 +314,12 @@ function trialSteps(frame) {
   const quickCost = [
     manual('quotes','比较供应商报价','选择货源','[data-quick-cost] [data-cost-quotes]','对照规格、计价单位和起订量，选择适合的报价。'),
     ...quickNumbers,
-    manual('estimate','查看试算结果','测算复核','[data-quick-cost] [data-cost-hero]','查看单件可用金额与首批备货资金。')
+    manual('estimate','查看试算结果','测算复核','[data-quick-cost] [data-cost-hero]',win.FCStoreListings?'核对每件推广余量和首批备货资金。':'查看单件可用金额与首批备货资金。')
   ]
+  if(win.FCStoreListings)quickCost.push(manual('listing','前往商品上架','测算复核','[data-quick-cost] [data-cost-next]','核价后，手动点击「下一步 · 商品上架」。核对上架资料并完成演示上架，再配置投流。'))
   return {
     research: win.FCStaticDemo ? staticResearch : [market, platform, category, budget, scheme, ...weights, candidate, review],
-    cost: win.FCStaticDemo ? quickCost : [numeric[0], supplier, ...numeric.slice(1), result, quote],
+    cost: win.FCStaticDemo ? quickCost : [numeric[0], supplier, ...numeric.slice(1), result, ...(win.FCStoreListings ? [] : [quote])],
   }
 }
 

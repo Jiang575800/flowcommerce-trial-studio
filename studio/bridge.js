@@ -9,7 +9,7 @@ const byN=n=>list.find(p=>p.n===Number(n)),match=p=>p?.demo&&list.find(q=>q.id==
 const promos=['home','creators','ads','calendar','reports'],inStudio=()=>['fc-promotion','fc-listing','fc-materials'].includes(I()?.route);
 const loading=new Map(),loaded=new Set(),summaries=new Map();
 let attaching=false;
-let host,shadow,engine,panel,hero,product=null,platform='amazon',locationState,entering=false,ready=false,lock=false,visible=false,seq=0,category='',search='',pending,originalHash=location.hash;
+let host,shadow,engine,panel,hero,product=null,platform=FCStoreListings.editorPlatform(),locationState,entering=false,ready=false,lock=false,visible=false,seq=0,category='',search='',pending,originalHash=location.hash;
 const $s=s=>shadow.querySelector(s),materials=()=>I()?.route==='fc-materials';
 let libraryStep=0, libraryKind='', pickerRecords=[], listingObserver, buyerVideoObserver;
 const returnTo=new Map(),recentTab=new Map(),recentMaterial=new Map();
@@ -87,6 +87,7 @@ function decorateListing(){
 function sync(st){
  if(!product||!visible||entering||!inStudio()||st.i!==product.n)return;
  platform=st.platform;locationState=st;
+ if(I().route==='fc-listing'&&!FCStoreListings.switchPlatform(platform,null))return;
  const promo=st.area==='promotion',asset=!promo&&st.stage>=2&&(materials()||I().route==='fc-promotion');
  const want=promo?'fc-promotion':asset?'fc-materials':'fc-listing';
  if(promo)recentTab.set(key(),st.tab);
@@ -183,7 +184,8 @@ async function activate(p,m,step){
   hero.innerHTML='<div class="fc-status">无法打开这件商品。'+esc(e.message)+' <button data-library>返回商品库</button></div>'
  }
 }
-function open(n,m='amazon',step=0,area,fromTree=false){
+function open(n,m=FCStoreListings.editorPlatform(),step=0,area,fromTree=false){
+ if(m==='all')m=FCStoreListings.editorPlatform();
  if(!fromTree)FCTree.clear();
  const dest=promos.includes(step)?'fc-promotion':area==='fc-materials'&&step>=2?'fc-materials':'fc-listing';
  pending={p:byN(n),m,step};I().show(dest,'flow');
@@ -205,7 +207,7 @@ async function listingLibrary(){
  await window.FlowListing?.flush();
  if(!['fc-listing','catalog'].includes(I()?.route))return;
  category='';search='';libraryKind='';
- open(0,platform,0);
+ open(0,FCStoreListings.platform(),0);
 }
 function navigate(){
  if(!ready)return;
@@ -227,7 +229,8 @@ function navigate(){
  if(lock)return;
  const x=pending;pending=null;
  if(!x&&FCTree.followSelection())return;
- if(x)platform=x.m;
+ platform=x?.m||FCStoreListings.editorPlatform();
+ if(I().route==='fc-listing'&&!FCStoreListings.switchPlatform(platform,null))return;
  const p=x?x.p:match(I().current()),which=I().route;
  if(!x&&which==='fc-listing'&&window.FCListingMerchantView?.isMerchant(I().current())){openMerchant();return}
  const step=x?.step??(which==='fc-promotion'?(p&&recentTab.get(key(p)))||'home':materials()?(p&&recentMaterial.get(key(p)))||4:0);
@@ -289,11 +292,19 @@ function handle(e){
  if('library'in d||d.cat==='open'){e.stopImmediatePropagation();if(visible)saveSummary();category='';search='';return showLibrary()}
  if('clear'in d){libraryKind='';category='';search='';return chooseUI()}
  if('category'in d){category=d.category;return chooseUI()}
- if('channel'in d){if(!visible){platform=d.channel;libraryUrl();return chooseUI()}if(engine.isBusy())return;
+ if('channel'in d){
+  if(visible&&engine.isBusy())return;
+  if(I().route==='fc-listing'&&!FCStoreListings.switchPlatform(d.channel,null))return;
+  if(!visible){platform=d.channel;libraryUrl();return chooseUI()}
   saveSummary();return engine.chooseChannel(d.channel)}
  if(d.sample)return activate(byN(d.sample),platform,libraryStep);
  if('step'in d){if(promos.includes(d.step))engine.promoGo(d.step);else engine.go(+d.step);return}
 
+ if('fcListProduct'in d){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!visible||!product||engine.isBusy())return;
+  saveSummary();return FCStoreListings.listAndPromote('flow:'+product.id,d.fcListProduct)
+ }
  if('switch'in d){
   if(I().route==='fc-promotion')return open(product.n,platform,returnTo.get(key())??0);
   if(!materials())return FCTree.openRoot(product.n);
@@ -318,7 +329,7 @@ document.addEventListener('click',e=>{
  if(!ready)return;
  const a=e.composedPath().find(n=>n?.matches?.('button[data-fc-edit-item]'));
  if(!a)return;const p=byN(a.dataset.fcEditItem);if(!p)return;
- e.preventDefault();e.stopImmediatePropagation();open(p.n,platform,0)
+ e.preventDefault();e.stopImmediatePropagation();open(p.n,FCStoreListings.platform(),0)
 },true);
 function updateLeafFooter(){
  const leaf=FCTree.active,actions=$s('.actions'),primary=$s('#primary');if(!actions||!primary)return;
@@ -345,12 +356,13 @@ function focusEditor(library=false){
  const bar=$('#subnav');
  if(bar){
   bar.scrollIntoView({block:'start',behavior:'instant'});
+  if(window.scrollY && matchMedia('(max-width: 1023px)').matches)window.scrollTo({top:0,behavior:'instant'});
   const top=$('.site-header')?.getBoundingClientRect().bottom||0;
   const delta=bar.getBoundingClientRect().top-top-10;
   if(delta<0)$('#content')?.scrollBy({top:delta,behavior:'instant'})
  }
 }
-window.FCHub={open,listingLibrary,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return platform},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
+window.FCHub={open,listingLibrary,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return inStudio()?platform:FCStoreListings.editorPlatform()},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
 for(const [base, modules] of [
  ['product-section.js', ['research-workspace.js']],
  ['product-operations.js', ['sourcing-workspace.js','warehouse-workspace.js']]

@@ -14,6 +14,7 @@ function monitor(frame) {
   }
 
   function historyData() {
+    if (window.FCStoreListings) throw new Error('请在监控概览手动选择店铺、平台和商品。助手不会切换店铺数据或模拟示例。')
     const data = app().FlowMonitorData
     if (!historical(data.source())) {
       throw new Error('助手仅支持历史数据。请在原页面切回原页面数据或公开零售数据。')
@@ -59,6 +60,11 @@ function monitor(frame) {
   }
 
   function open() {
+    // The store dashboard loads its scripts on first navigation.
+    if (window.FCStoreListings && window.Integration) {
+      if (window.Integration.route!=='monitor') window.Integration.show('monitor',window.Navigation?.engineFor('monitor'))
+      return null
+    }
     const { Integration, Navigation, FlowMonitorData: data, FlowMonitorSurface: surface } = app()
     if (Integration.route !== 'monitor') Integration.show('monitor', Navigation?.engineFor('monitor'))
     if (panel()?.dataset.fcActiveSource !== data.source()) surface.refresh()

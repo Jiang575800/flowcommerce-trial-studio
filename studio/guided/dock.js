@@ -40,7 +40,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const same=(a,b)=>String(a)===String(b)
 const short=(s,n=22)=>String(s).length>n?String(s).slice(0,n)+'…':String(s)
-const groups=[['商品管理','research','cost','catalog','fc-listing','warehouse'],['投流工作台','work','creators','creative','plans','sources'],['数据洞察','monitor','service'],['店铺管理','stores','risks']]
+const groups=[['商品管理','research','cost'],['投流工作台','work','creators','creative','plans','sources'],['数据洞察','monitor','service'],['店铺管理','stores','catalog','fc-listing','warehouse','risks']]
 const routeNames={cost:'货源与成本',monitor:'销量与流量监控',research:'选品研究'}
 const pointers={},checked={},drafts={}
 const lastContext={}
@@ -83,14 +83,14 @@ function metrics(){
   try{
     if(route==='cost' && win.FCStaticDemo){
       const root=app.roots['trial-host'].querySelector('[data-quick-cost]')
-      return Object.fromEntries([['采购单价','unitPrice'],['备货资金','capital'],['单件可用','margin']].map(([label,field])=>
+      return Object.fromEntries([['采购单价','unitPrice'],['备货资金','capital'],[win.FCStoreListings?'每件推广余量':'单件可用','margin']].map(([label,field])=>
         [label,root?.querySelector('[data-cost-output="'+field+'"]')?.textContent || '—']))
     }
     if(route==='cost'){
       const c=app.bridge.a.summary().cost
       return {'采购单价':money(c.cost),'备货资金':money(c.capital),'单件可用':money(c.margin)}
     }
-    if(route==='monitor'){
+    if(route==='monitor'&&!win.FCStoreListings){
       const s=win.FlowMonitorData.report().summary
       return {'销量':s.units?.toLocaleString('zh-CN')+' 件','订单':s.orders?.toLocaleString('zh-CN')+' 单'}
     }
@@ -150,7 +150,7 @@ function render(){
   area.scrollTop=0
 }
 function context(){
-  return [route,app.engine,app.current()?.id,app.db().context?.market,app.bridge.a.state().platform,route==='monitor'?win.FlowMonitorData.source():''].join('|')
+  return [route,app.engine,app.current()?.id,app.db().context?.market,app.bridge.a.state().platform,win.FCStoreListings?.scopeKey?.(),route==='monitor'?win.FlowMonitorData?.source():''].join('|')
 }
 function sheet(kind){
   if(busy){stop();render()}
@@ -395,7 +395,7 @@ try{
     if(!win.FCStaticDemo&&!app.current()&&!selectGuideSample(app))throw Error('请在原工作台选择商品。')
     if(app.route!==id||app.engine!=='trial')app.show(id,'trial')
     const detail=!win.FCStaticDemo && doc.querySelector('#compact-native-cost')
-    if(id==='cost'&&detail)detail.open=true
+    if(id==='cost'&&detail&&!win.FCStoreListings)detail.open=true
   }
   routes={...moreSteps(frame),
     cost:{name:routeNames.cost,steps:trial.cost,open:()=>trialOpen('cost')},

@@ -150,12 +150,14 @@
       });
     }
     moduleButton.querySelector('.pm-module-name').textContent = text.pages[routeIndex];
-    moduleButton.setAttribute('aria-label',text.section+' · '+text.pages[routeIndex]);
+    const section = window.Navigation?.group(route)?.id === 'stores'
+      ? FCStoreListings.text('店铺管理','Store management') : text.section;
+    moduleButton.setAttribute('aria-label',section+' · '+text.pages[routeIndex]);
 
     const context = document.getElementById('context');
     context?.querySelector('.context-label')?.parentElement?.remove();
     let contextButton = nav.querySelector('.pm-context-trigger');
-    if (!contextButton && (context?.querySelector('.context-actions') || activeDialog)) {
+    if (route !== 'catalog' && !contextButton && (context?.querySelector('.context-actions') || activeDialog)) {
       contextButton = document.createElement('button');
       contextButton.type = 'button';
       contextButton.className = 'pm-context-trigger';

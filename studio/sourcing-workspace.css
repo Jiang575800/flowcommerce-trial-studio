@@ -15,56 +15,56 @@
 .sc-blue {background:var(--sc-blue)} .sc-lilac {background:var(--sc-lilac)} .sc-sand {background:var(--sc-sand)}
 .sc-grey {background:var(--sc-grey)} .sc-coral {background:var(--sc-coral)}
 .sc-switch {display:inline-flex;align-items:stretch;flex-wrap:wrap;gap:3px;padding:3px;background:#f1f1ef;border:1px solid #e4e4e1;border-radius:10px;align-self:flex-start}
-.sc-switch button,body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-switch button,:host([data-sc-cost]) #app .sc-switch button {
+.sc-switch button,body[data-product-area=cost] #ops-panel .sc-switch button,:host([data-sc-cost]) #app .sc-switch button {
   display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;height:auto;max-width:100%;padding:5px 10px;color:#595957;background:transparent;
   border:1px solid transparent;border-radius:7px;font:inherit;font-size:13px;line-height:1.3;font-weight:550;box-shadow:none;overflow-wrap:anywhere;
 }
 .sc-switch .sc-icon {width:15px;height:15px}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-switch button[aria-pressed=true],:host([data-sc-cost]) #app .sc-switch button[aria-pressed=true] {
+body[data-product-area=cost] #ops-panel .sc-switch button[aria-pressed=true],:host([data-sc-cost]) #app .sc-switch button[aria-pressed=true] {
   background:#fff;color:#191919;border-color:#d4d4d0;box-shadow:0 1px 2px #0000000b;
 }
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6 {min-width:0;max-width:100%;container-type:inline-size}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6[data-sc-empty] {display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px clamp(12px,2vw,24px)}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6[data-sc-empty] h2 {display:flex;align-items:center;gap:10px;margin:0;font-size:18px}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6[data-sc-empty] [hidden] {display:none!important}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sourcing-v6[data-sc-empty] button {margin:0}
-:is(#ops-panel,.quick-batch-comparison) .sc-batch-summary {display:flex;flex-wrap:wrap;align-items:center;gap:16px clamp(15px,4vw,50px);padding:18px 20px;margin:16px 0 5px;background:#f6f6f3;border:1px solid #e6e6e1;border-radius:12px}
-:is(#ops-panel,.quick-batch-comparison) .sc-progress {display:flex;align-items:center;gap:12px}
+body[data-product-area=cost] #ops-panel .sourcing-v6 {min-width:0;max-width:100%;container-type:inline-size}
+body[data-product-area=cost] #ops-panel .sourcing-v6[data-sc-empty] {display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px clamp(12px,2vw,24px)}
+body[data-product-area=cost] #ops-panel .sourcing-v6[data-sc-empty] h2 {display:flex;align-items:center;gap:10px;margin:0;font-size:18px}
+body[data-product-area=cost] #ops-panel .sourcing-v6[data-sc-empty] [hidden] {display:none!important}
+body[data-product-area=cost] #ops-panel .sourcing-v6[data-sc-empty] button {margin:0}
+#ops-panel .sc-batch-summary {display:flex;flex-wrap:wrap;align-items:center;gap:16px clamp(15px,4vw,50px);padding:18px 20px;margin:16px 0 5px;background:#f6f6f3;border:1px solid #e6e6e1;border-radius:12px}
+#ops-panel .sc-progress {display:flex;align-items:center;gap:12px}
 .sc-ring {flex:none;display:grid;place-items:center;border-radius:100%;width:66px;height:66px;background:conic-gradient(var(--sc-blue) var(--sc-pct),#dfdfdb 0)}
 .sc-ring b {background:#f6f6f3;border-radius:50%;width:51px;height:51px;display:grid;place-items:center;font-variant-numeric:tabular-nums;font-size:14px}
-:is(#ops-panel,.quick-batch-comparison) .sc-stat>strong {font-size:clamp(20px,2.5vw,32px)}
+#ops-panel .sc-stat>strong {font-size:clamp(20px,2.5vw,32px)}
 .sc-stat .sc-over-budget {color:#83392c;font-weight:650}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-batch-summary+.compact-capital {
+body[data-product-area=cost] #ops-panel .sc-batch-summary+.compact-capital {
   display:block;font-size:0;line-height:0;min-height:0;padding:0;margin:0;border:0;background:none;
 }
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-batch-summary+.compact-capital .fco-figure {display:none}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .sc-batch-summary+.compact-capital small:not(:empty) {display:block;font-size:13px;line-height:1.45;color:#555;margin:9px 0}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tools,
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar,
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .source-controls {max-width:100%;min-width:0}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar {gap:10px 14px;align-items:center;border:0;background:#f8f8f7;padding:12px;border-radius:10px}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar label {font-size:13px}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar>span {overflow-wrap:anywhere;font-size:13px}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar :is(input,button,select) {max-width:100%}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tabs {scroll-snap-type:x proximity}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tabs button {scroll-snap-align:start;flex:0 0 auto;max-width:min(224px,86%);overflow-wrap:anywhere}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tabs button span {white-space:normal}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=cards]>.source-controls,
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=cards]>.compact-scroll-tools,
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=cards]>.source-compare-frame,
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=cards]>.source-basis {display:none}
-:is(#ops-panel,.quick-batch-comparison) .sc-comparison {margin:20px 0 10px}
-:is(#ops-panel,.quick-batch-comparison) .sc-compare-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
-:is(#ops-panel,.quick-batch-comparison) .sc-heading {margin:0;font-size:18px;line-height:1.4}
-:is(#ops-panel,.quick-batch-comparison) .sc-card-grid {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card {display:flex;flex-flow:column;gap:11px;border:1px solid var(--sc-line);border-radius:14px;padding:16px;max-width:100%;background:#fff;overflow-wrap:anywhere}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card header {display:flex;align-items:center;gap:10px}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card header>.sc-icon {width:39px;height:39px;padding:9px;border-radius:10px;background:#e5edf4}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card:nth-child(3n+2) header>.sc-icon {background:#ece8f2}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card:nth-child(3n) header>.sc-icon {background:#f4eade}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card h4 {margin:0;color:#242424;font-size:15px;line-height:1.4}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card header small,.sc-quote-status {color:#686865;font-size:12px;line-height:1.4}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-pic {width:45px;height:45px;object-fit:contain;background:#fafafa;border-radius:7px}
+body[data-product-area=cost] #ops-panel .sc-batch-summary+.compact-capital .fco-figure {display:none}
+body[data-product-area=cost] #ops-panel .sc-batch-summary+.compact-capital small:not(:empty) {display:block;font-size:13px;line-height:1.45;color:#555;margin:9px 0}
+body[data-product-area=cost] #ops-panel .compact-product-tools,
+body[data-product-area=cost] #ops-panel .compact-source-toolbar,
+body[data-product-area=cost] #ops-panel .source-controls {max-width:100%;min-width:0}
+body[data-product-area=cost] #ops-panel .compact-source-toolbar {gap:10px 14px;align-items:center;border:0;background:#f8f8f7;padding:12px;border-radius:10px}
+body[data-product-area=cost] #ops-panel .compact-source-toolbar label {font-size:13px}
+body[data-product-area=cost] #ops-panel .compact-source-toolbar>span {overflow-wrap:anywhere;font-size:13px}
+body[data-product-area=cost] #ops-panel .compact-source-toolbar :is(input,button,select) {max-width:100%}
+body[data-product-area=cost] #ops-panel .compact-product-tabs {scroll-snap-type:x proximity}
+body[data-product-area=cost] #ops-panel .compact-product-tabs button {scroll-snap-align:start;flex:0 0 auto;max-width:min(224px,86%);overflow-wrap:anywhere}
+body[data-product-area=cost] #ops-panel .compact-product-tabs button span {white-space:normal}
+body[data-product-area=cost] #ops-panel [data-sc-mode=cards]>.source-controls,
+body[data-product-area=cost] #ops-panel [data-sc-mode=cards]>.compact-scroll-tools,
+body[data-product-area=cost] #ops-panel [data-sc-mode=cards]>.source-compare-frame,
+body[data-product-area=cost] #ops-panel [data-sc-mode=cards]>.source-basis {display:none}
+#ops-panel .sc-comparison {margin:20px 0 10px}
+#ops-panel .sc-compare-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+#ops-panel .sc-heading {margin:0;font-size:18px;line-height:1.4}
+#ops-panel .sc-card-grid {display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
+#ops-panel .sc-quote-card {display:flex;flex-flow:column;gap:11px;border:1px solid var(--sc-line);border-radius:14px;padding:16px;max-width:100%;background:#fff;overflow-wrap:anywhere}
+#ops-panel .sc-quote-card header {display:flex;align-items:center;gap:10px}
+#ops-panel .sc-quote-card header>.sc-icon {width:39px;height:39px;padding:9px;border-radius:10px;background:#e5edf4}
+#ops-panel .sc-quote-card:nth-child(3n+2) header>.sc-icon {background:#ece8f2}
+#ops-panel .sc-quote-card:nth-child(3n) header>.sc-icon {background:#f4eade}
+#ops-panel .sc-quote-card h4 {margin:0;color:#242424;font-size:15px;line-height:1.4}
+#ops-panel .sc-quote-card header small,.sc-quote-status {color:#686865;font-size:12px;line-height:1.4}
+#ops-panel .sc-quote-pic {width:45px;height:45px;object-fit:contain;background:#fafafa;border-radius:7px}
 .sc-quote-price {display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:10px 0 0}
 .sc-quote-price>span {flex:0 0 100%;color:var(--sc-muted);font-size:12px}
 .sc-quote-price>strong {font-size:27px;line-height:1.2;font-weight:650;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
@@ -74,22 +74,22 @@ body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mo
 .sc-tier.sc-current {border-color:#a4b6c3;background:#eef3f6;color:#253a49}
 .sc-tier small {font-size:10.5px;line-height:1.35;color:inherit}
 .sc-tier b {font-size:12px;font-weight:600;line-height:1.35}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-facts {margin:0;padding:0;display:grid;gap:0}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-facts>div,.sc-equation>div {display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e6e6e2;padding:6px 0;color:#424240;font-size:12px;line-height:1.45}
+#ops-panel .sc-quote-facts {margin:0;padding:0;display:grid;gap:0}
+#ops-panel .sc-quote-facts>div,.sc-equation>div {display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e6e6e2;padding:6px 0;color:#424240;font-size:12px;line-height:1.45}
 .sc-quote-facts :is(dt,dd),.sc-equation :is(dt,dd) {margin:0}
 .sc-quote-facts dd,.sc-equation dd {font-variant-numeric:tabular-nums;text-align:end;font-weight:600}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card footer {display:flex;align-items:stretch;flex-wrap:wrap;gap:6px;margin-top:auto}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card footer button {flex:1 1 auto;font-size:12px;padding:6px 9px;min-height:36px;width:auto;min-width:0;line-height:1.4;border-radius:8px;white-space:normal}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card footer button.sc-primary {color:#fff;border-color:#242424;background:#242424}
-:is(#ops-panel,.quick-batch-comparison) .sc-quote-card button:disabled {opacity:.58}
-:is(#ops-panel,.quick-batch-comparison) .sc-no-quotes {grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;min-height:92px;padding:15px;border:1px dashed var(--sc-line);border-radius:12px;background:#fafaf8}
-:is(#ops-panel,.quick-batch-comparison) .sc-no-quotes>.sc-icon {color:#7c7c79}
+#ops-panel .sc-quote-card footer {display:flex;align-items:stretch;flex-wrap:wrap;gap:6px;margin-top:auto}
+#ops-panel .sc-quote-card footer button {flex:1 1 auto;font-size:12px;padding:6px 9px;min-height:36px;width:auto;min-width:0;line-height:1.4;border-radius:8px;white-space:normal}
+#ops-panel .sc-quote-card footer button.sc-primary {color:#fff;border-color:#242424;background:#242424}
+#ops-panel .sc-quote-card button:disabled {opacity:.58}
+#ops-panel .sc-no-quotes {grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;min-height:92px;padding:15px;border:1px dashed var(--sc-line);border-radius:12px;background:#fafaf8}
+#ops-panel .sc-no-quotes>.sc-icon {color:#7c7c79}
 body[data-product-area=cost] #native-live-sourcing {max-width:100%;min-width:0;border:1px solid #dededb;border-radius:14px;background:#fff;padding:clamp(14px,2vw,23px);box-sizing:border-box}
 body[data-product-area=cost] #native-live-sourcing [data-live-keyword-form]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:end;gap:10px}
 body[data-product-area=cost] #native-live-sourcing [data-live-keyword-form] :is(label,input,button){width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 body[data-product-area=cost] #native-live-sourcing :is(.ops-table-wrap,pre) {overflow-x:auto;max-width:100%}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .ops-form:has([data-ops-form=quote]) {border:1px solid #dededb;border-radius:10px;background:#fafaf8;padding:0 12px;margin:14px 0 0;min-width:0}
-body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .ops-form:has([data-ops-form=quote]) summary {min-height:43px;align-content:center}
+body[data-product-area=cost] #ops-panel .ops-form:has([data-ops-form=quote]) {border:1px solid #dededb;border-radius:10px;background:#fafaf8;padding:0 12px;margin:14px 0 0;min-width:0}
+body[data-product-area=cost] #ops-panel .ops-form:has([data-ops-form=quote]) summary {min-height:43px;align-content:center}
 body[data-product-area=cost] #compact-detail :is(input,select,textarea,pre,.ops-grid,.ops-table-wrap){max-width:100%;min-width:0;box-sizing:border-box}
 body[data-product-area=cost] #compact-detail :is(.source-edit,.compact-source-detail){min-width:0;overflow-wrap:anywhere}
 body[data-product-area=cost] #compact-detail pre {white-space:pre-wrap}
@@ -137,37 +137,41 @@ body[data-product-area=cost] #compact-detail pre {white-space:pre-wrap}
 :host([data-sc-cost]) #app .sc-offers #quoteform {padding:8px 12px;border:1px solid #dededb;border-radius:10px}
 @container (max-width:680px) {
   :host([data-sc-cost]) #app .grid:has(.sc-calculator){grid-template-columns:minmax(0,1fr)}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-source-toolbar>.ops-actions {flex-basis:100%;flex-wrap:wrap}
+  body[data-product-area=cost] #ops-panel .compact-source-toolbar>.ops-actions {flex-basis:100%;flex-wrap:wrap}
 }
 @container (max-width:420px) {
-  :is(#ops-panel,.quick-batch-comparison) .sc-batch-summary {padding:12px;gap:12px 20px}
-  :is(#ops-panel,.quick-batch-comparison) .sc-card-grid {grid-template-columns:minmax(0,1fr)}
-  :is(#ops-panel,.quick-batch-comparison) .sc-compare-head {align-items:flex-start}
+  #ops-panel .sc-batch-summary {padding:12px;gap:12px 20px}
+  #ops-panel .sc-card-grid {grid-template-columns:minmax(0,1fr)}
+  #ops-panel .sc-compare-head {align-items:flex-start}
   :host([data-sc-cost]) #app .sc-calculator>.fields {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   :host([data-sc-cost]) #app .sc-calculator>.fields label {overflow-wrap:anywhere}
   :host([data-sc-cost]) #app .sc-single-dashboard {grid-template-columns:minmax(0,1fr)}
   .sc-totals {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:680px) {
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tools {display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .compact-product-tools>button {justify-self:start}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .source-compare-frame {width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .metric-col {width:90px}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .supplier-col {width:172px}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .source-compare {width:calc(90px + var(--source-count)*172px);min-width:100%}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .source-compare :is(th,td){padding:8px}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) [data-sc-mode=table] .source-compare :is(select,button,input){width:100%;max-width:100%;min-width:0;white-space:normal;box-sizing:border-box}
-  body[data-product-area=cost] :is(#ops-panel,.quick-batch-comparison) .ops-form:has([data-ops-form=quote]) .ops-grid {grid-template-columns:minmax(0,1fr)}
+  body[data-product-area=cost] #ops-panel .compact-product-tools {display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+  body[data-product-area=cost] #ops-panel .compact-product-tools>button {justify-self:start}
+  body[data-product-area=cost] #ops-panel [data-sc-mode=table] .source-compare-frame {width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+  body[data-product-area=cost] #ops-panel [data-sc-mode=table] .metric-col {width:90px}
+  body[data-product-area=cost] #ops-panel [data-sc-mode=table] .supplier-col {width:172px}
+  body[data-product-area=cost] #ops-panel [data-sc-mode=table] .source-compare {width:calc(90px + var(--source-count)*172px);min-width:100%}
+  body[data-product-area=cost] #ops-panel [data-sc-mode=table] .source-compare :is(th,td){padding:8px}
+  body[data-product-area=cost] #ops-panel [data-sc-mode=table] .source-compare :is(select,button,input){width:100%;max-width:100%;min-width:0;white-space:normal;box-sizing:border-box}
+  body[data-product-area=cost] #ops-panel .ops-form:has([data-ops-form=quote]) .ops-grid {grid-template-columns:minmax(0,1fr)}
 }
-/* Single-product sheet: quote choice, inputs, and their calculated result share one surface. */
+/* 单品速算保留商品标题和返回补选入口。 */
+body[data-product-area=cost] #ops-panel:empty {display:none}
+:host([data-sc-cost]) #app .sc-single-title:has([data-cost-back]) {display:flex;gap:12px}
+:host([data-sc-cost]) #app .sc-single-title:has([data-cost-back]) h1 {min-width:0;flex:1}
+:host([data-sc-cost]) #app .sc-single-title :is(.sc-product-image,[data-cost-back]) {flex-shrink:0}
+:host([data-sc-cost]) #app [data-cost-back] {margin:0;min-height:42px}
 :host([data-sc-cost]) #app [data-sc-quick] {
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
   grid-template-areas:"heading heading" "summary summary" "quotes controls" "results results";
   gap:18px clamp(16px,3vw,32px);min-width:0;padding:clamp(14px,2.5vw,30px);
   border:1px solid #dcdedc;border-radius:16px;background:#fff;color:#202221;box-shadow:none;
 }
-:host([data-sc-cost]) #app [data-sc-quick] *,
-body[data-product-area=cost] .quick-batch-comparison * {min-width:0;box-sizing:border-box}
+:host([data-sc-cost]) #app [data-sc-quick] * {min-width:0;box-sizing:border-box}
 :host([data-sc-cost]) #app .quick-heading {grid-area:heading}
 :host([data-sc-cost]) #app .quick-heading h2 {display:flex;align-items:center;gap:8px;margin:0;font-size:21px}
 :host([data-sc-cost]) #app .quick-heading .sc-icon {width:19px;height:19px;color:#52626c}
@@ -206,6 +210,8 @@ body[data-product-area=cost] .quick-batch-comparison * {min-width:0;box-sizing:b
 :host([data-sc-cost]) #app .quote-amount>b {font-size:18px;font-weight:660;line-height:1.15}
 :host([data-sc-cost]) #app .quote-meta {display:flex;flex-wrap:wrap;gap:2px 10px}
 :host([data-sc-cost]) #app .quote-meta span {color:#606660;font-size:12px;font-weight:450}
+:host([data-sc-cost]) #app .quote-meta .quote-selected {display:none;color:#315269;font-weight:650}
+:host([data-sc-cost]) #app [data-cost-offer][aria-pressed=true]+.quote-meta .quote-selected {display:inline}
 :host([data-sc-cost]) #app .quick-quote-links {padding:0;margin:0;gap:4px 10px}
 :host([data-sc-cost]) #app .quick-quote-links a {font-size:13px;color:#35576a;text-underline-offset:2px}
 :host([data-sc-cost]) #app .quick-quote>details {margin:0;color:#636661;font-size:13px}
@@ -238,38 +244,27 @@ body[data-product-area=cost] .quick-batch-comparison * {min-width:0;box-sizing:b
 :host([data-sc-cost]) #app .quick-cost [data-cost-part=platform] {background:#a797b9}
 :host([data-sc-cost]) #app .quick-cost [data-cost-part=margin] {background:#56676f}
 :host([data-sc-cost]) #app .quick-breakdown-details {margin-top:5px}
-:host([data-sc-cost]) #app .quick-breakdown-details summary,.sc-source-calc>summary {width:fit-content;padding:7px 0;color:#515851;font-size:13px;cursor:pointer}
+:host([data-sc-cost]) #app .quick-breakdown-details summary {width:fit-content;padding:7px 0;color:#515851;font-size:13px;cursor:pointer}
 :host([data-sc-cost]) #app .quick-breakdown-details>ul {margin:0 0 8px}
 :host([data-sc-cost]) #app [data-sc-quick] button.primary {background:#232323;color:#fff}
 :host([data-sc-cost]) #app [data-sc-quick] :is(button,summary,a):focus-visible {outline:2px solid #253b46;outline-offset:2px}
-:host([data-sc-cost]) #app .quick-raw>h2 {margin:20px 0 10px;font-size:19px}
-:host([data-sc-cost]) #app .quick-raw>.grid {display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
-:host([data-sc-cost]) #app .sc-offers:has(.sc-original-records) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(12px,2.4vw,28px)}
-:host([data-sc-cost]) #app .sc-original-records>h2,
 :host([data-sc-cost]) #app .sc-inline-heading {font-size:16px;font-weight:640;margin:0 0 10px}
-:host([data-sc-cost]) #app .sc-original-spec {margin:4px 0;color:#62665f;font-size:13px}
-:host([data-sc-cost]) #app .sc-original-spec summary {padding:4px 0;cursor:pointer}
-:host([data-sc-cost]) #app .sc-original-records>.buttons {display:flex;flex-wrap:wrap;gap:6px}
-:host([data-sc-cost]) #app .sc-offers:has(.sc-original-records)>#quoteform {margin:0;padding:0 0 0 16px;border:0;border-inline-start:1px solid #e2e3e0;border-radius:0}
-:host([data-sc-cost]) #app .quick-raw #quoteform .fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 :host([data-sc-cost]) #app .sc-offers [hidden],:host([data-sc-cost]) #app [data-sc-seed-cost]>:is(.sc-single-dashboard,.sc-equation,.metrics,.box,.warn,.ok) {display:none}
 :host([data-sc-cost]) #app .sc-query-actions :is(button,a),:host([data-sc-cost]) #app #quoteform button {min-height:44px}
-.quick-batch-comparison>summary {font-weight:650;padding:10px 0!important}
-body[data-product-area=cost] .quick-batch-comparison {max-width:100%;width:100%;min-width:0;box-sizing:border-box;background:#fff;border:1px solid #dededb;border-radius:14px;padding:8px clamp(12px,2vw,24px);container-type:inline-size}
-body[data-product-area=cost] .quick-batch-comparison [data-batch-comparison-content] {min-width:0;max-width:100%}
 @container (max-width:700px) {
   :host([data-sc-cost]) #app [data-sc-quick] {grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "summary" "quotes" "controls" "results";gap:14px}
-  :host([data-sc-cost]) #app .sc-offers:has(.sc-original-records) {grid-template-columns:minmax(0,1fr)}
-  :host([data-sc-cost]) #app .sc-offers:has(.sc-original-records)>#quoteform {padding:12px 0 0;border:0;border-top:1px solid #e2e3e0}
   :host([data-sc-cost]) #app .quick-slider input[type=range] {min-height:44px}
   :host([data-sc-cost]) #app .supplier-index-list {display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:3px 1px 6px}
   :host([data-sc-cost]) #app .supplier-index-list button {flex:0 0 min(155px,75%);scroll-snap-align:start}
 }
 @container (max-width:460px) {
+  :host([data-sc-cost]) #app .sc-single-title:has([data-cost-back]) {gap:8px}
+  :host([data-sc-cost]) #app .sc-single-title:has([data-cost-back]) h1 {font-size:18px;line-height:1.3}
+  :host([data-sc-cost]) #app .sc-single-title:has([data-cost-back]) .sc-product-image {width:44px;height:44px}
+  :host([data-sc-cost]) #app [data-cost-back] {padding:5px 10px;max-width:90px;white-space:normal;line-height:1.25;font-size:13px}
   :host([data-sc-cost]) #app .sc-quick-overview,:host([data-sc-cost]) #app .quick-results {grid-template-columns:minmax(0,1fr)}
   :host([data-sc-cost]) #app .sc-quick-overview .quick-hero {min-height:72px}
   :host([data-sc-cost]) #app .quick-results>.static-actions,:host([data-sc-cost]) #app .quick-results>.hint {grid-column:1}
   :host([data-sc-cost]) #app .quick-results>.static-actions {justify-content:flex-start}
   :host([data-sc-cost]) #app .quick-legend {grid-template-columns:repeat(2,minmax(0,1fr))}
-  :host([data-sc-cost]) #app .quick-raw #quoteform .fields {grid-template-columns:minmax(0,1fr)}
 }

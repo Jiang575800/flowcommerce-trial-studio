@@ -54,7 +54,7 @@
         <img src="${escape(product.image)}" alt=""><span><strong>${escape(productName)}</strong><small>${metadata.map(escape).join(' · ')}</small></span>
         <i class="pw-change">${icon('change')}${translate('切换商品', 'Switch product')}</i>
       </button>
-      <div class="fc-control">${platformsHTML}<button type="button" class="fc-handoff" data-switch>${translate('商品推广', 'Promotion')}</button>
+      <div class="fc-control">${platformsHTML}<button type="button" class="fc-handoff" data-fc-list-product="${FCStoreListings.scopeKey()}" ${state.busy ? 'disabled' : ''}>${FCStoreListings.actionTitle('flow:' + product.id)}</button>
       <button type="button" class="fc-reset" data-restart>${translate('重置草稿', 'Reset drafts')}</button></div>
     </section>
     <nav class="fc-steps pw-steps" aria-label="${translate('商品上架步骤', 'Listing steps')}">${buttons}</nav>`;

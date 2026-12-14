@@ -16,6 +16,20 @@ export function createMonitorData(window) {
   };
   const I=()=>window.Integration, M=()=>window.MonitorV3, C=()=>window.MonitorConnect, O=()=>window.Operations;
   const L=(zh,en)=>window.UII18n?.locale==='en'?en:zh;
+  const listings=()=>window.FCStoreListings;
+  const scopeKey=()=>listings()?.scopeKey?.()||listings()?.storeKey?.()||listings()?.currentStore();
+  const platformName=value=>({amazon:'Amazon',tiktok:'TikTok',tiktokshop:'TikTok'})[String(value||'').toLowerCase().replaceAll(' ','')]||value;
+  const storePlatform=()=>platformName(listings()?.platform?.());
+  const storeKey=()=>listings()?.storeKey?.()||listings()?.currentStore();
+  const platformCode=platform=>platform==='TikTok'?'tiktok':'amazon';
+  function platformsFor(product){
+    const filter=storePlatform();
+    if(!filter)return [];
+    const sites=product?.listingPlatforms?.map(platformName) || [platformName(product?.listingPlatform)||filter];
+    return ['Amazon','TikTok'].filter(site=>sites.includes(site)&&(filter==='all'||filter===site));
+  }
+  function listedPlatforms(){return platformsFor(catalog().find(p=>p.id===productId()));}
+  let listingKey=null, preview=null;
   function productLabel(product) {
     const archived = product.sourceKey==='original' && window.DemoEntities?.products[product.id];
     if(archived && window.UII18n?.locale==='en')return archived[1];
@@ -43,11 +57,12 @@ export function createMonitorData(window) {
     return sku ? publicSnapshot().products.find(p=>p.sku===sku) : undefined;
   }
   function hasRetailSample(){
-    return selected==='original' && Boolean(originalRetailSample(views.original?.product));
+    return !listings() && selected==='original' && Boolean(originalRetailSample(views.original?.product));
   }
   function meta(id){
     if(id===undefined){
       init();
+      if(preview)return preview.metadata;
       id=hasRetailSample()?'originalRetail':selected;
     }
     if(id==='originalRetail')return {...publicMeta(),id:'original',label:'原页面数据'};
@@ -61,7 +76,25 @@ export function createMonitorData(window) {
     return [...originals,...(I()?.catalog?.() || []).filter(p=>p.demo && samples.has(p.id) && !originals.some(o=>o.id===p.id))];
   }
   function syncWorkspaceProduct(){
-    if (!ready || selected!=='original') return;
+    if (!ready) return;
+    if(listings()){
+      // 选品页可切换尚未上架的商品。监控只接收当前店铺上架清单中的商品。
+      const products=listings().listedProducts(), active=I()?.current?.()?.id, state=M().state;
+      const product=products.find(p=>p.id===active) || products.find(p=>p.id===state.product) || products[0];
+      const sites=platformsFor(product), key=JSON.stringify([scopeKey(),product?.id,sites,
+        product&&listings().onPlatforms?.(product.id)]);
+      if(key!==listingKey){
+        listingKey=key;
+        // 同店同款切平台保留时段和模拟模式，重新读取所选平台。跨店或切款则恢复店铺数据。
+        const keep=preview&&preview.storeKey===storeKey()&&product&&preview.view.product===product.id;
+        preview=keep?buildExample(product,preview):null;
+        Object.assign(state,{platform:storePlatform()||'all',currency:'auto'});
+      }
+      state.product=product?.id||null;
+      selected=preview?'example':'live';
+      return;
+    }
+    if (selected!=='original') return;
     const item=I()?.current?.(), view=views.original;
     if (!view || !item || view.workspaceAnchor===item.id) return;
     if (originalCatalog().some(p=>p.id===item.id)) view.product=item.id;
@@ -92,16 +125,22 @@ export function createMonitorData(window) {
   const source=()=>{init();return selected;};
   const state=()=>{
     init();
+    if(preview)return preview.view;
     if(selected==='live')return M().state;
     return hasRetailSample()?{...views.original,...views.originalRetail}:views[selected];
   };
-  const productId=()=>{const v=state();if(selected!=='live')return v.product||null;const ids=new Set(catalog().map(p=>p.id));return [v.product,I()?.current()?.id].find(id=>id&&ids.has(id))||null;};
+  function productId(){
+    const v=state();
+    if(!listings() && selected!=='live')return v.product||null;
+    const ids=new Set(catalog().map(p=>p.id));
+    return [v.product,I()?.current()?.id].find(id=>id&&ids.has(id))||null;
+  }
   function persist(){
     const snapshot={version:1,source:selected,views:structuredClone(views)};
     O()?.tx(s=>{s.monitoring||={version:1,activeMode:'live',state:{demo:{},live:{}},views:{}};s.monitoring.presentation=snapshot;return true;}).catch(()=>{});
   }
   function chooseSource(id){
-    if(!IDs.includes(id))return;init();const previous=selected;selected=id;
+    if(listings() || !IDs.includes(id))return;init();const previous=selected;selected=id;
     if(id!=='live')views[id]||=initialView(id);
     else{
       const products=catalog(),v=M()?.state;
@@ -131,6 +170,23 @@ export function createMonitorData(window) {
   }
   function liveRecords(kind){
     const market=I()?.db()?.context?.market;
+    const store=listings()?.currentStore(), platform=storePlatform();
+    const listed=store && new Map(listings().listedProducts().map(p=>[p.id,p]));
+    const inStore=(row,site)=>{
+      if(!listings())return true;
+      if(!listed)return false;
+      const product=listed.get(row.productId);
+      if(row.productId&&!product)return false;
+      if(platform && !(kind==='variants'&&!site)){
+        const allowed=product?platformsFor(product):[...listed.values()].flatMap(platformsFor);
+        if(!allowed.includes(site))return false;
+      }
+      if(row.scopeKey)return site?row.scopeKey===storeKey()+'.'+platformCode(site):row.scopeKey===scopeKey();
+      if(row.storeKey)return row.storeKey===storeKey();
+      if(row.store||row.storeId)return [store,storeKey(),product?.storeId].filter(Boolean).some(id=>id===row.store||id===row.storeId);
+      // 缺店铺标记的自有记录只能随原商品显示，样品跨店共用 ID，不能据此归属。
+      return !!product&&!product.demo&&I()?.catalog().some(p=>p.id===product.id && p.store===store);
+    };
     const marketMatch=r=>kind!=='metrics'||!market||!(r.market||r.metadata?.market)||(r.market||r.metadata?.market)===market;
     const monitored=(C()?.records(kind)||[]).filter(r=>real(r)&&marketMatch(r));
     let local=kind==='metrics'?(I()?.db()?.reports||[]):(O()?.data()?.[kind]||[]);
@@ -138,12 +194,16 @@ export function createMonitorData(window) {
     if(kind==='inventory')local=[...local,...localInventorySnapshots()];
     const out=new Map();
     for(const row of [...monitored,...local.filter(r=>real(r)&&!r.monitorManaged&&marketMatch(r))]){
+      const site=platformName(row.platform||row.listingPlatform||row.scopeKey?.split('.').at(-1));
+      if(!inStore(row,site))continue;
       const rawId=row.monitorRecordId||row.id;
       const id=kind==='inventory'&&row.variantId&&row.warehouseId?JSON.stringify([row.productId,row.variantId,row.warehouseId]):
         (typeof rawId==='string'&&rawId.startsWith('manual:')?rawId.slice(7):rawId)||JSON.stringify([row.productId,row.platform,row.start,row.end,row.orderId,row.variantId,row.date]);
-      const prior=out.get(id);
+      // 平台间可以使用相同的订单行、SKU 或活动编号。
+      const key=platform?JSON.stringify([site,row.productId,id]):id;
+      const prior=out.get(key);
       const newerInventory=kind==='inventory'&&prior&&String(row.observedAt||row.syncedAt||row.updatedAt||'')>String(prior.observedAt||prior.syncedAt||prior.updatedAt||'');
-      if(!prior||newerInventory)out.set(id,{...row,...(kind==='metrics'?{date:row.date||(row.start===row.end?row.start:null),storeRevenue:row.storeRevenue===undefined?row.revenue:row.storeRevenue}:{} )});
+      if(!prior||newerInventory)out.set(key,{...row,...(platform&&site?{platform:site}:{}),...(kind==='metrics'?{date:row.date||(row.start===row.end?row.start:null),storeRevenue:row.storeRevenue===undefined?row.revenue:row.storeRevenue}:{} )});
     }
     return [...out.values()];
   }
@@ -155,10 +215,9 @@ export function createMonitorData(window) {
       return Math.floor(seed/4294967296*limit);
     };
   }
-  function demonstrationRecords(kind,productId){
+  function demonstrationRecords(kind,productId,end=meta('original').period.end){
     const pick=demonstrationRandom(kind+':'+productId);
-    const period=meta('original').period;
-    const date=offset=>shift(period.end,offset);
+    const date=offset=>shift(end,offset);
     const base={productId,mode:'demo',demo:true,sourceType:'generated-demo'};
     if(kind==='risks'){
       const scenarios=[
@@ -187,29 +246,162 @@ export function createMonitorData(window) {
     }
     return [];
   }
+  // 对同一商品同一天只分摊一次。先取整数，再按小数余量从大到小补齐剩余件数。
+  function splitUnits(units,weights){
+    const sum=weights.reduce((a,b)=>a+b,0);
+    const parts=weights.map((weight,i)=>({i,units:Math.floor(units*weight/sum),rest:units*weight%sum}));
+    const left=units-parts.reduce((total,row)=>total+row.units,0);
+    for(const row of [...parts].sort((a,b)=>b.rest-a.rest).slice(0,left))row.units++;
+    return parts.map(row=>row.units);
+  }
+  const sampleVariants=new WeakMap();
   function variantReport(r=report()){
-    if(!r?.metadata?.retailSample)return r;
-    const productId=r.metadata.retailSample.productId;
-    const original=window.FlowOriginalData;
-    const period=meta('original').period;
-    const observed=original?.records('variants',productId).length
-      ? original.report({productId,...period}).variants : [];
-    if(observed.length)return {variants:observed};
-    const pick=demonstrationRandom('variants:'+productId);
-    const colorPairs=[['black','grey'],['white','blue'],['grey','beige'],['black','navy']];
-    const colors=colorPairs[pick(colorPairs.length)];
-    const variants=colors.flatMap(color=>[L('标准款','Standard'),L('组合装','Bundle')].map((size,index)=>{
-      const id='demo-variant:'+productId+':'+color+':'+index;
-      return {variant:{id,color,size,demo:true},metrics:{units:10+pick(110)},
-        inventory:[{warehouseId:'demo-warehouse',observedAt:period.end,available:5+pick(175),demo:true}]};
-    }));
-    return {variants};
+    const sample=r?.metadata?.retailSample;
+    if(!sample||selected!=='original')return r;
+    if(sampleVariants.has(r))return sampleVariants.get(r);
+    const {productId}=sample;
+    // 历史交易只有商品日总量。沿用样品的规格名，不把另一个时段的销量拼到这张图。
+    let variants=(window.FlowOriginalData?.records('variants',productId)||[])
+      .filter(v=>!v.unspecified&&(v.color||v.size));
+    if(!variants.length){
+      const pick=demonstrationRandom('variants:'+productId);
+      const pairs=[['black','grey'],['white','blue'],['grey','beige'],['black','navy']];
+      variants=pairs[pick(pairs.length)].flatMap(color=>['standard','bundle'].map(size=>({
+        id:'demo-variant:'+productId+':'+color+':'+size,productId,color,size,demo:true
+      })));
+    }
+    const rows=variants.map(variant=>({variant,daily:[]}));
+    for(const {date,units} of r.daily){
+      const pick=demonstrationRandom(productId+':'+date);
+      const parts=Number.isSafeInteger(units)&&units>=0?splitUnits(units,variants.map(()=>1+pick(12))):[];
+      rows.forEach((row,i)=>row.daily.push({date,units:parts[i]??null}));
+    }
+    const result={variants:rows};
+    sampleVariants.set(r,result);
+    return result;
+  }
+  // 仅在用户主动点选后生成内存示例。切店或切换商品即退出，不写入店铺记录。
+  function setExample(on){
+    syncWorkspaceProduct();
+    const product=catalog().find(p=>p.id===productId());
+    if(!listings()||!product?.demo)return;
+    if(!on){preview=null;selected='live';return;}
+    preview=buildExample(product);
+    selected='example';
+  }
+  function retailIdentity(productId,sample){
+    return {productId,sourceProductId:sample.id,sku:sample.sku,name:sample.name,
+      displayName:displayPublicProduct(sample).name,assignment:'random'};
+  }
+  // 双平台共用一条商品日序列，按件数分配订单和金额。金额先换算成便士，合计时不丢分。
+  function platformTrades(day,platform){
+    const i=platform==='Amazon'?0:1;
+    const ratio=52+demonstrationRandom('platform:'+day.date)(20);
+    const weights=[ratio,100-ratio];
+    const sales=splitUnits(day.units,weights), cancellations=splitUnits(day.cancelledUnits,weights);
+    const share=(amount,counts)=>splitUnits(amount,counts[0]+counts[1]?counts:weights)[i];
+    const revenue=share(Math.round(day.revenue*100),sales);
+    const cancelled=share(Math.round(day.cancelledValue*100),cancellations);
+    return {...day,units:sales[i],orders:share(day.orders,sales),revenue:revenue/100,
+      cancelledUnits:cancellations[i],cancelledValue:cancelled/100,netRevenue:(revenue-cancelled)/100};
+  }
+  function buildExample(product,prior){
+    const sample=originalRetailSample(product.id);
+    const retail=sample&&publicMeta();
+    const end=retail?.defaultPeriod.end||prior?.metadata.period.end||new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
+    const period=retail?.period||{start:shift(end,-89),end};
+    const sites=storePlatform()?platformsFor(product):['Amazon'];
+    // 在同一次查看中，下架某个平台不能把该平台的历史销量挪给另一个平台。
+    const dual=prior?.dual||(listings().onPlatforms?.(product.id)||sites).length>1;
+    const days=sample?publicDaily(sample.id,period.start,period.end):Array.from({length:90},(_,i)=>({date:shift(end,i-89)}));
+    const trades=new Map(),variants=[],sales=[],activities=[],competitors=[];
+    const notices=window.FlowOriginalData?.records('risks',product.id)||[];
+    const risks=(notices.length?notices:demonstrationRecords('risks',product.id,end))
+      .filter(row=>sites.includes(row.platform));
+    for(const platform of sites){
+      // 所有视图使用同一店铺、平台、商品的原始日序列，合计时直接合并，绝不另外抽样。
+      const channel=platformCode(platform);
+      const pick=demonstrationRandom(JSON.stringify([storeKey()+'.'+channel,product.id]));
+      const base={productId:product.id,mode:'demo',demo:true,platform,store:listings().currentStore(),sourceType:'generated-demo'};
+      const bottles=product.sku==='FC-13'||window.FCproducts?.some(p=>'flow:'+p.id===product.id&&p.sku==='FC-13');
+      const sizes=bottles?['standard','bundle']:['M','L'];
+      const colors=bottles?['grey','beige']:['black','grey'];
+      const skus=colors.flatMap(color=>sizes.map(size=>({...base,color,size,id:'example:'+channel+':'+color+':'+size})));;
+      variants.push(...skus);
+      const market=I()?.db()?.context?.market||'US';
+      const observed=window.FlowMonitorPeers?.snapshot(product,{market,platform}).peers||[];
+      // 活动绑定在固定商品 ID 上。竞品指标切换只会影响界面排序。
+      const peers=observed.length?observed.map((peer,i)=>({...peer,...base,number:i+1})):
+        [1,2,3].map(i=>{
+          const number=i+(platform==='TikTok'?6:0);
+          return {...base,id:'example-peer-'+number,number,name:'竞品 '+number,market,
+            price:19.99-i*3,currency:'USD'};
+        });
+      competitors.push(...peers);
+      for(const day of days){
+        const {date}=day;
+        const trade=sample&&(dual?platformTrades(day,platform):day);
+        if(trade)trades.set(date,sites.length>1?day:trade);
+        // 已匹配的样品沿用原版逐日交易，零销量也保留。仅无历史对应项的旧样品沿用原示例。
+        const total=sample?trade.units:12+pick(7)+pick(7)+pick(7)+pick(7)+(date===shift(end,-5)||date===shift(end,-4)?16:0);
+        const share=demonstrationRandom(JSON.stringify([base.store,product.id,platform,date]));
+        const parts=splitUnits(total,skus.map((_,i)=>(i===0?7:2)+share(8)));
+        skus.forEach((v,i)=>sales.push({...base,id:date+v.id,date,variantId:v.id,units:parts[i]}));
+      }
+      const offsets=platform==='TikTok'?[-25,-18,-15,-9,-8,-6,-4,-2]:[-27,-20,-16,-10,-7,-5,-3,-1];
+      for(const [index,offset] of offsets.entries()){
+        const peer=peers[[0,2,1,3,4,0,5,0][index]%peers.length];
+        activities.push({...base,id:'example-activity-'+channel+'-'+index,competitorId:peer.id,competitor:peer.name,
+          type:['coupon','limited','discount','creator'][index%4],start:shift(end,offset),end:shift(end,offset+1)});
+      }
+    }
+    return {storeKey:storeKey(),dual,variants,sales,metrics:[],activities,competitors,risks,trades,
+      view:{product:product.id,start:shift(end,-29),end,period:30,currency:'auto',...prior?.view,platform:storePlatform()||'all'},
+      metadata:{...retail,id:'example',sourceKey:'example',mode:'demo',demo:true,period,
+        ...(sample?{retailSample:retailIdentity(product.id,sample)}:{sourceName:L('商品示例','Product example')})}};
+  }
+  function variantTrend(report,filter={}){
+    const rows=variantReport(report)?.variants||[];
+    const variants=rows.map(row=>row.variant).filter(v=>v&&!v.unspecified&&(v.color||v.size));
+    const colors=[...new Set(variants.map(v=>v.color).filter(Boolean))];
+    const color=colors.includes(filter.color)?filter.color:'';
+    const sizes=[...new Set(variants.filter(v=>!color||v.color===color).map(v=>v.size).filter(Boolean))];
+    const size=sizes.includes(filter.size)?filter.size:'';
+    const result={colors,sizes,color,size,daily:[]};
+    if(!(color||size)||!report.daily?.length)return result;
+    if(selected==='original'&&report.metadata?.retailSample){
+      const matched=rows.filter(({variant:v})=>(!color||v.color===color)&&(!size||v.size===size));
+      result.daily=report.daily.map(({date},i)=>({date,units:sum(matched.map(row=>row.daily[i]),'units')}));
+      return result;
+    }
+    if(!window.FlowOriginalData?.aggregate)return result;
+    const sales=records('sales');
+    if(!sales.length)return result;
+    const bag={sales,variants}, filters=options();
+    // 用同一套订单行去重口径聚合。无记录时保留缺口，不用缺失值补零。
+    const details=scopedReport(bag,{...filters,color,size});
+    const total=new Map(report.daily.map(row=>[row.date,row.units]));
+    result.daily=details.daily.map(({date,units})=>({date,units:known(units)&&known(total.get(date))&&units<=total.get(date)?units:null}));
+    return result;
   }
   function records(kind,pid=productId()){
-    init();if(selected==='live'&&!pid)return [];
+    init();
+    if(listings()&&!catalog().some(p=>p.id===pid))return [];
+    if(preview)return (preview[kind]||[]).filter(row=>row.productId===pid);
+    if(selected==='live'&&!pid)return [];
     let rows=selected==='original'?(window.FlowOriginalData?.records(kind,pid)||[]):selected==='live'?liveRecords(kind):[];
     if(selected==='original'&&pid&&!rows.length&&['risks','activities'].includes(kind)&&originalRetailSample(pid)){
       rows=demonstrationRecords(kind,pid);
+    }
+    if(selected==='original'&&kind==='activities'&&rows.length){
+      const subject=originalCatalog().find(p=>p.id===pid);
+      const peers=window.FlowMonitorPeers?.snapshot(subject,{market:'US',platform:'all'}).peers||[];
+      rows=rows.map(row=>{
+        // 仅为旧演示里的编号占位符指定同平台的展示行，真实活动只按竞品 ID 匹配。
+        const n=/^(?:Demo competitor|竞品)\s*(\d+)$/i.exec(row.competitor)?.[1];
+        const peer=row.demo&&n&&peers.filter(p=>p.platform===row.platform)[Number(n)-1];
+        return peer?{...row,competitorId:peer.id,competitor:peer.name,competitorEn:peer.title}:row;
+      });
     }
     const product=selected==='live'?(I()?.catalog()||[]).find(p=>p.id===pid):null;
     return rows.filter(r=>{
@@ -220,14 +412,22 @@ export function createMonitorData(window) {
     });
   }
   function catalog(){
-    init();if(selected==='original')return originalCatalog();
+    init();
+    if(listings())return listings().listedProducts();
+    if(selected==='original')return originalCatalog();
     if(selected==='public')return [{id:'all',name:'全部商品',sku:''},...publicSnapshot().products.map(displayPublicProduct)];
     const knownIds=new Set([...liveRecords('sales'),...liveRecords('metrics')].map(r=>r.productId));
     return (I()?.catalog()||[]).filter(p=>!p.demo||knownIds.has(p.id));
   }
   async function selectProduct(id){
     if(!catalog().some(p=>p.id===id))return;
-    if(selected==='live'){if(I().select(id)===false)return;M().state.product=id;I().show('monitor',I().engine);return;}
+    if(selected==='live'||listings()){
+      if(I().select(id)===false)return;
+      M().state.product=id;
+      if(listings())syncWorkspaceProduct();
+      I().show('monitor',I().engine);
+      return;
+    }
     if(selected==='original'){
       if(I()?.catalog().some(p=>p.id===id) && I().select(id)===false)return;
       views.original.workspaceAnchor=I()?.current()?.id || null;
@@ -245,7 +445,9 @@ export function createMonitorData(window) {
       change={start:start??v.start,end:end??v.end,period:period??v.period};
     }
     Object.assign(v,change);
+    if(storePlatform())v.platform=storePlatform();
     if(m.period){v.start=v.start<m.period.start?m.period.start:v.start;v.end=v.end>m.period.end?m.period.end:v.end;if(v.start>v.end)Object.assign(v,m.defaultPeriod||m.period);}
+    if(preview)return;
     if(selected==='live')await C()?.setView({start:v.start,end:v.end});else persist();
   }
   function publicDaily(product,start,end){
@@ -262,18 +464,47 @@ export function createMonitorData(window) {
     const currency=options.currency||'auto',platform=options.platform||'all';
     return (currency==='auto'||currency==='GBP')&&(platform==='all'||platform===publicMeta().sourceName);
   }
+  function retailSummary(daily){
+    const summary={visits:null,refundAmount:null};
+    for(const key of ['units','orders','cancelledUnits'])summary[key]=sum(daily,key);
+    for(const key of ['revenue','cancelledValue','netRevenue'])summary[key]=publicMoneySum(daily,key);
+    return summary;
+  }
   function publicReport(options={}){
     if(!publicFiltersSupported(options))return null;
     const m=publicMeta(),requestedPeriod={start:options.start??m.period.start,end:options.end??m.period.end};
-    const daily=publicDaily(options.productId,requestedPeriod.start,requestedPeriod.end),summary={};
+    const daily=publicDaily(options.productId,requestedPeriod.start,requestedPeriod.end);
     if(!daily.length)return null;
     const period={start:daily[0].date,end:daily.at(-1).date},periodClipped=period.start!==requestedPeriod.start||period.end!==requestedPeriod.end;
-    for(const key of ['units','orders','cancelledUnits'])summary[key]=sum(daily,key);
-    for(const key of ['revenue','cancelledValue','netRevenue'])summary[key]=publicMoneySum(daily,key);
-    summary.visits=null;summary.refundAmount=null;
+    const summary=retailSummary(daily);
     return {metadata:{...m,mode:'public',demo:false,sourcePeriod:m.period,requestedPeriod,period,periodClipped,currencies:['GBP'],sources:['UCI Online Retail'],completeCalendar:daily.length===Math.round((Date.parse(period.end)-Date.parse(period.start))/DAY)+1,completeRequestedPeriod:!periodClipped,updatedAt:m.lastObservation||null},summary,daily,currencies:['GBP'],variants:[],parentMetrics:[],anomalies:[],scopeSelectionRequired:false};
   }
   function options(){const v=state();return {productId:productId(),start:v.start,end:v.end,platform:v.platform||'all',currency:v.currency||'auto'};}
+  function scopedReport(bag,params){
+    const aggregate=window.FlowOriginalData.aggregate;
+    const report=aggregate(bag,params);
+    if(storePlatform()!=='all')return report;
+    const sites=listedPlatforms();
+    if(!sites.length)return report;
+    // 逐平台先做订单去重及父商品、规格的取数选择，再对齐自然日。
+    // 例如 Amazon 有 SKU 明细而 TikTok 只有商品日报时，不能因 SKU 优先而丢掉后者。
+    const parts=sites.map(platform=>sites.length===1?report:aggregate(bag,{...params,platform}));
+    report.metadata.platforms=sites.map((platform,i)=>({
+      platform,units:parts[i].summary.units,days:parts[i].daily.filter(d=>known(d.units)).length
+    }));
+    if(parts.length===1)return report;
+    const merge=(target,rows)=>{
+      const fields=['units','orders','visits','impressions','adClicks','returns'];
+      if(report.currencies.length===1)fields.push('revenue','storeRevenue','netRevenue','refundAmount','adSpend','spend','attributedRevenue');
+      for(const k of fields){
+        const observed=rows.filter(row=>known(row[k]));
+        target[k]=observed.length?sum(observed,k):null;
+      }
+    };
+    merge(report.summary,parts.map(part=>part.summary));
+    report.daily.forEach((day,i)=>merge(day,parts.map(part=>part.daily[i])));
+    return report;
+  }
   function localLiveReport(){
     if(selected!=='live')return null;
     const pid=productId();if(!pid)return null;
@@ -282,7 +513,7 @@ export function createMonitorData(window) {
     // Pass identity/store lookup only; keep the original catalog flags untouched.
     bag.products=catalog().map(p=>({id:p.id,store:p.store,storeId:p.storeId}));
     if(!bag.sales.some(r=>r.productId===pid)&&!bag.metrics.some(r=>r.productId===pid))return null;
-    if(window.FlowOriginalData?.aggregate)return window.FlowOriginalData.aggregate(bag,{...options(),productId:pid,
+    if(window.FlowOriginalData?.aggregate)return scopedReport(bag,{...options(),productId:pid,
       metadata:{sourceKey:'live',mode:'live',demo:false,kind:'merchant-local',sourceName:'原页面业务记录'}});
     return null;
   }
@@ -294,16 +525,39 @@ export function createMonitorData(window) {
       (report.variants||[]).some(v=>observed(v.metrics)||(v.inventory||[]).some(i=>known(i.available)||known(i.onHand)));
   }
   function report(){
-    init();if(selected==='live'){if(!productId())return null;const remote=C()?.currentReport();return reportHasValues(remote)?remote:localLiveReport()||remote||null;}
+    init();
+    if(preview){
+      if(!productId())return null;
+      const params=options(), key=JSON.stringify(params);
+      if(preview.last?.key!==key){
+        const result=scopedReport(preview,{...params,metadata:preview.metadata});
+        if(preview.trades.size){
+          const daily=result.daily.map(row=>preview.trades.get(row.date));
+          Object.assign(result,{daily,summary:retailSummary(daily),currencies:['GBP']});
+          Object.assign(result.metadata,{retailSample:preview.metadata.retailSample,currencies:['GBP']});
+        }
+        preview.last={key,report:result};
+      }
+      return preview.last.report;
+    }
+    if(selected==='live'){
+      const id=productId();
+      if(!id)return null;
+      const remote=C()?.currentReport();
+      const current=catalog().find(p=>p.id===id);
+      const storeId=remote?.metadata?.storeKey || remote?.metadata?.storeId || remote?.metadata?.store;
+      const samePlatform=!storePlatform() || (storePlatform()!=='all'&&platformName(remote?.metadata?.platform)===storePlatform());
+      const compatible=!listings() || (samePlatform && (!remote?.metadata?.productId||remote.metadata.productId===id)
+        && (storeId?[current?.storeKey,current?.storeId,current?.store].includes(storeId):!current?.demo&&I()?.catalog().some(p=>p.id===id&&p.store===current?.store)));
+      if(compatible&&reportHasValues(remote))return remote;
+      return localLiveReport() || (compatible&&remote) || null;
+    }
     const params=options(),key=JSON.stringify([selected,params]);if(reportCache.has(key))return reportCache.get(key);
     const sample=selected==='original'?originalRetailSample(params.productId):null;
     let result;
     if(sample){
       result=publicReport({productId:sample.id,start:params.start,end:params.end});
-      if(result)result.metadata.retailSample={
-        productId:params.productId,sourceProductId:sample.id,sku:sample.sku,name:sample.name,
-        displayName:displayPublicProduct(sample).name,assignment:'random',
-      };
+      if(result)result.metadata.retailSample=retailIdentity(params.productId,sample);
     }else if(selected==='original'){
       if(!window.FlowOriginalData?.products().some(p=>p.id===params.productId))return null;
       result=window.FlowOriginalData.report(params);
@@ -324,7 +578,11 @@ export function createMonitorData(window) {
     rankingCache.set(key,rows);if(rankingCache.size>6)rankingCache.delete(rankingCache.keys().next().value);return rows;
   }
   function status(){return selected==='live'?(C()?.status?.()||{}):{busy:false,error:'',initialized:true,connector:{status:'historical'}};}
-  async function refresh(){reportCache.clear();rankingCache.clear();if(selected==='live')await C()?.refresh();}
+  async function refresh(){
+    reportCache.clear();rankingCache.clear();
+    if(preview)preview.last=null;
+    if(selected==='live')await C()?.refresh();
+  }
   function analyze(){
     const r=report(),v=state(),daily=(r?.daily||[]).map(row=>({...row}));
     const publicTrades=selected==='public'||Boolean(r?.metadata?.retailSample);
@@ -333,7 +591,7 @@ export function createMonitorData(window) {
     const days=Number.isInteger(prefs?.windowDays)&&prefs.windowDays>=1&&prefs.windowDays<=365?prefs.windowDays:7;
     const threshold=prefs?.dropThreshold>0&&prefs.dropThreshold<=100?prefs.dropThreshold:30;
     const beforeStart=shift(v.end,1-2*days),split=shift(v.end,1-days),recent=daily.filter(x=>x.date>=split&&x.date<=v.end),prior=daily.filter(x=>x.date>=beforeStart&&x.date<split);
-    const result={productId:productId(),source:selected,mode:selected==='live'?'live':publicTrades?'public':'demo',demo:!publicTrades&&selected==='original',period:{start:v.start,end:v.end},at:r.metadata?.updatedAt||null,anomalies:[],recommendations:[],checks:[]};
+    const result={productId:productId(),source:selected,mode:selected==='live'?'live':publicTrades?'public':'demo',demo:!publicTrades&&(selected==='original'||selected==='example'),period:{start:v.start,end:v.end},at:r.metadata?.updatedAt||null,anomalies:[],recommendations:[],checks:[]};
     if(recent.length!==days||prior.length!==days||new Set([...prior,...recent].map(r=>r.date)).size!==days*2){result.conclusion=L('当前期间不足 '+(2*days)+' 个完整交易日','This period has fewer than '+(2*days)+' complete trading days.');return result;}
     const metricKeys=['units','orders','revenue'];
     const extra=metricRows();
@@ -350,5 +608,5 @@ export function createMonitorData(window) {
     else result.recommendations=[{text:L('继续观察表现稳定的颜色与尺码，并关注库存变化。','Keep tracking the colors and sizes with steady sales and monitor stock changes.')}];
     return result;
   }
-  return {productLabel,variantReport,localLiveReport,syncWorkspaceProduct,init,source,meta,state,productId,catalog,records,report,metricRows,rankings,status,chooseSource,selectProduct,setView,refresh,analyze,options,sum,publicReport,publicDaily};
+  return {listedPlatforms,setExample,variantTrend,productLabel,variantReport,localLiveReport,syncWorkspaceProduct,init,source,meta,state,productId,catalog,records,report,metricRows,rankings,status,chooseSource,selectProduct,setView,refresh,analyze,options,sum,publicReport,publicDaily};
 }

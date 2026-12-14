@@ -167,6 +167,23 @@ test('静态入口的补选与批量确认复用当前市场的暂缓检查', as
   assert.match(html, /I\.route==='research'&&O\.activeBatch\(\)\.productIds\.some\(id=>window\.FCStaticHold\?\.\(id\)\)/);
 });
 
+test('演示页的货源与成本只挂载速算，单品表单和批次录价不再渲染', async () => {
+  const html = await (await request('/')).text();
+  const pages = html.match(/\$\("app"\)\.innerHTML=\[(selection,.*?,overview,kols,service,monitor)\]\[page\]\(\)/)[1];
+  const header = runInNewContext('[' + pages + '][1]()', {
+    selection(){}, overview(){}, kols(){}, service(){}, monitor(){},
+    sellingProduct:() => ({name:'当前商品'}), pageNames:['选品研究','货源与成本'],
+    headline:title => '<h1>' + title + '</h1>',
+  });
+  assert.equal(header, '<h1>当前商品 · 货源与成本</h1>');
+  const panel = html.match(/const views=\{research,cost:(.*?),work:/)[1];
+  assert.equal(runInNewContext('(' + panel + ')()'), '');
+  const client = await (await request('/static-demo/app.mjs')).text();
+  assert.doesNotMatch(client, /quick-raw|quick-batch-comparison|#qty|mountBatchComparison/);
+  assert.match(client, /data-supplier-product/);
+  assert.match(client, /mountQuickCost\(view/);
+});
+
 test('展示模式在历史查询、排名与初筛进入业务后端前返回提示', async () => {
   for (const [path, method] of [
     ['/api/collect', 'POST'],
