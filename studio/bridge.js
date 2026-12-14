@@ -153,7 +153,7 @@ function sync(st){
 window.FCpack=(n,data)=>{engine.supply(n,data);loaded.add(n)};
 async function ensureEngine(){
  if(engine)return;
- await Promise.all([script('data.js'),script('engine.js'),script('listing/copy-model.js'),script('listing/copy-view.js')]);
+ await Promise.all([script('data.js'),script('engine.js')]);
  if(engine)return;
  panel.innerHTML=window.FCmarkup;
  listingObserver=new MutationObserver(decorateListing);
@@ -260,7 +260,7 @@ function attach(){
  attaching=true;host=document.createElement('section');host.id='fc-content';host.hidden=true;host.dataset.noI18n='';$('#content').append(host);
  shadow=host.attachShadow({mode:'open'});
  const styles=Promise.all([css('base.css'),css('theme.css'),css('product-workspace.css'),css('listing-research-view.css'),css('listing-content-view.css'),css('listing/copy.css'),
-  script('product-workspace.js'),script('listing-locale.js'),script('campaign-locale.js'),script('listing-picker.js'),script('listing-merchant-view.js'),script('listing-research-view.js'),script('listing-content-view.js')]);
+  script('product-workspace.js'),script('listing-locale.js'),script('campaign-locale.js'),script('listing-picker.js'),Promise.all([script('listing/copy-model.js'),script('listing/copy-view.js')]).then(()=>script('listing-merchant-view.js')),script('listing-research-view.js'),script('listing-content-view.js')]);
  hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
  const frame=document.createElement('div');frame.className='fc-studio-frame';frame.dataset.noI18n='';frame.append(hero,panel);shadow.append(frame);
  shadow.addEventListener('change',e=>{if(e.target.id==='lp-category'){category=e.target.value;renderCards()}});
