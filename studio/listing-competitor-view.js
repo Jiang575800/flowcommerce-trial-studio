@@ -57,7 +57,7 @@
     if (!expanded || item.rating || item.ratings) line.append(rating);
     if (line.children.length) group.append(line);
     const sales = make('div','cmp-sales');
-    const label = tt ? t('已售','Sold') : t('近一周购买','Bought in 7 days');
+    const label = tt ? t('已售','Sold') : t('近一周购买','Bought (7 days)');
     if (item.sales || !expanded) {
       sales.append(make('span','',label),make('b','',item.sales?.label ?? '—'));
       group.append(sales);

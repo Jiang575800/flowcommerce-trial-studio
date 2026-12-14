@@ -7,7 +7,7 @@ import {displayStudio} from '../static-demo/display-data.mjs';
 const read = file => readFile(new URL('../studio/'+file,import.meta.url),'utf8');
 const window = {};
 vm.runInNewContext(await read('listing-competitor-model.js'),{window,URL});
-const {productId,restore,quantity,read:present} = window.FCCompetitorModel;
+const {productId,restore,missing,quantity,read:present} = window.FCCompetitorModel;
 const data = await read('data.js');
 
 test('a hidden brand filter cannot remove candidates, manual IDs, notes or older references', () => {
@@ -49,9 +49,12 @@ for (const [mode,source] of [['public',displayStudio(data)],['local',data]]) {
           const view = present(row,row,platform);
           assert.equal(productId(row.url,platform),row.id,row.url);
           assert.ok(view.sales,row.metric);
+          assert.doesNotMatch(view.name,/近似参考|配件参考|新增参考/);
           assert.equal(view.price,(platform === 'amazon' ? row.detail.price : row.facts['页面显示价格']) || '');
         }
+        assert.equal(missing(records,records.slice(-2)),true);
         const restored = restore(records,records.slice(-2),platform);
+        assert.equal(missing(records,restored),false);
         assert.deepEqual([...restored.map(r=>r.id)],[...records.map(r=>r.id)]);
       }
     }

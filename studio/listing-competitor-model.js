@@ -55,10 +55,11 @@
     const rating = String(rawRating ?? '').match(/^([0-5](?:\.\d+)?)(?:\s+out of 5 stars)?$/i)?.[1];
     const count = (tt ? facts['评价数'] : detail.ratings) ?? ref.ratings;
     const seller = tt ? facts['店铺'] || ref.store : facts['品牌'] || facts.Brand || ref.brand;
+    const short = ref.short || ref.title || '';
+    const name = ref.manual ? short : short.replace(/（近似参考）$/,'').replace(/（配件参考）$/,'（配件）');
     return {
-      ref, facts, detail,
-      name:ref.short || ref.title,
-      title:record?.cardTitle || detail.title || ref.title || ref.short,
+      ref, facts, detail, name,
+      title:record?.cardTitle || detail.title || ref.title || name,
       seller:seller === '商家参考' || seller === 'TikTok Shop' ? '' : seller,
       price:(tt ? facts['页面显示价格'] : detail.price) || ref.price || '',
       rating:rating && Number(rating) <= 5 ? rating : '',
@@ -70,5 +71,12 @@
     };
   }
 
-  window.FCCompetitorModel = Object.freeze({productId,restore,quantity,read});
+  function missing(records,refs) {
+    if (!Array.isArray(refs)) return true;
+    const ids = new Set(refs.map(ref=>ref.catalogItem || ref.id));
+    const urls = new Set(refs.map(ref=>ref.url).filter(Boolean));
+    return records.some(record=>!ids.has(record.id) && !urls.has(record.url));
+  }
+
+  window.FCCompetitorModel = Object.freeze({productId,restore,missing,quantity,read});
 })();

@@ -9,19 +9,19 @@
     function relative(value) {
       if (!value) return '';
       const known = {
-        today:['当天','Same day'],yesterday:['前一天','Previous day'],
-        'last month':['上月','Previous month'],'last week':['上周','Previous week'],'上周':['上周','Previous week']
+        today:['记录当天','the same day'],yesterday:['记录前一天','the previous day'],
+        'last month':['记录日的上个月','the previous month'],'last week':['记录日的前一周','the previous week'],'上周':['记录日的前一周','the previous week']
       };
       if (known[value]) return t(...known[value]);
       const match = value.match(/^(\d+)\s*(days?|weeks?|months?|天|周|个月)\s*(?:ago|前)$/i);
       if (!match) return '';
       const [,n,unit] = match;
       const [zh,en] = /day|天/.test(unit) ? ['天','day'] : /week|周/.test(unit) ? ['周','week'] : ['个月','month'];
-      return t(n+zh+'前',n+' '+en+(n==='1'?'':'s')+' earlier');
+      return t('记录日前 '+n+' '+zh,n+' '+en+(n==='1'?'':'s')+' earlier');
     }
     const sales = relative(item.age), detail = relative(item.ref.detailSnapshotAge);
-    if (sales) parts.push(t('销量统计于记录日','Sales recorded ')+sales);
-    if (detail && sales!==detail) parts.push(t('商品资料更新于记录日','Details updated ')+detail);
+    if (sales) parts.push(t('销量统计于','Sales recorded ')+sales);
+    if (detail && sales!==detail) parts.push(t('商品资料更新于','Details updated ')+detail);
     return parts.join(' · ');
   }
 
@@ -156,7 +156,10 @@
           (key==='Brand' && value===item.seller)) continue;
       specs.append(make('dt','',key),make('dd','',value));
     }
-    if (ref.variants) specs.append(make('dt','',t('可选款式','Variants')),make('dd','',text(ref.variants)));
+    if (ref.variants) {
+      const variants = ref.variants.replace(/[；;]图中为款式示例$/,'');
+      if (variants) specs.append(make('dt','',t('可选款式','Variants')),make('dd','',text(variants)));
+    }
     if (ref.rank) specs.append(make('dt','',t('类目排名','Category rank')),make('dd','','#'+ref.rank));
     fold(t('商品规格','Specifications'),specs.children.length ? [specs] : []);
     const modules = [];
@@ -193,6 +196,12 @@
   function render(panel,body,item,scope,name) {
     const note = timeNote(item);
     if (note) body.append(ui().make('p','cmp-time',note));
+    // Earlier catalogues store real A+ artwork alongside gallery images.
+    if (item.ref.aplus && scope.isAplus && !item.detail.modules?.length) {
+      const pics = item.pictures.filter(scope.isAplus);
+      if (pics.length) item = {...item,pictures:item.pictures.filter(id=>!pics.includes(id)),
+        detail:{...item.detail,modules:[{pics}]}};
+    }
     gallery(panel,body,item,scope);
     content(panel,body,item,scope,name);
   }

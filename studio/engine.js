@@ -2226,10 +2226,10 @@ function go(n){
 function prepareCompetitors(){
  const d=D();
  if(case25())return available25();
- if(d.researchSource==='live'||d.referencesRestored&&Array.isArray(d.refs))return;
+ if(d.researchSource==='live')return;
  const archive=isTikTok()?(ttBag()?B.ttRefs:[]):(S.type==='BACKPACK'?B.refs:[]);
+ if(!window.FCCompetitorModel.missing(archive,d.refs))return;
  d.refs=window.FCCompetitorModel.restore(archive,d.refs,S.channel);
- d.referencesRestored=true;
  if(archive.length)d.researchSource='sample';
  save();
 }
@@ -2898,18 +2898,17 @@ function candidate25(r){
  return {id:r.id,catalogItem:r.id,brand,store:tt?brand:'',short:r.short,title:r.title,url:r.url,pictures:pics,
     pictureEvidence:tt?pics.map((id,n)=>({id,caption:r.short+' · 图 '+(n+1),role:n?'附图':'主图'})):[],
     source:tt?'TikTok Shop':'近一周'+r.metric+' · Amazon.com',date:'2026-12-06',
-    displayedSold:tt?(r.newCandidate?'新增参考 · 已售 ':'已售 ')+r.metric.replace(/\s*已售$/,''):'',metric:r.metric,rank:null,shots:[],video:''};
+    displayedSold:tt?'已售 '+r.metric.replace(/\s*已售$/,''):'',metric:r.metric,rank:null,shots:[],video:''};
 }
-function available25(reset=false){
+function available25(){
  const d=D(),x=case25(),tt=isTikTok();
  if(!d.catalogLoaded){
   d.prompts.research='在'+platformName()+' 美国站查找与「'+x.name+'」相近的商品，'+(tt?'按单品已售数筛选':'按近一周购买档位筛选')+'，对比标题、卖点、规格和图片。';
  }
- if(!d.catalogLoaded||!Array.isArray(d.refs)||reset||d.catalogRevision!==121){
+ if(!d.catalogLoaded||d.catalogRevision!==121||window.FCCompetitorModel.missing(refs25(),d.refs)){
   const records=refs25().map(candidate25);
   d.refs=window.FCCompetitorModel.restore(records,d.refs,S.channel);
   d.catalogLoaded=true;d.catalogRevision=121;d.researchSource='sample';
-  if(reset)d.done=d.done.filter(n=>n!==1);
   save();
  }
 }
@@ -2920,6 +2919,7 @@ function renderCompetitors(){
  window.FCCompetitorView.mount($('#body'),{
   platform:S.channel,market:S.site,records:refs25(),refs:d.refs,selected:d.selected,src,
   steps:stepsForChannel().length,footstep:$('#footstep'),notify:toast,
+  isAplus:id=>asset(id).name==='A+ 图文',
   videos(ref){
    const clips=isTikTok()?[]:vd121.products[ref.catalogItem||ref.id]?.clips||[];
    if(!clips.length)return safeWeb(ref.video)?[{url:safeWeb(ref.video),title:referenceTitle(ref)}]:[];
