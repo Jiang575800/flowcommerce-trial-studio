@@ -96,9 +96,11 @@ export function materials(p) {
   if(!file)return {}
   const manifest=json(new URL(file,index))
   const preset=manifest[scope.platform]?.[scope.entry]||{}
-  const album=manifest.album.map(({file,sha256,asset_id,revision,...item})=>{
+  const album=(manifest.album||[]).map(({file,sha256,asset_id,revision,...item})=>{
     const row=registry.find(a=>a.asset_id===asset_id&&a.revision===revision&&a.sha===sha256)
     return {...item,...(row?photo(p,row):register(p,file,asset_id,revision,sha256)),file}
   })
-  return {album,order:manifest.order,defaults:manifest.defaults,...preset}
+  const {defaults,storyFile,...context}=preset
+  const story=storyFile?json(new URL(storyFile,index)):{}
+  return {album,order:manifest.order,defaults:{...manifest.defaults,...defaults},...context,...story}
 }

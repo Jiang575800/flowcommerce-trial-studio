@@ -43,7 +43,7 @@ async function tool(command:string,args:string[],stage:string) {
 }
 async function inspect(path:string,ratio:string) {
   const data=JSON.parse(await tool(config.ffprobe,['-v','error','-protocol_whitelist','file,pipe',
-    '-select_streams','v:0','-show_entries','stream=width,height,duration,display_aspect_ratio:stream_side_data=rotation:format=duration',
+    '-select_streams','v:0','-show_entries','stream=width,height,duration,display_aspect_ratio,avg_frame_rate:stream_side_data=rotation:format=duration',
     '-of','json',path],'PROBE'))
   const track=data.streams?.[0]
   if(!track?.width||!track.height) throw new Problem('VIDEO_TRACK','没有可用的视频轨')
@@ -57,7 +57,8 @@ async function inspect(path:string,ratio:string) {
   if(Math.abs(aspect/(a/b)-1)>0.02) throw new Problem('VIDEO_RATIO','视频显示比例与目标 '+ratio+' 不一致')
   await tool(config.ffmpeg,['-nostdin','-v','error','-xerror','-protocol_whitelist','file,pipe','-i',path,
     '-map','0:v:0','-an','-f','null','-'],'DECODE')
-  return {measured_ms,width,height,bytes:statSync(path).size,sha256:digest(path)}
+  const [num,den]=String(track.avg_frame_rate).split('/').map(Number)
+  return {measured_ms,width,height,fps:den?num/den:undefined,bytes:statSync(path).size,sha256:digest(path)}
 }
 function paths(f:Frozen,name:string) {
   const file_key=[f.project_id,f.board.board_id,f.run_id,name+'.mp4'].join('/')

@@ -25,6 +25,7 @@ function sources(p,b,model) {
 export async function compile(ctx,d) {
   let p=ctx.p, c=approved(p)
   if(!c||d.confirmation!==c.confirmation_id)fail('CONFIRM_BOARD')
+  if(project(p).active!==c.board_id)fail('CONFIRM_BOARD')
   const options=parse(PlanSchema,d.options)
   let b=get(p,'board',c.board_id)
   requireConfirmation(b,c.confirmation_id)
@@ -38,7 +39,8 @@ export async function compile(ctx,d) {
   requireConfirmation(b,c.confirmation_id)
   const plan={...makePlan(b,options,undefined,remote),confirmation_id:c.confirmation_id}
   insert('plan',plan,b.board_id)
-  update(ctx.p,{lastPlan:{project:p,id:plan.plan_id}})
+  if(approved(ctx.p)?.confirmation_id!==d.confirmation)fail('STALE_PLAN')
+  update(ctx.p,{lastPlan:{project:p,id:plan.plan_id,approval:d.confirmation}})
 }
 function summary(p,plan){
   const {plan_id,board_id,model,resolution,model_calls,units,blockers}=plan
@@ -67,7 +69,7 @@ export function production(root){
     for(const v of all(p,'video')){
       const plan=get(p,'plan',get(p,'run',v.run_id).plan_id)
       videos.push({id:v.video_id,board:trial?.board_id||v.board_id,trial,time:v.created_at,
-        src:fileUrl(p,'movie',v.video_id),duration:v.measured_ms/1000,w:v.width,h:v.height,
+        src:fileUrl(p,'movie',v.video_id),duration:v.measured_ms/1000,w:v.width,h:v.height,fps:v.fps,
         segments:v.segments.map(s=>({...s,shots:plan.units.find(u=>u.unit_id===s.unit_id).shot_ids}))})
     }
   }
@@ -94,7 +96,18 @@ export async function submit(ctx,action,d){
   once(p,d.key,{action,id:d.id,retry:d.retry},()=>{
     if(action==='retry')return retry(p,d.id,parse(RetrySchema,{...d.retry,confirmed:true}))
     const plan=get(p,'plan',d.id)
-    if(project(root).lastPlan?.id!==plan.plan_id||approved(p)?.confirmation_id!==plan.confirmation_id)fail('STALE_PLAN')
+    const latest=project(root).lastPlan,approval=approved(root)
+    if(latest?.id!==plan.plan_id||approved(p)?.confirmation_id!==plan.confirmation_id||
+      latest.approval!==approval?.confirmation_id||approval.board_id!==project(root).active)fail('STALE_PLAN')
+    // A second page may compile a new plan ID for an already running shot.
+    // Compare visual work, including trials, inside the submission transaction.
+    const pending=new Set(plan.units.filter(u=>!u.reuse_clip_id).map(u=>u.visual_hash))
+    for(const other of [root,...inventory('project').filter(r=>r.trial?.project_id===root).map(r=>r.project_id)]){
+      for(const run of all(other,'run')){
+        if(!['queued','running','assembling','needs_review'].includes(run.status))continue
+        if(get(other,'plan',run.plan_id).units.some(u=>!u.reuse_clip_id&&pending.has(u.visual_hash)))fail('ALREADY_CONFIRMED')
+      }
+    }
     requireConfirmation(get(p,'board',plan.board_id),plan.confirmation_id)
     return confirm(ctx,d.id,plan.board_id,plan.plan_hash,remote)
   })

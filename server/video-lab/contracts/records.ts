@@ -64,7 +64,7 @@ export type Attempt = RecordBase & {
   submitted_at?:string; completed_at?:string; downloaded_at?:string; failure_stage?:'submit'|'query'|'download'
   finished_at?:string; recoverable_task?:boolean
 }
-export type Media = {file_key:string; measured_ms:number; bytes:number; sha256:string; width:number; height:number}
+export type Media = {file_key:string; measured_ms:number; fps?:number; bytes:number; sha256:string; width:number; height:number}
 export type Clip = RecordBase & Media & {
   clip_id:string; attempt_id:string; visual_hash:string; subject_key:string; run_id:string; unit_id:string
 }

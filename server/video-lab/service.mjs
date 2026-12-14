@@ -1,3 +1,4 @@
+import {release} from './catalogue.mjs'
 import {randomBytes} from 'node:crypto'
 import {createReadStream,statSync} from 'node:fs'
 import {Readable} from 'node:stream'
@@ -15,8 +16,7 @@ import {approve,approved,production,compile,submit} from './production.mjs'
 recoverStories()
 recover()
 
-function state(p) {
-  const preset=materials(p)
+function state(p,preset=materials(p)) {
   const row=project(p),boards=all(p,'board')
   const proposals=proposalHistory(p,boards)
   const operations=all(p,'story_op').map(({operation_id,board_id,status,result_board_id,mode})=>
@@ -30,7 +30,7 @@ function remember(p,film) {
   if(typeof film.src!=='string'||!film.src.endsWith('.mp4')||!Array.isArray(film.shots))fail('SOURCE_MISMATCH')
   resource(decodeURIComponent(film.src))
   const row=project(p)
-  const id='film_'+hash([film.src,film.sha256,film.shots])
+  const id='film_'+hash([film.src,film.sha256,film.shots,film.poster,film.finishing])
   if(!row.archive.some(f=>f.id===id))update(p,{archive:[{...film,id},...row.archive]})
   return id
 }
@@ -47,8 +47,11 @@ async function action(p,name,d){
   switch(name){
     case 'state':{
       const preset=materials(p)
-      const current=(preset.films||[d.film]).map(v=>remember(p,v)).filter(Boolean)
-      return {...state(p),current}
+      const films=preset.films?.map(release)||[d.film]
+      // Imported history remains available after adding a replacement.
+      if(preset.films&&d.film)remember(p,d.film)
+      const current=films.map(v=>remember(p,v)).filter(Boolean)
+      return {...state(p,preset),current}
     }
     case 'image':return register(p,d.src)
     case 'draft':

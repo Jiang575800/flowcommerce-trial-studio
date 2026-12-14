@@ -45,7 +45,8 @@ export function newBoard(p:string,input_id:string,raw:unknown,source:Board['sour
   if(parent) {
     const prev=new Map(parent.creative.shots.map(s=>[s.shot_id,s])), next=new Map(creative.shots.map(s=>[s.shot_id,s]))
     for(const id of parent.locked_shot_ids) {
-      if(!same(prev.get(id),next.get(id)))
+      const captions=(c:Creative)=>c.subtitles.filter(q=>q.shot_id===id)
+      if(!same(prev.get(id),next.get(id))||!same(captions(parent.creative),captions(creative)))
         throw new Problem('LOCKED','请先单独保存解除锁定，再修改 '+id,'locked_shot_ids',409)
     }
     for(const {shot_id,field} of parent.locked_fields??[]) {
