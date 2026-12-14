@@ -92,7 +92,7 @@ function sync(st){
  if(I().route==='fc-listing'&&!FCStoreListings.switchPlatform(platform,null))return;
  const promo=st.area==='promotion',asset=!promo&&st.stage>=2&&(materials()||I().route==='fc-promotion');
  const want=promo?'fc-promotion':asset?'fc-materials':'fc-listing';
- host.toggleAttribute('data-copy-page',want==='fc-listing' && [2,7].includes(st.stage));
+ host.toggleAttribute('data-copy-page',want==='fc-listing' && [2,4,7].includes(st.stage));
  if(promo)recentTab.set(key(),st.tab);
  else if(asset)recentMaterial.set(key(),st.stage);
  else returnTo.set(key(),st.stage);
@@ -164,7 +164,7 @@ function sync(st){
 window.FCpack=(n,data)=>{engine.supply(n,data);loaded.add(n)};
 async function ensureEngine(){
  if(engine)return;
- await Promise.all([script('data.js'),script('engine.js')]);
+ await Promise.all([script('data.js'),script('engine.js'),script('listing/rich-content.js')]);
  if(engine)return;
  window.FCListingCopy.bind(window.FCsampleData.art.items);
  panel.innerHTML=window.FCmarkup;
@@ -189,7 +189,7 @@ async function activate(p,m,step){
   const assets=[];
   if(p.n!==26&&!loaded.has(p.n))assets.push(script('packs/'+p.n+'.js'));
   if(p.n===12)assets.push(script('listing/fc12.js'));
-  if(p.original==='B08NC27SNG')assets.push(script('listing/fc12-copy.js'));
+  if(p.original==='B08NC27SNG')assets.push(script('listing/fc12-copy.js'),script('listing/fc12-rich.js'));
   await Promise.all(assets);
   if(ticket!==seq)return;
   product=p;platform=m;panel.hidden=false;
