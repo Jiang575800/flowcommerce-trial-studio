@@ -5,7 +5,7 @@ window.FCPromotionPreview = (() => {
   const methods = {
     TikTok: {video: ['视频', 'Video'], images: ['图文', 'Image cards'], incubation: ['账号运营', 'Account schedule'],
       partners: ['达人方案', 'Creator plan'], traffic: ['广告方案', 'Ad plan']},
-    Amazon: {detail: ['A+ 图文', 'A+ content'], ads: ['广告方案', 'Ad plan']}
+    Amazon: {...(window.FCVideoLab?{video:['视频','Video']}:{}),detail: ['A+ 图文', 'A+ content'], ads: ['广告方案', 'Ad plan']}
   };
   const platforms = {TikTok: 'TikTok Shop', Amazon: 'Amazon'};
   const t = (zh, en) => window.UII18n?.locale === 'en' ? en
@@ -78,6 +78,18 @@ window.FCPromotionPreview = (() => {
     const currentButton = s.buttons.get(s.active);
     for (const [key, b] of s.buttons) { b.setAttribute('aria-selected', String(s.active===key)); b.tabIndex=s.active===key?0:-1; }
     s.panel.setAttribute('aria-labelledby',currentButton.id); s.panel.replaceChildren();
+    if(m==='video' && window.FCVideoLab){
+      const platform=p==='Amazon'?'amazon':'tiktok', product=s.context().product;
+      const ctx=FCVideoIterationModel.sampleContext(product,platform,'promotion');
+      if(ctx.film || (p==='TikTok'&&data)){
+        film(s.panel,ctx.film||data.film,product.name);
+        const video=s.panel.querySelector('video');
+        video.setAttribute('aria-label',product.name+' · '+platforms[p]);
+        FCVideoIteration.preview(video,ctx);
+      }
+      const edit=button(t('查看分镜与视频版本','Edit storyboard and video versions'));
+      edit.onclick=()=>window.FCTree.openVideo(s.root,platform);s.panel.append(edit);return;
+    }
     if(m==='video' && window.FCVideoIteration){
       const product=s.context().product;
       if(data){

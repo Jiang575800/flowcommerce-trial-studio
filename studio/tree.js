@@ -53,6 +53,11 @@ window.FCTree=(()=>{
    const row=document.createElement('div');row.className='tree-tactic';
    button=document.createElement('button');button.type='button';button.className='tree-config';
    button.dataset.viPromo='amazon';button.addEventListener('click',()=>openVideo(root,'amazon'));
+   if(window.FCVideoLab){
+    const choice=document.createElement('input');choice.type='checkbox';choice.dataset.treeModule='Amazon:video';
+    choice.setAttribute('aria-label','Amazon · '+(window.OperationsUI?.L('推广视频','Promotional video')||'推广视频'));
+    row.append(choice);
+   }
    row.append(document.createElement('span'),button);group.append(row);
   }
   const text=(zh,en)=>window.OperationsUI?.L(zh,en)||zh;

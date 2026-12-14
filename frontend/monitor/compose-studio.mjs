@@ -57,5 +57,9 @@ export async function composeStudio(html) {
     if (!html.includes(old) || html.indexOf(old)!==html.lastIndexOf(old)) throw Error('Cannot uniquely locate native selection view in the integrated HTML.');
     html=html.replace(old,()=>replacement);
   }
+  if (process.env.FC_VIDEO_LAB_ENABLED === '1') {
+    const video = ['model','board','film','controller'].map(name => '<script src="studio/video-lab/'+name+'.js"></script>').join('');
+    html = html.replace('<script src="studio/video-iteration.js"></script>',video);
+  }
   return composeMonitor(connectListingRoute(connectHomeEntry(html)));
 }

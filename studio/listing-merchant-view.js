@@ -255,7 +255,8 @@
     painters[active](body,d);
     if(window.FCVideoIteration && (active==='video'||active==='promotion')){
       const ctx=FCVideoIterationModel.merchantContext(p,d,active==='video'?'listing':'promotion',imageFor);
-      if(active==='video')shortNote(body.querySelector(':scope>.listing-note'),'可上传已有成片，或根据商品资料生成新版。','Upload an existing film or create a new one from your product information.');
+      if(window.FCVideoLab)body.replaceChildren();
+      else if(active==='video')shortNote(body.querySelector(':scope>.listing-note'),'可上传已有成片，或根据商品资料生成新版。','Upload an existing film or create a new one from your product information.');
       FCVideoIteration.mount(body,ctx,'standalone');
     }
   }
