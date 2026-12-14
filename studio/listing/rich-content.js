@@ -5,7 +5,49 @@
   const text = (zh, en) => window.UII18n?.locale === 'en' ? en :
     window.UII18n?.locale === 'zh-Hant' ? window.UII18n.toT(zh) : zh;
 
+  const profiles = new Map();
+  function register(asin, profile) {
+    profiles.set(asin, profile);
+  }
+  const profile = (item, tt) => profiles.get(item.asin)?.[tt ? 'tiktok' : 'amazon'];
+  const brief = (item, tt) => profile(item, tt)?.brief ?? item.prompts[Number(tt)][2];
+
+  function defaults(item, tt, original) {
+    const rows = profile(item, tt)?.rows;
+    return rows ? {look:'original', rows:structuredClone(rows)} : original;
+  }
+
+  // Keep the merchant's layout, custom fields (including deliberate blanks),
+  // gallery and copy intact. Compare individual fields only once per revision.
+  function upgrade(work, item, tt, previous) {
+    const entry = profiles.get(item.asin), next = profile(item, tt);
+    if (!next || (work.richRevision ?? 0) >= entry.revision) return false;
+    const saved = work.res?.rich;
+    if (saved?.rows) {
+      const old = previous().rows;
+      saved.rows.forEach((row,i) => {
+        if (!row || !old[i] || !next.rows[i]) return;
+        for (const key of ['t','b','p']) {
+          if (row[key] === old[i][key]) row[key] = next.rows[i][key];
+        }
+      });
+    }
+    if (next.brief) {
+      const old = item.prompts[Number(tt)][2];
+      const migrate = value => value === old || value?.startsWith(old + '\n')
+        ? next.brief + value.slice(old.length) : value;
+      work.p[2] = migrate(work.p[2]);
+      if (work.ran?.[4] != null) work.ran[4] = migrate(work.ran[4]);
+    }
+    work.richRevision = entry.revision;
+    return true;
+  }
+
   function photoLabel(item, id, index, label) {
+    const source = profiles.get(item.asin);
+    const detail = source?.detailNames?.[id];
+    if (detail) return text(...detail);
+    if (source?.photoNames?.[id]) return text(label,source.photoNames[id]);
     const n = index + 1;
     const fallback = text('商品照片 ' + n, 'Product photo ' + n);
     if (typeof id === 'number') {
@@ -31,5 +73,5 @@
       (_, key) => '\n' + text(key + '。', shortcuts[key] + '.'));
   }
 
-  window.FCListingRich = Object.freeze({text, photoLabel, requestText});
+  window.FCListingRich = Object.freeze({text, photoLabel, requestText, register, profile, brief, defaults, upgrade});
 })();

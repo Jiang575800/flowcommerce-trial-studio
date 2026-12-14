@@ -188,7 +188,7 @@ async function activate(p,m,step){
   const assets=[];
   if(p.n!==26&&!loaded.has(p.n))assets.push(script('packs/'+p.n+'.js'));
   if(p.n===12)assets.push(script('listing/fc12.js'));
-  if(p.original==='B08NC27SNG')assets.push(script('listing/fc12-copy.js'));
+  if(p.original==='B08NC27SNG')assets.push(script('listing/fc12-copy.js'),script('listing/fc12-rich.js'));
   await Promise.all(assets);
   if(ticket!==seq)return;
   product=p;platform=m;panel.hidden=false;

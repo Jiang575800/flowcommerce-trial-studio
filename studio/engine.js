@@ -3040,7 +3040,7 @@ function base(x,tt,legacy=false){
   if(x.n===9)all[4].b='When the curtains are open, lower the platform and check that each suction cup sits firmly against the glass.';
  }
  let rich={look:'original',rows:tt?clone(x.mobile):all};
- return legacy?{copy,gallery,rich,legacy:true}:{copy,gallery,rich}
+ return legacy?{copy,gallery,rich,legacy:true}:{copy,gallery,rich:Rich.defaults(x,tt,rich)}
 }
 // Amazon layouts refer to the selected subject. Exports and both previews use this same path.
 function photoName(x,p){
@@ -3161,8 +3161,9 @@ function aCopy(d){
 }
 function liveA(x,d){
  const rows=d.rich.rows,h=d.rich.look,heavy=h==='ink'||(h!=='paper'&&[7,12,14,17,18,19,20,25].includes(x.n)),left=d.rich.left??[3,5,7,8,10,12,14,16,18,21,22,24].includes(x.n);
+ const balance=Rich.profile(x,false)?' style="text-wrap:balance"':'';
  const pic=i=>'<button type="button" class="a131-img" data-open-a="'+i+'" aria-label="放大 A+ 配图 '+(i+1)+'"><canvas data-q130="a" data-ix="'+i+'" role="img" aria-label="'+e(rows[i].t)+'"></canvas></button>';
- const copy=i=>'<div class="a131-copy">'+(i===0&&x.brand?'<div class="a131-by">'+e(x.brand)+'</div>':'')+'<h3 data-live-title="'+i+'">'+e(rows[i].t)+'</h3><p data-live-body="'+i+'">'+e(rows[i].b)+'</p>'+(i===4?'<div class="a131-spec">'+x.facts.map(f=>'<span>'+e(f)+'</span>').join('')+'</div>':'')+'</div>';
+ const copy=i=>'<div class="a131-copy">'+(i===0&&x.brand?'<div class="a131-by">'+e(x.brand)+'</div>':'')+'<h3 data-live-title="'+i+'"'+balance+'>'+e(rows[i].t)+'</h3><p data-live-body="'+i+'">'+e(rows[i].b)+'</p>'+(i===4?'<div class="a131-spec">'+x.facts.map(f=>'<span>'+e(f)+'</span>').join('')+'</div>':'')+'</div>';
  const hero=(i,flag)=>'<div class="a131-hero '+(flag?'':'a131-reverse')+'">'+pic(i)+copy(i)+'</div>';
  return '<section class="a131 '+(serif.includes(x.n)?'a131-serif ':'')+(h==='paper'?'a131-paper':'')+'" lang="en" style="--a-ink:'+x.ink+';--a-bg:'+(heavy?x.ink:h==='paper'?'#fff':mix(x.ink,.91))+';--a-fg:'+(heavy?'#fff':x.ink)+';--a-body:'+(heavy?'#f8f9fa':'#303940')+'">'+hero(0,left)+'<div class="a131-features">'+[1,2,3].map(i=>'<div>'+pic(i)+copy(i)+'</div>').join('')+'</div>'+hero(4,!left)+'</section>'
 }
@@ -3175,7 +3176,7 @@ function updateA(root,d,i){
 
 function adapt(x,tt,step,prompt,current){
  if(step===2)return Copy.adapt(x,tt?'tiktok':'amazon',prompt,current);
- const orig=x.prompts[Number(tt)][step-2],q=prompt.replace(orig,'').trim(),v=base(x,tt);
+ const orig=step===4?Rich.brief(x,tt):x.prompts[Number(tt)][step-2],q=prompt.replace(orig,'').trim(),v=base(x,tt);
  const title=q.match(/(?:题目|标题|标题改成|标题改为|标题写成|标题用|标题写|标题设为|标题换成)\s*[：:为]?\s*[「“"《]([^」”"》\n]+)[」”"》]/)
   ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*[“"]([^”"\n]+)[”"]/i)
   ||q.match(/change\s+(?:the\s+)?(?:first\s+section\s+)?title\s+to\s*‘([^’\n]+)’/i);
@@ -3217,6 +3218,7 @@ function text(c,s,x,y,w,h,sz,col,style='body',align='left',max=4){
 }
 function rect(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
 function card(p,x){
+ if(x.richLayout?.frames?.[p])return x.richLayout.frames[p];
  if(typeof p==='string')return [p,[0,0,100,100],1];return x.photos[p]||x.photos[0]
 }
 function box(c,x,p,im,X,Y,W,H,opt={}){
@@ -3234,17 +3236,24 @@ const fmt=(s)=>s.replace(/\.$/,'');
 async function paint(cv,x,tt,kind,idx,data){
  const single=kind==='a',gal=kind==='g',rows=single?[data.rich.rows[idx]]:gal?[data.gallery[idx]]:tt?[data.rich.rows[idx]]:idx===0?[data.rich.rows[0]]:idx===1?data.rich.rows.slice(1,4):[data.rich.rows[4]];
  if(!rows[0])return;
+ // A layout is local to this paint operation. Never alter the shared photo table.
+ const layout=gal?null:Rich.profile(x,tt);
+ if(layout)x={...x,richLayout:layout};
  const token=Symbol();cv.v130=token;
  const photos=await Promise.all([...rows.map(r=>load(card(r.p,x)[0])),...(gal&&!tt&&rows[0].pair!=null?[load(card(rows[0].pair,x)[0])]:[])]);if(cv.v130!==token)return;
  if(single){
   let r=rows[0],im=photos[0],[id,rc,n]=card(r.p,x),u=im.width*rc[2]/100*n,v=im.height*rc[3]/100,ratio=Math.min(1,2200/Math.max(u,v));
   cv.width=Math.max(1,Math.round(u*ratio));cv.height=Math.max(1,Math.round(v*ratio));
   const shotRatio=cv.width/cv.height;
-  cv.classList.toggle('a131-bleed',shotRatio>=.94&&shotRatio<=(idx===0||idx===4?2.13:1.92)&&![3,5,15,19,21,23,24,25].includes(x.n)&&typeof r.p==='number');
+  cv.classList.toggle('a131-bleed',layout?.bleed?.includes(r.p)||shotRatio>=.94&&shotRatio<=(idx===0||idx===4?2.13:1.92)&&![3,5,15,19,21,23,24,25].includes(x.n)&&typeof r.p==='number');
   const g=cv.getContext('2d',{alpha:false});rect(g,0,0,cv.width,cv.height,'#fff');g.imageSmoothingQuality='high';box(g,x,r.p,im,0,0,cv.width,cv.height,{fit:true});return
  }
  const w=gal?1500:tt?1000:1464,h=gal?1500:tt?1130:[630,650,536][idx];cv.width=w;cv.height=h;
- const c=cv.getContext('2d',{alpha:false});c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';rect(c,0,0,w,h,'#ffffff');
+ // Render the phone section with the same detached canvas font metrics used
+ // by JPEG and ZIP downloads, then copy its pixels to the on-screen canvas.
+ const surface=tt&&!gal&&cv.isConnected?document.createElement('canvas'):cv;
+ if(surface!==cv){surface.width=w;surface.height=h}
+ const c=surface.getContext('2d',{alpha:false});c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';rect(c,0,0,w,h,'#ffffff');
  let r=rows[0],p=r.p,im=photos[0],ink=x.ink,light=mix(ink,.91),dark='#182128',heading=!tt&&serif.includes(x.n)?'book':'head',txt='#30373d';
  let photo=(x0,y0,ww,hh,opt)=>box(c,x,p,im,x0,y0,ww,hh,opt);
  const orient=card(p,x)[1],ratio=im.width*orient[2]/(im.height*orient[3]);
@@ -3281,10 +3290,12 @@ async function paint(cv,x,tt,kind,idx,data){
  const rich=data.rich,paper=rich.look==='paper',deep=rich.look==='ink',deepDefault=[7,12,14,17,18,19,20,25].includes(x.n);
  const heavy=deep||!paper&&deepDefault,bg=heavy?ink:paper?'#ffffff':light,fg=heavy?'#ffffff':ink,blend=heavy?mix(ink,.87):txt;
  if(tt){
-  const dh=ratio>1.57?584:710,sw=(idx===0?bg:'#ffffff');rect(c,0,dh,w,h-dh,sw);
+  const dh=layout?.frames?.[p]?Math.min(870,Math.round(w/ratio)):ratio>1.57?584:710,sw=(idx===0?bg:'#ffffff');rect(c,0,dh,w,h-dh,sw);
   photo(0,0,w,dh,{tol:1.33});let y=dh+55;
   const high=idx===0&&heavy,h1=text(c,r.t,55,y,888,154,60,high?'#ffffff':ink,'head','left',2);
-  text(c,r.b,56,y+h1+21,875,h-dh-h1-109,35,high?blend:txt,'body','left',5);return
+  text(c,r.b,56,y+h1+21,875,h-dh-h1-109,35,high?blend:txt,'body','left',5);
+  if(surface!==cv)cv.getContext('2d',{alpha:false}).drawImage(surface,0,0);
+  return
  }
  if(idx===0){
   const left=rich.left??[3,5,7,8,10,12,14,16,18,21,22,24].includes(x.n);
@@ -3294,7 +3305,7 @@ async function paint(cv,x,tt,kind,idx,data){
   photo(left?0:w-ww,0,ww,h,{tol:1.46});
   if(x.brand)text(c,x.brand.toUpperCase(),X,76,W,42,24,fg,'small','left',1);
   rect(c,X,142,60,4,fg);
-  let l=text(c,r.t,X,187,W,202,64,fg,heading,'left',3);text(c,r.b,X,213+l,W,h-242-l,30,blend,'body','left',7);return
+  let l=text(c,r.t,X,187,W,202,64,fg,heading,'left',r.t===layout?.rows[0].t?1:3);text(c,r.b,X,213+l,W,h-242-l,30,blend,'body','left',7);return
  }
  if(idx===1){
   const cw=448,gap=27;
@@ -3305,11 +3316,12 @@ async function paint(cv,x,tt,kind,idx,data){
  }
  const left=!(rich.left??[3,5,7,8,10,12,14,16,18,21,22,24].includes(x.n));let ww=ratio<.9?525:ratio<1.35?615:805;
  const X=left?ww+54:57,W=w-ww-108;
- rect(c,0,0,w,h,paper?'#fff':deep?ink:light);rect(c,left?0:w-ww,0,ww,h,'#fff');photo(left?0:w-ww,0,ww,h,{tol:1.34});
- const z=deep?'#fff':ink,z2=deep?blend:txt;
- let l=text(c,r.t,X,40,W,114,51,z,heading,'left',2);
+ const darkEnd=deep||heavy&&layout?.darkEnd;
+ rect(c,0,0,w,h,paper?'#fff':darkEnd?ink:light);rect(c,left?0:w-ww,0,ww,h,'#fff');photo(left?0:w-ww,0,ww,h,{tol:1.34,force:layout?.bleed?.includes(p)});
+ const z=darkEnd?'#fff':ink,z2=darkEnd?blend:txt;
+ let l=text(c,r.t,X,40,W,114,51,z,heading,'left',r.t===layout?.rows[4].t?1:2);
  text(c,r.b,X,58+l,W,306-l-40,28,z2,'body','left',6);
- rect(c,X,330,W,1,deep?mix(ink,.45):mix(ink,.65));
+ rect(c,X,330,W,1,darkEnd?mix(ink,.45):mix(ink,.65));
  x.facts.forEach((a,i)=>text(c,a,X,354+i*49,W,42,28,z,'small','left',1))
 }
 function strip(x,tt,d){if(!tt)return liveA(x,d);return [0,1,2].map((n)=>'<canvas role="img" data-q130="r" data-ix="'+n+'" aria-label="'+e(tt?d.rich.rows[n].t:n===1?d.rich.rows.slice(1,4).map(r=>r.t).join(' · '):d.rich.rows[n?4:0].t)+'"></canvas>').join('')}
@@ -3381,6 +3393,7 @@ let preview=0;
 function read(){
  const d=D();if(!d.w130)d.w130={p:[...x().prompts[idx()]],ran:{},res:{},edited:{}};
  if(Copy.upgrade(d.w130,x(),S.channel))soon();
+ if(Rich.upgrade(d.w130,x(),tt(),()=>V.base(x(),tt(),true).rich))soon();
  return d.w130
 }
 function ready(stage){return !!read().res[fieldKeys[stage]]}
@@ -3420,7 +3433,7 @@ function refs(){
 }
 function promptCopy(st,value) {
  if(st!==4)return value;
- const original=x().prompts[idx()][st-2],translated=window.FCCampaignRichPrompts?.[x().n-1]?.[idx()];
+ const original=Rich.brief(x(),tt()),translated=Rich.profile(x(),tt())?.english||window.FCCampaignRichPrompts?.[x().n-1]?.[idx()];
  if(!api.materials())return Rich.requestText(value,original,translated);
  if(!listingEnglish()||!translated)return value;
  const copy=value===original||value.startsWith(original+'\n')?translated+value.slice(original.length):value;
@@ -3441,7 +3454,8 @@ function choose(p,scope,i){
  if(scope==='rich'&&!api.materials()){
   const item=x(),t=Rich.text;
   const choices=item.photos.map((_,j)=>option(j,Rich.photoLabel(item,j,j,V.photoName(item,j)),p));
-  const photos=S.photos.map((id,j)=>option(id,Rich.photoLabel(item,id,j,asset(id).shot||aname(id)),p));
+  const ids=typeof p==='string'&&!S.photos.includes(p)&&src(p)?[...S.photos,p]:S.photos;
+  const photos=ids.map((id,j)=>option(id,Rich.photoLabel(item,id,j,asset(id).shot||aname(id)),p));
   return '<label class="v130-select" data-no-i18n><span>'+t('配图','Image')+'</span><select data-switch130="rich" data-z="'+i+'">'+
    '<optgroup label="'+t('主图与细节备选','Main and detail images')+'">'+choices.join('')+'</optgroup>'+
    '<optgroup label="'+t('商品信息中的其他照片','Product photos')+'">'+photos.join('')+'</optgroup></select></label>';
@@ -3582,7 +3596,7 @@ document.addEventListener('click',async ev=>{
   if(a==='edit-visual'){
    if(!ready(st)){
     w.res[fieldKeys[st]]=V.clone(data()[fieldKeys[st]]);
-    w.ran[st]=x().prompts[idx()][st-2];
+    w.ran[st]=st===4?Rich.brief(x(),tt()):x().prompts[idx()][st-2];
     mark(st);save();
    }
    view.editing=!view.editing;
@@ -3594,7 +3608,7 @@ document.addEventListener('click',async ev=>{
    const input=$('#v130-prompt');if(!input)return;
    const previous=w.p[st-2];
    const hasPreset=previous.split('\n').some(line=>line===z+'。'||line===listingCopy(z)+'.');
-   const next=a==='reset'?x().prompts[idx()][st-2]:hasPreset?previous:previous.trim()+'\n'+z+'。';
+   const next=a==='reset'?(st===4?Rich.brief(x(),tt()):x().prompts[idx()][st-2]):hasPreset?previous:previous.trim()+'\n'+z+'。';
    w.p[st-2]=next;input.value=promptCopy(st,next);sync();renderIndex();soon();input.focus();return;
  }
  if(a==='regen')return generate(st);
