@@ -45,3 +45,14 @@ test('调整镜头、逐镜选图、字幕、锁定与时长缩放',()=>{
   assert.equal(edit.creative.shots[1].reference_ids[0],'core')
   assert.equal(edit.input.target.duration_ms,11000)
 })
+
+vm.runInNewContext(readFileSync(new URL('../../studio/video-lab/film.js',import.meta.url),'utf8'),{window,crypto,structuredClone})
+test('分组镜头共享实测片段起点，原片精确剪辑与制作方案独立',()=>{
+  const b={board_id:'b',creative:{shots:['a','b'].map(shot_id=>({shot_id,beats:[],duration_ms:5000})),subtitles:[]}}
+  const f={board:'b',segments:[{start_ms:0,end_ms:9820,shots:['a','b']}]}
+  const list=m.source({state:{boards:[b],inputs:{undefined:{assets:[]}}}},f)
+  assert.equal(list[1].start,5)
+  assert.equal(m.position(list[1]),0)
+  assert.equal(m.position(list[1],true),9.82)
+  assert.equal(m.position(m.source({},{shots:[{start:3.024}]})[0]),3.024)
+})
