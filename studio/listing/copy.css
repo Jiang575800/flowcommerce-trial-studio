@@ -42,3 +42,10 @@
   #body .lc-copy-workspace .lc-output-actions button {font-size:12px;padding-inline:8px!important}
   #body .lc-copy-workspace .lc-output-actions {gap:5px}
 }
+
+#body .v130-shop .v130-text, #body .v130-shop .lc-buyer-desc {overflow-wrap:anywhere}
+#body .v130-shop .v130-text li {white-space:pre-line}
+#body .v130-shop .lc-buyer-desc {padding:0 16px 10px}
+#body .v130-shop:not(.v130-tt) .v130-top {padding-inline:16px}
+#body .v130-shop .v130-text .lc-buyer-highlight {font-size:15px;margin-bottom:10px}
+#body .tt-pdp .tt-desc-intro, #body .amz .product-desc>p {white-space:pre-line}

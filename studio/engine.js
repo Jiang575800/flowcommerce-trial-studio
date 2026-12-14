@@ -1434,7 +1434,7 @@ const structure=amazonBlock('productOverview_feature_div',spec.length?`<h3>${w.s
  const buy=amazonBlock('rightCol',amazonBlock('buybox',`<div class="amprice">${h(price)}</div>${o.stock!==''&&o.stock!==undefined?'<div class="stock">'+(Number(o.stock)>0?w.stock:w.out)+'</div>':''}<div class="ambtn" aria-disabled="true">${w.cart}</div><span class="small">${w.view}</span>`));
  const gs=amazonBlock('ppd',image+amazonBlock('centerCol',title+structure+list)+buy,'amcols');
  const mods=(d.aplus||[]).filter(m=>m.title||m.body||m.image);const ap=d.aplusOn&&mods.length;
- const content=ap?amazonBlock('aplus',renderAplusExperience(mods)):'<p>'+h(c.description)+'</p>';
+ const content=window.FCListingCopyView.paragraphs(c.description||'')+(ap?amazonBlock('aplus',renderAplusExperience(mods)):'');
  return `<article class="amz" lang="${h(S.lang)}"><div class="amzbar"><strong>${h(SITES[S.site].domain.toLowerCase())}</strong><span>${w.store}</span></div><div class="amzin"><p class="ambread">${h(localeBase()==='de'&&S.type==='BACKPACK'?'Rucksäcke':humanType(S.type))}</p>${gs}${ap||c.description?`<section class="product-desc"><h3>${w.product}</h3>${content}</section>`:''}</div></article>`;
 }
 
@@ -3373,7 +3373,16 @@ async function paint(cv,x,tt,kind,idx,data){
 function strip(x,tt,d){if(!tt)return liveA(x,d);return [0,1,2].map((n)=>'<canvas role="img" data-q130="r" data-ix="'+n+'" aria-label="'+e(tt?d.rich.rows[n].t:n===1?d.rich.rows.slice(1,4).map(r=>r.t).join(' · '):d.rich.rows[n?4:0].t)+'"></canvas>').join('')}
 function stage(x,tt,d,which,price,includeFilm=true){
  const cp=d.copy,thumbs=d.gallery.map((s,i)=>'<button type="button" class="v130-mini" data-vpic="'+i+'" aria-pressed="'+(i===which)+'" aria-label="图片 '+(i+1)+'"><canvas data-q130="g" data-ix="'+i+'"></canvas></button>').join('');
- return '<article class="v130-shop '+(tt?'v130-tt':'')+'" lang="en"><div class="v130-top"><div class="v130-media"><button type="button" class="v130-large" aria-label="查看大图" data-vfull="'+which+'"><canvas role="img" data-q130="g" data-ix="'+which+'" aria-label="'+e(d.gallery[which].t||cp.title)+'"></canvas></button>'+FG31.box(x,tt,includeFilm)+'<div class="v130-roll">'+thumbs+FG31.thumb(x,tt,includeFilm)+'</div></div><div class="v130-text"><h1>'+e(cp.title)+'</h1>'+(x.brand?'<div class="v130-brand">'+e(x.brand)+'</div>':'')+(price?'<div class="v130-price">$'+e(Number(price).toFixed(2))+'</div>':'')+(tt?'<p>'+e(cp.desc)+'</p>':'<h2>Top highlights</h2><div class="v130-facts">'+x.facts.map(s=>'<span>'+e(s)+'</span>').join('')+'</div>')+'<h2>'+(tt?'Product highlights':'About this item')+'</h2><ul>'+cp.bullets.map(v=>'<li>'+e(v)+'</li>').join('')+'</ul></div></div><div class="v130-description"><h2>Product '+(tt?'description':'Description')+'</h2>'+(!tt?'<p>'+e(cp.desc)+'</p>':'')+'<div class="v130-art">'+strip(x,tt,d)+'</div></div></article>'
+ const view=window.FCListingCopyView;
+ const highlight=!tt&&cp.highlight?'<p class="lc-buyer-highlight">'+e(cp.highlight)+'</p>':'';
+ const facts='<div class="v130-facts">'+x.facts.map(s=>'<span>'+e(s)+'</span>').join('')+'</div>';
+ const points=cp.bullets.filter(s=>s.trim()).map(v=>'<li>'+view.point(v)+'</li>').join('');
+ return '<article class="v130-shop '+(tt?'v130-tt':'')+'" lang="en"><div class="v130-top"><div class="v130-media"><button type="button" class="v130-large" aria-label="查看大图" data-vfull="'+which+'"><canvas role="img" data-q130="g" data-ix="'+which+'" aria-label="'+e(d.gallery[which].t||cp.title)+'"></canvas></button>'+FG31.box(x,tt,includeFilm)+'<div class="v130-roll">'+thumbs+FG31.thumb(x,tt,includeFilm)+'</div></div>'+
+ '<div class="v130-text" data-user-content><h1>'+e(cp.title)+'</h1>'+highlight+(x.brand?'<div class="v130-brand">'+e(x.brand)+'</div>':'')+
+ (price?'<div class="v130-price">$'+e(Number(price).toFixed(2))+'</div>':'')+(tt?'':'<h2>Top highlights</h2>')+facts+
+ (points?'<h2>'+(tt?'Product Highlights':'About This Item')+'</h2><ul>'+points+'</ul>':'')+'</div></div>'+
+ '<div class="v130-description"><div class="lc-buyer-desc" data-user-content><h2>Product Description</h2>'+view.paragraphs(cp.desc)+'</div>'+
+ '<div class="v130-art">'+strip(x,tt,d)+'</div></div></article>'
 }
 async function draw(root,x,tt,d){
  let canvases=[...root.querySelectorAll('canvas[data-q130]')];let done=new Map();
@@ -3387,7 +3396,7 @@ function bl(canvas){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?reso
 async function file(x,tt,d,k,i){let c=document.createElement('canvas');await paint(c,x,tt,k,i,d);const b=await bl(c);c.width=c.height=1;return b}
 function save(b,n){let u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}
 function words(x,tt,d){
- let c=d.copy;return [c.title,'',tt?'Product highlights':'About this item',...c.bullets.map(s=>'• '+s),'','Product description',c.desc,'','Search terms',c.keywords,'',tt?'Product details':'A+ Content',...d.rich.rows.map(r=>r.t+'\n'+r.b)].join('\n')
+ return [Copy.exportText(d.copy,tt?'tiktok':'amazon'),'',tt?'Product details':'A+ Content',...d.rich.rows.map(r=>r.t+'\n'+r.b)].join('\n')
 }
 async function bundle(x,tt,d){
  const fileList=[['Listing.txt',new Blob([words(x,tt,d)])]];
@@ -4360,7 +4369,7 @@ function videoContext(){
   images.push({url:im.src,label:im.name||aname(id)||p.name});
   if(images.length===3)break;
  }
- const base={title:copy.title,bullets:copy.bullets,description:copy.description||copy.desc,images,facts:{...S.f}};
+ const base={title:copy.title,highlight:isTikTok()?'':copy.highlight||'',bullets:copy.bullets,description:copy.description??copy.desc,images,facts:{...S.f}};
  if(item?.listing){
   base.listingPhotos=S.photos.filter(id=>src(id)&&(item.listing.photoIds.includes(id)||S.assetMeta[id]))
    .slice(0,9).map(id=>({url:src(id),label:aname(id)}));
@@ -4377,11 +4386,11 @@ function summary(){
  if(!case25()){
   if(!S.sample)return null;
   const p=api.product(),d=D(),ad=d.promotion||{};
-  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,title:d.copy?.title||p.name,price:offer().price,qty:d.gallery?.length||0,
+  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,title:d.copy?.title||p.name,highlight:isTikTok()?'':d.copy?.highlight||'',bullets:d.copy?.bullets.map(b=>b.text)||[],desc:d.copy?.description,keywords:d.copy?.search,price:offer().price,qty:d.gallery?.length||0,
    promoted:inPromotion()||!!ad.ads?.result,budget:ad.ads?.daily||'',shots:d.story?.length||0,include:d.video==='use'};
  }
  const d=W130.data(),p=api.product(),ad=currentPromotion();
- return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,title:d.copy.title,bullets:d.copy.bullets,desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().film31?.rows?.length||0,include:D().film31?.include!==false,video:F31.film()?.file};
+ return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,title:d.copy.title,highlight:d.copy.highlight||'',bullets:[...d.copy.bullets],desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().film31?.rows?.length||0,include:D().film31?.include!==false,video:F31.film()?.file};
 }
 closeNavigation();refreshProducts();
 return {supply,enter,leave,refresh:render,sync:fcSync,go,promoGo,summary,videoContext,chooseChannel,async reset(){

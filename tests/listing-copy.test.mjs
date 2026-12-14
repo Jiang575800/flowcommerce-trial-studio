@@ -62,3 +62,25 @@ test('copy revisions preserve manual fields, blanks, reduced lists, prompts and 
   assert.doesNotMatch(exportText(saved,'amazon'),/Item Highlights/);
   assert.match(exportText(profile.copyDefaults.amazon.copy,'amazon'),/Item Highlights\nHighlight/);
 });
+
+test('video and promotion read saved US listing fields without mixing platforms or replacing the archived cut', async () => {
+  const window = {FCbrief:{bag:{amazon:{title:'Default',highlight:'Item highlight'},tiktok:{title:'Mobile',bullets:['One']}}}};
+  const source = await readFile(new URL('../studio/video-iteration-model.js',import.meta.url),'utf8');
+  vm.runInNewContext(source,{window});
+  const product = {id:'bag',name:'Bag',facts:{spec:'Medium'}};
+  const {sampleContext} = window.FCVideoIterationModel;
+  const edited = {title:'Edited',highlight:'My highlight',description:'My description',bullets:['Pocket','Handle'],
+    facts:{color:'Black'},film:{file:'film.mp4',fps:24,frames:72,shots:[]}};
+  const ctx = sampleContext(product,'amazon','listing',edited);
+  assert.equal(ctx.product.title,'Edited');
+  assert.equal(ctx.product.highlight,'My highlight');
+  assert.equal(ctx.product.description,'My description');
+  assert.deepEqual([...ctx.product.highlights],['My highlight','Pocket','Handle']);
+  assert.equal(ctx.product.facts.color,'Black');
+  assert.equal(ctx.film.src,'film.mp4');
+  window.localStorage = {getItem:() => JSON.stringify({...edited,id:'bag',platform:'amazon',desc:edited.description})};
+  assert.equal(sampleContext(product,'amazon','promotion').product.title,'Edited');
+  assert.equal(sampleContext(product,'tiktok','promotion').product.title,'Mobile');
+  assert.equal(sampleContext(product,'tiktok','promotion').product.highlight,'');
+  assert.equal(sampleContext(product,'amazon','promotion',{...edited,highlight:''}).product.highlight,'');
+});

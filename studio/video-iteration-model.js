@@ -22,13 +22,21 @@
     const item = data.cat?.items?.find(x => x.n === product.n);
     const sample = data.films?.products?.[product.original]?.platforms?.[platform];
     const brief = window.FCbrief?.[product.id]?.[platform] || {};
+    // Promotion previews can open outside Studio. Use only a matching, saved
+    // handoff, and never replace the active editor's product or archived film.
+    if (local.title == null && entry === 'promotion') {
+      try {
+        const saved = JSON.parse(window.localStorage?.getItem('fc-handoff.' + product.id + '-' + platform) || 'null');
+        if (saved?.id === product.id && saved.platform === platform)
+          local = {...local, title:saved.title, highlight:saved.highlight, bullets:saved.bullets, description:saved.desc};
+      } catch { /* Storage may be unavailable. The catalog remains usable. */ }
+    }
     const film = local.film || sample;
     const top = item?.detail?.top || {};
-    const highlights = texts([
-      ...(local.bullets || brief.bullets || []).map(x => typeof x === 'string' ? x : x?.text || x?.body),
-      item?.detail?.highlights,
-      ...Object.entries(top).map(([k,v]) => k+' · '+v)
-    ]).slice(0,24);
+    const highlight = platform === 'amazon' ? local.highlight ?? brief.highlight ?? '' : '';
+    const bullets = (local.bullets ?? brief.bullets ?? []).map(x => typeof x === 'string' ? x : x?.text || x?.body);
+    const highlights = texts([highlight, ...bullets, ...(local.bullets || highlight ? [] :
+      [item?.detail?.highlights, ...Object.entries(top).map(([k,v]) => k+' · '+v)])]).slice(0,24);
     const refs = [];
     const seen = new Set();
     const add = (url,label) => {
@@ -41,7 +49,8 @@
     return {
       productId:product.id, platform, entry, sample:true,
       product:{name: product.name, sku:product.sku, brand:product.brand || '', asin:product.asin, category:product.category, facts:{...product.facts,...local.facts}, topHighlights:top, variant:product.facts?.spec || '',
-        info:texts([local.title || brief.title, local.description || brief.desc, product.facts?.material]).join('\n'), highlights},
+        title:local.title ?? brief.title, highlight, bullets, description:local.description ?? brief.desc,
+        info:texts([local.title ?? brief.title, local.description ?? brief.desc, local.facts?.material ?? product.facts?.material]).join('\n'), highlights},
       images:refs,
       film:film?.file ? {src:film.file,poster:film.poster||'',duration:film.frames/film.fps,
         music:film.music || '', shots:(local.rows || film.shots || []).map((r,i) => {
