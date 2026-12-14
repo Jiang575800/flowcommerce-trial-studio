@@ -23,7 +23,7 @@ await Promise.all([
     cp(new URL(name,project),new URL(name,publicDir),{recursive:true,filter:p=>!p.endsWith('/offline')&&!p.endsWith('/.DS_Store')})),
   copyFile(new URL('server/studio-assets.mjs',project),new URL('server/studio-assets.mjs',server)),
   ...(await readdir(new URL('server/', project)))
-    .filter(name => name.startsWith('video-generation') || name.startsWith('video-storyboard'))
+    .filter(name => name==='video-lab' || name.startsWith('video-generation') || name.startsWith('video-storyboard'))
     .map(name => cp(new URL('server/' + name, project), new URL('server/' + name, server), {recursive:true})),
   writeFile(new URL('index.js', server), [
     'const SITE_HTML = ' + JSON.stringify(html) + ';',
@@ -35,6 +35,7 @@ await Promise.all([
     " let p;try {p = decodeURIComponent(new URL(request.url).pathname)} catch {return new Response(null,{status:400})}",
     " if(p.startsWith('/api/video-generation/')){",
     "   if(typeof process==='undefined' || !process.versions?.node) return Response.json({error:'视频生成需要 Node 服务。'},{status:503});",
+    "   if(process.env.FC_VIDEO_LAB_ENABLED==='1' && p.startsWith('/api/video-generation/lab/')) return (await import('./server/video-lab/service.mjs')).handle(request);",
     "   serveVideo ??= (await import('./server/video-generation.mjs')).createVideoGenerationHandler();",
     "   return (await serveVideo(request,{...process.env,...env})) ?? new Response(null,{status:404});",
     " }",
