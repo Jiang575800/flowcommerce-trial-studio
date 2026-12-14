@@ -125,3 +125,9 @@ aside{box-shadow:0 4px 24px #1112}
 .handoff .row{gap:7px;flex-wrap:wrap}
 .handoff .repick,.handoff .repick:hover{background:#20231c;color:white}
 .pick b{font-size:12px;color:#426103}
+@media(max-width:970px){
+  .handoff{display:flex;flex-wrap:wrap;margin-top:2px}
+  .handoff>small,.handoff>strong{flex-basis:100%}
+  .handoff .row{display:contents}
+  .handoff button{padding-inline:9px;gap:3px}
+}
