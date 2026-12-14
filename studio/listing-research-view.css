@@ -107,10 +107,14 @@
 /* The four groups use the same controls and photo tray for both US storefronts. */
 #body .c25-intake.lr-intake .intake-main,
 #body .c25-intake.lr-intake .intake-aside { display:grid; container-type:inline-size; min-width:0 }
-#body .c25-intake.lr-intake .lr-fields-nav { grid-template-columns:1fr 1fr 1.45fr 1.1fr }
-#body .c25-intake .lr-fields-tab:last-child::after { background:linear-gradient(to right,#79a69d var(--lr-filled),#dedede var(--lr-filled)) }
+#body .c25-intake.lr-intake .lr-fields-nav { grid-template-columns:1fr 1fr 1.4fr }
+#body .c25-intake .intake-offer { order:5; border-top:1px solid var(--lr-line); padding:15px 18px 18px }
+#body .c25-intake .intake-offer>.form-section { border:0; background:transparent; margin:0; padding:0; box-shadow:none }
+#body .c25-intake .intake-offer .form-heading { display:flex; justify-content:space-between; align-items:center; margin:0 0 12px; border:0; padding:0 }
+#body .c25-intake .intake-offer h2 { margin:0; font-size:15px }
+#body .c25-intake .intake-offer .inputgrid { margin:0; gap:14px 12px }
 #body .c25-intake.lr-intake .inputgrid>.field.wide { grid-column:1/-1 }
-#body .c25-intake.lr-intake .field textarea[data-f=brief] { min-height:11em; line-height:1.55; resize:vertical }
+#body .c25-intake.lr-intake .field textarea[data-f=brief] { field-sizing:content; min-height:8em; max-height:26em; line-height:1.55; resize:vertical }
 #body .c25-intake.lr-intake .intake-aside .hero122>.thumbbtn {
   display:block; position:relative; height:clamp(210px,48cqi,305px); aspect-ratio:auto; padding:0; cursor:zoom-in; background:white;
 }
@@ -128,15 +132,16 @@
 #body .c25-intake .shot122.dragging { opacity:.45 }
 #body .c25-intake .c25-photoarea .upload { padding:12px 8px; margin-top:12px; grid-template-columns:auto auto; justify-content:center; align-items:center; gap:4px 8px }
 #body .c25-intake .upload .meta { grid-column:1/-1 }
-@container (max-width:520px) {
-  #body .c25-intake.lr-intake .lr-fields-nav { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  #body .c25-intake.lr-intake .lr-fields-tab { grid-template-columns:auto 1fr auto; min-height:42px }
-  #body .c25-intake .lr-field-count { grid-column:auto }
+@container (max-width:500px) {
+  #body .c25-intake.lr-intake .lr-fields-tab .lr-icon { display:none }
+  #body .c25-intake.lr-intake .lr-fields-tab { grid-template-columns:1fr; align-content:space-between; padding-inline:6px }
 }
 @container (max-width:410px) {
-  #body .c25-intake.lr-intake .lr-fields-tab .lr-icon { display:none }
-  #body .c25-intake.lr-intake .lr-fields-tab { grid-template-columns:1fr auto }
   #body .c25-intake.lr-intake .intake-main>.form-section>.inputgrid { grid-template-columns:minmax(0,1fr) }
+  #body .c25-intake .intake-offer { padding:13px }
+}
+@container (max-width:330px) {
+  #body .c25-intake .intake-offer .inputgrid { grid-template-columns:minmax(0,1fr) }
 }
 
 /* Leave room for the floating assistant while the first-step footer is sticky. */

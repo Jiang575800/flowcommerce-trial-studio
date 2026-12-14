@@ -1,0 +1,211 @@
+{
+  "sku": "FC-12",
+  "productId": "demo-B08JTPNQP1",
+  "originalAsin": "B08NC27SNG",
+  "revision": 1,
+  "scope": "美国站商品上架第一步，Amazon 与 TikTok Shop 共用基础资料与商品相册。",
+  "fields": {
+    "source": "项目方提供的 FC-12 商品信息第一阶段资料",
+    "verification": "案例预设，未做实物或平台认证",
+    "includes": [
+      "型号",
+      "制造商",
+      "容量",
+      "商品净重",
+      "UPC",
+      "报价与首批库存"
+    ],
+    "allowedForLivePublication": false,
+    "allowedForTransactions": false,
+    "allowedForAdBuying": false
+  },
+  "catalog": {
+    "project": "FlowCommerce Video Lab",
+    "projectId": "project_777b25c4-ee96-4dc9-9a07-6b6d86467c0d",
+    "subject": "FC-12",
+    "path": "project_777b25c4-ee96-4dc9-9a07-6b6d86467c0d/asset-catalog.json",
+    "selection": "按商品相册指定次序导入全部九张原文件。include_by_default 仅记录视频参考图偏好。"
+  },
+  "images": [
+    {
+      "position": 1,
+      "key": "FC-12-O01",
+      "path": "FC-12/original/01-core.jpg",
+      "source": "original",
+      "origin": "商品主图",
+      "role": "core",
+      "label": "白底原图，黑色中号洗漱包合拢，棕色侧提环、前袋与底边可见。",
+      "include_by_default": true,
+      "width_px": 1600,
+      "height_px": 1600,
+      "byte_size": 275633,
+      "sha256": "2edac21f21b27b31ccce6523229e0986c327f412f73ed736318c15f9d209c3c4",
+      "asset": {
+        "asset_id": "asset_03038ebd-0c1d-486e-a7e3-0fa4c9b7ebb3",
+        "revision": "rev_41ebba51-3e40-4ee0-94ca-7c088487f3e0",
+        "local_id": "img_084df9ee-d203-4389-a63c-bbce0772440d.jpg"
+      },
+      "file": "studio/thumbs/p121.jpg"
+    },
+    {
+      "position": 2,
+      "key": "FC-12-O02",
+      "path": "FC-12/original/02-counter.jpg",
+      "source": "original",
+      "origin": "A+ 原图",
+      "role": "detail",
+      "label": "洗手台上的洗漱包，主仓合拢，洗漱用品仅作道具。",
+      "include_by_default": true,
+      "width_px": 1098,
+      "height_px": 600,
+      "byte_size": 167666,
+      "sha256": "e4fbb4a243c77cc3993fec327b878afeac690aedfcf0539559e595432f7ce20f",
+      "asset": {
+        "asset_id": "asset_087cb829-8143-4e07-938c-9309106aa69c",
+        "revision": "rev_05b56ff2-c927-48dc-a087-a0761ffcfed6",
+        "local_id": "img_18d39e9d-b1d4-4b08-839c-1bde1adcc905.jpg"
+      },
+      "file": "studio/thumbs/p122.jpg"
+    },
+    {
+      "position": 3,
+      "key": "FC-12-O03",
+      "path": "FC-12/original/03-packed.jpg",
+      "source": "original",
+      "origin": "A+ 原图",
+      "role": "detail",
+      "label": "俯视打开的主仓，装有小瓶和剃须刀，展示摆放和比例。",
+      "include_by_default": true,
+      "width_px": 630,
+      "height_px": 468,
+      "byte_size": 68638,
+      "sha256": "e618967dcace3d64f229103076f408babc39188b4a370075ec7b30846f2143eb",
+      "asset": {
+        "asset_id": "asset_45036e3e-cdde-4c86-b4e6-ac7020be7521",
+        "revision": "rev_86467ae5-a2d1-42f8-a147-30d928f9ea7a",
+        "local_id": "img_fb487c38-41f2-4d7f-8c9b-cebbe0798506.jpg"
+      },
+      "file": "studio/thumbs/p123.jpg"
+    },
+    {
+      "position": 4,
+      "key": "FC-12-O04",
+      "path": "FC-12/original/04-open.jpg",
+      "source": "original",
+      "origin": "商品视频静帧",
+      "role": "detail",
+      "label": "双手在黑色包口处操作，供观察手与包的接触。",
+      "include_by_default": false,
+      "width_px": 416,
+      "height_px": 234,
+      "byte_size": 16197,
+      "sha256": "d4281ef696783943908ec4f66db05ed585aa8cb790f75105d733491b68f1d7ea",
+      "asset": {
+        "asset_id": "asset_65cce5bb-d02e-4bb0-af96-b3c294ff0fad",
+        "revision": "rev_6cc08262-7722-488e-ba92-db7ccb9e12ef",
+        "local_id": "img_2aa686af-57a4-421b-a450-c12dd29344af.jpg"
+      },
+      "file": "studio/thumbs/p124.jpg"
+    },
+    {
+      "position": 5,
+      "key": "FC-12-O05",
+      "path": "FC-12/original/05-suitcase.jpg",
+      "source": "original",
+      "origin": "A+ 原图",
+      "role": "detail",
+      "label": "双手将合拢的洗漱包放进行李箱，展示与衣物的大小关系。",
+      "include_by_default": true,
+      "width_px": 837,
+      "height_px": 374,
+      "byte_size": 59396,
+      "sha256": "b449fa5cbbbab61e6b536df75f91287b5d1fdba0a5eb35c513f19138734f5ef6",
+      "asset": {
+        "asset_id": "asset_fecf03e2-68e2-420a-820d-ce738b36d487",
+        "revision": "rev_4b88e7f6-bdd5-4dd1-bf77-ed5d0ee59233",
+        "local_id": "img_393965d9-c47a-460b-8b12-342bb95f4034.jpg"
+      },
+      "file": "studio/thumbs/p125.jpg"
+    },
+    {
+      "position": 6,
+      "key": "FC-12-A01",
+      "path": "FC-12/ai/01-empty.png",
+      "source": "ai",
+      "origin": "本次对话生成的方图",
+      "role": "detail",
+      "label": "AI 参考图，打开的空主仓，近看小网袋和长拉链网袋。",
+      "include_by_default": true,
+      "width_px": 1254,
+      "height_px": 1254,
+      "byte_size": 2532713,
+      "sha256": "b9f5d8303155e854bf0175c99a1128f386f09e180e69b80bf4dc7c7cd23e1b75",
+      "asset": {
+        "asset_id": "asset_f2f83363-09d0-47b4-a1b7-d820bd20c331",
+        "revision": "rev_7d261842-77f3-4e2e-8a7e-4dafcd1915ad",
+        "local_id": "img_64eb1d8f-16f1-4d4d-8851-9906c038898e.png"
+      },
+      "file": "studio/thumbs/p126.png"
+    },
+    {
+      "position": 7,
+      "key": "FC-12-A02",
+      "path": "FC-12/ai/02-packed.png",
+      "source": "ai",
+      "origin": "本次对话生成的方图",
+      "role": "detail",
+      "label": "AI 参考图，主仓内分开放置旅行瓶、剃须刀和其他洗漱用品。",
+      "include_by_default": true,
+      "width_px": 1254,
+      "height_px": 1254,
+      "byte_size": 2655960,
+      "sha256": "3db9728f9ac7097c03d190267f6ee49b3b8dab9c2c73940c4f1aa04bc84f07ed",
+      "asset": {
+        "asset_id": "asset_d4a13a2a-e4b3-477c-a6b3-13d363d05638",
+        "revision": "rev_5f4e2cf4-452e-4dd3-b241-84fc236d3ab4",
+        "local_id": "img_ffcc9f09-5228-48b1-bbef-bb06ba6a6efa.png"
+      },
+      "file": "studio/thumbs/p127.png"
+    },
+    {
+      "position": 8,
+      "key": "FC-12-A03",
+      "path": "FC-12/ai/03-front-pocket.png",
+      "source": "ai",
+      "origin": "本次对话生成的方图",
+      "role": "detail",
+      "label": "AI 参考图，主仓闭合，前拉链袋打开，可见收纳的小件。",
+      "include_by_default": true,
+      "width_px": 1254,
+      "height_px": 1254,
+      "byte_size": 2623610,
+      "sha256": "e710660fdd1053cfefbcf9376766a98148c3abab8ca34b9959570ce1d07680a8",
+      "asset": {
+        "asset_id": "asset_4cbd7b92-23f4-468f-9d17-3afa29b1b9b0",
+        "revision": "rev_9eb1fdda-2896-43ee-b33d-daeeb37ffa48",
+        "local_id": "img_8d925629-88ec-45d4-b359-7c343e54627f.png"
+      },
+      "file": "studio/thumbs/p128.png"
+    },
+    {
+      "position": 9,
+      "key": "FC-12-A04",
+      "path": "FC-12/ai/04-base.png",
+      "source": "ai",
+      "origin": "本次对话生成的方图",
+      "role": "detail",
+      "label": "AI 参考图，棕色底面与侧提环，底部拼接细节待实物核对。",
+      "include_by_default": false,
+      "width_px": 1254,
+      "height_px": 1254,
+      "byte_size": 2550930,
+      "sha256": "62056968ccf6ad23cb08158e79283679af55bbc1639bf61d8520a8e943cedad8",
+      "asset": {
+        "asset_id": "asset_494086fc-b9eb-4e1a-aadd-265bf369b596",
+        "revision": "rev_1d0f61bf-c06f-452e-a2a1-35160eb62520",
+        "local_id": "img_356f8096-4e3a-4b71-966d-82b39bfab2db.png"
+      },
+      "file": "studio/thumbs/p129.png"
+    }
+  ]
+}

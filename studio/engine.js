@@ -330,7 +330,7 @@ function commonControl(key){
  const shown=val&&val===original?listingCopy(val):val;
  const opts={idType:['UPC','EAN','GTIN','ISBN','JAN'],condition:['New','Used – Like New','Used – Very Good','Used – Good'],fulfillment:['FBA','FBM']};
  const name=id==='price'?label+'（'+SITES[S.site].cash+'）':label;
- if(opts[id])return field(name,'<select data-f="'+id+'">'+option('','请选择',val)+opts[id].map(t=>option(t,t,val)).join('')+'</select>');
+ if(opts[id])return field(name,'<select data-f="'+id+'">'+option('',listingEnglish()?'Select':'请选择',val)+opts[id].map(t=>option(t,t,val)).join('')+'</select>');
  if(id==='brief')return field(name,area('data-f="brief" id="merchantBrief" placeholder="'+h(placeholder)+'"',val,3),true);
  const numeric=id==='price'||id==='stock';
  return field(name,input('data-f="'+id+'" '+(numeric?'min="0" step="'+(id==='price'?'.01':'1')+'"':'')+(id==='name'?' required':''),shown,placeholder,numeric?'number':'text'));
@@ -939,7 +939,7 @@ function ttFieldControl(f,compact=false){
  let control;
  if(f.options?.length){
   const values=!ttSchema()&&val&&!f.options.includes(val)?[val,...f.options]:f.options;
-  control='<select '+attrs+'>'+option('','请选择',val)+values.map(v=>option(v,v,val)).join('')+'</select>';
+  control='<select '+attrs+'>'+option('',listingEnglish()?'Select':'请选择',val)+values.map(v=>option(v,v,val)).join('')+'</select>';
  }else if(/description|描述/i.test(f.label))control=area(attrs,val,2);
  else control=input(attrs,val);
  if(compact)return field(f.zh||f.label,control);
@@ -2829,6 +2829,7 @@ async function choose25(asin){
   S.specs25={...x.specs};S.photos=originalSet130(x);S.photos122=x.asin;S.exampleFields=['sku','price'];
   S.offers={US:{price:x.price,stock:''},'tiktok/US':{price:x.price,stock:''}};
  }
+ x.listing?.prepare(S,originalSet130(x),offerKey);
  S.channel=channel;S.site='US';S.lang=S.markets[channel]?.lang||'en-US';
  mode='sample';viewMedia='';flash='';showAll=false;setPromoWorkspace(from140);
  if(from140)setPromoTab(tab140);else D().stage=0;save();refreshProducts();render();focusWorkspace();
@@ -2924,7 +2925,10 @@ function facts25(x){
  const basics=formSection('基本资料',grid(general));
  const spec=formSection('商品规格',specs);
  const more=formSection('更多资料与商品编码',grid(controls(['manufacturer','style','weight','capacity','idType','gtin','brief'])));
- const pricing=formSection('报价与库存',grid(controls(isTikTok()?['price','stock']:offerKeys))+(!x&&isTikTok()?ttOfferPanel(true):''));
+ // Prices belong to the active storefront and remain visible under the shared fact tabs.
+ const pricing='<div class="intake-offer">'+formSection('报价与库存',
+  grid(controls(isTikTok()?['price','stock']:offerKeys))+(!x&&isTikTok()?ttOfferPanel(true):''),
+  '<span class="plain-meta">'+(isTikTok()?'TikTok Shop':'Amazon')+'</span>')+'</div>';
  return tag+'<div class="intake-layout c25-intake"><div class="intake-main">'+basics+spec+more+pricing+'</div><aside class="intake-aside">'+mainPhotos25()+'</aside></div>';
 }
 
@@ -4317,6 +4321,11 @@ function videoContext(){
   if(images.length===3)break;
  }
  const base={title:copy.title,bullets:copy.bullets,description:copy.description||copy.desc,images,facts:{...S.f}};
+ if(item?.listing){
+  base.listingPhotos=S.photos.filter(id=>src(id)&&(item.listing.photoIds.includes(id)||S.assetMeta[id]))
+   .slice(0,9).map(id=>({url:src(id),label:aname(id)}));
+  base.facts={...S.specs25,...S.f};
+ }
  if(item)return {...base,film:F31.film()};
  const shots=isTikTok()?ttStory():makeStory();
  const frames=Math.round(shots.reduce((sum,sh)=>sum+sh.seconds,0)*24);
