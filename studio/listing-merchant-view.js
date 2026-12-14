@@ -108,10 +108,39 @@
 
   function copyView(body,d){
     shortNote(body.querySelector(':scope>.listing-note'),'草稿使用已核实资料。锁定的字段在重新生成时保留。','Drafts use verified facts. Locked fields are kept when regenerating.');
-    shortButton(body,'local-copy','生成草稿','Generate draft');
     const form=create('div','lm-copy-editor'),canvas=create('article','lm-copy-proof'),layout=create('div','lm-copy-layout');
     while(body.firstChild)form.append(body.firstChild);
     layout.append(form,canvas);body.append(layout);
+    const tt=d.platform==='tiktok', view=window.FCListingCopyView;
+    const rules=window.FCListingCopy.rules(d.platform,d.template?.id);
+    const hasCopy=()=>Array.from(form.querySelectorAll('textarea[name^="copy:"],textarea[name^="bullet:"]')).some(field=>field.value.trim());
+    function meter(name,key) {
+      const input=form.querySelector('[name="copy:'+name+'"]');
+      if(!input || d.market!=='US')return;
+      const status=create('output','lm-copy-count');
+      input.after(status);
+      const count=()=>{
+        const result=view.counter(key,input.value,rules);
+        status.textContent=result.message;
+        status.dataset.state=result.state;
+        input.setAttribute('aria-invalid',String(result.state==='invalid'));
+      };
+      input.addEventListener('input',count);count();
+    }
+    meter('title','title');
+    if(tt)meter('description','desc');else meter('highlight','highlight');
+    for(const button of form.querySelectorAll('[data-listing="local-copy"],[data-listing="remote"][data-kind="copy"]')){
+      button.addEventListener('click',event=>{
+        if(hasCopy()&&!window.confirm(text('更新文案将替换未锁定的内容，是否继续？','Replace the unlocked copy fields?'))){
+          event.preventDefault();event.stopPropagation();
+        }
+      });
+    }
+    const local=form.querySelector('[data-listing="local-copy"]');
+    function actionLabel(){
+      if(local)local.textContent=hasCopy()?text('更新商品文案','Update listing copy'):text('生成商品文案','Generate listing copy');
+    }
+    form.addEventListener('input',actionLabel);actionLabel();
     const src=d.images.map(imageFor).find(Boolean);
     if(src){const photo=create('img','lm-proof-photo');photo.src=src;photo.alt='';canvas.append(photo);}
     const shop=create('small','lm-cap',d.platform==='amazon'?'Amazon':'TikTok Shop');
@@ -120,7 +149,7 @@
     const value=name=>form.querySelector('[name="'+name+'"]')?.value.trim()||'';
     function update(){
       h.textContent=value('copy:title')||window.Integration.current()?.name||'';
-      lead.textContent=value('copy:highlight');summary.textContent=value('copy:description');
+      lead.textContent=tt?'':value('copy:highlight');summary.textContent=value('copy:description');
       list.replaceChildren(...Array.from(form.querySelectorAll('textarea[name^="bullet:"]')).map(n=>n.value.trim()).filter(Boolean).map(t=>create('li','',t)));
     }
     form.addEventListener('input',update);update();

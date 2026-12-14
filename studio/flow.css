@@ -3,3 +3,11 @@
 body[data-scene="workspace"] #subnav{scroll-margin-top:80px}
 @media(max-width:720px){body[data-scene="workspace"] #subnav{scroll-margin-top:78px}}
 #fc-content{display:block;width:100%;min-width:0;max-width:1540px;margin:0 auto;padding:0 0 20px;overflow:visible;text-align:left}
+/* Let long module labels wrap above the copy and buyer views. */
+@container fc-product-nav (min-width:621px) {
+  #content:has(> #fc-content[data-copy-page]:not([hidden])) .pm-product-nav > .area-tabs > [role=tab] {
+    flex-shrink:1;
+    white-space:normal;
+    text-align:center;
+  }
+}

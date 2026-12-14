@@ -63,6 +63,10 @@ body:is(.fc-merchant-listing,.fc-catalog-listing-open) #listing-panel.lm-panel .
 #listing-panel.lm-panel .lm-copy-proof ul {padding-inline-start:18px;margin:12px 0}
 #listing-panel.lm-panel .lm-copy-proof li {margin:4px 0}
 #listing-panel.lm-panel .lm-description {white-space:pre-wrap}
+#listing-panel.lm-panel .lm-copy-count {font-size:13px;line-height:1.4;color:#555;align-self:flex-end}
+#listing-panel.lm-panel .lm-copy-count[data-state=near] {color:#8a510b}
+#listing-panel.lm-panel .lm-copy-count[data-state=invalid] {color:#a02d1c}
+#listing-panel.lm-panel .lm-copy-proof {overflow-wrap:anywhere}
 #listing-panel.lm-panel .lm-highlight {font-weight:580}
 #listing-panel.lm-panel .listing-copy-field {flex-wrap:wrap;align-items:center;gap:6px;margin:14px 0}
 #listing-panel.lm-panel .listing-copy-field>label:first-child,#listing-panel.lm-panel .listing-copy-field>textarea {flex:1 1 100%}

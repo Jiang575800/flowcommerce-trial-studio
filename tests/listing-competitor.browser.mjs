@@ -179,7 +179,8 @@ async function interactions(platform,manualURL) {
   for (const step of [2,3,5]) {
     await click('button[data-step="'+step+'"]');
     await route(12,platform,step);
-    if (step!==5) await click('[data-w130=visual-settings]');
+    if (step===2) await click('[data-copy-action="settings"]');
+    if (step===3) await click('[data-w130=visual-settings]');
     const proof=step===5?'.f31-refs':'.v130-proof';
     assert.ok((await find(proof).allTextContents()).join('').includes(id),'missing selection on step '+step);
   }
@@ -218,6 +219,24 @@ async function legacy() {
   await route(2,'amazon',2);
   await visit(26,'tiktok');
   assert.ok(await find('.cmp-card').count()>0);
+  // The legacy product only hands deliberate selections to its listing copy.
+  const card = first('.cmp-card');
+  const box = card.locator('.cmp-check');
+  const href = await card.locator('.cmp-actions a').evaluate(a=>a.href);
+  await box.uncheck();
+  await box.check();
+  const copyReferences = async()=>{
+    await click('#primary');
+    await route(26,'tiktok',2);
+    const settings = first('[data-copy-action="settings"]');
+    if (await settings.getAttribute('aria-expanded')!=='true') await settings.click();
+    await first('#lc-copy-settings').waitFor();
+    return find('#lc-copy-settings .v130-proof a').evaluateAll(links=>links.map(a=>a.href));
+  };
+  assert.ok((await copyReferences()).includes(href));
+  await visit(26,'tiktok');
+  await box.uncheck();
+  assert.ok(!(await copyReferences()).includes(href));
   await visit(12);
   await checked(2);
   await click('[data-switch]');

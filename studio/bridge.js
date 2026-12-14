@@ -59,6 +59,7 @@ function renderCards(prev=match(I().current())){
 function showLibrary(step){
  document.body.classList.remove('fc-merchant-listing');
  host.hidden=false;
+ host.removeAttribute('data-copy-page');
  libraryStep=step??(I().route==='fc-promotion'?'home':materials()?4:0);
  const run=++seq;engine?.leave();product=null;visible=false;entering=false;panel.hidden=true;hero.hidden=false;
  chooseUI();libraryUrl();requestAnimationFrame(()=>{if(run===seq&&inStudio())focusEditor(true)});return run
@@ -69,7 +70,7 @@ function libraryUrl(){
 }
 function saveUrl(hash){try{if(location.hash!==hash)history.replaceState(history.state,'',hash)}catch{}}
 function saveSummary(){
- const d=engine?.summary();if(!d)return;
+ const d=engine?.summary({forHandoff:true});if(!d)return;
  summaries.set(d.id+'-'+d.platform,d);
  try{localStorage.setItem('fc-handoff.'+d.id+'-'+d.platform,JSON.stringify(d))}catch{}
 }
@@ -90,6 +91,7 @@ function sync(st){
  platform=st.platform;locationState=st;
  const promo=st.area==='promotion',asset=!promo&&st.stage>=2&&(materials()||I().route==='fc-promotion');
  const want=promo?'fc-promotion':asset?'fc-materials':'fc-listing';
+ host.toggleAttribute('data-copy-page',want==='fc-listing' && [2,7].includes(st.stage));
  if(promo)recentTab.set(key(),st.tab);
  else if(asset)recentMaterial.set(key(),st.stage);
  else returnTo.set(key(),st.stage);
@@ -156,6 +158,7 @@ async function ensureEngine(){
  if(engine)return;
  await Promise.all([script('data.js'),script('engine.js')]);
  if(engine)return;
+ window.FCListingCopy.bind(window.FCsampleData.art.items);
  panel.innerHTML=window.FCmarkup;
  listingObserver=new MutationObserver(decorateListing);
  engine=window.FCmount(isolate(),window.FCsampleData,{product:()=>product,top:focusEditor,materials,sync,listingEnglish:editorEnglish});
@@ -178,6 +181,7 @@ async function activate(p,m,step){
   const assets=[];
   if(p.n!==26&&!loaded.has(p.n))assets.push(script('packs/'+p.n+'.js'));
   if(p.n===12)assets.push(script('listing/fc12.js'));
+  if(p.original==='B08NC27SNG')assets.push(script('listing/fc12-copy.js'));
   await Promise.all(assets);
   if(ticket!==seq)return;
   product=p;platform=m;panel.hidden=false;
@@ -259,10 +263,20 @@ function attach(){
  if(ready||attaching||!I())return;
  attaching=true;host=document.createElement('section');host.id='fc-content';host.hidden=true;host.dataset.noI18n='';$('#content').append(host);
  shadow=host.attachShadow({mode:'open'});
- const styles=Promise.all([css('base.css'),css('theme.css'),css('product-workspace.css'),css('listing-research-view.css'),css('listing-content-view.css'),
-  script('product-workspace.js'),script('listing-locale.js'),script('campaign-locale.js'),script('listing-picker.js'),script('listing-merchant-view.js'),script('listing-research-view.js'),script('listing-competitor-model.js'),
-  css('listing-competitor-view.css'),script('listing-competitor-ui.js'),script('listing-competitor-view.js'),script('listing-competitor-details.js'),
-  script('listing-content-view.js')]);
+ // A promotion can open from Home without ever loading the Studio data pack.
+ const copyProfiles=script('listing/copy-model.js').then(()=>{
+  if(list.some(p=>p.original==='B08NC27SNG'))return script('listing/fc12-copy.js').catch(console.error);
+ });
+ const merchantModules=Promise.all([
+  copyProfiles,script('listing/copy-view.js'),script('listing-competitor-model.js'),
+  script('listing-competitor-ui.js'),script('listing-competitor-view.js'),script('listing-competitor-details.js')
+ ]).then(()=>script('listing-merchant-view.js'));
+ const styles=Promise.all([
+  css('base.css'),css('theme.css'),css('product-workspace.css'),css('listing-research-view.css'),
+  css('listing-content-view.css'),css('listing-competitor-view.css'),css('listing/copy.css'),
+  script('product-workspace.js'),script('listing-locale.js'),script('campaign-locale.js'),script('listing-picker.js'),
+  merchantModules,script('listing-research-view.js'),script('listing-content-view.js')
+ ]);
  hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
  const frame=document.createElement('div');frame.className='fc-studio-frame';frame.dataset.noI18n='';frame.append(hero,panel);shadow.append(frame);
  shadow.addEventListener('change',e=>{if(e.target.id==='lp-category'){category=e.target.value;renderCards()}});
