@@ -41,6 +41,24 @@ FC_VIDEO_LAB_ENABLED=0 node scripts/video-lab-preview.mjs
 6. 现有原片、分镜和封面仍由 `studio/data.js` 的 `films.products[原ASIN].platforms[平台]`、`成片与分镜/media/`、`posters/`、`shots/` 提供。添加新视频可放入 `studio/video-lab/materials/<SKU>/<版本>/`，将 MP4、封面和缩略图一同提交。把新的成片描述加入对应组合的 `films` 首位，旧版本保留在数组中。每个对象包含相对仓库根的 `src`、`poster`、`music` 和本片独立的 `shots`。每镜包含 `shot_id`、`title`、`action`、`start`、`end`、`caption`、`thumb`，起止值为成片时间轴上的秒数。可加 `sha256` 固定文件。镜头切点来自对应剪辑记录，不能凭时长反推。服务端 `catalogue.mjs` 用 ffprobe 检测媒体并检查时间与哈希，不要求修改前端。要同时更新编辑稿，另行更新这个组合的 `creative`。
 7. 现有原片直接使用内嵌音轨与字幕。若只更换音乐或需要把字幕固定进画面，当前应在授权的剪辑流程输出含音轨与字幕的新版 MP4，再按上一步登记。只改 `music` 字段只会更新曲目信息。新生成流程支持字幕预览，`core/media/files.ts` 拼接的是画面流。后续字幕样式、音乐、音量和动作音效的接口见 `contracts/finishing.ts`，尚未实现该混音与字幕烧录步骤。
 
+## FC-12 美国站两轮制作
+
+在隔离预览中打开店铺管理 → 商品上架 → 切换商品 → FC-12 → Amazon → 视频分镜。首次审阅六镜 V1，确认后查看计划并提交制作。审片时可以改写或清空首次提供的提包建议。记录意见仅返回分镜，仍要获取建议、决定是否接受、再次确认并提交制作。切换成片只改变审片对象，点击采用才更新详情页。
+
+- `server/video-lab/editions.mjs` 仅在 `FLOW_PUBLIC_STATIC_DEMO=1` 与 `FC_VIDEO_LAB_ENABLED=1` 同时满足时启用本地来源。`materials/editions.json` 中的商品键、原 ASIN、SKU、平台、用途、市场必须逐项相同。`FC_LISTING_EDITIONS_ENABLED=0` 并重启可单独恢复通用 Video Lab。恢复开关后原工作区的两轮记录仍在。生产模式、推广、其他商品与 TikTok 继续使用原有流程。
+- `server/video-lab/materials/fc12-us-listing/case.json` 用 `revision.from_version` 和 `to_version` 指定版本，用 `shot_id` 对齐 `source_storyboard`、`film.shots` 和 `suggested_thumb_ms`。同目录 `media/V1.mp4` 和 `media/V2.mp4` 保留原始音轨和画面。服务端核验 ffprobe 元数据、SHA-256、时长和分镜切点。浏览器只请求当前工作区已经成功制作的成片。不要把该目录加入静态资源映射。
+- 实际选镜、审片原文、时间与最终提交要求分开保存。按两份完整分镜计算差异，仅 S5 有变化。锁定会阻止应用。时间区间左闭右开，按媒体时间定位 13.50 至 16.50 秒，S4 和 S6 分别保持 2500 和 3500 毫秒。成片已含字幕和音乐，无需再合成。手动编辑的分镜可以保存，内容无法对应完整成片时会阻止错误绑定。
+- `revision` 参与项目隔离。替换时保留原目录与版本记录，新建独立目录和版本号，更新入口并校验每份分镜、成片摘要、切点、选帧与测试。相册和商品事实依旧来自商品上架与 `fc12.json`。恢复先前的入口即可使用对应的工作成果。已提交的本地任务按分镜去重，刷新时接续。文件缺失或不匹配时，修复来源再重试原任务，禁止改走外部生成服务。
+
+在隔离服务运行时执行以下浏览器检查。需要可导入的 Playwright，或通过 `PLAYWRIGHT_MODULE` 指定入口文件。可用 `ACCEPTANCE_DIR` 指定仓库以外的截图目录。
+
+```sh
+node tests/video-lab/listing-editions.browser.mjs http://127.0.0.1:43386/
+node tests/video-lab/switch.browser.mjs
+```
+
+第二条命令自行启动子进程，分别检查界面开关和来源开关，并复查旧草稿、采纳记录和任务计数。回归原始 11 镜成片的 `film-review.browser.mjs` 与 `film-frames.browser.mjs` 时，用 `FC_LISTING_EDITIONS_ENABLED=0` 启动对应的预览进程。
+
 ## 回归与合并
 
 在视频目录执行以下命令。独立浏览器检查需要本地 Playwright 和 Chromium，可通过 `VIDEO_LAB_PLAYWRIGHT` 与 `VIDEO_LAB_CHROMIUM` 指定路径。

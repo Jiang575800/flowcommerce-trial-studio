@@ -16,7 +16,9 @@
   const media=s=>/^(?:https:\/\/|data:image\/|\/api\/video-generation\/lab\/|(?:\.?\/)?(?:studio|成片与分镜|商品视频)\/)/i.test(s)?esc(s):''
   function identity(ctx){
     const a=ctx.intake||{},user=window.Integration?.db?.()?.context||{}
-    return {workspace:String(a.workspaceId||user.workspaceId||user.userId||'local'),
+    const listing=ctx.sample&&ctx.entry==='listing'&&ctx.platform==='amazon'?
+      {sku:ctx.product.sku,original:ctx.original,market:a.market||user.market||'US'}:undefined
+    return {listing,workspace:String(a.workspaceId||user.workspaceId||user.userId||'local'),
       shop:String(a.shopId||user.shopId||'default'),product:ctx.productId,variant:String(a.variantId||'default'),
       platform:ctx.platform,entry:ctx.entry}
   }
@@ -75,8 +77,8 @@
     }
     s.duration_ms=n
   }
-  async function request(scope,name,payload={}){
-    const body=JSON.stringify({scope,...payload})
+  async function request({listing,...scope},name,payload={}){
+    const body=JSON.stringify({scope,listing,...payload})
     const res=await fetch('/api/video-generation/lab/'+name,{method:'POST',headers:{'Content-Type':'application/json'},
       cache:'no-store',body,keepalive:name==='draft'&&body.length<18000})
     const data=await res.json()
@@ -107,7 +109,7 @@
     }
     return out
   }
-  function input(ctx,preset,photos){
+  function input(ctx,preset,photos,exactTiming){
     const a=ctx.intake||{},p=ctx.product,defaults=preset.defaults||{},props=compact(p.facts||{})
     const info=compact({...defaults.product_info,sku:p.sku,asin:ctx.original||p.asin,
       brand:p.brand,category:p.category,variant:p.variant,...props,title:a.title,description:a.description||p.info})
@@ -132,6 +134,7 @@
     const target={market,language:a.language||({US:'en',JP:'ja',DE:'de',FR:'fr',ES:'es'}[market]||'en'),
       aspect_ratio:ctx.platform==='amazon'?'16:9':'9:16',duration_ms:Math.round(ctx.film?.duration||20)*1000,
       ...preset.target,platform:ctx.platform,purpose:ctx.entry}
+    if(exactTiming&&ctx.original&&p.sku){info.sku=p.sku;info.asin=ctx.original}
     const title=props.商品名称||props.name||a.title||defaults.product_title||p.name
     return {...defaults,subject_key:ctx.productId,product_title:clean(title),product_info:info,assets,facts,target}
   }

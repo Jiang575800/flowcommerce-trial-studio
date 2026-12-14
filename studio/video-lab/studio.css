@@ -41,6 +41,9 @@
 .vl .vl-rail,.vl .vl-refs { position:relative; overflow-x:auto; display:flex; align-items:stretch; gap:10px; scrollbar-width:thin; padding:2px; scroll-snap-type:x proximity }
 .vl button.vl-tile { flex:1 0 205px; padding:4px; justify-content:flex-start; gap:12px; border-radius:13px; overflow:hidden; scroll-snap-align:start; text-align:left }
 .vl .vl-tile img { width:84px; height:62px; object-fit:contain; background:#f3f3f3; border-radius:9px; flex-shrink:0 }
+.vl.vl-timed button.vl-tile {flex-basis:min(279px,92%);gap:10px}
+.vl.vl-timed .vl-tile :is(strong,small) {white-space:normal;overflow-wrap:anywhere}
+.vl.vl-timed .vl-tile img[src^="blob:"] {object-fit:cover}
 .vl .vl-tile span { display:grid; gap:4px; padding-right:7px }
 .vl .vl-tile :is(strong,small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.5 }
 .vl button[aria-pressed=true],.vl .vl-photo.picked { border-color:#171717; box-shadow:inset 0 0 0 1px #171717 }
@@ -147,4 +150,17 @@
   .vl .vl-settings>summary { display:grid; grid-template-columns:1fr auto; gap:6px }
   .vl .vl-settings>summary:after { grid-column:2; grid-row:1 }
   .vl .vl-settings>summary span { grid-column:1 / -1 }
+}
+
+.vl .vl-changes {scroll-margin-block:24px 140px}
+.vl .vl-changes .vl-compare {gap:20px;padding:16px;line-height:1.65;overflow-wrap:anywhere}
+.vl .vl-compare-beat {display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;margin-top:9px}
+.vl .vl-compare-beat small {font-variant-numeric:tabular-nums}
+.vl .vl-cut-item {display:grid;grid-template-columns:28px minmax(0,1fr) 48px max-content;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #eee}
+.vl .vl-cut-item small {font-variant-numeric:tabular-nums}
+.vl .vl-cut-item span {overflow-wrap:anywhere}
+.vl .vl-cut-item strong {font-weight:550}
+@media (max-width:600px){
+  .vl .vl-cut-item {grid-template-columns:20px minmax(0,1fr) 40px max-content;gap:6px}
+  .vl .vl-changes .vl-compare {padding:12px;gap:12px}
 }

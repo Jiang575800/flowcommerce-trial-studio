@@ -16,11 +16,12 @@ const PreviewSchema=z.discriminatedUnion('mode',[
   z.strictObject({mode:z.literal('patch'),board_id:z.string().min(1),input:ProposalSchema}),
 ])
 
-type BoardOptions={parent?:Board;locks?:string[];fields?:FieldLock[];video_id?:string;feedback_id?:string}
+type BoardOptions={validate?:typeof validateCreative;parent?:Board;locks?:string[];fields?:FieldLock[];video_id?:string;feedback_id?:string}
 export function newBoard(p:string,input_id:string,raw:unknown,source:Board['source'],options:BoardOptions={}) {
   const {parent,video_id}=options
   const input=get(p,'input',input_id).input
-  const creative=validateCreative(raw,input)
+  const validate=options.validate??validateCreative
+  const creative=validate(raw,input)
   let locked_shot_ids=options.locks??parent?.locked_shot_ids??[]
   let locked_fields=options.fields??parent?.locked_fields??[]
   if(source==='manual'&&parent){
@@ -38,7 +39,7 @@ export function newBoard(p:string,input_id:string,raw:unknown,source:Board['sour
     }
     locked_shot_ids=locked_shot_ids.map(id=>mapping.get(id)??id)
     locked_fields=locked_fields.map(f=>({...f,shot_id:mapping.get(f.shot_id)??f.shot_id}))
-    validateCreative(creative,input)
+    validate(creative,input)
   }
   assertShots(creative,locked_shot_ids,'locked_shot_ids')
   assertShots(creative,locked_fields.map(f=>f.shot_id),'locked_fields')

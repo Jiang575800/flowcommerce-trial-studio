@@ -10,8 +10,8 @@ import {retryAction} from './contracts/records.ts'
 import {status} from './core/config.ts'
 import {fail,project,update,fileUrl} from './library.mjs'
 
-export function approve(p,b,retained=[]) {
-  const c=confirmBoard(p,b.board_id,{confirmed:true,input_id:b.input_id,content_hash:b.content_hash,retained_proposal_ids:retained})
+export function approve(p,b,retained=[],validate) {
+  const c=confirmBoard(p,b.board_id,{confirmed:true,input_id:b.input_id,content_hash:b.content_hash,retained_proposal_ids:retained},validate)
   update(p,{approved:c.confirmation_id})
   return c
 }

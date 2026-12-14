@@ -44,9 +44,29 @@
         (!model.enabled&&plan.model_calls?`<small>${L.error(Error('CONFIG_MISSING'))}</small>`:
           btn('submit',plan.model_calls?t('确认并提交制作','Confirm production'):t('确认合成','Confirm assembly'),'','dark')):''}`
   }
+  function cutPlan(v,b){
+    const s=v.state,plan=s.plan,shots=b.creative.shots,target=s.inputs[b.input_id].target
+    const run=s.runs.find(r=>r.board===b.board_id)
+    const header=`<div class="vl-line"><h3>${t('制作计划','Production plan')} · ${e(b.version||b.creative.title)}</h3>
+      <span>${shots.length} ${t('镜','shots')} · ${sec(target.duration_ms)} s · ${target.aspect_ratio} · 720p</span></div>`
+    if(!s.canProduce)return header+`<p>${L.error(Error('CUT_MISMATCH'))}</p>`+btn('goStory',t('返回分镜','Back to storyboard'))
+    if(run?.status==='assembly_failed')return header+`<div class="vl-line"><p>${t('暂时无法读取视频文件，请稍后重试。','The video file is unavailable. Try again shortly.')}</p>
+      ${btn('retry',t('重试制作','Retry production'),s.runs.indexOf(run)+':assembly')}</div>`
+    if(run?.status==='resolving')return header+`<p role="status">${t('正在核对画面、字幕与音轨…','Checking video, captions and audio…')}</p>`
+    if(!plan||plan.board_id!==b.board_id)return header+`<div class="vl-line"><small>${t('分镜已确认，请核对本次制作内容。','Storyboard confirmed. Review your production details.')}</small>
+      ${btn('plan',t('查看生成计划','Preview plan'),'','dark')}</div>`
+    const list=plan.parts.map(part=>{
+      const i=shots.findIndex(s=>s.shot_id===part.shots[0])
+      return `<div class="vl-cut-item"><small>${pad(i)}</small><span>${e(shots[i].title)}</span>
+        <small>${sec(part.duration)} s</small><strong>${part.reuse?t('沿用','Retain'):b.changed.length?t('更新','Update'):t('制作','Create')}</strong></div>`
+    }).join('')
+    return header+list+`<div class="vl-line"><small>${t('包含英文字幕与背景音乐','English captions and music included')}</small>
+      ${run?`<b>${t('视频制作完成','Video ready')}</b>`:btn('submit',t('确认并提交制作','Confirm production'),'','dark')}</div>`
+  }
   function production(v){
     const s=v.state,b=byId(v,s.approved?.board_id)
     if(!b||s.active!==b.board_id)return `<div class="vl-line"><span>${t('请先确认要制作的分镜。','Confirm the storyboard to produce.')}</span>${btn('goStory',t('前往分镜','Open storyboard'))}</div>`
+    if(s.exactTiming)return cutPlan(v,b)
     const input=s.inputs[b.input_id],shots=b.creative.shots
     const model=s.models.find(m=>m.id===(v.model||s.plan?.model))||s.models[0]
     v.model=model.id
@@ -99,7 +119,7 @@
     })
   }
   const position=(s,end=false)=>s.segment?(end?s.segment.end_ms:s.segment.start_ms)/1000:(end?s.end:s.start)
-  const version=(v,f)=>t('成片 ','Video ')+(collection(v).length-collection(v).findIndex(a=>a.id===f.id))+
+  const version=(v,f)=>(f.version||t('成片 ','Video ')+(collection(v).length-collection(v).findIndex(a=>a.id===f.id)))+
     (f.trial?t(' · 单镜试片',' · Trial'):'')+(f.id===v.state.adopted?t(' · 已采用',' · Adopted'):'')
   function review(v,f){
     const list=source(v,f)
@@ -120,17 +140,18 @@
         ${select('version',collection(v).map(item=>[item.id,version(v,item)]),f.id)}
         <a href="${media(f.src)}" download="${e(v.ctx.product.sku||'video')}-${v.ctx.platform}.mp4">${t('下载 MP4','Download MP4')}</a>
         ${btn('source',t('查看对应分镜','Source shots'))}
-        ${btn('goStory',t('修改分镜','Edit storyboard'))}${btn('make',t('制作新版本','New version'))}
+        ${btn(v.state.exactTiming?'editSource':'goStory',t('修改分镜','Edit storyboard'))}
+        ${btn('make',v.state.exactTiming?t('查看制作计划','View production plan'):t('制作新版本','New version'))}
         ${f.trial?'':btn('adopt',adopted?t('已采用','Adopted'):t('采用并在详情页展示','Use on product page'),'','dark',adopted)}
       </div>
       <div class="fr-meta"><span data-review-info></span>${f.music?'<span>'+e(f.music)+'</span>':''}</div>`
   }
   function listingPlayer(v,f) {
     const R=listing(v),shots=source(v,f)
-    const cues=f.board?byId(v,f.board).creative.subtitles:[]
+    const cues=f.board&&!f.shots?byId(v,f.board).creative.subtitles:[]
     const root=v.host.querySelector('[data-review-slot]')
     if(!shots.length||!media(f.src))return
-    R.mount(root,{film:f,shots,scope:v.scope,resume:v.seekTo,
+    R.mount(root,{film:f,shots,scope:v.scope,resume:v.seekTo,reviewPrompt:f.reviewPrompt,exactTiming:v.state.exactTiming,
       notes:v.state.feedback.filter(n=>n.video_id===f.id).map(n=>({atMs:n.at_ms,text:n.feedback})),
       onTime:time=>v.seekTo=time,
       metadata:video=>{
@@ -154,7 +175,12 @@
   }
   function finished(v){
     const f=film(v),s=v.state
-    const plan=`<details class="vl-card" data-open="making" ${v.making||!f?'open':''}><summary>${t('视频制作计划','Production plan')}</summary><div class="vl-content">${production(v)}</div></details>`
+    const pending=s.exactTiming&&s.approved?.board_id===s.active&&!s.videos.some(item=>item.board===s.active)
+    const plan=`<details class="vl-card" data-open="making" ${v.making||!f||pending?'open':''}><summary>${t('视频制作计划','Production plan')}</summary><div class="vl-content">${production(v)}</div></details>`
+    if(s.exactTiming){
+      if(!f)return plan
+      return pending?plan+listingTools(v,f):listingTools(v,f)+plan
+    }
     if(!f)return plan+jobs(v)
     if(listing(v))return listingTools(v,f)+jobs(v)+plan
     const shots=source(v,f),adopted=f.id===s.adopted
@@ -206,7 +232,7 @@
     const comment=record?.text??v.comment
     if(!comment?.trim())throw Error('NO_REQUEST')
     const time=record?.atMs??v.mark??Math.round(v.host.querySelector('video').currentTime*1000)
-    const body={board_id:f.board||f.id,at_ms:time,shot_ids:record?.shotIds||v.marked||[],feedback:comment.trim()}
+    const body={board_id:f.board||f.id,at_ms:time,shot_ids:record?.shotIds||v.marked||[],feedback:v.state.exactTiming?comment:comment.trim()}
     if(f.board&&v.state.draft&&!confirm(t('从此成片对应的分镜继续？当前草稿将被替换。','Continue from the source storyboard and replace the current draft?')))return false
     await L.change(v,'feedback',{body,id:f.id})
     if(f.board)L.use(v,L.load(v,f.board))
@@ -215,7 +241,7 @@
     const numbers=shots.flatMap((s,i)=>body.shot_ids.includes(s.shot_id)?[pad(i)]:[])
     const note=version(v,f)+' · '+(listing(v)?listing(v).clock(time/1000):sec(time)+' s')+(numbers.length?' · '+t('镜头 ','Shots ')+numbers.join(', '):'')+'　'+body.feedback
     d.review=note
-    d.note=f.shots&&d.source!==f.id?t('以下意见针对所选成片。请按内容定位，镜头序号以来源视频为准。','Use the visual description to locate the change. Numbers refer to the source film.')+' '+note:note
+    d.note=v.state.exactTiming?body.feedback:f.shots&&d.source!==f.id?t('以下意见针对所选成片。请按内容定位，镜头序号以来源视频为准。','Use the visual description to locate the change. Numbers refer to the source film.')+' '+note:note
     d.reviewSource={film:f.id,board:f.board||f.id,editing:d.board||v.state.preset.revision,at:time,shots:body.shot_ids}
     d.range=body.shot_ids.filter(id=>d.creative.shots.some(s=>s.shot_id===id)&&!d.locks.includes(id))
     if(f.board){d.video=f.id;d.feedback=v.state.feedback[0].feedback_id}
@@ -240,9 +266,18 @@
     const s=v.state,f=film(v),video=v.host.querySelector('video')
     const active=byId(v,s.approved?.board_id)
     switch(a){
-      case 'version':Object.assign(v,{filmId:id,seekTo:0,comment:'',marked:[],mark:null});break
+      case 'version':video?.pause();Object.assign(v,{filmId:id,seekTo:0,comment:'',marked:[],mark:null});break
       case 'seek':video.currentTime=position(source(v,f)[Number(id)]);return
       case 'source':return sourceView(v,f)
+      case 'editSource':
+        if(v.edit.board!==f.board){
+          if((v.dirty||s.draft)&&!confirm(t('从此成片对应的分镜继续？当前草稿将被替换。','Continue from the source storyboard and replace the current draft?')))return
+          L.use(v,L.load(v,f.board))
+          v.index=0
+          v.touch()
+        }
+        video?.pause()
+        return v.go('story')
       case 'markShot':v.marked=L.toggle(v.marked||[],source(v,f)[id].shot_id);return
       case 'mark':{
         video.pause()
@@ -273,9 +308,10 @@
         break
       case 'submit':{
         const count=s.plan.model_calls
-        if(!confirm(count?t('将提交 '+count+' 次视频生成请求，按服务商实际用量计费。确认提交？','Submit '+count+' paid generation requests? Charges depend on usage.'):
+        if(!confirm(s.exactTiming?t('确认按当前分镜制作完整视频？','Produce the full video from this storyboard?'):count?t('将提交 '+count+' 次视频生成请求，按服务商实际用量计费。确认提交？','Submit '+count+' paid generation requests? Charges depend on usage.'):
           t('使用可复用片段合成视频？','Assemble from reusable clips?')))return
         await L.change(v,'submit',{authorized:true,key:L.key(),id:s.plan.plan_id})
+        if(s.exactTiming){v.making=false;v.seekTo=0;v.filmId=v.state.selected}
         break
       }
       case 'retry':case 'reconcile':{

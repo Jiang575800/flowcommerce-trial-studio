@@ -240,6 +240,16 @@
       const pin=()=>{
         if(draft.ids.length===0){draft.ids=[rows[current].shot_id];draft.anchor=time}
       }
+      if(options.reviewPrompt&&!draft.text&&!draft.ids.length&&draft.mark==null&&!notes.length){
+        const seen='fc.review.prompt.'+film.id
+        try{
+          if(!localStorage.getItem(seen)){
+            draft.text=options.reviewPrompt
+            localStorage.setItem(seen,'1')
+            remember(key,draft)
+          }
+        }catch{/* Draft storage is optional. */}
+      }
       input.value=draft.text
       input.oninput=()=>{
         draft.text=input.value
@@ -257,7 +267,7 @@
         draft.implicit=false
         draft.singleMark=!draft.ids.length
         draft.mark=time
-        if(!draft.ids.includes(rows[current].shot_id))draft.ids.push(rows[current].shot_id)
+        if(!(options.exactTiming&&multiMode&&draft.ids.length)&&!draft.ids.includes(rows[current].shot_id))draft.ids.push(rows[current].shot_id)
         draft.anchor??=time
         syncNotes()
       }
@@ -272,7 +282,7 @@
         video.pause()
         multiMode=!multiMode
         draft.singleMark=false;draft.implicit=false
-        if(multiMode||draft.text.trim())pin()
+        if(!options.exactTiming&&(multiMode||draft.text.trim()))pin()
         syncNotes()
       }
       q('save').onclick=async()=>{
@@ -280,7 +290,7 @@
         if(!text){q('error').textContent=t('请填写意见','Enter review notes.');input.focus();return}
         if(multiMode&&!selected().length){q('error').textContent=t('请选择镜头','Select a shot.');return}
         pin()
-        const note={text,atMs:Math.round((draft.mark??draft.anchor??time)*1000),shotIds:selected().map(i=>rows[i].shot_id)}
+        const note={text:options.exactTiming?input.value:text,atMs:Math.round((draft.mark??draft.anchor??time)*1000),shotIds:selected().map(i=>rows[i].shot_id)}
         video.pause()
         const toolbar=root.parentElement.querySelector('.fr-tools')
         if(toolbar)toolbar.inert=true

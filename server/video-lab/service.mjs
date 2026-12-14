@@ -1,4 +1,6 @@
 import {release} from './catalogue.mjs'
+import {validateCut} from './contracts/creative.ts'
+import {editionFor,editionPath,saveCut,suggestCut,acceptCut,planCut,submitCut,cutState} from './editions.mjs'
 import {readListingImage} from '../listing-assets.mjs'
 import {randomBytes} from 'node:crypto'
 import {createReadStream,statSync} from 'node:fs'
@@ -17,14 +19,14 @@ import {approve,approved,production,compile,submit} from './production.mjs'
 recoverStories()
 recover()
 
-function state(p,preset=materials(p)) {
+function state(p,preset=materials(p),ed) {
   const row=project(p),boards=all(p,'board')
-  const proposals=proposalHistory(p,boards)
+  const proposals=ed?[]:proposalHistory(p,boards)
   const operations=all(p,'story_op').map(({operation_id,board_id,status,result_board_id,mode})=>
     ({operation_id,board_id,status,result_board_id,mode}))
   return {p,preset,boards,inputs:inputs(p),approved:approved(p),proposals,operations,
     feedback:all(p,'feedback'),adopted:row.adopted_video_id,archive:row.archive,
-    active:row.active,links:row.links||{},accepted:row.accepted||[],draft:row.draft,revision:row.revision,...production(p)}
+    active:row.active,links:row.links||{},accepted:row.accepted||[],draft:row.draft,revision:row.revision,...(ed?cutState(p,ed,preset,boards):production(p))}
 }
 function remember(p,film) {
   if(!film)return
@@ -38,7 +40,7 @@ function remember(p,film) {
 function draftCheck(p,d){
   if(project(p).revision!==d.revision)fail('STALE_BOARD')
 }
-async function action(p,name,d){
+async function action(p,name,d,ed){
   const ctx={request_id:uid('req'),p}
   const base=()=>get(p,'board',d.board)
   const saved=board=>{
@@ -53,6 +55,35 @@ async function action(p,name,d){
     }
     if(board.source==='deepseek'&&!accepted.includes(board.board_id))accepted.push(board.board_id)
     update(p,{active:board.board_id,draft:null,revision,links,accepted})
+  }
+  // The provider is chosen by trusted catalogue and environment, never by a
+  // model parameter. Fail closed: a missing master cannot place a paid order.
+  if(ed){
+    switch(name){
+      case 'state':return state(p,undefined,ed)
+      case 'save':draftCheck(p,d);saveCut(p,ed,d,saved);return state(p,undefined,ed)
+      case 'suggest':
+        if(d.authorized!==true)fail('CONFIRM')
+        draftCheck(p,d)
+        suggestCut(p,ed,d)
+        return state(p,undefined,ed)
+      case 'accept':
+        draftCheck(p,d)
+        acceptCut(p,ed,d,saved)
+        return state(p,undefined,ed)
+      case 'plan':
+        draftCheck(p,d)
+        planCut(p,ed,d)
+        return state(p,undefined,ed)
+      case 'submit':case 'retry':
+        if(d.authorized!==true)fail('CONFIRM')
+        draftCheck(p,d)
+        submitCut(p,ed,d,name)
+        return state(p,undefined,ed)
+      case 'generate':case 'reconcile':fail('CUT_MISMATCH')
+      case 'approve':case 'image':case 'draft':case 'feedback':case 'adopt':case 'reject':break
+      default:fail('UNKNOWN',404)
+    }
   }
   switch(name){
     case 'state':{
@@ -88,7 +119,8 @@ async function action(p,name,d){
       draftCheck(p,d)
       const b=base()
       if(project(p).active!==b.board_id||b.content_hash!==d.hash)fail('STALE_BOARD')
-      approve(p,b,d.retained||[])
+      if(ed&&project(p).draft)fail('STALE_BOARD')
+      approve(p,b,d.retained||[],ed?validateCut:undefined)
       update(p,{lastPlan:null})
       break
     }
@@ -124,6 +156,7 @@ async function action(p,name,d){
     case 'submit':case 'retry':case 'reconcile':await submit(ctx,name,d);break
     case 'adopt':
     case 'feedback':{
+      if(ed)draftCheck(p,d)
       const archive=project(p).archive.find(a=>a.id===d.id)
       const adopting=name==='adopt'
       if(adopting&&d.confirmed!==true)fail('CONFIRM')
@@ -141,7 +174,7 @@ async function action(p,name,d){
     }
     default:fail('UNKNOWN',404)
   }
-  return state(p)
+  return state(p,undefined,ed)
 }
 function stream(request,path,film) {
   const size=statSync(path).size
@@ -169,7 +202,9 @@ export async function handle(request) {
     const owner=hash(secret)
     if(['GET','HEAD'].includes(request.method)&&token&&['image','movie'].includes(name)){
       owned(owner,p)
-      return stream(request,name==='image'?imageFile(p,id):filePath(get(p,'video',id).file_key),name==='movie')
+      if(name==='image')return stream(request,imageFile(p,id),false)
+      const video=get(p,'video',id)
+      return stream(request,project(p).edition?editionPath(p,video):filePath(video.file_key),true)
     }
     if(request.method!=='POST'||request.headers.get('origin')!==url.origin||
        !request.headers.get('content-type')?.startsWith('application/json'))fail('WORKSPACE',403)
@@ -178,8 +213,9 @@ export async function handle(request) {
       headers['Set-Cookie']='fc_video_space='+secret+'; HttpOnly; SameSite=Strict; Path=/api/video-generation/lab/; Max-Age=31536000'+(url.protocol==='https:'?'; Secure':'')
     }
     const data=await request.json()
-    const scope=workspace(owner,data.scope)
-    const result=await action(scope,name,data)
+    const ed=editionFor(data.scope,data.listing)
+    const scope=workspace(owner,data.scope,ed?.id)
+    const result=await action(scope,name,data,ed)
     if(result.operations)result.dismissed=project(scope).dismissed||[]
     return Response.json(result,{headers})
   } catch(e) {
