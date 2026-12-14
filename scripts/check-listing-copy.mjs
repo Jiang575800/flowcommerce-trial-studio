@@ -80,6 +80,17 @@ try {
   await act('save');
   assert.equal(await field('desc').getAttribute('aria-invalid'),'true');
   await act('cancel');
+  // Wide enough to show the module tabs, too narrow for English on one line.
+  await page.setViewportSize({width:667,height:375});
+  await page.locator('#ui-language').selectOption('en');
+  const fits = el => el.scrollWidth <= el.clientWidth + 1;
+  for (const step of [2,7,2]) {
+    if (step !== (await page.evaluate(() => FCHub.status.stage))) await find('[data-step="' + step + '"]').click();
+    await find(step === 2 ? '.lc-copy-sheet' : '.lc-buyer-desc').waitFor();
+    assert.ok(await page.locator('#subnav .pm-product-nav .area-tabs').evaluate(fits));
+    assert.ok(await page.locator('#content:has(> #fc-content)').evaluate(fits));
+    await find('#primary').click({trial:true});
+  }
   await page.setViewportSize({width:390,height:844});
   for (const locale of ['zh-Hant','en','zh-Hans']) {
     await page.locator('#ui-language').selectOption(locale);

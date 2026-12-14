@@ -59,6 +59,7 @@ function renderCards(prev=match(I().current())){
 function showLibrary(step){
  document.body.classList.remove('fc-merchant-listing');
  host.hidden=false;
+ host.removeAttribute('data-copy-page');
  libraryStep=step??(I().route==='fc-promotion'?'home':materials()?4:0);
  const run=++seq;engine?.leave();product=null;visible=false;entering=false;panel.hidden=true;hero.hidden=false;
  chooseUI();libraryUrl();requestAnimationFrame(()=>{if(run===seq&&inStudio())focusEditor(true)});return run
@@ -89,6 +90,7 @@ function sync(st){
  platform=st.platform;locationState=st;
  const promo=st.area==='promotion',asset=!promo&&st.stage>=2&&(materials()||I().route==='fc-promotion');
  const want=promo?'fc-promotion':asset?'fc-materials':'fc-listing';
+ host.toggleAttribute('data-copy-page',want==='fc-listing' && [2,7].includes(st.stage));
  if(promo)recentTab.set(key(),st.tab);
  else if(asset)recentMaterial.set(key(),st.stage);
  else returnTo.set(key(),st.stage);
