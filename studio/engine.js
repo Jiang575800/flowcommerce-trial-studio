@@ -520,14 +520,13 @@ function player(){
 }
 function keepVideo(){document.querySelectorAll('video.movie').forEach(v=>{if(v.textTracks.length)v.textTracks[0].mode='showing'})}
 function generationKey(st){return ({1:'research',2:'copy',3:'gallery',4:'aplus',5:'story'})[st]}
-function newInstructions(){const d=D(),key=generationKey(d.stage);return key&&!(d.stage===4&&!d.aplusOn)&&d.ranPrompts?.[key]!==undefined&&d.prompts[key]!==d.ranPrompts[key]}
+function newInstructions(){const d=D(),key=generationKey(d.stage);return d.stage!==1&&key&&!(d.stage===4&&!d.aplusOn)&&d.ranPrompts?.[key]!==undefined&&d.prompts[key]!==d.ranPrompts[key]}
 function nextLabel(){
  const d=D(),st=d.stage,sample=mode==='sample';
  if(busy)return '处理中…';
  if(st===5&&storyVideosChanged())return '按所选视频更新分镜';
  if(newInstructions())return (sample?'更新':'按新提示词生成')+({1:'竞品结果',2:draftLang()+'文案',3:'选图建议',4:channelAspects(),5:'分镜稿'}[st]);
  if(st===0)return '下一步 · '+stepsForChannel()[1][0];
- if(st===1&&!d.refs)return sample?((isTikTok()?ttBag():S.type==='BACKPACK')?'载入参考竞品':'整理参考商品'):'联网查找竞品';
  if(st===2&&!d.copy)return '生成'+draftLang()+'文案';
  if(st===3&&!d.photoPlan)return sample?'载入选图建议':'请 GPT 推荐图片';
  if(st===4&&d.aplusOn&&!d.aplus)return isTikTok()?'生成详情图文':sample&&sameProduct()?'生成 A+ 示例':'生成 A+ 图文';
@@ -646,8 +645,7 @@ function migrateReferenceLists(product,type){
   const tiktok=parts[0]==='tiktok';
   const hadArchive=tiktok?(parts[2]==='601446'||d.refs.some(r=>r.sampleOrder)):type==='BACKPACK';
   if(hadArchive){
-   const prompt=d.ranPrompts?.research??d.prompts?.research;
-   setReferenceCandidates(d,archiveCandidates(tiktok?B.ttRefs:B.refs,prompt));
+   d.refs=window.FCCompetitorModel.restore(tiktok?B.ttRefs:B.refs,d.refs,tiktok?'tiktok':'amazon');
   }
  }
 }
@@ -2260,7 +2258,18 @@ function go(n){
  setPromoWorkspace(false);
  D().stage=n;flash='';viewMedia='';showAll=false;ttPreviewTab='product';save();render();focusWorkspace();
 }
+function prepareCompetitors(){
+ const d=D();
+ if(case25())return available25();
+ if(d.researchSource==='live'||d.referencesRestored&&Array.isArray(d.refs))return;
+ const archive=isTikTok()?(ttBag()?B.ttRefs:[]):(S.type==='BACKPACK'?B.refs:[]);
+ d.refs=window.FCCompetitorModel.restore(archive,d.refs,S.channel);
+ d.referencesRestored=true;
+ if(archive.length)d.researchSource='sample';
+ save();
+}
 function render(){
+ if(!inPromotion()&&D().stage===1)prepareCompetitors();
  queueMicrotask(fcSync);document.body.classList.toggle('is-catalog',!!case25());if(case25())return render25();
  const d=D(),promotion=inPromotion(),st=d.stage;
  nav();
@@ -2601,7 +2610,7 @@ function startNext(){
  }
  if(st>0&&missingRequirement())return openRequirement();
  if(st===5&&storyVideosChanged())return consent('更新分镜','将按当前所选视频和提示词更新分镜，替换已有的镜头编辑。','confirmStory');
- if(newInstructions()||(st===1&&!d.refs)||(st===2&&!d.copy)||(st===3&&!d.photoPlan)||(st===4&&d.aplusOn&&!d.aplus)||(st===5&&!d.story))return guarded(generateStep);
+ if(newInstructions()||(st===2&&!d.copy)||(st===3&&!d.photoPlan)||(st===4&&d.aplusOn&&!d.aplus)||(st===5&&!d.story))return guarded(generateStep);
  if(st===6&&wantsSampleVideo()&&d.video!=='use'){d.video='use';d.videoIntent='use';mark(6);save();render();document.querySelector('video.movie')?.scrollIntoView({block:'center'});return}
 if(st===6&&(!sameProduct()||d.videoIntent==='skip'))d.video='skip';
  mark(st);go(st+1);
@@ -2954,14 +2963,15 @@ function available25(reset=false){
  if(!d.catalogLoaded){
   d.prompts.research='在'+platformName()+' 美国站查找与「'+x.name+'」相近的商品，'+(tt?'按单品已售数筛选':'按近一周购买档位筛选')+'，对比标题、卖点、规格和图片。';
  }
- if(!d.catalogLoaded||!Array.isArray(d.refs)||reset||d.catalogRevision!==120){
-  const candidates=archiveCandidates(refs25().map(candidate25),d.prompts.research);
-  setReferenceCandidates(d,candidates);d.catalogLoaded=true;d.catalogRevision=120;d.researchSource='sample';
+ if(!d.catalogLoaded||!Array.isArray(d.refs)||reset||d.catalogRevision!==121){
+  const records=refs25().map(candidate25);
+  d.refs=window.FCCompetitorModel.restore(records,d.refs,S.channel);
+  d.catalogLoaded=true;d.catalogRevision=121;d.researchSource='sample';
   if(reset)d.done=d.done.filter(n=>n!==1);
+  save();
  }
 }
 function research25(){
- available25();
  return isTikTok()?ttResearchPage():researchPage();
 }
 
