@@ -34,3 +34,96 @@ dialog.cmp-add {width:min(460px,calc(100vw - 24px));margin:auto}
   .cmp-dialog .cmp-body {padding:16px}
   .cmp-form :is(input,textarea) {font-size:16px}
 }
+
+/* Card dimensions follow the available work area after the product navigation. */
+.cmp-view {container:competitors / inline-size;min-width:0;font:14px/1.5 var(--font-sans,system-ui,sans-serif);color:#171717}
+.cmp-view * {box-sizing:border-box;min-width:0}
+.cmp-view [hidden] {display:none!important}
+.cmp-view :is(button,a,input):focus-visible {outline:2px solid #171717;outline-offset:2px}
+.cmp-toolbar,.cmp-filter,.cmp-actions,.cmp-numbers,.cmp-sales,.cmp-options {display:flex;align-items:center}
+.cmp-toolbar {gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.cmp-filter {gap:3px;padding:3px;background:#ededed;border:1px solid #ddd;border-radius:11px}
+.cmp-toolbar button,.cmp-actions button,.cmp-view .cmp-link {
+  display:inline-flex;justify-content:center;align-items:center;gap:4px;margin:0;min-height:34px;
+  padding:6px 12px;background:transparent;border:0;color:#424242;font:550 13px/1.35 var(--font-sans,system-ui,sans-serif);
+  border-radius:8px;cursor:pointer;text-decoration:none;white-space:nowrap;
+}
+.cmp-toolbar .cmp-filter button:hover {background:#e1e1e1}
+.cmp-toolbar .cmp-filter button[aria-pressed=true],.cmp-toolbar button.cmp-primary {background:#171717;color:white}
+.cmp-toolbar button.cmp-primary {margin-left:auto;min-height:40px;padding:8px 18px;border-radius:24px;font-size:14px}
+.cmp-toolbar button.cmp-primary:hover {background:#333}
+.cmp-date {font-size:12px;color:#656565}
+.cmp-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:14px}
+.cmp-card {display:flex;flex-direction:column;gap:10px;position:relative;background:#fff;border:1px solid #ddd;border-radius:15px;padding:14px;margin:0;overflow:hidden}
+.cmp-card:hover {border-color:#b6b6b6}
+.cmp-card:has(.cmp-check:checked) {border-color:#181818;box-shadow:inset 0 0 0 1px #181818}
+.cmp-card .cmp-label {display:block;margin:0;cursor:pointer;color:inherit;text-align:left}
+.cmp-card input.cmp-check {position:absolute;z-index:1;top:15px;right:15px;width:19px;height:19px;accent-color:#161616;background:#fff;margin:0;cursor:pointer;box-shadow:0 0 0 3px white;border-radius:3px}
+.cmp-cover {display:grid;place-items:center;position:relative;aspect-ratio:4 / 3;width:100%;background:white;border-radius:8px;overflow:hidden}
+.cmp-cover img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
+.cmp-missing {display:grid;place-content:center;justify-items:center;gap:7px;width:100%;height:100%;background:#f7f7f7;color:#727272;font-size:12px}
+.cmp-missing svg {width:30px;height:30px;color:#909090}
+.cmp-name {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;height:42px;margin:12px 0 2px;font-weight:620;font-size:15px;line-height:21px}
+.cmp-card .cmp-seller {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:19px;font:400 13px/19px var(--font-sans,system-ui,sans-serif);color:#646464}
+.cmp-metrics {font-variant-numeric:tabular-nums}
+.cmp-numbers,.cmp-sales {justify-content:space-between;gap:6px}
+.cmp-price {font-size:18px;font-weight:650;line-height:26px;letter-spacing:-.25px}
+.cmp-card .cmp-price {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-rating {font-size:14px;white-space:nowrap;color:#303030;font-weight:550}
+.cmp-sales {font-size:13px;line-height:20px;color:#555;margin-top:7px}
+.cmp-sales b {color:#222;font-weight:600}
+.cmp-rail {height:4px;border-radius:8px;background:#eee;margin-top:6px;overflow:hidden}
+.cmp-rail i {display:block;background:#858585;height:100%;border-radius:inherit}
+.cmp-actions {margin-top:auto;justify-content:space-between;gap:4px;padding-top:5px}
+.cmp-actions button.cmp-details {border:1px solid #d9d9d9;color:#202020;min-height:36px;padding:7px 14px}
+.cmp-actions button.cmp-details:hover,.cmp-view .cmp-link:hover {background:#f4f4f4}
+.cmp-view .cmp-link {padding:6px 4px}
+.cmp-link span {font:16px/1 system-ui}
+.cmp-view .cmp-empty {margin:0;padding:40px 16px;border-radius:14px;border:1px dashed #cdcdcd;text-align:center;color:#626262}
+dialog.cmp-drawer {inset:0 0 0 auto;width:min(560px,100vw);height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:16px 0 0 16px}
+.cmp-drawer .cmp-body {flex:1;overflow-wrap:anywhere}
+.cmp-drawer .cmp-summary h3 {font-size:20px;line-height:1.4;font-weight:650;margin:0}
+.cmp-drawer .cmp-summary .cmp-seller {color:#606060;margin:4px 0 0}
+.cmp-summary .cmp-metrics {display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;margin:12px 0}
+.cmp-summary .cmp-numbers {gap:16px;flex-wrap:wrap}
+.cmp-summary .cmp-price {font-size:20px}
+.cmp-summary .cmp-rating span {font-weight:400;font-size:13px;color:#606060;margin-left:7px}
+.cmp-summary .cmp-sales {margin:0}
+.cmp-options {gap:16px;flex-wrap:wrap}
+.cmp-options .cmp-primary[aria-pressed=true] {background:white;color:#191919;border-color:#ccc}
+.cmp-options .cmp-primary[aria-pressed=true]:hover {background:#f3f3f3}
+.cmp-drawer .cmp-body h4 {margin:20px 0 6px;font-size:15px;font-weight:620}
+.cmp-drawer .cmp-body p {margin:0;white-space:pre-line}
+@media (prefers-reduced-motion:no-preference) {
+  dialog.cmp-drawer[open] {animation:cmp-slide .18s ease-out}
+  @keyframes cmp-slide {from {transform:translateX(32px);opacity:.6}}
+}
+@container competitors (max-width:875px) {.cmp-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container competitors (max-width:680px) {
+  .cmp-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .cmp-toolbar {gap:8px;margin-bottom:12px}
+  .cmp-date {order:3;width:100%}
+}
+@container competitors (max-width:437px) {
+  .cmp-toolbar button,.cmp-toolbar button.cmp-primary {font-size:12px;padding:6px 8px;min-height:32px}
+  .cmp-toolbar button.cmp-primary {min-height:39px}
+  .cmp-card {padding:10px;gap:7px;border-radius:12px}
+  .cmp-card input.cmp-check {top:10px;right:10px;width:17px;height:17px}
+  .cmp-name {font-size:14px;line-height:20px;height:40px;margin-top:10px}
+  .cmp-card .cmp-price {font-size:16px}
+  .cmp-card .cmp-rating,.cmp-card .cmp-seller {font-size:12px}
+  .cmp-card .cmp-sales {font-size:11px;margin-top:4px}
+  .cmp-card .cmp-actions {gap:2px}
+  .cmp-card .cmp-actions button.cmp-details,.cmp-actions .cmp-link {font-size:12px;padding:6px 5px;gap:2px}
+  .cmp-actions .cmp-link span {font-size:13px}
+}
+@container competitors (max-width:309px) {.cmp-grid {grid-template-columns:1fr}}
+/* Leave room for the floating workflow guide without moving controls on other steps. */
+@media(min-width:721px) {
+  .fc-canvas #main:has(.cmp-view) .actions {padding-inline-end:178px!important}
+}
+@media(max-width:720px) {
+  dialog.cmp-drawer {border-radius:0}
+  .fc-canvas #main:has(.cmp-view) .actions {flex-wrap:wrap;justify-content:space-between;gap:6px;padding:9px 10px 22px!important}
+  .fc-canvas #main:has(.cmp-view) .footstep {display:block;flex-basis:100%;order:1;text-align:left;font-size:12px}
+}

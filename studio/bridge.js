@@ -79,7 +79,8 @@ function decorateListing(){
  if(!body||state?.i!==product.n||state.area!=='listing')return;
  listingObserver?.disconnect();
  try{
-  const view=state.stage<2?window.FCListingResearchView:window.FCListingContentView;
+  if(state.stage===1)return; // Competitors mount directly from the active draft.
+  const view=state.stage===0?window.FCListingResearchView:window.FCListingContentView;
   view?.render(body,{product,platform,state});
  }catch(error){console.error('Listing view:',error);}
  finally{listingObserver?.observe(body,{childList:true});}
@@ -260,7 +261,7 @@ function attach(){
  shadow=host.attachShadow({mode:'open'});
  const styles=Promise.all([css('base.css'),css('theme.css'),css('product-workspace.css'),css('listing-research-view.css'),css('listing-content-view.css'),
   script('product-workspace.js'),script('listing-locale.js'),script('campaign-locale.js'),script('listing-picker.js'),script('listing-merchant-view.js'),script('listing-research-view.js'),script('listing-competitor-model.js'),
-  css('listing-competitor-view.css'),script('listing-competitor-ui.js'),script('listing-content-view.js')]);
+  css('listing-competitor-view.css'),script('listing-competitor-ui.js'),script('listing-competitor-view.js'),script('listing-content-view.js')]);
  hero=document.createElement('div');hero.className='fc-head';panel=document.createElement('div');panel.className='fc-canvas';panel.hidden=true;
  const frame=document.createElement('div');frame.className='fc-studio-frame';frame.dataset.noI18n='';frame.append(hero,panel);shadow.append(frame);
  shadow.addEventListener('change',e=>{if(e.target.id==='lp-category'){category=e.target.value;renderCards()}});
