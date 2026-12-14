@@ -26,3 +26,22 @@ test('把精确剪辑时长转换为可编辑秒数时不改写原成片',()=>{
   assert.equal(f.shots[0].end,1.54)
   assert.equal(draft.subtitles[0].out_ms,2000)
 })
+
+vm.runInNewContext(readFileSync(new URL('../../studio/video-lab/board.js',import.meta.url),'utf8'),{window,crypto,structuredClone})
+test('调整镜头、逐镜选图、字幕、锁定与时长缩放',()=>{
+  const edit={creative:{shots:[],subtitles:[]},locks:[],input:{assets:[{asset_id:'core',role:'core'}],target:{},facts:[]}}
+  const v:any={edit,touch(){},index:0}
+  const act=(action,id='')=>m.editAction(v,action,id)
+  act('add')
+  act('reference','0')
+  act('addCue')
+  act('lock')
+  assert.deepEqual([...edit.locks],[edit.creative.shots[0].shot_id])
+  act('lock')
+  m.bind(v,{dataset:{num:'length'},value:'7'})
+  assert.equal(edit.creative.subtitles[0].out_ms,7000)
+  act('add')
+  act('left')
+  assert.equal(edit.creative.shots[1].reference_ids[0],'core')
+  assert.equal(edit.input.target.duration_ms,11000)
+})
