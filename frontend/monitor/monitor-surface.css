@@ -160,3 +160,30 @@ body.fc-monitor-route #monitor-inapp-alert,body.fc-monitor-route .analytics-sour
     align-self: start;
   }
 }
+
+.fc-unlisted .fc-empty { min-height:300px; gap:14px; }
+.fc-monitor .fc-listed-store { display:inline-flex; align-items:center; align-self:center; margin:0; gap:8px; color:var(--fc-muted); overflow-wrap:anywhere; }
+.fc-monitor [data-fc-example][aria-pressed=true] { color:#82420e; background:#fff4e2; border-color:#eec997; }
+.fc-variant-controls,.fc-variant-labels { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+.fc-variant-controls { padding:4px 22px 10px; }
+.fc-variant-controls .fc-context-filters { flex-wrap:wrap; }
+.fc-variant-controls select { min-width:96px; }
+.fc-variant-labels { color:#395a3e; font-size:13px; }
+.fc-variant-labels span { display:inline-flex; align-items:center; gap:6px; }
+.fc-variant-labels span:before { content:''; display:block; width:17px; height:3px; background:currentColor; border-radius:2px; }
+.fc-variant-labels .fc-variant-key { color:#ad5129; }
+@media(max-width:760px) {
+  .fc-variant-controls { padding-inline:16px; }
+  .fc-variant-controls .fc-context-filters label { min-width:0; flex:1; }
+  .fc-variant-controls .fc-context-filters :is(select,.unified-select) { max-width:100%; width:100%; }
+}
+.fc-monitor[data-fc-active-source="example"] .fc-card-heading { flex-wrap:wrap; }
+.fc-variant-labels { font-variant-numeric:tabular-nums; }
+.fc-variant-key { overflow-wrap:anywhere; }
+@media(max-width:600px) {
+  .fc-trend-plot > svg { min-height:0; margin-block:18px 12px; overflow:visible; }
+  .fc-trend-plot svg text { font-size:22px; }
+  .fc-trend-plot svg g path { stroke-width:4px; }
+  .fc-trend-plot svg circle { r:6px; }
+}
+.fc-monitor .fc-platform-coverage { margin:-8px 0 18px; font-size:13px; color:#52614e; }

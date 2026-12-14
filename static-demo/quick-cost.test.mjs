@@ -94,3 +94,21 @@ test('未核计价单位的 1688 SKU 挂牌价可切换试算，仍标为参考�
   assert.deepEqual(quickQuote(second, 100), {unitPrice:46, estimated:true});
   assert.equal(quickCost(quickQuote(second, 100).unitPrice, assumptions).capital - quickCost(quickQuote(first, 100).unitPrice, assumptions).capital, 3700);
 });
+
+test('核价入口都先准备商品上架，不写入投流草稿', async () => {
+  const [app, quick, shell] = await Promise.all(['./app.mjs','./quick-cost.mjs','../index.html'].map(path => readFile(new URL(path, import.meta.url), 'utf8')));
+  assert.match(quick, /data-cost-next[^>]*>.*商品上架.*Product listing/);
+  assert.match(app, /next:\(\) => app\.show\('fc-listing', 'flow'\)/);
+  assert.match(shell, /cost:\[\['catalog','查看商品目錄'\],\['fc-listing','商品上架'\]\]/);
+  assert.match(shell, /buttons\("toListing","前往商品上架"/);
+  assert.match(shell, /case "toListing":window.Integration.show\('fc-listing','flow'\)/);
+  assert.doesNotMatch(shell, /Send batch to campaign setup|case 'batch-content'/);
+
+  const calls = [];
+  const I = {select:id => { calls.push(id); return id === 'flow:second'; }, show:(...args) => calls.push(args)};
+  const source = shell.match(/async function click\(b\)\{const act=b.dataset.op[^\n]+/)[0];
+  const click = runInNewContext(source + '\nclick', {I, mount(){}});
+  await click({dataset:{op:'prepare-listing',id:'flow:second'}});
+  await click({dataset:{op:'prepare-listing',id:'flow:missing'}});
+  assert.deepEqual(calls, ['flow:second',['fc-listing','flow'],'flow:missing']);
+});

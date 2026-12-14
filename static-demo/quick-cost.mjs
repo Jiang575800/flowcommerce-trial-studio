@@ -44,9 +44,9 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
   const amount = (value, format = yuan) => Number.isFinite(value) ? format.format(value) : text('待填写', 'Enter a value');
   view.innerHTML = `<div class="quick-heading"><h2 id="quick-cost-heading">${text('成本速算', 'Quick cost calculator')}</h2>
     </div>
-    <div class="quick-offer-section"><h3>${text('货源报价', 'Supplier offers')}</h3><div data-cost-quotes role="group" aria-label="${text('选择货源', 'Select a supplier offer')}"></div></div>
+    <div class="quick-offer-section"><h3>${text('货源比价', 'Compare supplier quotes')}</h3><div data-cost-quotes role="group" aria-label="${text('选择货源', 'Select a supplier offer')}"></div></div>
     <div class="quick-workspace">
-      <div class="quick-controls"><h3>${text('试算参数', 'Estimate inputs')}</h3>
+      <div class="quick-controls"><h3>${text('成本核算', 'Cost inputs')}</h3>
         <section class="quick-manual" aria-label="${text('自定单价', 'Custom unit cost')}"><div class="quick-assumption-fields">
           ${assumption('manualPrice', text('试算单价（元）', 'Estimated purchase price (CNY)'), 0.01)}
           <label>${text('计价单位', 'Pricing unit')}<input maxlength="16" data-cost-value="manualUnit" placeholder="${text('套、包、米', 'sets, packs, meters')}"></label>
@@ -79,8 +79,8 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
         </dl>
         <p class="hint" data-cost-output="quote-note"></p>
         <div class="static-actions">
-          <button type="button" class="primary" data-cost-save>${text('保存成本试算', 'Save cost estimate')}</button>
-          <button type="button" data-cost-next>${text('前往投流配置', 'Open campaign setup')}</button>
+          <button type="button" data-cost-save>${text('保存成本试算', 'Save cost estimate')}</button>
+          <button type="button" class="primary" data-cost-next>${text('下一步 · 商品上架', 'Next · Product listing')}</button>
           <span class="hint" data-cost-saved role="status"></span>
         </div>
       </div>

@@ -203,3 +203,11 @@ body.fc-catalog-route:not(.fc-catalog-listing-open) #listing-panel { display: no
 @container fc-catalog (max-width:300px) {
   .fc-catalog .fcc-grid { grid-template-columns:1fr; }
 }
+
+.fc-catalog .fcc-listing-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-height:36px; }
+.fc-catalog .fcc-listing-row strong { margin-right:auto; }
+.fc-catalog .fcc-listing-row span { color:var(--fcc-secondary); font-size:12px; }
+.fc-catalog .fcc-listing-row [data-listed=true] { color:#326542; }
+.fc-catalog .fcc-listing-row .fcc-btn { min-height:30px; padding:4px 10px; font-size:12px; }
+.fc-catalog.fcc-no-listings .fcc-layout { grid-template-columns:minmax(0,1fr); }
+.fc-catalog.fcc-no-listings :is(.fcc-detail,.fcc-view-switch,.fcc-toolbar,.fcc-categories) { display:none; }

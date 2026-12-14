@@ -11,6 +11,26 @@ function monitorSteps(frame) {
   const legacy = monitor(frame)
   const win = () => window
   const doc = () => document
+  if (window.FCStoreListings) {
+    // A store selection may contain live records. Locate controls only, even
+    // if the user has opted into the isolated simulation for this product.
+    const review = (key,label,selector,hint) => {
+      const target=()=>win().Integration?.route==='monitor' && doc().querySelector(selector)
+      return {key,label,group:'店铺监控',question:label,hint,manual:true,
+        visible:()=>!!target(),read:()=>'人工核对',locate:target}
+    }
+    return [
+      review('scope','核对店铺和平台','.fc-monitor h1','在顶部选择「全部平台」查看当前店铺整体，或选 Amazon、TikTok Shop 查看单个平台。没有上架商品时，请先到商品上架页。'),
+      review('product','选择上架商品','.fc-monitor [data-analytics="product"]','仅列出当前范围内已上架的商品。更换商品后，再核对平台和日期。'),
+      review('example','查看销量示例','.fc-monitor [data-fc-example][aria-pressed="false"]','未连接时保留空值。要演示规格销量和竞品活动，请手动点击「查看销量示例」，示例独立于店铺记录。'),
+      review('period','选择统计周期','.fc-monitor [data-analytics-period][aria-pressed="true"]','手动选择时间范围，按同一时段对比销量与活动。'),
+      review('variants','对比整款和规格销量','.fc-monitor [data-fc-variant]','按颜色、尺码或两者组合筛选，查看所选规格与整款总销量两条曲线。'),
+      review('activities','核对竞品活动','.fc-monitor:has([data-fc-peer-activity]) .fc-peer-panel','按竞品查看下方活动编号、日期和类型，和销量曲线对照。同期发生不代表因果关系。'),
+      review('risk','核对风险','.fc-monitor .fc-risk-card','核对店铺通知、商品下架和关键词变更记录。'),
+      review('diagnosis','查看分析','.fc-monitor .fc-diagnosis','核对商品、日期与数据来源后，手动查看分析结果。'),
+      review('back','返回店铺数据','.fc-monitor [data-fc-example][aria-pressed="true"]','示例只用于演示。手动点击「返回店铺数据」继续查看店铺记录。')
+    ]
+  }
   function root() {
     const w = win()
     if (w?.Integration?.route !== 'monitor') return null
@@ -89,7 +109,7 @@ function monitorSteps(frame) {
     const readValue = el => {
       const raw = el.getAttribute(attr)
       if (key === 'period') return Number(raw)
-      return key === 'activityType' && !raw ? 'all' : raw
+      return raw
     }
     const read = () => {
       if (!root()) return ''
@@ -171,7 +191,7 @@ function monitorSteps(frame) {
     liveReview('liveDiagnosis','查看诊断','.fc-diagnosis','核对当前商品和日期后，可自行运行分析。'),
     {
       key:'source', label:'数据来源', group:'筛选范围', question:'查看哪组交易数据？',
-      hint:'原页面数据包含商品规格、库存与竞品记录。公开零售数据可查看历史交易和冲销。',
+      hint:'原页面数据包含规格销量与竞品记录。公开零售数据可查看历史交易和冲销。',
       get options(){return Array.from(find('select[data-fc-source]')?.options || [])
         .filter(o=>historyOnly(o.value) && !o.disabled).map(o=>option(o.value,o.textContent.trim()))},
       visible:()=>!!find('select[data-fc-source]:not(:disabled)'),
@@ -182,7 +202,7 @@ function monitorSteps(frame) {
         await legacy.write('monitor', 'source', value)
       }
     },
-    selectorStep('product', '监控商品', '想查看哪款商品？', '选择商品后，按同一范围核对销量、库存和规格。'),
+    selectorStep('product', '监控商品', '想查看哪款商品？', '选择商品后，在销售趋势图上对比整款和规格销量。'),
     selectorStep('platform', '销售平台', '要限定销售平台吗？', '选择全部平台查看汇总，或限定平台后核对销量和竞品活动。'),
     selectorStep('currency', '交易币种', '按哪个币种查看销售额？', '选择同一种货币后再比较金额。不同币种不会自动换算。'),
     segment('period', 'data-analytics-period', '筛选范围', '统计周期', '想看多长时间？', '按当前截止日期向前统计。选 30 天可比较最后两周，选 7 天适合逐日复盘。'),
@@ -199,14 +219,15 @@ function monitorSteps(frame) {
     guide('peerDetail', '核查证据', '商品来源', '要核对当前竞品的规格吗？', '.fc-peer-name a',
       () => find('.fc-peer-name a')?.textContent?.trim(),
       '点击竞品名称可在新标签页查看商品原始链接。快照采样日期标在图表上方。'),
-    segment('variantMetric', 'data-fc-variant-metric', '核查证据', '颜色与尺码', '要看哪些规格卖得好，还是哪些规格有库存？', '先在热力图里找到销量高的颜色和尺码，再切到库存看同一格。横杠表示缺少数据。'),
+    guide('variants', '读懂变化', '颜色与尺码', '要对比哪个规格的销量？', '[data-fc-variant]',
+      () => find('.fc-variant-key')?.textContent || '全部规格',
+      '在销售趋势中选择颜色或尺码，也可以同时选择两项。总销量曲线始终保留。'),
     guide('risks', '核查证据', '风险记录', '商品信息是否发生过变动？', '.fc-risk-card [data-fc-risks]',
       () => find('.fc-risk-ring strong')?.textContent.trim() + ' 条待核查',
       '点击「查看记录」，先核对通知时间，再比对变更前后的关键词。时间重合只是一条线索，核对后关闭详情。', '.fc-record-card'),
-    segment('activityType', 'data-fc-activity-type', '核查证据', '竞品活动', '要核查哪类竞品活动？', '选择优惠券、折扣或达人活动，查看时间条是否覆盖销量波动日期。没有记录时可切回全部。'),
-    guide('evidence', '核查证据', '活动证据', '活动日期、原价和活动价是否吻合？', 'button[data-mon="evidence"]',
-      () => all('button[data-mon="evidence"]').length + ' 条活动',
-      '点击时间轴左侧的竞品名称，查看活动起止时间、门槛与活动价。对照趋势图核查，避免仅凭同期发生就判定原因。看完关闭窗口。', '.fc-activity-detail-meta'),
+    guide('evidence', '核查证据', '竞品活动', '活动日期和销量变化是否重合？', 'button[data-fc-peer-activity]',
+      () => all('button[data-fc-peer-activity]').length + ' 条活动',
+      '在对应竞品的指标条下方查看活动日期和类型。点击小字查看详情。', '.fc-activity-detail-meta'),
     guide('recommendation', '复盘建议', '下一步建议', '根据本次证据，下一步先查什么？', '.fc-diagnosis',
       () => data().analyze()?.conclusion || '暂无诊断结果', nextAction)
   ]

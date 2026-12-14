@@ -113,7 +113,7 @@ for (const event of ['click', 'change', 'submit']) root.addEventListener(event, 
 
 const costDrafts = new Map();
 let focused, evidence, quotes, monitor;
-let batchComparison;
+let confirmedProductId = null;
 let query = '', scheduled = false;
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
 const selectedDestination = () => evidence?.destinationMarkets?.[app.bridge.a.current().market];
@@ -371,31 +371,10 @@ function offerCard(offer) {
   return `<article class="quick-quote">
     ${offer.selectable ? `<button type="button" data-cost-offer="${esc(offer.id)}" aria-pressed="false">${info}</button>`
       : `<div class="quick-quote-pending">${info}</div>`}
-    <div class="quote-meta">${meta.map(value => `<span>${esc(value)}</span>`).join('')}</div>
+    <div class="quote-meta"><span class="quote-selected">${text('当前试算', 'In use')}</span>${meta.map(value => `<span>${esc(value)}</span>`).join('')}</div>
     ${offer.sources ? `<div class="static-actions quick-quote-links">${offer.sources}</div>` : ''}
     ${offer.detail ? `<details><summary>${text('核价明细', 'Quote details')}</summary><p class="hint">${esc(offer.detail)}</p></details>` : ''}
   </article>`;
-}
-
-function mountBatchComparison() {
-  const sourcing = selectionTools.querySelector('.compact-sourcing');
-  if (!sourcing) {
-    batchComparison?.remove();
-    return;
-  }
-  const matrix = sourcing.querySelector(':scope > .compact-source-product');
-  if (!matrix) return;
-  if (!batchComparison) {
-    batchComparison = document.createElement('details');
-    batchComparison.className = 'ops sourcing-v6 quick-batch-comparison';
-    batchComparison.setAttribute('data-no-i18n', '');
-    batchComparison.innerHTML = '<summary></summary><div data-batch-comparison-content></div>';
-  }
-  batchComparison.firstElementChild.textContent = text('批次货源比较与录入', 'Compare and enter batch quotes');
-  const status = sourcing.querySelector(':scope > .compact-capital');
-  const details = batchComparison.querySelector('[data-batch-comparison-content]');
-  details.replaceChildren(...[status, matrix].filter(Boolean));
-  if (!batchComparison.isConnected) root.host.after(batchComparison);
 }
 
 function renderQuoteIndex(area) {
@@ -404,7 +383,8 @@ function renderQuoteIndex(area) {
   const ids = window.Operations.activeBatch()?.productIds || [];
   const catalog = app.catalog();
   const selected = ids.map(id => catalog.find(product => product.id === id)).filter(Boolean);
-  if (selected.length < 2) {
+  const active = app.current()?.id;
+  if (selected.length < 2 || !ids.includes(active)) {
     panel?.remove();
     return;
   }
@@ -417,7 +397,6 @@ function renderQuoteIndex(area) {
     if (heading) heading.after(panel); else area.prepend(panel);
   }
   panel.setAttribute('aria-label', text('切换已选商品', 'Switch selected products'));
-  const active = app.current()?.id;
   const markup = '<div class="supplier-index-list">' + selected.map(product => {
     const entry = samples.find(item => item.id === product.flowId);
     const name = entry ? sampleName(entry) : i18n.productName(product.id, product.name);
@@ -438,11 +417,11 @@ function renderQuoteIndex(area) {
 function renderCost() {
   const selected = app.current();
   const area = root.querySelector('#app');
-  renderQuoteIndex(area);
-  const original = area?.querySelector('#qty')?.closest('.grid');
-  if (!original) return;
+  const heading = area?.querySelector(':scope > .head');
+  if (!heading) return;
+  // 从菜单重新进入时恢复清单。单独确认商品时只核算刚确认的这一款。
   const batch = window.Operations.activeBatch();
-  if (batch?.productIds.length && !batch.productIds.includes(selected?.id)) {
+  if (batch?.productIds.length && !batch.productIds.includes(selected?.id) && selected?.id !== confirmedProductId) {
     const activeId = window.CompactUI.activeProduct(batch);
     if (activeId && app.select(activeId, app.bridge.a.current().market)) {
       app.show('cost', 'trial');
@@ -455,7 +434,17 @@ function renderCost() {
     if (initial && app.select('flow:' + initial.id, app.bridge.a.current().market)) app.show('cost','trial');
     return;
   }
-  mountBatchComparison();
+  renderQuoteIndex(area);
+  let back = heading.querySelector('[data-cost-back]');
+  if (!back) {
+    back = document.createElement('button');
+    back.type = 'button';
+    back.dataset.costBack = '';
+    back.dataset.noI18n = '';
+    back.addEventListener('click', () => app.show('research', 'trial'));
+    heading.append(back);
+  }
+  back.textContent = text('返回补选', 'Change selection');
   const {market, platform} = app.bridge.a.current();
   const {project, product} = app.bridge.a.summary();
   const currency = {US:'USD', GB:'GBP', SG:'SGD'}[market] || 'USD';
@@ -486,24 +475,14 @@ function renderCost() {
     view.className = 'panel quick-cost';
     view.setAttribute('aria-labelledby', 'quick-cost-heading');
     view.setAttribute('data-no-i18n', '');
-    let raw = original.closest('.quick-raw');
-    if (!raw) {
-      raw = document.createElement('section');
-      raw.className = 'quick-raw';
-      raw.setAttribute('aria-labelledby', 'supplier-records-heading');
-      raw.innerHTML = '<h2 id="supplier-records-heading" data-no-i18n></h2>';
-      original.before(raw);
-      raw.append(original);
-    }
-    raw.firstElementChild.textContent = text('报价与录入', 'Manage supplier quotes');
-    raw.before(view);
+    area.append(view);
     view.render = mountQuickCost(view, {
       currency, draft, text,
       save:values => {
         try { localStorage.setItem(key, JSON.stringify(values)); return true; }
         catch { return false; }
       },
-      next:() => app.show('work', 'trial'),
+      next:() => app.show('fc-listing', 'flow'),
     });
   }
   const native = nativeOffers(product, project);
@@ -573,11 +552,11 @@ function schedule() {
       heldSelection = null;
     }
     if (app.route === 'cost' && app.engine === 'trial') renderCost();
-    else batchComparison?.remove();
   });
 }
 
 function refreshRoute() {
+  if (app.route !== 'cost') confirmedProductId = null;
   schedule();
   if (app.route === 'research' && !evidence) {
     evidenceFailed = false;
@@ -643,7 +622,11 @@ root.addEventListener('click', async event => {
     const product = samples.find(item => item.n === +button.dataset.staticConfirm);
     if (!product) return;
     const {market} = app.bridge.a.current();
-    if (!heldPolicy(product) && app.select('flow:' + product.id, market)) app.show('cost', 'trial');
+    const id = 'flow:' + product.id;
+    if (!heldPolicy(product) && app.select(id, market)) {
+      confirmedProductId = id;
+      app.show('cost', 'trial');
+    }
   }
 });
 
@@ -657,10 +640,6 @@ root.addEventListener('input', event => {
 new MutationObserver(records => {
   if (records.some(record => record.target.id === 'app' || [...record.addedNodes].some(node => node.id === 'app'))) schedule();
 }).observe(root, {childList: true, subtree: true});
-const batchObserver = new MutationObserver(() => {
-  if (app.route === 'cost') schedule();
-});
-batchObserver.observe(selectionTools, {childList:true});
 document.addEventListener('integration-route-change', refreshRoute);
 document.addEventListener('operations-updated', schedule);
 document.addEventListener('ui-language-change', schedule);

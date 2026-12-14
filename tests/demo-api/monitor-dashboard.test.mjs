@@ -255,11 +255,9 @@ test('竞品随工作台商品和平台隔离，公开历史交易不会变成�
     assert.doesNotMatch(rendered,/随机交易样本|fc-random-retail-note/);
     assert.match(rendered,/风险监控/);
     assert.match(rendered,/变化分析/);
-    assert.match(rendered,/商品规格表现/);
-    assert.match(rendered,/原快照活动记录/);
-    assert.match(rendered,/演示记录/);
-    assert.match(rendered,/fc-heatmap/);
-    assert.match(rendered,/fc-timeline-row/);
+    assert.doesNotMatch(rendered,/商品规格表现|原快照活动记录|fc-heatmap|fc-timeline-row|data-fc-activity-type/);
+    assert.match(rendered,/fc-trend-card.*data-fc-variant="color".*data-fc-variant="size".*data-fc-series="total"/s);
+    assert.match(rendered,/fc-peer-track.*fc-peer-activity-list.*data-fc-peer-activity/s);
     assert.ok(model.records('risks').length);
     assert.ok(model.records('activities').length);
     assert.ok(model.variantReport().variants.length);
@@ -316,4 +314,284 @@ test('竞品随工作台商品和平台隔离，公开历史交易不会变成�
     {id:'wrong',name:'其他商品竞品',productId:'n/a',market:'US',platform:'Amazon',decision:'confirmed'}
   ]});
   assert.equal(live.peers.length,1);assert.equal(live.peers[0].price,0);
+});
+
+test('监控清单以当前店铺为准，切店、下架、自有销量和模拟示例互相隔离',async()=>{
+  const {context,model,page,data}=await dashboard();
+  const p={id:'flow:bag',name:'双肩包',demo:true}, other={id:'flow:cup',name:'水杯',demo:true};
+  let active=other, store='甲店', listed=[];
+  Object.assign(context.Integration,{
+    catalog:()=>[p,other],
+    current:()=>active,
+    select:id=>{active=[p,other].find(item=>item.id===id);return !!active;},
+    show(){},
+  });
+  context.FCStoreListings={listedProducts:()=>listed.map(item=>({...item,store})),currentStore:()=>store};
+  assert.match(page.html(),/当前店铺暂无已上架商品.*去上架商品/s);
+  assert.equal(model.productId(),null);
+  assert.equal(model.report(),null);
+  listed=[p];
+  let html=page.html();
+  assert.match(html,/双肩包/);
+  assert.doesNotMatch(html,/水杯|UCI|<select data-fc-source|trial:shirt|data-fc-series=/);
+  assert.equal(model.productId(),p.id);
+  await model.selectProduct(other.id);
+  assert.equal(model.productId(),p.id);
+  model.chooseSource('public');
+  assert.equal(model.source(),'live');
+  data.sales=[{id:'sale1',productId:p.id,store:'甲店',date:'2026-01-01',units:3,variantId:'sku1'},
+    {id:'sale2',productId:p.id,store:'甲店',date:'2026-01-01',units:6,variantId:'sku2'},
+    {id:'sale3',productId:p.id,store:'乙店',date:'2026-01-01',units:45,variantId:'sku2'}];
+  data.variants=[{id:'sku1',productId:p.id,store:'甲店',size:'M',color:'black'},
+    {id:'sku2',productId:p.id,store:'甲店',size:'S',color:'black'}];
+  assert.equal(model.report().summary.units,9);
+  assert.equal(model.variantTrend(model.report(),{color:'black',size:'M'}).daily[0].units,3);
+  assert.equal(model.variantTrend(model.report(),{size:'M'}).daily[1].units,null);
+  const saved=JSON.stringify(data);
+  model.setExample(true);
+  html=page.html();
+  assert.doesNotMatch(html,/模拟数据|模拟示例|模拟活动|商品规格表现|fc-example-totals/);
+  assert.match(html,/data-fc-example aria-pressed="true"/);
+  assert.match(html,/data-fc-series="total".*data-fc-series="variant"/s);
+  assert.match(html,/data-fc-variant="color".*data-fc-variant="size"/s);
+  assert.match(html,/演示竞品 01.*#01-01.*#01-02.*#01-03.*#01-04.*演示竞品 02/s);
+  assert.match(html,/<small class="fc-peer-activity-list">/);
+  assert.doesNotMatch(html,/UCI|fc-timeline-row|fc-heatmap/);
+  assert.match(html,/data-fc-refresh.*fc-kpis.*风险监控.*data-fc-export/s);
+  const r=model.report();
+  const filter=(color,size)=>model.variantTrend(r,{color,size}).daily;
+  const black=filter('black'), grey=filter('grey'), m=filter('','M'), l=filter('','L');
+  const blackM=filter('black','M'), blackL=filter('black','L'), greyM=filter('grey','M'), greyL=filter('grey','L');
+  assert.equal(r.daily.length,30);
+  for(const [i,day] of r.daily.entries()){
+    assert.equal(day.units,black[i].units+grey[i].units);
+    assert.equal(day.units,m[i].units+l[i].units);
+    assert.equal(blackM[i].units+blackL[i].units,black[i].units);
+    assert.equal(greyM[i].units+greyL[i].units,grey[i].units);
+    assert.equal(blackM[i].units+greyM[i].units,m[i].units);
+  }
+  const {end}=model.state();
+  await model.setView({start:end,end,period:0});
+  assert.equal(model.report().daily.length,1);
+  assert.doesNotMatch(page.html(),/example-activity-amazon-0"/);
+  assert.equal(JSON.stringify(data),saved);
+  model.setExample(false);
+  assert.equal(model.report().summary.units,9);
+  model.setExample(true);
+  store='乙店';
+  assert.doesNotMatch(page.html(),/data-fc-example aria-pressed="true"|演示竞品/);
+  assert.equal(model.report().summary.units,45);
+  listed=[p,other];
+  await model.selectProduct(other.id);
+  assert.equal(model.productId(),other.id);
+  assert.equal(model.report(),null);
+  listed=[p];
+  assert.match(page.html(),/双肩包/);
+  assert.equal(model.productId(),p.id);
+  listed=[];
+  assert.match(page.html(),/当前店铺暂无已上架商品/);
+  assert.equal(model.report(),null);
+});
+
+test('竞品活动按商品、竞品 ID 与平台匹配，时间排序独立于竞品价格排序',async()=>{
+  const {context}=await dashboard();
+  const subject={id:'p',name:'样品'}, base={productId:'p',platform:'Amazon',market:'US',decision:'confirmed'};
+  const verified=[{...base,id:'c1',asin:'ASIN1',name:'商家甲',currency:'USD',price:1},{...base,id:'c2',name:'商家乙',currency:'USD',price:4}];
+  const row={...base,competitorId:'c1',type:'coupon',start:'2026-12-01'};
+  const activities=[{...row,id:'a2',start:'2026-12-03',type:'discount'},{...row,id:'a1'},
+    {...row,id:'wrong-store',productId:'q'},{...row,id:'wrong-channel',platform:'TikTok'},
+    {...row,id:'wrong-peer',competitorId:'c3'}];
+  const html=context.FlowMonitorPeers.render({subject,verified,market:'US',platform:'all',activities,metric:'price'});
+  assert.match(html,/商家乙.*商家甲.*#01-01.*2026-12-01.*优惠券.*#01-02.*2026-12-03.*折扣/s);
+  assert.doesNotMatch(html,/wrong-|fc-timeline-row/);
+});
+
+test('同店同款切换 Amazon 和 TikTok Shop，保留筛选并隔离销量与竞品',async()=>{
+  const {context,model,page,data}=await dashboard();
+  runInContext(await readFile(new URL('../../studio/catalog.js',import.meta.url),'utf8'),context);
+  const first=context.FCproducts[0];
+  const product={id:'flow:'+first.id,flowId:first.id,name:first.name,demo:true,store:'Maple & Loom',storeKey:'A'};
+  let platform='amazon';
+  Object.assign(context.Integration,{catalog:()=>[product],current:()=>product});
+  context.FCStoreListings={listedProducts:()=>[product],storeKey:()=>product.storeKey,currentStore:()=>product.store,
+    onPlatforms:()=>['amazon','tiktok'],platform:()=>platform,scopeKey:()=>'A:'+platform};
+  const row={productId:product.id,storeKey:'A',date:'2026-01-01',units:8};
+  data.sales=[{...row,id:'a',platform:'Amazon'},{...row,id:'b',platform:'TikTok Shop',units:18},
+    {...row,id:'c',platform:'TikTok',storeKey:'B',units:999},{...row,id:'d',units:100}];
+  let html=page.html();
+  assert.match(html,/Maple &amp; Loom · Amazon/);
+  assert.match(html,/amazon\.com\/dp/);
+  assert.doesNotMatch(html,/data-analytics="platform"/);
+  assert.equal(model.report().summary.units,8);
+  model.setExample(true);
+  page.html();
+  assert.match(page.html(),/fc-peer-photo.*fc-peer-track.*fc-peer-activity-list/s);
+  assert.match(page.html(),/data-fc-peer-metric="price"/);
+  const amz=model.report().summary.units;
+  page.ui.variant={color:'grey',size:'L'};
+  platform='tiktok';
+  html=page.html();
+  assert.equal(model.source(),'example');
+  assert.match(html,/Maple &amp; Loom · TikTok Shop/);
+  assert.match(html,/灰色 · L/);
+  assert.doesNotMatch(html,/amazon\.com|Amazon 美国站|data-fc-peer-reference|演示竞品 01/);
+  assert.notEqual(model.report().summary.units,amz);
+  assert.ok(model.records('activities').every(a=>a.platform==='TikTok'));
+  model.setExample(false);
+  assert.equal(model.report().summary.units,18);
+  await model.setView({platform:'Amazon'});
+  assert.equal(model.report().summary.units,18);
+  platform='amazon';
+  page.html();
+  assert.equal(model.report().summary.units,8);
+});
+
+test('全部平台按实际在售渠道逐日合计，单平台下架立即更新，同款切换保留模拟筛选和日期',async()=>{
+  const {context,model,page,data,db}=await dashboard();
+  runInContext(await readFile(new URL('../../studio/catalog.js',import.meta.url),'utf8'),context);
+  const first=context.FCproducts[0];
+  const product={id:'flow:'+first.id,flowId:first.id,name:first.name,demo:true,store:'Maple & Loom',storeKey:'A'};
+  let platform='all',sites=['amazon','tiktok'];
+  Object.assign(context.Integration,{catalog:()=>[product],current:()=>product});
+  context.FCStoreListings={listedProducts:()=>[{...product,listingPlatforms:sites.filter(site=>platform==='all'||site===platform)}],
+    storeKey:()=>product.storeKey,currentStore:()=>product.store,onPlatforms:()=>sites,platform:()=>platform,scopeKey:()=>'A.'+platform};
+  const base={productId:product.id,date:'2026-01-01',currency:'USD',units:8,id:'same'};
+  data.sales=[{...base,scopeKey:'A.amazon',platform:'Amazon'},{...base,scopeKey:'A.tiktok',platform:'TikTok Shop',units:18},
+    {...base,scopeKey:'B.tiktok',platform:'TikTok',units:999},{...base,storeKey:'A',units:777}];
+  assert.match(page.html(),/全部平台/);
+  assert.equal(model.report().summary.units,26);
+  assert.equal(model.report().daily[0].units,26);
+  assert.equal(model.report().daily[1].units,null);
+  // 两个平台可恰好使用相同的 SKU 编号，实际颜色仍须按平台区分。
+  data.sales[0].variantId=data.sales[1].variantId='v1';
+  data.variants=[{id:'v1',productId:product.id,scopeKey:'A.amazon',color:'black',size:'M'},
+    {id:'v1',productId:product.id,scopeKey:'A.tiktok',color:'grey',size:'L'}];
+  assert.equal(model.variantTrend(model.report(),{color:'black'}).daily[0].units,8);
+  assert.equal(model.variantTrend(model.report(),{size:'L'}).daily[0].units,18);
+  data.sales.splice(1,1);
+  assert.match(page.html(),/TikTok Shop 暂无销量记录/);
+  assert.equal(model.report().summary.units,8);
+  db.reports.push({...base,id:'summary',storeKey:'A',platform:'TikTok',units:12});
+  assert.equal(model.report().daily[0].units,20,'有日报的平台与有 SKU 明细的平台均计入');
+  model.setExample(true);
+  const end=model.state().end, start=new Date(Date.parse(end)-6*86400000).toISOString().slice(0,10);
+  await model.setView({start,end,period:7});
+  page.html();
+  page.ui.variant={color:'grey',size:'L'};
+  const readSite=site=>{
+    platform=site;
+    const html=page.html();
+    assert.equal(model.source(),'example');
+    assert.match(html,/灰色 · L/);
+    assert.equal(model.state().start,start);
+    assert.equal(model.state().end,end);
+    const r=model.report(), detail=model.variantTrend(r,page.ui.variant);
+    return {html,units:r.summary.units,daily:r.daily,variant:detail.daily};
+  };
+  const all=readSite('all'),amz=readSite('amazon'),tt=readSite('tiktok');
+  assert.equal(all.units,amz.units+tt.units);
+  assert.match(all.html,/data-fc-peer-platform="Amazon"/);
+  assert.match(all.html,/data-fc-peer-platform="TikTok"/);
+  assert.equal(all.daily.length,7);
+  for(const [i,day] of all.daily.entries()){
+    for(const key of ['units','orders','cancelledUnits'])assert.equal(day[key],amz.daily[i][key]+tt.daily[i][key]);
+    const pence=n=>Math.round(n*100);
+    for(const key of ['revenue','cancelledValue','netRevenue'])assert.equal(pence(day[key]),pence(amz.daily[i][key])+pence(tt.daily[i][key]));
+    assert.equal(all.variant[i].units,amz.variant[i].units+tt.variant[i].units);
+  }
+  sites=['tiktok'];
+  const one=readSite('all');
+  assert.equal(one.units,tt.units);
+  assert.doesNotMatch(one.html,/Amazon|amazon\.com/);
+  assert.match(one.html,/仅上架于 TikTok Shop/);
+  model.setExample(false);
+  assert.doesNotMatch(page.html(),/Amazon|amazon\.com/);
+  assert.equal(model.report().summary.units,12);
+  sites=['amazon'];
+  assert.match(page.html(),/仅上架于 Amazon/);
+  assert.equal(model.report().summary.units,8);
+});
+
+test('样品的每日规格按同一日总量分摊，筛选、切换周期和语言后逐日可复算',async()=>{
+  const {context,model,page}=await dashboard();
+  runInContext(await readFile(new URL('../../studio/catalog.js',import.meta.url),'utf8'),context);
+  const item=context.FCproducts.find(p=>p.sku==='FC-13');
+  const p={id:'flow:'+item.id,flowId:item.id,name:item.name,demo:true};
+  Object.assign(context.Integration,{catalog:()=>[p],current:()=>p});
+  const html=page.html(),r=model.report();
+  assert.match(html,/Mrsdry 3 oz 分装瓶.*fc-peer-track.*fc-peer-activity-list.*优惠券.*Morfone/s);
+  assert.doesNotMatch(html,/商品规格表现|fc-heatmap|fc-timeline|模拟数据/);
+  const {colors,sizes}=model.variantTrend(r);
+  const rows=(color,size,report=r)=>Array.from(model.variantTrend(report,{color,size}).daily,d=>d.units);
+  const all=colors.flatMap(c=>sizes.map(s=>rows(c,s)));
+  assert.equal(all.length,4);
+  const byColor=rows(colors[0]),bySize=rows('',sizes[0]);
+  for(const [i,day] of r.daily.entries()){
+    const values=all.map(line=>line[i]);
+    assert.ok(values.every(n=>Number.isInteger(n)&&n>=0));
+    assert.equal(values.reduce((a,b)=>a+b,0),day.units,day.date);
+    assert.equal(byColor[i],values[0]+values[1]);
+    assert.equal(bySize[i],values[0]+values[2]);
+  }
+  page.ui.variant={color:colors[0],size:sizes[0]};
+  assert.match(page.html(),/data-fc-series="total".*data-fc-series="variant"/s);
+  await model.setView({start:'2011-11-24',period:7});
+  context.UII18n={locale:'en'};
+  assert.deepEqual(rows(colors[0],sizes[0],model.report()),all[0].slice(-7));
+  assert.match(page.html(),/Total units.*data-fc-series="variant"/s);
+  model.chooseSource('public');
+  assert.doesNotMatch(page.html(),/data-fc-variant=|data-fc-peer-activity=/);
+});
+
+test('自有商品缺少规格明细时仅展示原有日总量，不开放示例切换',async()=>{
+  const {context,model,page,data}=await dashboard();
+  const product={id:'merchant',name:'店铺自有商品',demo:false,store:'甲店'};
+  Object.assign(context.Integration,{catalog:()=>[product],current:()=>product});
+  context.FCStoreListings={currentStore:()=>product.store,listedProducts:()=>[product]};
+  data.sales=[{store:product.store,productId:product.id,id:'parent',date:'2026-01-01',units:11}];
+  const html=page.html();
+  assert.match(html,/data-fc-series="total"/);
+  assert.doesNotMatch(html,/data-fc-example|data-fc-variant=|data-fc-series="variant"|fc-peer-activity-list/);
+  model.setExample(true);
+  assert.equal(model.source(),'live');
+  assert.equal(model.report().summary.units,11);
+  assert.equal(model.report().daily[1].units,null);
+});
+
+test('店铺预览沿用原版分装瓶日交易并保留指标、风险、交易构成和导出',async()=>{
+  const {context,model,page,data}=await dashboard();
+  runInContext(await readFile(new URL('../../studio/catalog.js',import.meta.url),'utf8'),context);
+  const item=context.FCproducts.find(p=>p.sku==='FC-13');
+  const p={...item,id:'flow:'+item.id,flowId:item.id,listingPlatforms:['amazon']};
+  Object.assign(context.Integration,{catalog:()=>[p],current:()=>p});
+  const original=model.report();
+  assert.equal(original.summary.units,486);
+  const saved=JSON.stringify(data);
+  context.FCStoreListings={listedProducts:()=>[p],currentStore:()=>'甲店',platform:()=>'amazon',onPlatforms:()=>['amazon']};
+  model.setExample(true);
+  const html=page.html(),r=model.report();
+  assert.deepEqual(r.daily,original.daily);
+  assert.deepEqual(r.summary,original.summary);
+  assert.equal(r.currencies[0],'GBP');
+  assert.match(html,/data-fc-refresh.*fc-kpis.*销量.*订单.*销售额.*冲销件数.*销售趋势.*风险监控.*交易构成.*同类竞品.*变化分析.*data-fc-export/s);
+  assert.match(html,/data-fc-variant="color".*灰色.*米色.*data-fc-variant="size".*标准款.*组合装.*data-fc-series="total".*data-fc-series="variant"/s);
+  assert.match(html,/Mrsdry 3 oz 分装瓶.*fc-peer-track.*fc-peer-activity-list.*优惠券.*Morfone/s);
+  assert.doesNotMatch(html,/商品规格表现|fc-heatmap|fc-timeline|模拟数据/);
+  const {colors,sizes}=model.variantTrend(r);
+  const series=colors.flatMap(color=>sizes.map(size=>model.variantTrend(r,{color,size}).daily));
+  for(const [i,day] of r.daily.entries())assert.equal(series.reduce((n,row)=>n+row[i].units,0),day.units,day.date);
+  for(const key of ['revenue','cancelledValue']){
+    page.ui.metric=key;
+    const metric=page.html();
+    assert.ok(metric.includes('data-fc-metric="'+key+'" aria-pressed="true"'));
+    assert.doesNotMatch(metric,/data-fc-variant|data-fc-series="variant"/);
+  }
+  page.ui.metric='units';
+  await model.setView({start:'2011-11-24',period:7});
+  await model.refresh();
+  assert.deepEqual(model.report().daily,original.daily.slice(-7));
+  assert.equal(JSON.stringify(data),saved);
+  model.setExample(false);
+  assert.equal(model.report(),null);
+  assert.match(page.html(),/访问量/);
 });

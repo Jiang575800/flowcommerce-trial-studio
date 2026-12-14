@@ -213,6 +213,11 @@ function moreSteps(frame) {
     guide('merchantTabs','上架资料','商品上架','核对上架内容','选择详情、素材或平台草稿。',doc,'#listing-panel .listing-tabs'),
     guide('draft','平台草稿','商品上架','检查平台草稿','自行核对平台和草稿内容后再保存。',doc,'#listing-panel [data-listing-brief]')
   )
+  if (win.FCStoreListings) {
+    catalog.unshift(guide('scope','当前店铺与平台','商品目录','要查看哪家店铺的上架商品？','在顶部选择店铺，可查看该店在各平台的上架商品。未上架样品请到选品研究查看。',flow,'h1'))
+    catalog.push(guide('monitor','查看监控','商品详情','要查看这款商品的销量吗？','手动点击「查看监控」，核对当前店铺、平台和商品。',flow,'[data-fc-catalog-action=monitor]'))
+    listing.push(guide('publish','上架后配置投流','商品上架','上架资料都核对好了吗？','确认店铺和平台后，手动完成演示上架，再配置投流。助手不会代为发布或投放。',studio,'[data-fc-list-product]'))
+  }
   return Object.fromEntries([
     section('fc-listing','商品上架','flow',listing),
     section('catalog','商品中心','flow',catalog), section('warehouse','仓储管理','trial',warehouse),

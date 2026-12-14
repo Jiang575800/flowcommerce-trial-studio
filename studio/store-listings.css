@@ -1,0 +1,26 @@
+.site-header #fc-current-store:not([hidden]) {
+  display:inline-flex;align-items:center;flex:none;gap:3px;padding:3px;
+  font-size:13px;border:1px solid #d9dbd6;border-radius:12px;background:#f6f7f4;color:#30342f;
+}
+.site-header #fc-current-store #fc-store-select {
+  min-height:32px;border:0;background:transparent;color:inherit;
+  padding:0 7px;cursor:pointer;font:inherit;font-weight:600;max-width:155px;
+}
+.site-header #fc-current-store button:not([hidden]) {
+  display:grid;place-items:center;min-height:32px;padding:0 10px;
+  font:inherit;font-weight:600;color:#50534d;background:transparent;border:0;border-radius:9px;cursor:pointer;
+}
+.site-header #fc-current-store button[hidden] {display:none!important}
+.site-header #fc-current-store button[aria-pressed=true] {color:#fff;background:#242823}
+.site-header #fc-current-store :focus-visible {outline:2px solid #5e7a17;outline-offset:1px}
+@media(max-width:800px){
+  body[data-scene=workspace] > .site-header:has(#fc-current-store:not([hidden])) {flex-wrap:wrap}
+  .site-header #fc-current-store:not([hidden]) {order:10;flex:auto;justify-content:center;max-width:100%;font-size:12px}
+  .site-header #fc-current-store #fc-store-select {margin-right:auto;min-width:0;flex:1;max-width:180px}
+  .site-header #fc-current-store button:not([hidden]) {padding:0 7px}
+}
+@media(max-width:440px){
+  .site-header #fc-current-store:not([hidden]) {flex-wrap:wrap}
+  .site-header #fc-current-store #fc-store-select {width:100%;max-width:none;flex-basis:100%;text-align:center}
+  .site-header #fc-current-store button:not([hidden]) {flex:auto}
+}
