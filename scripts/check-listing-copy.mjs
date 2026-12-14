@@ -135,6 +135,30 @@ try {
   assert.equal(await find('.lc-copy-lead h3').innerText(),tiktok.title);
   await act('save');
   assert.equal((await summary()).title,tiktok.title);
+
+  // Cancelling a stale edit must not roll back the copy used by promotion.
+  await act('edit');
+  await field('title').fill('Unsaved edits from the older window');
+  const other = await context.newPage();
+  other.on('pageerror', error => errors.push(error.message));
+  await other.goto(origin + '/#studio/12/tiktok/2',{waitUntil:'domcontentloaded'});
+  const inOther = selector => other.locator('#fc-content ' + selector);
+  await inOther('[data-copy-action="edit"]').click();
+  const latest = 'Travel Toiletry Bag with a Quick Access Front Pocket';
+  await inOther('[data-copy-field="title"]').fill(latest);
+  await inOther('[data-copy-action="save"]').click();
+  const promotionTitle = () => page.evaluate(id =>
+    JSON.parse(localStorage.getItem('fc-handoff.' + id + '-tiktok')).title, tiktok.id);
+  assert.equal(await promotionTitle(),latest);
+  await act('save');
+  assert.equal(await field('title').inputValue(),'Unsaved edits from the older window');
+  await act('cancel');
+  await ready();
+  assert.equal(await promotionTitle(),latest);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await ready();
+  assert.equal((await summary()).title,latest);
+  await other.close();
   assert.deepEqual(errors,[]);
   console.log('Listing copy checks passed in Chrome on port ' + port);
 } finally {

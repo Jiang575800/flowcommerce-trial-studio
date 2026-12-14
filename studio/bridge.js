@@ -70,7 +70,7 @@ function libraryUrl(){
 }
 function saveUrl(hash){try{if(location.hash!==hash)history.replaceState(history.state,'',hash)}catch{}}
 function saveSummary(){
- const d=engine?.summary();if(!d)return;
+ const d=engine?.summary({forHandoff:true});if(!d)return;
  summaries.set(d.id+'-'+d.platform,d);
  try{localStorage.setItem('fc-handoff.'+d.id+'-'+d.platform,JSON.stringify(d))}catch{}
 }

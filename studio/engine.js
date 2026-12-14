@@ -4398,8 +4398,12 @@ function summaryFacts(){
  const {name,brand,sku,color,size,material,pack,brief}=S.f;
  return {name,brand,sku,color,size,material,pack,brief};
 }
-function summary(){
+function summary({forHandoff=false}={}){
  if(!api.product())return null;
+ // A stale tab can still redraw or close after another tab saved a newer draft.
+ if(forHandoff&&activeDraftKey){
+  try{if(localStorage.getItem(activeDraftKey)!==lastSavedSnapshot)return null}catch{return null}
+ }
  if(!case25()){
   if(!S.sample)return null;
   const p=api.product(),d=D(),ad=d.promotion||{};
