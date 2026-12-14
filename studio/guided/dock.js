@@ -1,6 +1,6 @@
 (async () => {
 'use strict'
-const {icon,monitor,trialSteps,monitorSteps,moreSteps,spotlight,command,selectGuideSample,destination,template,reviewStep,marketResearch}=window.FlowGuide
+const {icon,monitor,trialSteps,monitorSteps,moreSteps,spotlight,command,selectGuideSample,destination,listRequested,template,reviewStep,marketResearch}=window.FlowGuide
 if(document.readyState!=='complete')await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}))
 const host=document.createElement('div')
 host.id='flow-guide'
@@ -45,7 +45,7 @@ const short=(s,n=22)=>String(s).length>n?String(s).slice(0,n)+'…':String(s)
 const groups=[['商品管理','research','cost','fc-listing','catalog'],['投流工作台','work','fc-promotion','fc-materials','creators','creative','plans','sources'],['数据洞察','monitor','service','data'],['店铺管理','stores','warehouse','risks']]
 const routeNames={cost:'货源与成本',monitor:'销量与流量监控',research:'选品研究'}
 const pointers={},checked={},drafts=new Map()
-let market,results,selected,pendingSample
+let market,results,selected,retryResearch,reviewing=false,committing=false
 const draftKey=()=>[route,key,app.engine,app.current()?.id,mode,app.bridge.a.current().market,app.bridge.a.current().platform,
   win.FCStoreListings?.scopeKey(),win.FCHub?.active].join('|')
 const lastContext={}
@@ -68,6 +68,7 @@ function mark(key){(checked[route]??=new Set()).add(key)}
 function feedback(text=''){$('#feedback').textContent=text}
 function fail(e){feedback(e?.message||'该项需要你在原页面上核对。')}
 function stop(){
+  committing=false
   opening=false
   ++seq
   busy=false
@@ -134,32 +135,42 @@ function sourceLink(name,url) {
   return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)} ↗</a>`
 }
 function resultCard(){
-  if(mode==='teach'||route!=='research'||!market.current(results))return ''
-  const {name,source,note,weights,links,kind,records}=results
+  const snapshot=reviewing && selected?.id===app.current()?.id ? selected.ranking : null
+  if(!snapshot && (mode==='teach'||route!=='research'||!market.current(results)))return ''
+  const {name,source,note,weights,links,kind,records}=snapshot || results
   const record=(r,i)=>`<article class="pick"><strong>#${esc(r.rank)}　${esc(short(r.name,60))}</strong>
-    <small>${r.asin?sourceLink(r.asin,r.url):esc(r.sku)}${r.price!=null?' · 历史价 $'+esc(r.price.toFixed(2)):''}${r.score!=null?' · 演示分 '+esc(r.score):''}</small>
-    ${r.asin?`<small>历史星级 ${esc(r.stars??'待核')} · 评论数 ${esc(r.reviews??'待核')}</small>`:''}
-    <button class="outline" data-candidate="${i}">${kind==='static'?'查看选品依据':'选用这款商品'}</button></article>`
+    <small>${r.sku?esc(r.sku)+' · ':''}${r.asin?sourceLink(r.asin,r.url):''}${r.price!=null?' · 历史价 $'+esc(r.price.toFixed(2)):''}${r.score!=null?(r.comparable?' · 同类对照分 ':' · 演示分 ')+esc(r.score):''}</small>
+    ${kind==='history'?`<small>历史星级 ${esc(r.stars??'待核')} · 评论数 ${esc(r.reviews??'待核')}</small>`:''}
+    ${snapshot && r.factors?.length===5 && r.factors.every(Number.isFinite)?`<small>五维分（按上述权重顺序）<br>${esc(r.factors.join(' / '))}</small>`:''}
+    ${snapshot && r.reason?`<small>${esc(r.reason)}</small>`:''}
+    ${snapshot?(selected.id===r.id?'<b>当前选择</b>':''):`<button class="outline" data-candidate="${i}">${app.current()?.id===r.id?'使用这款商品':'选用这款商品'}</button>`}</article>`
   return `<section class="recommendations" aria-label="市场资料"><div class="between"><h2>${esc(name)}</h2><button data-action="hide-results">收起</button></div>
+    ${!snapshot && retryResearch && records.length?'<button class="outline" data-action="retry-research">重新查询并选用首款</button>':''}
     <p class="provenance">${esc(source)}</p><p class="hint">${esc(note)}</p>
     ${links.length?`<div class="references">来源　${links.map(l=>sourceLink(...l)).join(' · ')}</div>`:''}
     ${weights?`<small>需求 / 竞争 / 盈利 / 供应 / 内容权重（%）<br>${esc(weights)}</small>`:''}
-    ${records.length?records.slice(0,5).map(record).join(''):'<p class="instruction">当前没有可选候选，请核对市场、平台或搜索条件。</p>'}
+    ${records.length?records.slice(0,5).map(record).join(''):'<p class="instruction">当前没有可选商品，请核对市场、平台或搜索条件。</p><button class="outline" data-action="retry-research">重新查询</button>'}
     ${records.length>5?`<details><summary>本页其余 ${records.length-5} 款</summary>${records.slice(5).map((r,i)=>record(r,i+5)).join('')}</details>`:''}
     </section>`
 }
 function handoff(){
   const p=app.current()
   if(!p || !['research','cost','fc-listing','work','service','creators','fc-promotion','fc-materials'].includes(route))return ''
+  if(route==='research' && retryResearch)return '<button class="outline" data-action="retry-research">重新查询候选</button>'
   const record=window.NativeBackend?.record(p.id)
   const current=app.bridge.a.current()
   if(!record?.selectionRef && selected?.id!==p.id)return ''
   const isHistory=record?.selectionRef?.sourceMode==='historical'
+  const pick=selected?.id===p.id && selected.ranking.market===current.market && selected.ranking.platform===current.platform ? selected : null
   const scope=market.scopeName(current)
   const title=record?.productType || p.name
   const source=isHistory?'美国 Amazon · '+record.month+' 历史样本':'演示样品'
   const next={research:'cost',cost:'fc-listing','fc-listing':'work'}[route]
-  return `<section class="handoff"><small>${esc(scope)} · ${esc(p.sku)}</small><strong>${esc(short(title,46))}</strong><small>${esc(source)}</small>
+  const reason=pick?(pick.automatic?'自动选用':'已选用')+(pick.ranking.kind==='offline'?'目录第 ':'推荐第 ')+pick.rank+' 款':''
+  const asin=pick?.asin && !p.sku?.includes(pick.asin)?' · '+pick.asin:''
+  return `<section class="handoff"><small>${esc(scope)} · ${esc(p.sku)}${esc(asin)}</small><strong>${esc(short(title,46))}</strong>
+    <small>${esc(source)}${reason?' · '+esc(reason):''}</small>
+    ${pick?`<div class="row"><button class="repick" data-action="repick">换商品</button><button data-action="evidence">查看选品依据</button></div>`:''}
     ${next?`<button data-route="${next}">前往${esc(routes[next].name)} ${icon('right',14)}</button>`:''}</section>`
 }
 let shownSteps=''
@@ -249,6 +260,7 @@ function move(q){
 }
 async function changeRoute(id,fromPage=false){
   stop()
+  reviewing=false
   const token=seq
   $('#sheet').hidden=true
   opening=true
@@ -365,6 +377,10 @@ async function researchAction(title,task) {
   render()
   try {
     const target=await task(alive)
+    if(seq===token && target==='cost' && app.route==='cost'){
+      drafts.delete(originDraft)
+      return changeRoute('cost',true)
+    }
     if(!alive())return
     busy=false
     drafts.delete(originDraft)
@@ -372,6 +388,11 @@ async function researchAction(title,task) {
     render()
     if(question())point(question())
   } catch(error) {
+    if(seq===token && app.route==='cost') {
+      await changeRoute('research')
+      fail(error)
+      return
+    }
     if(!alive())return
     busy=false
     if(!steps().includes(question()))select(steps().find(s=>s.key==='results')||steps()[0])
@@ -379,11 +400,12 @@ async function researchAction(title,task) {
     fail(error)
   }
 }
-function showCandidates(scope,scheme) {
+function showCandidates(scope,scheme,automatic=false) {
+  retryResearch={scope,scheme,automatic}
+  results=null
   return researchAction('正在查询'+market.scopeName(scope),async alive=>{
     const before=app.bridge.a.current()
     market.setScope(scope)
-    results=null
     for(const name of ['market','platform']){
       const q=all().find(step=>step.key===name)
       mark(name)
@@ -402,25 +424,43 @@ function showCandidates(scope,scheme) {
     if(!alive())return
     if(!response)throw Error('筛选条件已变化，请重新查询。')
     results=response
+    if(response.records.length){
+      // Review-only requests and the unranked offline catalogue stay on the
+      // candidate list. A market brief follows the actual first eligible rank.
+      if(automatic && response.kind!=='offline')return acceptCandidate(0,alive,true)
+      retryResearch=null
+    }
     return response.kind==='static'?'evidence':'results'
   })
+}
+async function acceptCandidate(index,alive,automatic){
+  const ranking=results,item=ranking?.records[index],before=app.current()
+  if(!item||!alive())return
+  const token=seq
+  status=(automatic?'正在选用首款商品 · ':'正在选用 · ')+short(item.name,22)
+  render()
+  committing=true
+  try{
+    await market.choose(ranking,item,alive)
+    if(token!==seq)return
+    selected={...item,ranking,automatic}
+    results=null
+    retryResearch=null
+    log({label:'所选商品'},before?.sku||'未选择',app.current().sku,[],automatic?'自动选用':'已选用')
+    return 'cost'
+  }finally{if(token===seq)committing=false}
 }
 function pickCandidate(index) {
   const item=results?.records[index]
   if(!item||busy||route!=='research')return
-  return researchAction('正在查看'+short(item.name,24),async alive=>{
-    const before=app.current()
-    const action=await market.choose(results,item,alive)
-    if(!action||!alive())return
-    results=null
-    if(action==='confirm'){
-      pendingSample={...item,scope:app.bridge.a.current()}
-      return 'confirm'
-    }
-    selected=item
-    log({label:'所选商品'},before?.sku||'未选择',app.current().sku,[],'已选用')
-    return 'basis'
-  })
+  return researchAction('正在选用'+short(item.name,24),alive=>acceptCandidate(index,alive,false))
+}
+async function repick() {
+  if(!selected || busy || opening || app.current()?.id!==selected.id)return
+  const {market,platform}=selected.ranking
+  mode='auto'
+  await changeRoute('research')
+  if(!panel.hidden && !busy && route==='research' && app.route===route)return showCandidates({market,platform})
 }
 async function send(text){
   const raw=(window.UII18n?.toS(text)||text).trim()
@@ -430,7 +470,7 @@ async function send(text){
   const scope=destination(phrase)
   if(scope&&mode==='auto'&&['home','research'].includes(route)){
     if(route==='home')await changeRoute('research')
-    if(app.route===route&&route==='research'&&!opening&&!busy&&!panel.hidden)return showCandidates(scope)
+    if(app.route===route&&route==='research'&&!opening&&!busy&&!panel.hidden)return showCandidates(scope,undefined,!listRequested(phrase))
     return
   }
   const requested=phrase.match(/^(?:请)?(?:帮我|带我|我想)?(?:打开|进入|去|前往|切换到|查看)(.+)$/)?.[1]
@@ -451,7 +491,7 @@ async function send(text){
       const fields=all().filter(s=>['market','platform','scheme'].includes(s.key))
       const ops=command('research',fields,null,raw)
       const {market,platform,scheme}=Object.fromEntries(ops)
-      if(market&&platform)return showCandidates({market,platform},scheme)
+      if(market&&platform)return showCandidates({market,platform},scheme,!listRequested(phrase))
     }
   }
   const review=reviewStep(steps(),raw,question())
@@ -490,7 +530,13 @@ function handle(action){
     field.select()
     return
   }
-  if(action==='hide-results'){results=null;render();return}
+  if(action==='hide-results'){reviewing=false;results=null;render();return}
+  if(action==='evidence'){reviewing=true;render();return}
+  if(action==='repick')return repick().catch(fail)
+  if(action==='retry-research'&&retryResearch){
+    const {scope,scheme,automatic}=retryResearch
+    return showCandidates(scope,scheme,automatic)
+  }
   if(action==='restart'){checked[route]=new Set();receipt=null;move(list[0]);return}
   if(action==='locate'){if(busy)return;feedback();point(q,mode==='teach'&&!q.manual);return}
   if(action==='next'){mark(q.key);move(nextAfter(q));return}
@@ -544,14 +590,9 @@ function bind(){
     send($('#answer').value).catch(fail)
   })
   doc.addEventListener('integration-route-change',()=>{
-    if(pendingSample&&app.route!=='research'){
-      const {market,platform}=app.bridge.a.current()
-      if(app.route==='cost' && app.current()?.id===pendingSample.id && market===pendingSample.scope.market && platform===pendingSample.scope.platform){
-        selected=pendingSample
-        win.FCStoreListings?.switchPlatform(platform.toLowerCase(),null)
-      }
-      pendingSample=null
-    }
+    // The selected product's confirmation may navigate synchronously. Finish
+    // the identity checks before rendering the cost guide for that navigation.
+    if(committing && busy && app.route==='cost')return
     if(opening||panel.hidden)return
     if(app.route===route){
       if(!busy&&['cost','work','creators','fc-promotion','fc-materials','fc-listing'].includes(route)&&context()!==lastContext[route]){

@@ -80,10 +80,18 @@ function numeric(raw, step, retail) {
 const countries = {美国:'US',美国站:'US',美区:'US',美站:'US',美国市场:'US',us:'US',usa:'US',
   英国:'GB',英国站:'GB',英区:'GB',uk:'GB',gb:'GB',新加坡:'SG',新加坡站:'SG',sg:'SG'}
 const channels = {amazon:'Amazon',亚马逊:'Amazon','amazon.com':'Amazon',tiktok:'TikTok',tiktokshop:'TikTok',抖音:'TikTok'}
+// A request for a list uses the same ranking, without committing a product.
+// This distinction is applied only after the full request has been validated.
+function listRequested(text) {
+  return /整理|列出|列给|看看|查看|了解|调研|分析|研究|商品|产品|市场资料|清单/.test(text)
+}
 function destination(text) {
   const raw = normalize(text).replace(/[。!]$/, '')
-    .replace(/^(?:请)?(?:帮我|给我)?(?:我(?:想要?|打算|准备|计划|希望|要))?(?:在|做|试试|试卖|进军|进入|了解|看看|查看|分析|研究|调研|切换到|选择|打开)?/, '')
-    .replace(/(?:的)?(?:市场|站点|站)?(?:的)?(?:选品研究|选品|试销|市场资料|候选商品|推荐商品)?$/, '')
+    .replace(/^(?:请|麻烦)?(?:帮我|给我)?(?:我(?:想要?|打算|准备|计划|希望|要))?(?:把|将)?/, '')
+    .replace(/^(?:整理|列出|研究|调研|分析)(?:一下)?(?:给我)?/, '')
+    .replace(/(?:整理|列出|列)(?:一下)?(?:给我)?$/, '')
+    .replace(/^(?:适合在|在|做|试试|试卖|进军|进入|了解|看看|查看|切换到|选择|打开)?/, '')
+    .replace(/(?:的)?(?:市场|站点|站)?(?:上?的?(?:选品研究|选品|试销|市场资料|(?:(?:适合)?试销的)?(?:(?:候选|推荐)?(?:商品|产品)(?:清单)?|候选清单)))?$/, '')
   for (const [country, market] of Object.entries(countries)) {
     for (const [name, platform] of Object.entries(channels)) {
       if ([country + name, country + '的' + name, name + country].includes(raw)) return {market,platform}
@@ -247,5 +255,5 @@ function reviewStep(steps, text, current) {
   return matches[0]
 }
 
-Object.assign(globalThis.FlowGuide ??= {}, {command,example,template,reviewStep,destination})
+Object.assign(globalThis.FlowGuide ??= {}, {command,example,template,reviewStep,destination,listRequested})
 })()

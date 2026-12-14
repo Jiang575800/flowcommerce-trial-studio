@@ -597,7 +597,7 @@ export function installNativeBackend(win) {
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]);
     const page = sameScope ? navigation?.page || 1 : 1;
     const scoreRevision = page > 1 ? recommendation.result.scoreRevision : undefined;
-    recommendation = {key, controller, status: 'loading'};
+    recommendation = {key, controller, page, status: 'loading'};
     renderRecommendations(panel, recommendation);
     recommendation.pending = loadSelectionRecommendations(client, weights, {page, scoreRevision, signal, destination}).then(result => {
       if (recommendation?.controller !== controller) return;
@@ -626,24 +626,43 @@ export function installNativeBackend(win) {
   async function recommendations() {
     updateRecommendations();
     if (!recommendation) fail('请先进入选品研究。');
-    if (recommendation.status === 'error' || recommendation.result?.pagination.page > 1) updateRecommendations({page: 1});
+    if (recommendation.status !== 'loading' || recommendation.page !== 1) updateRecommendations({page: 1});
     const request = recommendation;
     await request.pending;
     if (recommendation?.key !== request.key || recommendation.status === 'loading') fail('筛选条件已改变，请重新查询。');
     if (recommendation.status === 'error') fail(recommendation.message);
     return clone(recommendation.result);
   }
-  async function viewRecommendation(id, current = () => true) {
+  async function viewRecommendation(id, current, expected) {
     const request = recommendation;
     const record = request?.result?.records.find(item => item.id === id);
-    if (!record || !scopeMatches()) fail('候选已更新，请重新查看。');
+    const valid = () => I.route === 'research' && recommendation === request && scopeMatches()
+      && !I.bridge.a.current().locked && (!current || current());
+    if (!record || !valid() || (expected && (expected.rank !== record.rank || expected.asin !== record.selectionRef.sourceAsin))) {
+      fail('候选已更新，请重新查看。');
+    }
     const existing = recordFor(record.id);
     await save(record.id, {...record, ...(existing?.product ? {product: existing.product} : {}),
       queries: mergeSearchAliases(existing?.queries, record.query)});
-    if (!current() || I.route !== 'research' || recommendation !== request || !scopeMatches()) return;
-    hydrate([recordFor(record.id)]);
-    await view(record.id);
+    if (!valid()) return false;
+    if (current) {
+      // Prepare the candidate before changing the active product. Use that
+      // product’s own trial quantity or the trial engine's new-project default.
+      // Creating a context never starts supplier or community collection.
+      const project = I.bridge.a.state().projects?.['US.Amazon.flow-' + record.product.id];
+      if (!existing?.contextId && record.productType) await ensureContext(id, project?.qty ?? 100);
+      else if (existing?.contextId && !existing.workflow) await refreshWorkflow(id, existing.contextId);
+      if (!valid()) return false;
+      hydrate([recordFor(id)]);
+      if (!valid() || !I.select(id,'US')) return false;
+      showingRecommendations = false;
+      initializeProject(record);
+      return true;
+    }
+    hydrate([recordFor(id)]);
+    await view(id);
     mountLiveResearch();
+    return true;
   }
   function showRecommendationPage(page) {
     const pagination = recommendation?.result?.pagination;

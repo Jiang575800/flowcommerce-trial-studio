@@ -103,6 +103,12 @@ async function checkWorkspace(page,url,viewport) {
   const firstMulti = await top(flow+'.product-row');
   assert(firstMulti > 0 && firstMulti < viewport.height - 40);
   if (!narrow) assert(await top(flow+'[data-method]') < viewport.height - 40);
+  const counts = await page.locator(flow+'.stats-row .stat-main').evaluateAll(
+    fields => fields.map(el => parseInt(el.textContent,10)));
+  assert.equal(await field(flow+'.stat-card .label').innerText(),'本地商品目录');
+  assert.equal(counts[0],await page.locator(flow+'.product-row').count());
+  assert.equal(counts[3],await page.evaluate(() => FCStoreListings.forRoute('monitor',Integration.catalog()).length));
+  console.log(viewport.width,'catalog and monitor counts',counts[0],counts[3]);
   await width('Multiple products');
   const methodButton = field(flow+'[data-method=tt-image]');
   await methodButton.press('Enter');

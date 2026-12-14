@@ -17,6 +17,10 @@ const validDecimal = value => typeof value === 'number' && Number.isFinite(value
 const textOrder = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const words = title => title.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? [];
 const featuredCount = 5;
+// At most one compact ordering, never full product rows or an open connection.
+// Above this bound keep the original result-window heap.
+const maxIndexedRows = 100_000;
+let lastRanking;
 const recommendationCatalog = new Map(approvedRecommendationPool.items.map(item => [item.asin, item]));
 
 function objectKeys(value, allowed, message) {
@@ -102,7 +106,14 @@ export function recommendSelection(input) {
     ...(paged ? ['page', 'pageSize', 'scoreRevision'] : [])], '推荐仅接受权重、分页、评分修订号及目标市场和平台。');
   const {destinationMarket, destinationPlatform, ...request} = input;
   const destination = recommendationDestination(destinationMarket, destinationPlatform);
-  if (paged) return rankSelectionFor(request, true, destination);
+  if (paged) {
+    try { return rankSelectionFor(request, true, destination); }
+    catch (error) {
+      // This covers failures during open, read, page hydration and COMMIT.
+      lastRanking = undefined;
+      throw error;
+    }
+  }
   const {id} = approvedRecommendationPool;
   const result = rankSelectionFor({...request, asins:[...recommendationCatalog.keys()], pageSize:featuredCount}, false, destination);
   checkRecommendationPool(result.datasetKey, result.legalScreening.rawCount, destination ? null : result.items.length);
@@ -153,6 +164,37 @@ function topWindow(limit, order) {
   };
 }
 
+// The destination rules use the full title catalogue, even for incomplete
+// offers. The second cursor transfers only ASINs. Inputs are nonnegative
+// hundredths, so SQLite round(x*100) and Math.round(x*100) agree, and the
+// integer numerator is ordered BEFORE rounding the displayed score.
+function destinationIndex(store, destination, from, parameters, weights) {
+  const {excluded,summary} = screenRecommendationCatalog(store,destination);
+  const total = SCORE_KEYS.map(key => `CAST(round(s.${key} * 100) AS INTEGER) * ?`).join(' + ');
+  const statement = store.db.prepare(`SELECT p.asin ${from}
+    ORDER BY ${total} DESC, s.revision DESC, p.asin COLLATE BINARY ASC`);
+  const first = [], rest = [];
+  let rawCount = 0, matchedPoolCount = 0;
+  store.activeRankingStatement = statement;
+  try {
+    for (const {asin} of statement.iterate(...parameters, ...weights)) {
+      rawCount++;
+      const inPool = recommendationCatalog.has(asin);
+      if (inPool) matchedPoolCount++;
+      if (excluded.has(asin)) continue;
+      if (inPool && first.length < featuredCount) first.push(asin);
+      else rest.push(asin);
+    }
+  } finally { store.activeRankingStatement = null; }
+  checkRecommendationPool(store.datasetKey, matchedPoolCount, null);
+  const order = first.concat(rest);
+  const retainedCount = order.length;
+  return {order,screen:summary,prioritizedCount:first.length,
+    counts:{rawCount,excludedCount:rawCount-retainedCount,needsReviewCount:0,retainedCount},
+    budget:{enabled:false,maxCny:null,unknownCount:0,overBudgetCount:0,retainedCount},
+    examples:{excluded:[],needsReview:[]}};
+}
+
 export function rankSelection(input) {
   return rankSelectionFor(input, false);
 }
@@ -178,7 +220,6 @@ function rankSelectionFor(input, recommendations, destination = null) {
   const query = input.query?.trim() ?? '';
   const filter = query ? resolveQuery(query) : null;
   return withStore(true, store => {
-    const destinationScreening = destination ? screenRecommendationCatalog(store, destination) : null;
     const scoreRevision = revisionCheck(store, input.scoreRevision);
     if (categoryId != null) check(Boolean(store.db.prepare('SELECT id FROM market_source.market_categories WHERE id=?').get(categoryId)), '类目 ID 不在当前商品表中。');
     const conditions = [], bindings = [];
@@ -200,58 +241,89 @@ function rankSelectionFor(input, recommendations, destination = null) {
       });
       conditions.push(`p.id IN (${hits.join(' INTERSECT ')})`);
     }
-    const statement = store.db.prepare(`SELECT p.*, c.name AS category, s.demand,s.competition,s.margin,s.supply,s.content,
-      s.mode,s.revision,s.updated_at,s.required_budget_cny FROM market_source.market_products p
-      JOIN selection_scores s ON s.asin=p.asin LEFT JOIN market_source.market_categories c ON c.id=p.category_id
-      ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''}`);
-    const counts = {rawCount:0, excludedCount:0, needsReviewCount:0, retainedCount:0};
-    const examples = {excluded:[], needsReview:[]};
-    const budget = {enabled:budgetCny != null, maxCny:budgetCny ?? null, unknownCount:0, overBudgetCount:0, retainedCount:0};
-    const order = (a,b) => b.numerator-a.numerator || b.row.revision-a.row.revision || textOrder(a.row.asin,b.row.asin);
     const start = end - pageSize;
     const maxWindow = recommendations ? store.snapshot.row_count : 10000;
-    const top = topWindow(Math.max(1, Math.min(end, maxWindow)), order);
-    const featured = recommendations ? topWindow(featuredCount, order) : null;
-    let matchedPoolCount = 0;
-    // Node 23 的 SQLite 游标不持续持有 Statement，必须保留到迭代结束。
-    store.activeRankingStatement = statement;
-    try { for (const row of store.activeRankingStatement.iterate(...bindings)) {
-      if (filter?.phrase && !filter.phrase.test(words(row.title).join(' '))) continue;
-      counts.rawCount++;
-      const inPool = recommendations && recommendationCatalog.has(row.asin);
-      if (inPool) matchedPoolCount++;
-      if (destinationScreening?.excluded.has(row.asin)) {
-        counts.excludedCount++;
-        continue;
+    const weightedScore = row => SCORE_KEYS.reduce((sum,key) => sum + Math.round(row[key]*100)*scoring.units[key], 0);
+    const fields = 'p.*, c.name AS category, s.demand,s.competition,s.margin,s.supply,s.content, s.mode,s.revision,s.updated_at,s.required_budget_cny';
+    const join = `FROM market_source.market_products p
+      JOIN selection_scores s ON s.asin=p.asin LEFT JOIN market_source.market_categories c ON c.id=p.category_id`;
+    // Only the paginated destination API has this exact filter set. Keyword,
+    // budget, facts and manual rankings still use their bounded window.
+    const files = recommendations && destination && maxWindow <= maxIndexedRows &&
+      !filter && !input.asins && !facts.size && budgetCny == null && categoryId == null && store.rankingFiles();
+    const units = SCORE_KEYS.map(key => scoring.units[key]);
+    const cacheKey = files && JSON.stringify([files,store.datasetKey,scoreRevision,legal.version,
+      approvedRecommendationPool.id,destination.market,destination.platform,conditions,bindings,units]);
+
+    const from = join + (conditions.length ? ' WHERE ' + conditions.join(' AND ') : '');
+
+    function scan() {
+      if (cacheKey) return destinationIndex(store,destination,from,bindings,units);
+      const destinationScreening = destination ? screenRecommendationCatalog(store, destination) : null;
+      const statement = store.db.prepare(`SELECT ${fields} ${from}`);
+      const counts = {rawCount:0, excludedCount:0, needsReviewCount:0, retainedCount:0};
+      const examples = {excluded:[], needsReview:[]};
+      const budget = {enabled:budgetCny != null, maxCny:budgetCny ?? null, unknownCount:0, overBudgetCount:0, retainedCount:0};
+      const order = (a,b) => b.numerator-a.numerator || b.row.revision-a.row.revision || textOrder(a.row.asin,b.row.asin);
+      const top = topWindow(Math.max(1, Math.min(end, maxWindow)), order);
+      const featured = recommendations ? topWindow(featuredCount, order) : null;
+      let matchedPoolCount = 0;
+      // Node 23 的 SQLite 游标不持续持有 Statement，必须保留到迭代结束。
+      store.activeRankingStatement = statement;
+      try { for (const row of store.activeRankingStatement.iterate(...bindings)) {
+        if (filter?.phrase && !filter.phrase.test(words(row.title).join(' '))) continue;
+        counts.rawCount++;
+        const inPool = recommendations && recommendationCatalog.has(row.asin);
+        if (inPool) matchedPoolCount++;
+        if (destinationScreening?.excluded.has(row.asin)) {
+          counts.excludedCount++;
+          continue;
+        }
+        const result = destinationScreening ? null : screenMarketProduct(row, 'US', facts.get(row.asin), input.ruleVersion);
+        if (result && result.status !== 'not_flagged') {
+          const key = result.status === 'excluded' ? 'excluded' : 'needsReview';
+          counts[key + 'Count']++;
+          if (examples[key].length < 5) examples[key].push({asin:row.asin,title:row.title,legal:result});
+          continue;
+        }
+        counts.retainedCount++;
+        if (budget.enabled && row.required_budget_cny === null) { budget.unknownCount++; continue; }
+        if (budget.enabled && row.required_budget_cny > budgetCny) { budget.overBudgetCount++; continue; }
+        budget.retainedCount++;
+        const scored = {row,numerator:weightedScore(row)};
+        top.add(scored);
+        if (inPool) featured.add(scored);
+      } } finally { store.activeRankingStatement = null; }
+      let ordered = top.values();
+      let prioritizedCount = 0;
+      if (featured) {
+        const first = featured.values();
+        prioritizedCount = first.length;
+        checkRecommendationPool(store.datasetKey, matchedPoolCount, destination ? null : first.length);
+        const featuredAsins = new Set(first.map(({row}) => row.asin));
+        // 全表堆最多移除五个优先项，前置这五项后仍覆盖请求页的末位。
+        ordered = [...first, ...ordered.filter(({row}) => !featuredAsins.has(row.asin))];
       }
-      const result = destinationScreening ? null : screenMarketProduct(row, 'US', facts.get(row.asin), input.ruleVersion);
-      if (result && result.status !== 'not_flagged') {
-        const key = result.status === 'excluded' ? 'excluded' : 'needsReview';
-        counts[key + 'Count']++;
-        if (examples[key].length < 5) examples[key].push({asin:row.asin,title:row.title,legal:result});
-        continue;
-      }
-      counts.retainedCount++;
-      if (budget.enabled && row.required_budget_cny === null) { budget.unknownCount++; continue; }
-      if (budget.enabled && row.required_budget_cny > budgetCny) { budget.overBudgetCount++; continue; }
-      budget.retainedCount++;
-      const numerator = SCORE_KEYS.reduce((sum,key) => sum + Math.round(row[key]*100)*scoring.units[key], 0);
-      const scored = {row,numerator};
-      top.add(scored);
-      if (inPool) featured.add(scored);
-    } } finally { store.activeRankingStatement = null; }
-    const context = {market, platform, sourceMode, sourceVersion:`kaggle-v${store.snapshot.version}`, ruleVersion:legal.version};
-    let ordered = top.values();
-    let prioritizedCount = 0;
-    if (featured) {
-      const first = featured.values();
-      prioritizedCount = first.length;
-      checkRecommendationPool(store.datasetKey, matchedPoolCount, destination ? null : first.length);
-      const featuredAsins = new Set(first.map(({row}) => row.asin));
-      // 全表堆最多移除五个优先项，前置这五项后仍覆盖请求页的末位。
-      ordered = [...first, ...ordered.filter(({row}) => !featuredAsins.has(row.asin))];
+      return {counts,examples,budget,prioritizedCount,screen:destinationScreening?.summary,order:ordered};
     }
-    const displayed = ordered.slice(start, end);
+
+    const cached = cacheKey && lastRanking?.key === cacheKey;
+    const ranking = cached ? lastRanking.value : scan();
+    const {counts,examples,budget,prioritizedCount,screen} = ranking;
+    let displayed = ranking.order.slice(start, end);
+    if (cacheKey && displayed.length) {
+      // Re-read only this page from the same SQLite snapshot. IN does not
+      // guarantee ordering, so always restore the exact scored ASIN order.
+      const rows = store.db.prepare(`SELECT ${fields} ${join}
+        WHERE p.asin IN (${displayed.map(() => '?').join(',')})`).all(...displayed);
+      const byAsin = new Map(rows.map(row => [row.asin,row]));
+      displayed = displayed.map(asin => {
+        const row = byAsin.get(asin);
+        if (!row) throw new RequestError(409,'SELECTION_RECOMMENDATION_SOURCE_MISMATCH','商品资料已变化，请重新查询。');
+        return {row,numerator:weightedScore(row)};
+      });
+    }
+    const context = {market, platform, sourceMode, sourceVersion:`kaggle-v${store.snapshot.version}`, ruleVersion:legal.version};
     const details = new Map();
     if (hasOriginalDetails && displayed.length) {
       const asins = displayed.map(({row}) => row.asin);
@@ -270,12 +342,13 @@ function rankSelectionFor(input, recommendations, destination = null) {
       score:Math.round(numerator/10000)/100, unroundedScore:numerator/1000000,
       scoreSource:{mode:row.mode,revision:row.revision,updatedAt:row.updated_at},
       requiredBudgetCny:row.required_budget_cny,
-      ...(destinationScreening ? {} : {legal:screenMarketProduct(row,'US',facts.get(row.asin),input.ruleVersion)}),
+      ...(screen ? {} : {legal:screenMarketProduct(row,'US',facts.get(row.asin),input.ruleVersion)}),
       selectionRef:selectionReference(row.asin,context,facts.get(row.asin)),
       ...details.get(row.asin),
       ...(recommendations ? recommendationCatalog.get(row.asin) : undefined),
     }));
     const accessibleTotal = Math.min(maxWindow, budget.retainedCount);
+    if (cacheKey && !cached) lastRanking = {key:cacheKey,value:ranking};
     return {methodVersion:'prefilled-five-factor-v1', market,platform,sourceMode,query,
       snapshot:{...source(store.snapshot), ...(recommendations ? {datasetUrl} : {})}, datasetKey:store.datasetKey, scoreRevision,
       ...(recommendations ? {pool:{id:approvedRecommendationPool.id, count:recommendationCatalog.size, featuredCount:prioritizedCount}} : {}),
@@ -283,8 +356,8 @@ function rankSelectionFor(input, recommendations, destination = null) {
         formula:'sum(scores[key] * weights[key] / 100)',
         ranking:[...(recommendations ? ['featuredPoolTopFive FIRST'] : []), 'unroundedScore DESC','scoreSource.revision DESC','asin ASC'],
         scoreMeaning:'预填演示或人工分数；未由真实市场数据推导五项指标。'},
-      legalScreening:{...legal,...counts,examples}, budgetScreening:budget,
-      ...(destinationScreening ? {destinationScreening:destinationScreening.summary} : {}),
+      legalScreening:{...legal,...counts,examples:structuredClone(examples)}, budgetScreening:{...budget},
+      ...(screen ? {destinationScreening:structuredClone(screen)} : {}),
       filters:{categoryId:categoryId ?? null,asins:input.asins ?? null,budgetCny:budgetCny ?? null,query},
       status:items.length ? 'ranked' : 'no_candidates', items,
       pagination:{page,pageSize,total:budget.retainedCount,accessibleTotal,hasMore:start+items.length < accessibleTotal},

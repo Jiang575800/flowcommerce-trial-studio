@@ -6,6 +6,42 @@
   const app = () => window.Integration;
   const productsOpen = {trial:false,flow:true};
   let watched, observer;
+  let entered = '', entryFrame, promoObserver;
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+
+  // Mark only the nodes present on entry. A selection, filter or draft change can
+  // replace the entire engine's markup without replaying the entrance animation.
+  function enter() {
+    const {route,engine,roots} = app();
+    const promo = route === 'work' && window.FlowPromotionBranch?.active;
+    const view = promo ? 'promo' : route === 'work' ? engine : route;
+    if (view === entered) return;
+    entered = view;
+    cancelAnimationFrame(entryFrame);
+    const cards = {
+      trial:'.store-catalog, .tree-branch',
+      flow:'.stat-card, .product-panel, .branch',
+      plans:'.campaign-plans .section-card',
+      sources:'.source-grid',
+      promo:'#promotion-branch .promo-editor, #promotion-branch .promo-results',
+    }[view];
+    if (!cards || !motion.matches) return;
+    const root = promo ? document : roots[engine+'-host'];
+    entryFrame = requestAnimationFrame(() => {
+      if (!motion.matches) return;
+      root?.querySelectorAll(cards).forEach(card => {
+        card.dataset.campaignEnter = '';
+        function done(event) {
+          if (event.target !== card || event.animationName !== 'campaign-card-in') return;
+          card.removeEventListener('animationend',done);
+          card.removeEventListener('animationcancel',done);
+          delete card.dataset.campaignEnter;
+        }
+        card.addEventListener('animationend',done);
+        card.addEventListener('animationcancel',done);
+      });
+    });
+  }
 
   function styles(root) {
     if (!root || root.querySelector('[data-campaign-styles]')) return;
@@ -93,6 +129,13 @@
       }
     }
     if (page) controls();
+    // The promotional image panel shares the work route and toggles its own visibility.
+    const promo = document.getElementById('promotion-branch');
+    if (promo && !promoObserver) {
+      promoObserver = new MutationObserver(enter);
+      promoObserver.observe(promo,{attributeFilter:['hidden']});
+    }
+    enter();
   }
 
   // List and method selections replace their markup. Preserve focus and the list's reading position.

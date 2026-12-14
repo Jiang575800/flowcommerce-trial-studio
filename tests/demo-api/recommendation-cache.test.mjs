@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import {copyFileSync, mkdtempSync, renameSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync, StatementSync} from 'node:sqlite';
+import {test} from 'node:test';
+import {recommendSelection, updateSelectionScores} from '../../server/demo-api/selection-ranking.mjs';
+import {approvedRecommendationPool as pool} from '../../server/demo-api/selection-recommendation-pool.mjs';
+
+const featured = pool.items.map(item => item.asin);
+const others = ['Z000000001', 'Z000000002', 'Z000000003', 'Z000000004'];
+const factors = (demand, content) => ({demand, competition:0, margin:0, supply:0, content});
+const query = options => recommendSelection({
+  destinationMarket:'US', destinationPlatform:'amazon', page:1, pageSize:5, weights:factors(100,0), ...options,
+});
+const ids = result => result.items.map(item => item.asin);
+
+function edit(path, fn) {
+  const db = new DatabaseSync(path);
+  try { fn(db); } finally { db.close(); }
+}
+
+function fixture(t) {
+  const folder = mkdtempSync(join(tmpdir(), 'recommendation-cache-'));
+  const market = join(folder, 'market.sqlite'), scores = join(folder, 'scores.sqlite');
+  const paths = {US_MARKET_HISTORICAL_DB_PATH:market, US_MARKET_DB_PATH:market, SELECTION_SCORES_DB_PATH:scores};
+  const previous = Object.keys(paths).map(key => [key, process.env[key]]);
+  Object.assign(process.env, paths);
+  t.after(() => {
+    for (const [key,value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    rmSync(folder, {recursive:true, force:true});
+  });
+  edit(market, db => {
+    db.exec(`
+      CREATE TABLE market_snapshot (version INTEGER, row_count INTEGER, category_count INTEGER, products_sha256 TEXT, categories_sha256 TEXT);
+      CREATE TABLE market_categories (id INTEGER PRIMARY KEY, name TEXT);
+      CREATE TABLE market_products (id INTEGER PRIMARY KEY, asin TEXT UNIQUE, title TEXT, category_id INTEGER, price_cents INTEGER, stars REAL, reviews INTEGER, purchase_signal INTEGER);
+      INSERT INTO market_categories VALUES (1, 'Home');
+    `);
+    const [, products, categories] = pool.datasetKey.split(':');
+    db.prepare('INSERT INTO market_snapshot VALUES (17, ?, 1, ?, ?)').run(featured.length + others.length, products, categories);
+    const insert = db.prepare('INSERT INTO market_products VALUES (NULL, ?, ?, 1, 1899, 4.5, 100, 25)');
+    for (const asin of [...featured, ...others]) insert.run(asin, asin === featured[0] ? 'Baby self-feeding pillow' : 'Storage case');
+  });
+  updateSelectionScores({items:[
+    ...featured.map((asin,i) => ({asin, scores:factors(80-i, 50+i)})),
+    ...others.map((asin,i) => ({asin, scores:factors(i === 1 ? 97.01 : 97, 98)})),
+  ]});
+  return {market, scores};
+}
+
+test('相同条件重复查询和翻页只取所需商品行，不重新遍历整个母表', t => {
+  fixture(t);
+  // Count product rows crossing the SQLite boundary, independently of CPU speed.
+  let rows = 0;
+  const {iterate, all} = StatementSync.prototype;
+  t.mock.method(StatementSync.prototype, 'iterate', function* (...args) {
+    const products = this.sourceSQL.includes('market_products');
+    for (const row of iterate.apply(this,args)) {
+      if (products) rows++;
+      yield row;
+    }
+  });
+  t.mock.method(StatementSync.prototype, 'all', function (...args) {
+    const result = all.apply(this,args);
+    if (this.sourceSQL.includes('market_products')) rows += result.length;
+    return result;
+  });
+  const first = query();
+  assert.ok(rows >= first.pagination.total);
+  for (const page of [1,2,4]) {
+    rows = 0;
+    const result = query({page, scoreRevision:first.scoreRevision});
+    assert.equal(result.items.length, 5);
+    assert.ok(rows <= result.items.length, `page ${page} read ${rows} product rows`);
+  }
+});
+
+test('复用跨页排序仍按优先池、未舍入分、评分修订和 ASIN 排序，返回值互不影响', t => {
+  fixture(t);
+  updateSelectionScores({items:[{asin:others[2], scores:{demand:97}}]});
+  const weights = factors(1,99);
+  const first = query({weights, pageSize:3});
+  const second = query({weights, pageSize:3, page:2, scoreRevision:first.scoreRevision});
+  const third = query({weights, pageSize:3, page:3});
+  const items = [...first.items, ...second.items, ...third.items];
+  assert.deepEqual(items.map(x => x.asin), [
+    ...featured.slice(-5).reverse(), others[1], others[2], others[0], others[3],
+  ]);
+  assert.equal(items[5].score, items[6].score);
+  assert.ok(items[5].unroundedScore > items[6].unroundedScore);
+  assert.ok(items[6].scoreSource.revision > items[7].scoreSource.revision);
+  assert.deepEqual(query({weights, pageSize:9}).items, items);
+  assert.deepEqual(query({weights, page:100}).items, []);
+
+  const original = structuredClone(first);
+  first.items[0].scores.demand = -10;
+  first.destinationScreening.rules[0].excludedCount = 100;
+  first.items.pop();
+  assert.deepEqual(query({weights, pageSize:3}), original);
+});
+
+test('权重、目的地规则与平台独立，修改评分后旧分页版本仍返回冲突', t => {
+  fixture(t);
+  const us = query();
+  assert.deepEqual(ids(us), featured.slice(0,5));
+  assert.deepEqual(ids(query({weights:factors(0,100)})), featured.slice(-5).reverse());
+  const uk = query({destinationMarket:'GB'});
+  assert.deepEqual(ids(uk), featured.slice(1,6));
+  assert.equal(uk.destinationScreening.excludedCount, 1);
+  assert.equal(query({destinationPlatform:'tiktok_shop'}).destinationScreening.platform, 'tiktok_shop');
+  assert.deepEqual(query(), us);
+  const preset = query({weights:undefined});
+  const explicit = query({weights:preset.scoring.effectiveWeights});
+  assert.deepEqual(explicit.items, preset.items);
+  assert.equal(preset.scoring.mode, 'preset');
+  assert.equal(explicit.scoring.mode, 'custom');
+
+  const change = updateSelectionScores({expectedRevision:us.scoreRevision, items:[{asin:featured[12], scores:{demand:99}}]});
+  assert.throws(() => query({page:2, scoreRevision:us.scoreRevision}), {code:'SELECTION_SCORE_REVISION_MISMATCH'});
+  const refreshed = query({scoreRevision:change.revision});
+  assert.equal(refreshed.items[0].asin, featured[12]);
+  assert.equal(refreshed.items[0].score, 99);
+  assert.equal(refreshed.scoreRevision, change.revision);
+});
+
+test('同一路径替换母表或评分库，即使数据集标识与评分修订相同也须重新计算', t => {
+  const {market, scores} = fixture(t);
+  const first = query();
+  copyFileSync(market, market+'.new');
+  edit(market+'.new', db => db.prepare('UPDATE market_products SET purchase_signal=0 WHERE asin=?').run(others[1]));
+  renameSync(market+'.new', market);
+  assert.equal(query().pagination.total, first.pagination.total-1);
+  assert.ok(!ids(query({page:2})).includes(others[1]));
+
+  copyFileSync(scores, scores+'.new');
+  edit(scores+'.new', db => db.prepare('UPDATE selection_scores SET demand=100 WHERE asin=?').run(featured[8]));
+  renameSync(scores+'.new', scores);
+  const replaced = query({scoreRevision:first.scoreRevision});
+  assert.equal(replaced.datasetKey, first.datasetKey);
+  assert.equal(replaced.items[0].asin, featured[8]);
+});
+
+test('原地修改导致优先池不完整时报告错误，恢复数据后不使用旧结果或失败结果', t => {
+  const {market} = fixture(t);
+  assert.equal(query().items[0].asin, featured[0]);
+  const price = cents => edit(market, db => db.prepare('UPDATE market_products SET price_cents=? WHERE asin=?').run(cents, featured[0]));
+  price(0);
+  assert.throws(() => query(), {code:'SELECTION_RECOMMENDATION_SOURCE_MISMATCH'});
+  price(1234);
+  assert.equal(query().items[0].price, 12.34);
+});
+
+test('WAL 中的已提交变更立即生效，母表版本错误和缺失不回退到旧缓存，修复后可重试', t => {
+  const {market, scores} = fixture(t);
+  edit(market, db => {
+    db.exec('PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0');
+    const uk = () => query({destinationMarket:'GB'});
+    assert.equal(uk().items[0].asin, featured[1]);
+    db.prepare("UPDATE market_products SET title='Storage case' WHERE asin=?").run(featured[0]);
+    assert.equal(uk().items[0].asin, featured[0]);
+    db.exec('UPDATE market_snapshot SET version=18');
+    assert.throws(uk, {code:'SELECTION_SCORE_SOURCE_MISMATCH'});
+    db.exec('UPDATE market_snapshot SET version=17');
+    assert.equal(uk().destinationScreening.excludedCount, 0);
+  });
+  edit(scores, db => {
+    db.exec('PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0');
+    assert.equal(query().items[0].asin, featured[0]);
+    db.prepare('UPDATE selection_scores SET demand=100 WHERE asin=?').run(featured[14]);
+    assert.equal(query().items[0].asin, featured[14]);
+  });
+  renameSync(market, market+'.offline');
+  assert.throws(() => query(), {code:'US_MARKET_DATASET_NOT_FOUND'});
+  renameSync(market+'.offline', market);
+  assert.equal(query().items[0].asin, featured[14]);
+});

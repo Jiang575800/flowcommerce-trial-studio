@@ -108,7 +108,14 @@ function validateUpdate(items, options) {
   }
 }
 
+function fileStamp(file, stats) {
+  if (!stats?.isFile()) return null;
+  return [file, stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join('|');
+}
+
 export class SelectionScoreStore {
+  #openedFiles;
+
   constructor({
     sourcePath = marketSourcePath('historical'),
     scorePath = process.env.SELECTION_SCORES_DB_PATH || defaultScorePath,
@@ -124,6 +131,7 @@ export class SelectionScoreStore {
       throw new RequestError(409, 'SELECTION_SCORE_SOURCE_PATH_CONFLICT', '评分库与美国站历史母表须使用不同文件。');
     }
 
+    this.#openedFiles = [[sourcePath, fileStamp(sourcePath, source)], [scorePath, fileStamp(scorePath, destination)]];
     mkdirSync(dirname(scorePath), {recursive: true});
     this.db = new DatabaseSync(scorePath);
     try {
@@ -180,6 +188,19 @@ export class SelectionScoreStore {
 
   close() {
     this.db.close();
+  }
+
+  // Compare with the identity BEFORE opening, after both databases have been
+  // pinned by reads in BEGIN. A newly opened connection's PRAGMA data_version
+  // is not comparable to the previous connection. WAL writes may not update
+  // the main file, so use the ordinary uncached query in that mode.
+  rankingFiles() {
+    if (['main','market_source'].some(schema =>
+      this.db.prepare('PRAGMA ' + schema + '.journal_mode').get().journal_mode === 'wal')) return null;
+    for (const [file, stamp] of this.#openedFiles) {
+      if (!stamp || stamp !== fileStamp(file, statSync(file, {bigint:true, throwIfNoEntry:false}))) return null;
+    }
+    return this.#openedFiles.map(([,stamp]) => stamp);
   }
 
   getRevision() {

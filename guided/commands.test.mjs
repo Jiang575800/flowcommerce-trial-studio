@@ -103,6 +103,29 @@ test('自然语言识别站点，保留原有整句校验和步骤顺序', () =>
   }
 })
 
+test('整理与调研只查看推荐清单，完整的试销指令允许选用首款', () => {
+  const {destination,listRequested}=globalThis.FlowGuide
+  for(const text of ['请帮我调研美区 Amazon 的候选商品','把美国站 Amazon 上适合试销的商品整理给我',
+    '请帮我把美国站亚马逊的候选商品整理一下给我。','帮我整理一下适合在美国 Amazon 上试销的产品',
+    '将 Amazon 美国站的候选商品清单整理一下','麻烦帮我整理一下美区 Amazon 的推荐商品',
+    '帮我看看美国站亚马逊的市场资料']){
+    assert.deepEqual(destination(text),{market:'US',platform:'Amazon'},text)
+    assert.equal(listRequested(text),true,text)
+    assert.deepEqual(parse('research',research,0,text),[['market','US'],['platform','Amazon']],text)
+  }
+  for(const text of ['我想做美国 Amazon 市场','我想做美国亚马逊市场，优先看利润']){
+    assert.equal(listRequested(text),false)
+    assert.equal(parse('research',research,0,text)[0][1],'US')
+  }
+  for(const text of ['不要整理美区 Amazon 的候选商品','请别把美区 Amazon 的商品整理给我',
+    '美国站 Amazon 上适合试销的商品有哪些？','可以帮我整理一下美国站 Amazon 上适合试销的商品吗',
+    '整理一下美国 Amazon 的推荐商品？','整理一下美国 Amazon 和英国 Amazon 的商品',
+    '把美国站 Amazon 上适合试销的商品整理给我，然后上架','整理一下美国亚马逊的候选商品并下单']){
+    assert.equal(destination(text),undefined,text)
+    assert.throws(()=>parse('research',research,0,text),undefined,text)
+  }
+})
+
 test('各步骤模板使用同一套校验，手动步骤只允许定位',()=>{
   const {template,reviewStep}=globalThis.FlowGuide
   const daily={...field('adDaily','USD',1),label:'广告日预算'}

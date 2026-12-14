@@ -133,7 +133,8 @@ function trialSteps(frame) {
     read: () => state()[key] || 'all',
     locate: value => button('[data-filter="' + key + '"]', 'value', value === 'all' ? '' : value),
   })
-  const market = filter('market', '销售市场', '准备在哪个市场试销？', '市场会影响商品评分、零售价币种和汇率。',
+  const autoPickHint = '同时输入市场和平台，助手将选用排名最靠前的可选商品，进入「货源与成本」。可随时换商品。'
+  const market = filter('market', '销售市场', '准备在哪个市场试销？', win.FCStaticDemo || win.NativeBackend ? autoPickHint : '市场会影响商品评分、零售价币种和汇率。',
     [['US', '美国'], ['GB', '英国'], ['SG', '新加坡']])
   const platform = filter('platform', '销售平台', '准备在哪个平台试销？', '平台有各自的默认权重和成本记录。',
     [['Amazon', 'Amazon'], ['TikTok', 'TikTok Shop']])
@@ -272,7 +273,7 @@ function trialSteps(frame) {
     locate:() => reveal(find(selector))
   })
   const facts = [
-    {...manual('outline','市场与平台','选品研究','#sharedFacts','填写市场和平台，查看候选及数据来源。当前商品资料如有修改请先保存。'),
+    {...manual('outline','市场与平台','选品研究','#sharedFacts',(win.NativeBackend ? autoPickHint : '填写市场和平台，查看本机样品目录。')+'当前商品资料如有修改请先保存。'),
       question:'准备在哪个市场试销？',read:()=>market.options.find(o=>o.value===state().market)?.label+' · '+state().platform,
       locate:()=>find('[data-category-action="back"]') || find('#sharedFacts')},
     manual('basis','补充商品依据','商品资料','#sharedEn','按实际规格补充英文品名、尺寸、材质和已核实依据。历史资料不作为当前商品承诺。'),

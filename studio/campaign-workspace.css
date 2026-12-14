@@ -96,7 +96,7 @@ body[data-campaign-area] #promotion-branch :is(textarea,select,.unified-select-t
 :host([data-campaign-view]) .store-catalog .product-filterbar {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 8px}
 :host([data-campaign-view]) .product-filterbar .filter-search {grid-column:1/-1}
 :host([data-campaign-view]) :is(.product-filterbar,.filters) :is(label,.unified-select,.unified-select-trigger) {min-width:0;max-width:100%;width:100%;box-sizing:border-box}
-:host([data-campaign-view]) .product-filterbar .unified-select-trigger {padding-inline:9px!important}
+:host([data-campaign-view]) :is(.product-filterbar,.product-panel .filters) .unified-select-trigger {padding-inline:8px!important;gap:6px}
 :host([data-campaign-view]) .store-catalog .text-btn {margin:2px 0 4px;min-height:32px;padding:4px 8px;border:0}
 :host([data-campaign-view]) .product-panel :is(.panel-header,.filters,.workbench-filter-actions,.product-footer) {padding:0;margin-bottom:10px}
 :host([data-campaign-view]) .product-panel .product-footer {padding-top:10px; margin-bottom:0}
@@ -233,6 +233,16 @@ body[data-campaign-area] #promotion-branch :is(textarea,select,.unified-select-t
 body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) :is(button,a,input,select,textarea):focus-visible {
   outline:3px solid #2764be!important;outline-offset:2px;scroll-margin-block:14px 86px;
 }
+@keyframes campaign-card-in {
+  from {opacity:.72;transform:translateY(5px)}
+  to {opacity:1;transform:translateY(0)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  :host([data-campaign-view]) [data-campaign-enter],
+  body[data-campaign-area] #promotion-branch [data-campaign-enter] {
+    animation:campaign-card-in .18s cubic-bezier(.2,.7,.3,1);
+  }
+}
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   :host([data-campaign-view]) :is(button,.source-card,.tree-tactic,.campaign-plan),
   body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) :is(button,.promo-result) {
@@ -242,8 +252,17 @@ body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) :is(button,a,i
   body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) :is(button:not(:disabled),.promo-result):hover {
     border-color:#8a8a81;transform:translateY(-1px);
   }
-  :host([data-campaign-view]) button:not(:disabled):active,
-  body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) button:active {transform:translateY(0)}
+}
+/* Keep pressed state visible on touch and when motion is disabled. */
+:host([data-campaign-view]) button:enabled:active,
+body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) button:enabled:active {
+  box-shadow:inset 0 0 0 2px currentColor!important;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :host([data-campaign-view]) button:enabled:active,
+  body[data-campaign-area] :is(#subnav,#promotion-branch,#ops-page) button:enabled:active {
+    transform:scale(.98);transition-duration:70ms;
+  }
 }
 @media (prefers-reduced-motion:reduce) {
   :host([data-campaign-view]) *,body[data-campaign-area] * {
