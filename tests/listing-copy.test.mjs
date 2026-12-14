@@ -84,3 +84,25 @@ test('video and promotion read saved US listing fields without mixing platforms 
   assert.equal(sampleContext(product,'tiktok','promotion').product.highlight,'');
   assert.equal(sampleContext(product,'amazon','promotion',{...edited,highlight:''}).product.highlight,'');
 });
+
+test('an empty copy can be generated explicitly without replacing saved edits or exporting blank points', () => {
+  const blank = {title:'', highlight:'', desc:' ', keywords:'', bullets:['', '']};
+  const before = structuredClone(blank);
+  assert.equal(window.FCListingCopy.present(blank),false);
+  for (const platform of ['amazon','tiktok']) {
+    const proposal = adapt(item,platform,'',blank);
+    assert.deepEqual(proposal,defaults(item,platform).copy);
+    assert.deepEqual(blank,before);
+    const custom = {...blank, title:'My saved title'};
+    assert.deepEqual(adapt(item,platform,'',custom),custom);
+    assert.doesNotMatch(exportText(custom,platform),/•/);
+  }
+});
+
+test('title suggestions respect the current category and Unicode character boundary', () => {
+  const book = {...item,cat:'Book',copyRules:{amazon:{US:{Book:{max:100}}}}};
+  const current = {...am,title:'𐐀'.repeat(105)};
+  assert.equal(adapt(book,'amazon','精简标题',current).title,'𐐀'.repeat(100));
+  assert.equal(adapt(item,'amazon','精简标题',current).title,'𐐀'.repeat(75));
+  assert.equal(current.title,'𐐀'.repeat(105));
+});

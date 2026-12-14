@@ -19,7 +19,7 @@
     desc: text('商品描述','Product Description'),
     keywords: text('搜索关键词',tt ? 'Search Keywords' : 'Search Terms')
   });
-  const present = c => Boolean(c && [c.title,c.desc,c.highlight,c.keywords,...(c.bullets || [])].some(s => s?.trim()));
+  const present = copy => window.FCListingCopy.present(copy);
   function point(value) {
     const [head, ...body] = value.split('\n');
     return body.length ? '<strong>' + escape(head) + '</strong>' + escape(body.join('\n')) : escape(head);
@@ -156,7 +156,7 @@
         const value = v.edit[key] || '';
         // Existing, untouched copy may predate a limit. Never truncate or
         // require a rewrite of unrelated fields to save an edit.
-        if (value === (m.copy?.[key] || '') && m.copy) continue;
+        if (present(m.copy) && value === (m.copy[key] || '')) continue;
         if (counter(key,value,rules).state === 'invalid') {
           v.preview = false;
           render();
@@ -174,6 +174,11 @@
     }
     async function update(m) {
       if (!m.request.trim()) {
+        const view = viewFor(m);
+        if (!view.settings) {
+          view.settings = true;
+          render();
+        }
         toast(text('请填写文案要求。','Enter your copy requirements.'));
         document.getElementById('v130-prompt')?.focus();
         return;

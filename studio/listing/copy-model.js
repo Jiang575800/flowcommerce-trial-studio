@@ -56,22 +56,31 @@
     return true;
   }
 
-  function compactTitle(title) {
+  function present(copy) {
+    return Boolean(copy && [copy.title, copy.desc, copy.highlight, copy.keywords,
+      ...(copy.bullets || [])].some(value => value?.trim()));
+  }
+
+  function compactTitle(title, max) {
     const head = title.split(/,\s+|\s+[–—|]\s+/)[0];
-    if (head.length >= 25 && head.length < title.length && characters(head) <= limits.amazon.max) return head;
+    if (characters(head) >= 25 && head !== title && characters(head) <= max) return head;
     const noun = head.split(/\s+(?:with|for|featuring)\s+/i)[0];
-    if (noun.length >= 20 && characters(noun) <= limits.amazon.max) return noun;
-    const part = Array.from(head).slice(0, limits.amazon.max + 1).join('');
-    return part.length > limits.amazon.max ? part.slice(0, part.lastIndexOf(' ') > 0 ? part.lastIndexOf(' ') : part.length) : head;
+    if (characters(noun) >= 20 && characters(noun) <= max) return noun;
+    const points = Array.from(head);
+    if (points.length <= max) return head;
+    const part = points.slice(0, max).join('').trimEnd();
+    const boundary = part.lastIndexOf(' ');
+    return boundary > 0 && points[max] !== ' ' && points[max - 1] !== ' ' ? part.slice(0, boundary) : part;
   }
 
   function adapt(item, platform, prompt, current) {
     const base = defaults(item, platform);
-    const out = structuredClone(current || base.copy);
+    // An explicitly empty record stays blank until the merchant requests a proposal.
+    const out = present(current) ? structuredClone(current) : base.copy;
     const q = prompt.replace(base.prompt, '').trim();
     if (platform === 'amazon') {
       if (/精简标题|短标题|标题短|简短标题|标题精简|标题再短|shorten (?:the )?title/i.test(q))
-        out.title = compactTitle(out.title);
+        out.title = compactTitle(out.title, rules(platform, item.cat, item.copyRules).max);
       if (/只留三条|3条|三条卖点|只要三|keep (?:only )?(?:three|3) (?:bullets|points)/i.test(q))
         out.bullets = out.bullets.slice(0, 3);
       if (/描述简短|缩短描述|精简描述|一句话描述|shorten (?:the )?description/i.test(q))
@@ -94,10 +103,10 @@
   function exportText(copy, platform) {
     const tt = platform === 'tiktok';
     return [copy.title, ...(tt || !copy.highlight ? [] : ['', 'Item Highlights', copy.highlight]),
-      '', tt ? 'Product Highlights' : 'About This Item', ...copy.bullets.map(text => '• ' + text),
+      '', tt ? 'Product Highlights' : 'About This Item', ...copy.bullets.filter(text => text.trim()).map(text => '• ' + text),
       '', 'Product Description', copy.desc, '', tt ? 'Search Keywords (seller reference)' : 'Search Terms',
       copy.keywords].join('\n');
   }
 
-  window.FCListingCopy = Object.freeze({rules, measure, defaults, upgrade, adapt, exportText});
+  window.FCListingCopy = Object.freeze({rules, measure, defaults, upgrade, present, adapt, exportText});
 })();
