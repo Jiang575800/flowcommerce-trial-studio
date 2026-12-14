@@ -3324,7 +3324,7 @@ async function paint(cv,x,tt,kind,idx,data){
  rect(c,X,330,W,1,darkEnd?mix(ink,.45):mix(ink,.65));
  x.facts.forEach((a,i)=>text(c,a,X,354+i*49,W,42,28,z,'small','left',1))
 }
-function strip(x,tt,d){if(!tt)return liveA(x,d);return [0,1,2].map((n)=>'<canvas role="img" data-q130="r" data-ix="'+n+'" aria-label="'+e(tt?d.rich.rows[n].t:n===1?d.rich.rows.slice(1,4).map(r=>r.t).join(' · '):d.rich.rows[n?4:0].t)+'"></canvas>').join('')}
+function strip(x,tt,d){if(!tt)return liveA(x,d);return [0,1,2].map((n)=>'<canvas role="img" width="1000" height="1130" data-q130="r" data-ix="'+n+'" aria-label="'+e(tt?d.rich.rows[n].t:n===1?d.rich.rows.slice(1,4).map(r=>r.t).join(' · '):d.rich.rows[n?4:0].t)+'"></canvas>').join('')}
 function stage(x,tt,d,which,price,includeFilm=true){
  const cp=d.copy,thumbs=d.gallery.map((s,i)=>'<button type="button" class="v130-mini" data-vpic="'+i+'" aria-pressed="'+(i===which)+'" aria-label="图片 '+(i+1)+'"><canvas data-q130="g" data-ix="'+i+'"></canvas></button>').join('');
  const view=window.FCListingCopyView;
@@ -3602,7 +3602,20 @@ document.addEventListener('click',async ev=>{
    view.editing=!view.editing;
   }else if(a==='visual-settings')view.settings=!view.settings;
   else view.index=i;
-  return reroot()
+  reroot();
+  if(st===4){
+   // The sticky footer can hide newly opened controls on shorter screens.
+   const target=a==='edit-visual'&&view.editing?$('.lc-rich .lc-selector-bar'):
+    a==='visual-settings'&&view.settings?$('.lc-settings'):null;
+   // Wait for translated labels to wrap before measuring the panel.
+   if(target)requestAnimationFrame(()=>{
+    if(!target.isConnected)return;
+    const edge=$('.actions')?.getBoundingClientRect().top??window.innerHeight;
+    if(target.getBoundingClientRect().bottom>Math.min(edge,window.innerHeight))
+     target.scrollIntoView({block:'center',behavior:'instant'});
+   });
+  }
+  return
  }
  if(a==='reset'||a==='append'){
    const input=$('#v130-prompt');if(!input)return;

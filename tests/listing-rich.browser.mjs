@@ -85,6 +85,34 @@ async function checkNarrowLayout() {
   await locale.selectOption(previous);
 }
 
+async function checkOpenedControls() {
+  if (await find('[data-w130="visual-settings"]').getAttribute('aria-expanded') === 'true') await act('visual-settings');
+  const locale = page.locator('#ui-language'), previous = await locale.inputValue();
+  await locale.selectOption('en');
+  const reachable = async el => {
+    await new Promise(requestAnimationFrame);
+    const box = el.getBoundingClientRect();
+    return el.contains(el.getRootNode().elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+  };
+  for (const [width,height] of [[1024,768],[390,844]]) {
+    await page.setViewportSize({width,height});
+    await page.locator('#content:has(> #fc-content)').evaluate(el => el.scrollTop = 0);
+    await act('edit-visual');
+    await find('.lc-rich canvas').last().and(find('[data-valid="1"]')).waitFor();
+    const buttons = await find('.lc-rich .lc-selector-bar button').all();
+    assert.ok(buttons.length);
+    for (const button of buttons) assert.ok(await button.evaluate(reachable),await button.innerText());
+    await act('edit-visual');
+    await act('visual-settings');
+    await find('.lc-rich canvas').last().and(find('[data-valid="1"]')).waitFor();
+    assert.ok(await find('#v130-prompt').evaluate(reachable),'production instructions obscured');
+    assert.ok(await find('.lc-settings [data-w130="regen"]').evaluate(reachable),'update button obscured');
+    await act('visual-settings');
+  }
+  await page.setViewportSize({width:1440,height:1024});
+  await locale.selectOption(previous);
+}
+
 async function checkContent(platform) {
   const tt = platform==='tiktok';
   const expected = tt ? ['FC-12-A02','FC-12-A03','5'] : ['FC-12-O02','FC-12-A01','FC-12-A03','4','FC-12-O05'];
@@ -143,6 +171,7 @@ async function checkContent(platform) {
 try {
   for (const platform of ['amazon','tiktok']) {
     await references(platform);
+    await checkOpenedControls();
     await checkContent(platform);
     console.log(platform,'selected competitors, saved edits, images, downloads, buyer and restore verified');
   }
