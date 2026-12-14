@@ -65,5 +65,20 @@ for (const mode of ['public','local']) {
     assert.equal(mobile.res.copy.desc,'My own description.');
     assert.equal(mobile.res.copy.highlight,undefined);
     assert.equal(JSON.stringify(legacy),original);
+
+    for (const platform of ['amazon','tiktok']) {
+      const i = Number(platform === 'tiktok');
+      const custom = target.prompts[i][0].replace('三个小网袋','3 个小网袋').replace('两三天','两天');
+      const chosen = {title:'My edit',keywords:'',bullets:[],desc:'',highlight:''};
+      const work = {copyRevision:1,p:[custom + '\nKeep this note.'],ran:{2:custom},res:{copy:structuredClone(chosen)}};
+      assert.equal(copy.upgrade(work,target,platform),true);
+      assert.equal(work.p[0], work.ran[2] + '\nKeep this note.');
+      assert.doesNotMatch(work.p[0],/材质资料对不上|别写皮革/);
+      assert.match(work.p[0], i ? /出差两天/ : /3 个小网袋/);
+      assert.deepEqual(work.res.copy,chosen);
+      work.p[0] = '这是我写的要求，别写皮革。';
+      assert.equal(copy.upgrade(work,target,platform),false);
+      assert.equal(work.p[0], '这是我写的要求，别写皮革。');
+    }
   });
 }

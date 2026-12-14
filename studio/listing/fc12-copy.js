@@ -9,6 +9,8 @@
   item.copyDefaults = {
     amazon: {
       revision: 1,
+      promptRevision: 2,
+      legacyPromptParts: [['不要把这款叫皮包，材质资料对不上。', '']],
       prompt: "突出旅行收纳、分区整理和快速取物。结合旅行装洗护用品、电动剃须刀和牙膏等实际使用场景，介绍内部网袋、独立前袋和侧提手的便利性。语言自然、简洁，符合美国消费者的阅读习惯。",
       promptEnglish: "Focus on packing for travel, organizing toiletries and finding things quickly. Use travel-size toiletries, an electric shaver and toothpaste to show how the interior mesh pockets, separate front pocket and side handle help. Keep the wording natural and concise for US shoppers.",
       copy: {
@@ -27,6 +29,8 @@
     },
     tiktok: {
       revision: 1,
+      promptRevision: 2,
+      legacyPromptParts: [['中号尺寸要有，别写皮革。', '中号尺寸要有。']],
       prompt: "面向经常出差、旅行和健身的消费者，突出小巧实用、分类收纳和随手取物的特点。使用简短、直观的英文表达，通过日常使用场景展示商品价值，适合移动端快速浏览。",
       promptEnglish: "Write for frequent business travelers, vacationers and gym-goers. Show how the compact bag keeps items organized and within easy reach in everyday situations. Use short, direct English that’s easy to scan on mobile.",
       copy: {
