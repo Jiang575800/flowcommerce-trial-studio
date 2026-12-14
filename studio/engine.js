@@ -4326,6 +4326,10 @@ function videoContext(){
    .slice(0,9).map(id=>({url:src(id),label:aname(id)}));
   base.facts={...S.specs25,...S.f};
  }
+ if(window.FCVideoLab){
+  base.album=S.photos.filter(id=>src(id)).map(id=>({id,url:src(id),label:aname(id)}));
+  base.facts={...S.specs25,...S.f};
+ }
  if(item)return {...base,film:F31.film()};
  const shots=isTikTok()?ttStory():makeStory();
  const frames=Math.round(shots.reduce((sum,sh)=>sum+sh.seconds,0)*24);

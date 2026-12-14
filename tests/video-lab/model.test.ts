@@ -1,0 +1,28 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import vm from 'node:vm'
+import {readFileSync} from 'node:fs'
+const window:any={}
+vm.runInNewContext(readFileSync(new URL('../../studio/video-lab/model.js',import.meta.url),'utf8'),{window,crypto,TextEncoder,structuredClone})
+const m=window.FCVideoLab
+test('相册顺序独立于稳定引用，已编辑资料优先，未指定的相册图片不自动全选',async()=>{
+  const list=Array.from({length:13},(_,i)=>({file:'photo'+i,asset_id:'id'+i,revision:'r1',role:i===6?'core':'detail'}))
+  const preset={album:list,order:['id6','id3','id1'],defaults:{product_title:'initial'}}
+  const ctx={productId:'x',product:{facts:{name:'edited'},sku:'xx'},entry:'promotion',platform:'tiktok',
+    intake:{album:list.map(x=>({url:x.file})).reverse(),variantId:'blue',shopId:'store'}}
+  const photos=await m.album(ctx,preset)
+  assert.equal(photos.length,13)
+  const input=m.input(ctx,preset,photos)
+  assert.equal(input.product_title,'edited')
+  assert.equal(input.assets.map(a=>a.asset_id).join(','),preset.order.join(','))
+  assert.equal(input.target.aspect_ratio,'9:16')
+  assert.equal(m.identity(ctx).variant,'blue')
+  assert.equal(m.identity(ctx).shop,'store')
+})
+test('把精确剪辑时长转换为可编辑秒数时不改写原成片',()=>{
+  const f={shots:[{shot_id:'a',title:'A',start:0,end:1.54,caption:'A'}]}
+  const draft=m.archiveCreative(f)
+  m.retime(draft,draft.shots[0],2000)
+  assert.equal(f.shots[0].end,1.54)
+  assert.equal(draft.subtitles[0].out_ms,2000)
+})
