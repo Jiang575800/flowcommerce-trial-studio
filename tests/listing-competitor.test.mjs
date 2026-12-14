@@ -63,3 +63,21 @@ for (const [mode,source] of [['public',displayStudio(data)],['local',data]]) {
     assert.equal(present(bundle.ttRefs[0],null,'tiktok').sales.label,'97.4K');
   });
 }
+
+test('manual product IDs are stable across slugs, hosts and tracking parameters', () => {
+  for (const link of ['https://www.amazon.com/X/dp/B0CMLFBTHK?tag=test',
+    'https://amazon.com/gp/product/b0cmlfbthk','https://m.amazon.com/gp/aw/d/B0CMLFBTHK']) {
+    assert.equal(productId(link,'amazon'),'B0CMLFBTHK');
+    assert.equal(productId(link,'tiktok'),'');
+  }
+  const id = '1731830171066208472';
+  for (const link of ['https://shop.tiktok.com/us/pdp/bag/'+id,'https://www.tiktok.com/view/product/'+id+'?a=1']) {
+    assert.equal(productId(link,'tiktok'),id);
+    assert.equal(productId(link,'amazon'),'');
+  }
+  for (const link of ['','abc','http://amazon.com/dp/B0CMLFBTHK','https://amazon.com/',
+    'https://amazon.com.evil.example/dp/B0CMLFBTHK','https://amazon.com/dp/X','https://amazon.de/dp/B0CMLFBTHK',
+    'https://www.tiktok.com/view/product/123','https://shop.tiktok.com/uk/pdp/'+id]) {
+    for (const platform of ['amazon','tiktok']) assert.equal(productId(link,platform),'');
+  }
+});

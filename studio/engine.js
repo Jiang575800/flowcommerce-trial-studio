@@ -1176,7 +1176,7 @@ function ttResearchPage(){
  const archive=ttBag()&&D().researchSource==='sample';
  const source=case25()?catalogNote25():archive?'<p class="small">2026-12-04 美国站存档。10 款样本从 65 个候选中按公开单品累计已售显示值选取，各快照时间不同。</p>':'';
  const result=referenceList(ttCard,source);
- const manual='<details class="form-fold manual-ref"><summary>添加 TikTok Shop 参考商品</summary><div class="inputgrid">'+field('商品名称',input('id="manualRefName"'))+field('美国站商品页',input('id="manualRefUrl"','','https://shop.tiktok.com/us/pdp/…','url'))+field('值得参考的做法',area('id="manualRefNote"','',2),true)+'</div>'+button('addReference','加入参考清单','quiet')+'</details>';
+ const manual=button('addReference',window.FCCompetitorUI.t('＋ 添加竞品','＋ Add competitor'),'quiet');
  return '<div class="stack">'+promptBox('research','竞品检索提示词',case25()?catalogPrompt25():mode==='live'?'检索当前 TikTok Shop 市场的商品页并保留来源。':ttBag()?'离线演示读取本机双肩包存档。':'可使用自己的参考链接，或在实时模式检索。')+result+manual+'</div>';
 }
 const ttFeatures={
@@ -1359,7 +1359,7 @@ function researchPage(){
  const d=D(),hasArchive=S.type==='BACKPACK',archive=d.researchSource==='sample'&&hasArchive;
  const source=case25()?catalogNote25():archive?'<p class="small">Amazon.com 电脑双肩包榜单 · 2026-12-04。按类目榜位排序。 '+link(B.archive,'查看原榜单')+'</p>':'';
  const result=referenceList(referenceCard,source);
- const manual=`<details class="form-fold manual-ref"><summary>添加自己的竞品参考</summary><div class="inputgrid">${field('商品名称',input('id="manualRefName"'))}${field('商品详情页链接',input('id="manualRefUrl"','','https://','url'))}${field('值得参考的做法',area('id="manualRefNote"','',2),true)}</div>${button('addReference','加入参考清单','quiet')}</details>`;
+ const manual=button('addReference',window.FCCompetitorUI.t('＋ 添加竞品','＋ Add competitor'),'quiet');
  return `<div class="stack">${promptBox('research','竞品检索提示词',case25()?catalogPrompt25():mode==='live'?'根据商品类型在所选站点检索，保留可打开的来源。':hasArchive?'离线演示可读取美国站电脑双肩包存档。':'此类目可添加自己的参考商品，或在实时 GPT 模式联网检索。')}${result}${manual}</div>`;
 }
 function copyField(key,label,rows=2){const d=D(),c=d.copy,lock=d.locks[key];return `<div class="copyfield ${lock?'locked':''}"><div class="row spread"><label for="cp-${key}"><strong>${h(label)}</strong></label><label class="choice lock"><input type="checkbox" data-lock="${key}" ${lock?'checked':''}>锁定</label></div>${area('id="cp-'+key+'" data-copy="'+key+'" '+(lock?'readonly':''),c[key],rows)}</div>`}
@@ -2660,11 +2660,16 @@ if(act==='moreTypes'){const list=$('#typeOptions'),top=list.scrollTop;searchLimi
 if(act==='jumpFields'){const more=$('.more-fields');if(more)more.open=true;const first=$('[data-source-field]');first?.closest('.form-section')?.scrollIntoView({block:'start'});first?.focus({preventScroll:true});return}
 if(act==='extractFacts')return guarded(prefillFacts);
 if(act==='addReference'){
- const url=safeWeb($('#manualRefUrl').value.trim()),name=$('#manualRefName').value.trim(),note=$('#manualRefNote').value.trim();
- if(!name||!channelReferenceURL(url)){toast('请填写名称和当前 '+platformName()+' 站点的商品页链接。');return}
- if((d.refs||[]).some(r=>r.url===url)){toast('这款商品已在清单中');return}
- const ident='ref-'+Date.now();const item={id:ident,manual:true,short:name,brand:'商家参考',url,title:name,insight:note,source:marketLabel(),date:new Date().toLocaleDateString('sv-SE'),pictures:[],shots:[],metric:'商家提供的链接，未核验排名或销量。'};
- if(!d.refs)d.refs=[];d.refs.push(item);setReferenceSelection(d,[...d.selected,ident]);mark(1);save();render();toast('已加入当前品类的参考清单');return
+ const {add,t}=window.FCCompetitorUI;
+ add($('#body'),el,{platform:S.channel,market:S.site,refs:d.refs||[],save(item){
+  if(d!==D()||busy||!channelReferenceURL(item.url))throw Error();
+  const previous={refs:d.refs,selected:d.selected,done:d.done,stale:d.stale,excludedStoryVideos:d.excludedStoryVideos};
+  d.refs=[...(d.refs||[]),item];d.done=[...d.done];d.stale=[...d.stale];
+  setReferenceSelection(d,[...d.selected,item.id]);mark(1);
+  if(!save()){Object.assign(d,previous);throw Error()}
+  render();toast(t('已添加并选中竞品','Competitor added and selected'));
+ }});
+ return;
 }
 if(act==='editCreative'){const editor=$('#creativeEditor');editor.open=true;editor.scrollIntoView({block:'start'});editor.querySelector('input[data-module="title"]')?.focus({preventScroll:true});return}
 if(act==='generate'&&case25()&&d.stage===1){
