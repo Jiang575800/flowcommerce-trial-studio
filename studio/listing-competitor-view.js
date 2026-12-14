@@ -191,5 +191,5 @@
     root.append(toolbar,grid,empty);
     container.replaceChildren(root);
   }
-  window.FCCompetitorView = Object.freeze({mount});
+  window.FCCompetitorView = Object.freeze({mount,link});
 })();
