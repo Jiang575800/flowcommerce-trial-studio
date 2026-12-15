@@ -9,7 +9,7 @@ export function planner(db){
     const {owner,key,snap}=scope,asset=id=>db.asset(owner,key.product,id)
     const orders=[],rows=base.blocks,selected=rows.filter(b=>b.section===spec.section&&(!spec.ids.length||spec.ids.includes(b.id)))
     check(selected.length&&(!spec.ids.length||selected.length===spec.ids.length),'请选择当前章节内的内容')
-    const observations=rows.filter(b=>b.kind==='vision').map(b=>b.fields)
+    const observations=rows.filter(b=>b.kind==='vision'&&b.refs[0]===snap.sources[0]).map(b=>b.fields)
     const add=order=>orders.push({id:uuid(),section:spec.section,...order})
     const result={orders,units:[],snap,base:base.id,spec,source:sha(snap)}
     if(spec.mode==='vision'){
@@ -79,7 +79,7 @@ export function planner(db){
     }else if(spec.mode==='vision'){
       const o=orders[0],fields=job.observation||o.output
       if(o)db.put('vision',{owner,id:o.cache,scope,fields})
-      rows.find(b=>b.kind==='vision').fields=fields
+      Object.assign(rows.find(b=>b.kind==='vision'),{fields,refs:snap.sources.slice(0,1)})
     }else if(spec.mode==='image'){
       for(const o of orders){
         const b=find(o.block)

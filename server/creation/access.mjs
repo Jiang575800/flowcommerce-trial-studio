@@ -4,6 +4,7 @@ import {once} from 'node:events'
 import {check,sha} from './domain.mjs'
 
 export async function openEndpoint(local,token) {
+  if(typeof token==='function')token=await token()
   const {default:ngrok}=await import('@ngrok/ngrok')
   const session=await new ngrok.SessionBuilder().authtoken(token).reconnectMaxAttempts(2).connect()
   try{

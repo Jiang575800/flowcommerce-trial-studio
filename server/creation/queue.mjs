@@ -30,9 +30,22 @@ export function estimate(orders,all=[],caps=defaults,history=[]){
 }
 const bucket=o=>[o.kind,o.section,o.duration||0,o.ratio,o.long].join('/')
 const nextCheck=wait=>Date.now()+Math.max(wait||0,5000+Math.random()*5000)
-export function queue(db,api,publisher,finish,cap=defaults){
+export function queue(db,api,publisher,finish,cap=defaults,accountId){
+  const belongs=row=>!accountId||row.account===accountId
   const {get,put,atomic,list}=db,grants=new Map(),running=new Set()
-  let timer,stopped=false
+  let reconciling=false
+  async function reconcile(){
+    if(!api.charge||reconciling)return
+    reconciling=true
+    try{
+      const now=Date.now()
+      const o=list('order').find(o=>belongs(o)&&o.state==='done'&&o.upstream&&o.cost==null&&!o.reconciled&&o.ended<now-3000)
+      if(!o)return
+      const cost=await api.charge(o.upstream)
+      if(!stopped)put('order',{...get('order',o.id),cost,reconciled:Date.now(),billing:cost==null?'unmatched':'confirmed'})
+    }catch{}finally{reconciling=false}
+  }
+  let timer,billing,stopped=false
   const update=(o,more)=>put('order',{...o,...more})
   const ordersFor=job=>job.orders.map(id=>get('order',id))
   function enqueue(job,orders,budget,account){
@@ -56,14 +69,15 @@ export function queue(db,api,publisher,finish,cap=defaults){
   }
   function claim(){
     return atomic(()=>{
-      const now=Date.now(),all=list('order',undefined,null,true).reverse()
+      const now=Date.now(),inflight=list('order',undefined,null,true)
+      const all=inflight.filter(belongs).reverse()
       for(const o of all){
         if(!o.lease||o.lease>now)continue
         o.state=({submitting:'unknown',preparing:'waiting',polling:'pending',downloading:'download'})[o.state]||o.state
         o.lease=null;put('order',o)
       }
-      if(!all.length&&!db.list('job',undefined,null,true).length)return
-      const jobs=list('job',undefined,null,true).reverse()
+      const jobs=list('job',undefined,null,true).filter(belongs).reverse()
+      if(!jobs.length&&!all.length)return
       for(const job of jobs){
         if(job.state==='assembling'&&job.lease>now)continue
         const orders=ordersFor(job)
@@ -82,7 +96,7 @@ export function queue(db,api,publisher,finish,cap=defaults){
       if(polling)return update(polling,{state:'polling',lease:now+60000,worker:uuid()})
       const download=all.find(o=>o.state==='download')
       if(download&&all.filter(o=>o.state==='downloading').length<3)return update(download,{state:'downloading',lease:now+700000,worker:uuid()})
-      const busy=all.filter(o=>active.has(o.state))
+      const busy=inflight.filter(o=>active.has(o.state))
       if(busy.length>=cap.global)return
       const possible=all.filter(o=>{
         if(o.state!=='waiting'||o.after?.some(id=>get('order',id)?.state!=='done'))return false
@@ -91,9 +105,11 @@ export function queue(db,api,publisher,finish,cap=defaults){
         if(limit&&limit.n<cap[ch]&&now-limit.until>60000)put('limit',{id:ch,n:limit.n+1,until:now})
         return busy.filter(b=>channel(b)===ch).length<(limit?.n||cap[ch])
       })
-      const picked=possible.sort((a,b)=>(get('turn',a.scope)?.time||0)-(get('turn',b.scope)?.time||0))[0]
+      const turn=(key)=>get('turn',key)?.time||0
+      const picked=possible.sort((a,b)=>turn(a.owner)-turn(b.owner)||turn(a.scope)-turn(b.scope))[0]
       if(!picked)return
       put('turn',{id:picked.scope,time:now})
+      if(picked.owner)put('turn',{id:picked.owner,time:now})
       return update(picked,{state:'preparing',lease:now+180000,worker:uuid(),started:now})
     })
   }
@@ -145,7 +161,7 @@ export function queue(db,api,publisher,finish,cap=defaults){
       }else {
         const data=await api.query(o)
         if(data.failed)write({state:'failed',ended:Date.now()})
-        else if(data.pending){write({state:'pending',next:nextCheck(data.wait)});release=false}
+        else if(data.pending){write({state:'pending',errors:0,next:nextCheck(data.wait)});release=false}
         else {
           if(o.state==='polling'){
             write({state:'download'})
@@ -196,7 +212,7 @@ export function queue(db,api,publisher,finish,cap=defaults){
       return put('job',{...job,state:'waiting',read:false,started:Date.now(),ended:null})
     })
   }
-  return {enqueue,ordersFor,recover,claim,execute,tick,start(){timer=setInterval(tick,800).unref();tick()},async close(){
-    stopped=true;clearInterval(timer);await Promise.allSettled([...running]);await publisher.close()
+  return {enqueue,ordersFor,recover,claim,execute,tick,start(){timer=setInterval(tick,800).unref();billing=setInterval(reconcile,30000).unref();tick()},async close(){
+    stopped=true;clearInterval(timer);clearInterval(billing);await Promise.allSettled([...running]);await publisher.close()
   }}
 }

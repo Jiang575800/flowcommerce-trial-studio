@@ -157,6 +157,13 @@ window.FCCreation=(()=>{
       s.scope=scope
       await refresh(s)
       if(!node.isConnected)return
+      if(s.source.merchant&&s.snap.sources.length===0){
+        const updated=build(s.source,s.key.purpose).snap
+        if(Object.keys(updated.facts).length&&JSON.stringify(s.snap.facts)!==JSON.stringify(updated.facts)){
+          await send(s,'sources',{snap:{...updated,ratio:s.snap.ratio},revision:s.head.id})
+          s.snap.facts=updated.facts
+        }
+      }
       if(pending?.scope===scope)return openTask(s,pending)
       if(s.adopted[section]||section==='preview'&&Object.keys(s.adopted).length||s.head.parent&&s.head.label!=='V2'&&section!=='vision')s.expanded=true
       draw(s)

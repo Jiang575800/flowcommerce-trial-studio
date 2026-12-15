@@ -96,7 +96,7 @@ window.FCBook=(()=>{
     const v=saved||{price:cents(source.price),cost:cents(p.cost),profit:cents(p.profit),daily:cents(p.daily),days:+p.days||7,
       shareBp:cents(p.share),rateBp:cents(p.rate),cvrBp:cents(p.cvr),target:cents(p.roi),samples:+p.sample||0,fee:cents(p.fee)}
     const valid=keys=>keys.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)
-    const commission=v.shareBp===0?0:valid(['price','rateBp','shareBp'])?Math.round(v.price*v.rateBp*v.shareBp/1e8):null
+    const commission=v.shareBp===0?0:valid(['price','rateBp','shareBp'])?Number((BigInt(v.price)*BigInt(v.rateBp)*BigInt(v.shareBp)+50000000n)/100000000n):null
     const room=commission!==null&&valid(['price','cost','profit'])?v.price-v.cost-v.profit-commission:null
     return {v,commission,room,week:valid(['days','daily'])?v.daily*v.days:null,
       cpc:room>0&&valid(['cvrBp'])?Math.floor(room*v.cvrBp/10000):null,ratio:room>0?v.price/room:null,

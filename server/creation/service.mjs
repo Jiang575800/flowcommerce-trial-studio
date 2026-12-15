@@ -29,11 +29,11 @@ function media(buf,mime,req){
 }
 export function createService(env=process.env,inject={}){
   const db=store(env.FC_CREATION_DIR||join(process.cwd(),'.demo-data','creation'))
-  const key=env.NIGUANG_API_KEY||env.NG_API_KEY
+  const key=env.FLOW_PUBLIC_STATIC_DEMO!=='1'&&(!env.FLOW_LISTEN_HOST||env.FLOW_LISTEN_HOST==='127.0.0.1')&&(env.NIGUANG_API_KEY||env.NG_API_KEY)
   const publisher=inject.publisher||localPublisher(env.NGROK_AUTHTOKEN)
   const api=inject.api||provider(key)
   const {get,list,put}=db,{plan,finish}=planner(db),cap=limits(env)
-  const worker=queue(db,api,publisher,finish,cap)
+  const worker=queue(db,api,publisher,finish,cap,sha(key||'offline'))
   const budget=Math.floor(Number(env.FC_CREATION_BUDGET_CNY||10)*1000000)
   if(!inject.manual)worker.start()
   function derive(scope,base,rows,label,extras={},activate=true){
@@ -66,8 +66,9 @@ export function createService(env=process.env,inject={}){
   }
   function task(job){
     const scope=get('scope',job.scope),result=get('proposal',job.proposal)
+    const unavailable=job.state==='running'&&worker.ordersFor(job).some(o=>o.state==='pending'&&o.errors>=5)
     return {id:job.id,scope:job.scope,key:scope.key,name:job.snap.name,section:job.spec.section,revision:job.base,
-      state:job.state,started:job.started,ended:job.ended,eta:job.eta,read:job.read,proposal:result?.state,
+      state:unavailable?'unknown':job.state,started:job.started,ended:job.ended,eta:job.eta,read:job.read,proposal:result?.state,
       missing:job.state==='failed'&&worker.ordersFor(job).some(o=>['failed','held','invalid'].includes(o.state))}
   }
   async function route(req,url,owner,input,paid){
@@ -81,6 +82,15 @@ export function createService(env=process.env,inject={}){
       return once(()=>task(put('job',{...job,read:true})))
     }
     if(area==='resolve'&&!read)return once(()=>resolve(owner,input))
+    if(area==='campaigns'&&sid==='views'&&!read){
+      const ids=z.array(id).max(60).parse(input.scopes)
+      return {items:ids.map(sid=>{
+        const s=db.require('scope',sid,owner)
+        return {id:sid,key:s.key,name:s.snap.name,head:s.head,adopted:s.adopted,
+          sections:get('edition',s.head).blocks.reduce((map,b)=>({...map,[b.section]:(map[b.section]||0)+1}),{}),
+          tasks:list('job',owner,sid).map(task)}
+      })}
+    }
     check(area==='scopes','入口不存在',404)
     const scope=db.require('scope',sid,owner)
     const scoped=(k,id)=>{
@@ -129,7 +139,8 @@ export function createService(env=process.env,inject={}){
       if(music)check(input.authorized===true&&(buf.subarray(0,3).toString()==='ID3'||(buf[0]===255&&(buf[1]&224)===224)),'请选择已授权的 MP3')
       const data=music?buf:await jpeg(buf)
       return once(()=>{
-        const a=db.save(owner,scope.key.product,data,music?'audio':'jpg')
+        const raw=!music&&db.save(owner,scope.key.product,buf,'original')
+        const a=db.save(owner,scope.key.product,data,music?'audio':'jpg',raw?{source:raw.id}:{})
         return {id:a.id,revision:a.revision,digest:a.digest}
       })
     }
@@ -157,12 +168,16 @@ export function createService(env=process.env,inject={}){
       check(!needs||paid,'生成服务暂不可用',503)
       const account=needs?await api.account():emptyAccount
       return once(()=>{
-        if(recovery)return task(worker.recover(scoped('job',rid),input.confirm,account,budget))
+        if(recovery){
+          check(row.account===sha(key||'offline'),'请使用原任务的服务配置',409)
+          return task(worker.recover(scoped('job',rid),input.confirm,account,budget))
+        }
+        if(row.job)return task(scoped('job',row.job))
         check(row.expires>Date.now()&&row.source===sha(get('scope',sid).snap),'资料或计划已更新，请重新确认',409)
         check(!row.orders.some(o=>o.refs?.length)||input.authorize===true,'请确认参考图授权')
         const intent=sha([owner,sid,row.base,row.spec,row.source])
         const existing=list('job',owner,sid).find(j=>j.intent===intent&&(!j.ended||j.state==='unknown'||j.started+60000>Date.now()||get('proposal',j.id)?.state==='pending'))
-        if(row.job||existing)return task(row.job?scoped('job',row.job):existing)
+        if(existing)return task(existing)
         const job={...row,id:uuid(),account:sha(key||'offline'),intent,product:scope.key.product,authorized:!!input.authorize}
         put('plan',{...row,job:job.id})
         return task(worker.enqueue(job,row.orders,budget,account))
@@ -183,9 +198,27 @@ export function createService(env=process.env,inject={}){
         if(!scope.snap.sources.length&&snap.sources.length)for(const e of list('edition',owner,sid))if(e.master&&!e.originalSource)put('edition',{...e,originalSource:snap.sources[0]})
         return {source:sha(snap)}
       }
+      if(action==='video-bindings'){
+        validHead()
+        const saved=scoped('proposal',input.proposal)
+        check(saved.state==='accepted'&&saved.units?.length,'请选择已审核成片')
+        const src=edition(saved.edition),film=src.blocks.find(b=>b.kind==='film')
+        check(asset(film.asset).ext==='mp4')
+        const storyboard=rows=>sha(rows.filter(b=>b.kind==='shot'))
+        check(storyboard(src.blocks)===storyboard(head.blocks),'成片与当前分镜不同，请先恢复对应版本')
+        return {id:derive(scope,head,head.blocks.map(b=>b.kind==='film'?film:b),'关联成片',{units:saved.units}).id}
+      }
       if(action==='records'){
         const record=records.parse(input.record)
         check(!Object.entries(record.numbers).some(([k,v])=>/Bp$/.test(k)&&v>10000))
+        if(record.type==='performance'){
+          check(record.window&&record.note,'请填写归因窗口和数据来源')
+          const prior=list('record',owner,sid).find(r=>r.type===record.type&&r.target===record.target&&r.window===record.window&&r.note===record.note)
+          if(prior){
+            check(sha(prior.numbers)===sha(record.numbers),'本期已有不同记录，请确认数据源',409)
+            return prior
+          }
+        }
         return put('record',{...record,id:uuid(),owner,scope:sid,created:Date.now()})
       }
       if(action==='references'){

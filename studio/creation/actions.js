@@ -42,7 +42,10 @@ window.FCCreationActions=(()=>{
     const fresh=build(s.source,s.key.purpose).snap
     fresh.ratio=select(s,'ratio')?.value||s.snap.ratio
     fresh.sources=s.snap.sources
-    if(force||!fresh.sources.length)fresh.sources=[await upload(s,s.source.photos[s.core||0])]
+    if(force||!fresh.sources.length){
+      const src=s.source.photos[s.core||0]
+      if(src)fresh.sources=[await upload(s,src)]
+    }
     await send(s,'sources',{snap:fresh,revision:s.head.id})
     s.snap=fresh
   }
@@ -86,8 +89,8 @@ window.FCCreationActions=(()=>{
       html+='<article><h2>'+h(b.label)+'</h2>'+content+'</article>'
     }
     if(tabs.indexOf(s.section)>=7){
-      const amounts=FCBook.money(s.source,s.records)
-      html+='<article><h2>'+t('预算与利润','Budget & profit')+'</h2>'+h(s.node.querySelector('.fc-metrics')?.innerText||'')+'</article>'
+       html+='<article><h2>'+t('预算与利润','Budget & profit')+'</h2>'+h(s.node.querySelector('.fc-metrics')?.innerText||'')+'</article>'
+      for(const r of s.records)if(r.type!=='budget')html+='<article>'+h(FCCreationView.measure(r))+'</article>'
       for(const r of s.references)html+='<article>'+h(r.blocks.map(lines).join('\n'))+'</article>'
     }
     download(new Blob([html+'</html>'],{type:'text/html'}),s.key.product+'-'+s.key.platform+'-'+s.section+'.html')
@@ -239,11 +242,19 @@ window.FCCreationActions=(()=>{
       await send(s,'records',{record:{type:'budget',target:'current',numbers}})
       s.budget=false;await refresh(s,revision)
     }
-    if(action==='record'){
-      const note=prompt(t('输入真实发布、授权、寄样或复盘记录','Enter a verified update'))
-      if(!note)return
-      await send(s,'records',{record:{type:'receipt',target:s.section,note,window:new Date().toLocaleDateString()}})
-      await refresh(s,revision)
+    if(action==='record')s.recording=!s.recording
+    if(action==='saveRecord'){
+      const note=select(s,'note').value.trim(),window=select(s,'period').value.trim()
+      if(!note||!window)throw Error(t('请补充来源和时间范围','Enter the source and dates'))
+      const type=select(s,'recordType').value,numbers={}
+      if(type==='performance')for(const k of ['spend','revenue','orders','clicks','refunds']){
+        const el=select(s,k)
+        if(!el.reportValidity())return
+        numbers[k]=el.value===''?null:Math.round(+el.value*(['orders','clicks'].includes(k)?1:100))
+      }
+      const record={type,window,note,numbers,target:select(s,'recordTarget').value}
+      await send(s,'records',{record})
+      s.recording=false;await refresh(s,revision)
     }
     if(action==='pin'){
       const refs=['copy','gallery','rich','film'].filter(k=>s.adopted[k])

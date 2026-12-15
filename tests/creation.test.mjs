@@ -71,7 +71,7 @@ test('two worker connections share global cap, classes, throttle and dependencie
   const other=open(),owner='merchant'
   const entry=(kind,n,after=[])=>({kind,id:kind+n,after,duration:3})
   for(const kind of ['video','image','text','vision']){
-    const job={owner,scope:kind,product:'test',id:kind,account:'test'}
+    const job={owner,scope:kind,product:'test',id:kind,account:sha('offline')}
     worker.enqueue(job,Array.from({length:10},(_,i)=>entry(kind,i,i===9?[kind+0]:[])),100000000,account)
   }
   const seen=[]
@@ -91,7 +91,7 @@ test('two worker connections share global cap, classes, throttle and dependencie
 })
 test('definitive rate limit reduces the shared channel and never automatically pays again',async t=>{
   const {worker,db}=setup(t,{...api,async submit(){throw Object.assign(Error(),{http:429,wait:42000})}})
-  worker.enqueue({id:'A',scope:'A',owner:'A'},[{kind:'text',prompt:'x',id:'A'}],1000000,account)
+  worker.enqueue({id:'A',scope:'A',owner:'A',account:sha('offline')},[{kind:'text',prompt:'x',id:'A'}],1000000,account)
   await worker.execute(worker.claim())
   a.equal(db.get('limit','text').n,2)
   a.ok(db.get('limit','text').until-Date.now()>39000)

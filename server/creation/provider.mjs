@@ -99,5 +99,15 @@ export function provider(key,send=fetch){
     const url=kind==='image'?(j.data?.[0]?.url||j.url||j.result?.url||j.images?.[0]?.url):(j.video_url||j.data?.video_url||j.data?.[0]?.url)
     return {url}
   }
-  return {account,submit,query,download}
+  // Reconcile only entries explicitly tied to this provider request. Never infer a
+  // price from a nearby timestamp when several products are generating together.
+  async function charge(upstream){
+    if(!upstream)return null
+    const {json}=await call('/api/log/token')
+    const rows=Array.isArray(json.data)?json.data:json.data?.items||[]
+    const found=rows.filter(r=>r.type===2&&[r.request_id,r.task_id].includes(upstream))
+    if(found.length!==1||!Number.isSafeInteger(found[0].quota))return null
+    return found[0].quota*2
+  }
+  return {account,submit,query,download,charge}
 }

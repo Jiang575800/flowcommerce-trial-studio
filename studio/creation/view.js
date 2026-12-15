@@ -107,12 +107,37 @@ window.FCCreationView=(()=>{
     }
     return html+'</section>'
   }
+  const recordKinds={performance:['归因实绩','Performance'],rights:['授权核验','Rights check'],contact:['达人沟通','Outreach'],sample:['寄样','Samples'],receipt:['真实发布记录','Published post'],review:['复盘','Review']}
+  function measure(r){
+    const n=r.numbers,net=n.revenue!=null&&n.refunds!=null?n.revenue-n.refunds:null
+    const value=[t(...(recordKinds[r.type]||['记录','Entry'])),r.window,r.note]
+    if(r.type==='performance'){
+      value.push(t('花费 ','Spend ')+usd(n.spend),t('归因销售 ','Attributed sales ')+usd(n.revenue),
+        t('订单 ','Orders ')+(n.orders??'—'),t('退款 ','Refunds ')+usd(n.refunds),
+        t('净销售 ','Net ')+usd(net),'CPC '+(n.clicks>0&&n.spend!=null?usd(Math.round(n.spend/n.clicks)):'—'),
+        'ROAS '+(n.spend>0&&n.revenue!=null?(n.revenue/n.spend).toFixed(2)+'×':'—'))
+    }
+    return value.join(' · ')
+  }
+  function recordForm(s){
+    const kinds=Object.entries(recordKinds).map(([k,v])=>'<option value="'+k+'">'+t(...v)+'</option>').join('')
+    const targets=['ads','calendar','creators',...s.current.blocks.filter(b=>['post','creator'].includes(b.kind)).map(b=>b.id)]
+    return '<section class="fc-tint"><div class="fc-grid"><label>'+t('记录类型','Record type')+'<select name="recordType">'+kinds+'</select></label><label>'+t('归属','Attribution')+
+      '<select name="recordTarget">'+targets.map(k=>'<option value="'+k+'">'+h(s.current.blocks.find(b=>b.id===k)?.label||label(k))+'</option>').join('')+'</select></label>'+
+      '<label>'+t('周期和归因窗口','Dates and attribution window')+'<input name="period" maxlength="90"></label></div>'+
+      '<label>'+t('来源、凭证或原帖链接','Source, evidence or post link')+'<textarea name="note" rows="2"></textarea></label>'+
+      '<p>'+t('以下仅用于实绩。按美元记录，未取得的数据留空，不合并跨渠道销售。','For performance only. USD. Leave unknowns blank. Channel revenue is reported separately.')+'</p>'+
+      '<div class="fc-grid">'+['spend','revenue','refunds','clicks','orders'].map((k,i)=>'<label>'+t(['花费','归因销售','退款','点击数','订单数'][i],k)+'<input name="'+k+'" type="number" min="0" step="'+(i<3?'.01':'1')+'"></label>').join('')+
+      '</div>'+btn('saveRecord',t('保存记录','Save record'),'','solid')+'</section>'
+  }
   function budget(s){
     const {v,commission,room,week,cpc,ratio,partnership}=money(s.source,s.records)
     const tt=s.key.platform==='tiktok'
     return '<section class="fc-budget">'+line(t('预算与利润','Budget & profit'),btn('budget',t('调整参数','Edit inputs')))+
       '<div class="fc-metrics">'+[[t('售价','Price'),usd(v.price)],[t('单件可投','Ad room'),usd(room)],...(tt?[[t('单件佣金','Commission'),usd(commission)],[t('利润要求','Margin floor'),ratio?ratio.toFixed(2)+'×':'—'],[t('平台目标','Platform target'),v.target?v.target/100+'×':'—']]:[[t('点击上限','Max CPC'),usd(cpc)]]),
         [t('周期预算','Total budget'),usd(week)],[t('寄样与合作','Samples + fee'),usd(partnership)]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
+      (!tt&&room>0?'<p>'+t('转化率与点击上限 ','Conversion and CPC ceiling ')+[5,8,12].map(p=>p+'% · '+usd(Math.floor(room*p/100))).join('　')+'</p>':'')+
+      (!tt&&week>0?'<p>'+t('自动探索、手动词、商品投放参考分配 ','Discovery, keywords and product allocation ')+[.4,.4,.2].map(p=>usd(Math.round(week*p))).join(' / ')+'</p>':'')+
       (room!==null&&room<=0?'<p>'+t('当前没有可用投放空间。','No margin left for ads.')+'</p>':'')+
       (tt&&v.target&&ratio>v.target/100?'<p>'+t('平台目标低于利润要求，请复核投放条件。','Platform target is below the required margin threshold.')+'</p>':'')+
       (s.budget?'<div class="fc-grid">'+Object.entries(names).map(([k,title])=>'<label>'+t(...title)+'<input type="number" step="0.01" min="0" name="'+k+'" value="'+(v[k]==null?'':v[k]/(['days','samples'].includes(k)?1:100))+'"></label>').join('')+'</div>'+btn('saveBudget',t('保存','Save'),'','solid'):'')+'</section>'
@@ -144,7 +169,8 @@ window.FCCreationView=(()=>{
     if(tabs.indexOf(a)>=tabs.indexOf('home')){
       html+=budget(s)
       if(s.references.length)html+='<section>'+s.references.map(r=>'<p>'+t('已引用 ','Linked ')+h(r.blocks.map(b=>b.label).join('、'))+(r.stale?' · '+t('有新版可引用','New version available'):'')+'</p>').join('')+'</section>'
-      html+=s.records.filter(r=>r.type!=='budget').map(r=>'<p>'+h(r.window)+' · '+h(r.note)+'</p>').join('')
+      if(s.recording)html+=recordForm(s)
+      html+=s.records.filter(r=>r.type!=='budget').map(r=>'<p>'+h(measure(r))+'</p>').join('')
     }
     if(s.source.merchant&&['vision','gallery'].includes(a))html+='<label class="fc-upload">'+t('上传商品图片','Upload a product photo')+'<input type="file" data-listing-upload accept="image/png,image/jpeg,image/webp"></label>'
     if(s.source.merchant&&a==='film')html+='<label>'+t('上传已有成片','Upload an existing video')+'<input type="file" data-listing-film accept="video/mp4"></label>'
@@ -163,5 +189,5 @@ window.FCCreationView=(()=>{
     if(s.batch)html+=btn('images',t('制作选中图片','Create selected images'),'','solid')
     return html
   }
-  return {render,content,names}
+  return {render,content,names,measure}
 })()
