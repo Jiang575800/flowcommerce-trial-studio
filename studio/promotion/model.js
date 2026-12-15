@@ -1,0 +1,159 @@
+/* Shared by the editor and the read-only promotion map. Reads never initialise
+   a listing, modify a draft or use another product's last-open editor. */
+window.FCPlan = (() => {
+  'use strict';
+  const prefix = 'flowcommerce.studio.local.v1';
+  const rights = '仅限约定账号自然发布。广告、剪辑和跨平台复用需另外确认。';
+  const number = v => v == null || String(v).trim()==='' || !Number.isFinite(+v) || +v<0 ? null : +v;
+  const round = n => Math.round((n+Number.EPSILON)*100)/100;
+  const money = n => Number.isFinite(n) ? '$'+n.toFixed(2) : '—';
+  const tokens = text => [...new Set(String(text || '').split(/[\n,，;；]+/).map(v=>v.trim()).filter(Boolean))];
+  const slot = () => window.FCStaticDemo ? 'presentationPromotion' : 'promotion';
+  const profile = product => window.FC12Promotion?.matches(product) ? window.FC12Promotion : null;
+  const locale = () => window.UII18n?.locale || 'zh-Hans';
+  function language(zh,en) {
+    return locale()==='en' ? en : locale()==='zh-Hant' ? (window.UII18n?.toT?.(zh) ?? zh) : zh;
+  }
+  function date(offset=0,base=''){
+    const d=base ? new Date(base+'T12:00:00') : new Date();
+    if(!Number.isInteger(offset)||!Number.isFinite(d.getTime())) return '';
+    d.setDate(d.getDate()+offset);
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  }
+  function reschedule(calendar){
+    if(!calendar.start)return;
+    calendar.entries.forEach((r,i)=>{
+      if(!r.published)r.date=date((r.day??[1,3,6][i]??i+1)-1,calendar.start);
+    });
+  }
+  function economy(p,value) {
+    const s=number(value),cost=number(p.cost),profit=number(p.profit),share=number(p.share),rate=number(p.rate),cvr=number(p.cvr);
+    if(!s || cost===null || profit===null || share===null || share>100 || (share>0&&(rate===null||rate>100)))return {};
+    const comm=round(s*share*(rate||0)/10000),avail=round(s-cost-profit-comm);
+    return {s,comm,avail,ratio:avail>0?s/avail:null,acos:avail>0?100*avail/s:null,
+      cpc:avail>0&&cvr!==null&&cvr<=100?Math.floor(avail*cvr+1e-8)/100:null};
+  }
+  function newPerson(chosen=false) {
+    return {chosen,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false};
+  }
+  function read(product,tt) {
+    let stored=null;
+    try {
+      for(const key of Object.keys(localStorage)){
+        if(key!==prefix && !key.startsWith(prefix+'.draft.'))continue;
+        let state;
+        try {state=JSON.parse(localStorage.getItem(key))} catch {continue}
+        if(!state?.f || !state.drafts || state.catalog25!==product.original)continue;
+        if(!stored||(+state.savedAt||0)>=(+stored.savedAt||0))stored=state;
+      }
+    } catch { /* Storage unavailable. Use the matching catalogue record. */ }
+    const channel=tt?'tiktok':'amazon';
+    const lang=stored?.channel===channel ? stored.lang : stored?.markets?.[channel]?.lang;
+    const leaf=stored?.tiktok?.leaf || 'local-'+product.original;
+    const key=(tt?'tiktok/US/'+leaf+'/':'US/')+(lang||'en-US');
+    const draft=stored?.drafts[key]||{};
+    const offer=stored?.offers?.[(window.FCStaticDemo?'presentation/':'')+(tt?'tiktok/US':'US')];
+    const price=number(offer?.price ?? profile(product)?.initialPrice(tt) ?? product.price);
+    return {stored,draft,price,sku:stored?.f?.sku??product.sku,brand:stored?.f?.brand??product.brand};
+  }
+  function safeSku(value,product) {
+    const clean=String(value||'').trim();
+    return /^demo(?:[-_ ]\d+)?$/i.test(clean)||!clean?product.sku:clean;
+  }
+  function revision(product){return profile(product)?.revision||1}
+  function signature(p,brand,q){
+    return JSON.stringify([p.fee,p.rate,p.sample,p.due,p.period,p.ccStart,p.cap,p.rights,p.goal,
+      [brand,q.english].filter(Boolean).join(' '),p.people.map(a=>a.handle)]);
+  }
+  function prepare(product,tt,source) {
+    const {draft,price}=source, sku=safeSku(source.sku,product);
+    const q=window.FCPromotionCatalog[product.n],custom=profile(product);
+    const title=custom?.name(false)||product.name;
+    const adName=(tt?'GMV':'SP')+' · '+sku+' · '+title;
+    const current=draft[slot()];
+    const count=custom?.creators().ideas().length||q.ideas.length;
+    let p=current?.edition===140 ? current : null;
+    if(!p && window.FCStaticDemo && draft.promotion?.edition===140){
+      p=structuredClone(draft.promotion);
+    }
+    const standard=q.ideas.map((r,i)=>({
+      day:[1,3,6][i],topic:r.topic,hook:tt?r.tt:r.am,shot:tt?r.shoot:r.amazonShot,body:r.brief,end:r.end,
+      format:(tt?['商品演示','细节近拍','买家问答']:['场景图文','对照实测','选购问答'])[i]
+    }));
+    if(!p){
+      const s=number(price);
+      p={edition:140,tab:draft.promotion?.tab||draft.promotionTab||'home',audience:q.audience,goal:q.request,position:q.position,
+        productId:tt?'':product.asin,landing:'',cost:q.cost,profit:s?round(s*.1).toFixed(2):'',share:tt?'50':'0',
+        ccStart:date(),start:date(),days:'7',daily:String(+q.daily+(tt?8:0)),bid:q.bid,cvr:'8',mode:'keyword',match:'精准匹配',
+        terms:q.kw.replaceAll(';','\n'),neg:q.neg.replaceAll(';','\n'),targets:source.targets||[],custom:'',adName,
+        objective:q.test[+tt],media:[0,1],post:'',route:tt?'target':'fee',rate:q.rate,fee:s?String(25+5*Math.ceil(s/5)):'',
+        cap:'5000',period:'30',sample:'1',due:date(14),rights,people:Array.from({length:count},(_,i)=>newPerson(i===0)),
+        ccDraft:null,ccSign:'',calendar:{entries:standard.map(row=>({...row,date:date(row.day-1),published:false,link:''})),start:date(),focus:'',next:[]},
+        reports:{kind:'ads',sets:{}},note:'',adsNotes:'',calendarNotes:'',creatorNotes:''};
+      const ratio=economy(p,s).ratio;
+      p.roi=tt&&custom?.roiTarget?custom.roiTarget:ratio?String(Math.ceil(ratio*10)/10):'';
+    }
+    if((p.planRevision||0)<revision(product)){
+      // Only change known seed strings; drafts, dates, custom text and uploads belong to the merchant.
+      if([product.name,title].some(name=>[sku,'DEMO-'+String(product.n).padStart(2,'0'),'Demo'].some(id=>
+        p.adName===(tt?'GMV':'SP')+' · '+id+' · '+name)))p.adName=adName;
+      while(p.people.length<count)p.people.push(newPerson());
+      custom?.upgrade(p,tt,q,standard,date);
+      p.planRevision=revision(product);
+    }
+    return p;
+  }
+  function tikTokURL(url){
+    try {
+      const u=new URL(url);
+      return u.protocol==='https:' && /(^|\.)tiktok\.com$/i.test(u.hostname) && /\/video\/\d+/.test(u.pathname);
+    }catch{return false}
+  }
+  function eligibleMedia(person,end){
+    return Boolean(end && person.chosen && +person.stage===4 && +person.license===1 &&
+      person.expiry>=date() && person.expiry>=end && tikTokURL(person.url));
+  }
+  const activeMedia=(person,end)=>Boolean(person.use)&&eligibleMedia(person,end);
+  function endDate(p) {
+    const days=number(p.days);
+    return p.start&&Number.isInteger(days)&&days>=1&&days<=365?date(days-1,p.start):'';
+  }
+  function context(product,tt,source,p=prepare(product,tt,source)) {
+    const q=window.FCPromotionCatalog[product.n],custom=profile(product);
+    const t=language,en=locale()==='en',english=en?window.FCCampaignSamples?.[product.n-1]:null;
+    const copy=(value,initial,translated)=>value===initial && translated ? t(initial,translated):value;
+    const local=custom?.localise || ((key,value)=>value);
+    const values={};
+    for(const k of ['cost','profit','rate','share','fee','sample','cap','period','cvr','bid','daily','days','roi'])values[k]=number(p[k]);
+    const days=Number.isInteger(values.days)&&values.days>=1&&values.days<=365?values.days:null;
+    const end=endDate(p);
+    const m=economy(p,source.price);
+    const entries=custom?custom.entries(p,tt,t):p.calendar.entries.map((r,i)=>{
+      const idea=q.ideas[i];
+      if(!idea)return r;
+      return {...r,topic:copy(r.topic,idea.topic,idea.am),shot:copy(r.shot,tt?idea.shoot:idea.amazonShot,idea.brief),
+        format:en?(window.UII18n?.toEnglish?.(r.format)||r.format):r.format};
+    });
+    const sku=safeSku(source.sku,product),name=custom?.name(en)||t(product.name,q.english);
+    const selected=p.people.flatMap((a,i)=>a.chosen?[i]:[]);
+    const sourceName=custom?.name(false)||product.name;
+    const label=(tt?'GMV':'SP')+' · '+sku+' · ';
+    const converted=(k,v,base,eng)=>custom?local(k,v,tt,t):copy(v,base,eng);
+    return {p,q,tt,t,en,money,custom,sku,name,brand:source.brand??product.brand,cc:!tt&&p.route==='cc',product,price:number(source.price),
+      ...values,days,available:m.avail??null,commission:m.comm??null,cpc:m.cpc??null,ratio:m.ratio??null,acos:m.acos??null,
+      budget:values.daily&&days?round(values.daily*days):null,mode:p.mode,match:p.match,
+      terms:tokens(p.terms),neg:tokens(p.neg),targets:[...new Set([...(p.targets||[]),...tokens(p.custom).map(s=>s.toUpperCase()).filter(v=>/^[A-Z0-9]{10}$/.test(v))])],
+      objective:converted('objective',p.objective,q.test[+tt],english?.test[+tt]),adName:p.adName===label+sourceName?label+name:p.adName,
+      start:p.start,end,productId:p.productId,ccStart:p.ccStart,due:p.due,entries,selected,people:p.people,
+      rights:copy(p.rights,rights,'Organic publication on the agreed account only. Confirm paid use, edits and cross-platform rights separately.'),
+      audience:converted('audience',p.audience,q.audience,english?.audience),
+      goal:converted('goal',p.goal,q.request,english?.request),position:converted('position',p.position,q.position,english?.position),
+      posts:new Set([p.post,...p.media.map(i=>entries[i]).filter(r=>r?.published).map(r=>r.link)].filter(tikTokURL)).size,
+      authorized:p.people.filter(r=>activeMedia(r,end)).length};
+  }
+  function preview(product,tt){
+    const source=read(product,tt);
+    return context(product,tt,source);
+  }
+  return {date,endDate,reschedule,revision,signature,rights,number,money,read,prepare,context,preview,economy,language,eligibleMedia,activeMedia,tikTokURL,profile};
+})();

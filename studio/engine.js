@@ -1491,7 +1491,7 @@ function pmActions(...actions){return '<div class="pm-actions">'+actions.join(''
 function pmSummary(rows){return '<dl class="pm-summary">'+rows.map(([key,val])=>'<div><dt>'+h(key)+'</dt><dd>'+h(val??'—')+'</dd></div>').join('')+'</dl>'}
 function pmPrompt(group){
  return '<details class="pm-fold"><summary>编辑中文提示词</summary>'+pmField(group,'prompt','生成要求',{rows:3})+
- pmNote(mode==='live'?'点击生成会使用已连接的 GPT。':'离线演示使用预写底稿。可调整选题等支持的要求，完整提示词随草稿导出。')+'</details>';
+ pmNote(mode==='live'?'点击生成会使用已连接的 GPT。':'可调整选题和内容要求，保存后可下载草稿。')+'</details>';
 }
 function pmProduct(){
  const photo=promoClipPhoto();
@@ -1532,7 +1532,7 @@ function pmDownload(text,filename,mime='text/markdown;charset=utf-8'){
  downloadBlob(new Blob([text],{type:mime}),filename);
 }
 function pmExport(title,body){
- const header=['# '+title,'',platformName()+' · '+marketLabel()+' · '+LANGS[S.lang],promoLabel(),'本机策划草稿。示例人物、授权状态和报表须以平台记录核实。',''];
+ const header=['# '+title,'',platformName()+' · '+marketLabel()+' · '+LANGS[S.lang],promoLabel(),'投放前请在平台核实商品、合作条件和素材授权。',''];
  pmDownload(header.concat(body).join('\n'),(S.f.sku||S.f.name||'商品').replace(/[\\/:*?"<>|]/g,'-')+'-'+title+'.md');
 }
 function promoTaskControls(group,label){
@@ -1550,7 +1550,7 @@ async function pmMake(group){
  }catch(error){pmError(error.message||'生成未完成，原草稿仍可查看。')}
 }
 function pmResultBar(group,title){
- return '<div class="pm-result-bar"><span>'+h((promotionState()[group].origin||'离线演示')+' · '+draftLang())+'</span>'+pmActions(button('pm-edit','调整设置','quiet',attr('id',group)),button('pm-export','下载'+title,'primary',attr('id',group)))+'</div>';
+ return '<div class="pm-result-bar"><span>'+h(draftLang())+'</span>'+pmActions(button('pm-edit','调整设置','quiet',attr('id',group)),button('pm-export','下载'+title,'primary',attr('id',group)))+'</div>';
 }
 function pmResultField(group,key,label,value,rows=3){
  return field(label,area(attr('pm-result',group)+' '+attr('pm-key',key),value,rows),true);
@@ -1597,12 +1597,7 @@ document.addEventListener('change',e=>{
 });
 
 
-const pmSampleCreators=[
- {id:'demo-desk',name:'Mina / 通勤笔记',subject:'通勤与随身收纳',work:'过闸机时，把卡放在哪里？',metric:'近 30 天同类成交 38 单',why:'已有卡片和内袋镜头，适合拍随手取物。',photo:'p09',range:[5,12]},
- {id:'demo-carry',name:'Kai / 日用测试',subject:'日常用品实测',work:'水瓶插多深才好拿？',metric:'近 30 天同类成交 26 单',why:'适合用近景展示瓶身和袋口的接触。',photo:'frame08b',range:[0,5]},
- {id:'demo-weekend',name:'Noa / 周末打包',subject:'短途出行',work:'出门前的小物分区',metric:'近 30 天同类成交 19 单',why:'可以用整包、前袋和内袋拍一次打包。',photo:'p06',range:[12,19]}
-];
-function pmCreatorList(){return [...(sameProduct()?pmSampleCreators:[]),...promotionState().creators.extra]}
+function pmCreatorList(){return promotionState().creators.extra}
 function pmSelectedCreators(){const ids=promotionState().creators.selected;return pmCreatorList().filter(c=>ids.includes(c.id))}
 function pmCreatorModes(){
  if(isTikTok())return [['target','定向合作 · 邀请指定达人'],['open','公开合作 · 达人报名'],['flat','定向合作 · 固定费用']];
@@ -1612,15 +1607,15 @@ function pmIsNamed(type){return !['affiliate','open'].includes(type)}
 function pmCreatorCandidates(c){
  const list=pmCreatorList();
  const rows=list.map(r=>{
-  const preview=r.url?link(r.url,'查看代表作品'):isTikTok()&&r.range?button('pm-cr-reference','看这种拍法','minor',attr('id',r.id)):'';
-  return '<label class="pm-choice"><input type="checkbox" data-pm-pick="selected" value="'+h(r.id)+'" '+(c.selected.includes(r.id)?'checked':'')+'><span><strong>'+h(r.name)+'</strong> <small>'+h(r.metric?'虚构示例':'商家添加')+'</small><span>'+h(r.subject||'')+'</span><span>'+h([r.work,r.why,r.metric].filter(Boolean).join(' · '))+'</span></span></label>'+(preview?'<div class="pm-source-link">'+preview+'</div>':'');
+  const preview=r.url?link(r.url,'查看代表作品'):'';
+  return '<label class="pm-choice"><input type="checkbox" data-pm-pick="selected" value="'+h(r.id)+'" '+(c.selected.includes(r.id)?'checked':'')+'><span><strong>'+h(r.name)+'</strong><span>'+h(r.subject||'')+'</span><span>'+h([r.work,r.why,r.metric].filter(Boolean).join(' · '))+'</span></span></label>'+(preview?'<div class="pm-source-link">'+preview+'</div>':'');
  }).join('');
- return pmSection('选择合作达人',pmNote(sameProduct()?'示例人物、作品标题和订单均为虚构。可勾选多位，也可添加自己的候选。':'按当前品类添加候选，附作品或后台资料作为依据。')+rows+
+ return pmSection('选择合作达人',pmNote('按当前品类添加候选，附作品或后台资料作为依据。')+rows+
  '<details class="pm-fold"><summary>添加自己的达人</summary>'+pmGrid([field('名称',input('id="pmCreatorName"')),field('代表作品链接',input('id="pmCreatorUrl"','','https://','url')),field('作品主题与选择理由',area('id="pmCreatorWhy"','',2),true)])+pmActions(button('pm-cr-add','加入候选并勾选','quiet'))+'</details>');
 }
 function pmCreators(){
  const p=promotionState(),c=p.creators,t=c.type;
- if(c.view==='result'&&c.result)return pmCreatorResult(c);
+ if(c.view==='result'&&c.result&&(!pmIsNamed(t)||pmSelectedCreators().length))return pmCreatorResult(c);
  const modes=pmCreatorModes(),named=pmIsNamed(t);
  const terms=[
   pmField('creators','start','开始日期',{type:'date',attrs:'required'}),pmField('creators','end','结束日期',{type:'date',attrs:'required'})
@@ -1700,7 +1695,7 @@ function pmCreatorTerms(c){
 function pmDelivery(c,id){return c.delivery[id]||{stage:'待联系',right:'待授权',until:'',url:'',sample:false}}
 function pmDeliveryAllowed(record,start=promoDate()){
  const useOn=start>promoDate()?start:promoDate();
- return record.stage==='已发布'&&record.right==='已授权'&&Boolean(record.until)&&record.until>=useOn&&Boolean(record.sample||safeWeb(record.url));
+ return record.stage==='已发布'&&record.right==='已授权'&&Boolean(record.until)&&record.until>=useOn&&!record.sample&&Boolean(safeWeb(record.url));
 }
 function pmDeliveryPanel(c){
  const list=pmSelectedCreators();
@@ -1710,10 +1705,10 @@ function pmDeliveryPanel(c){
   const d=pmDelivery(c,r.id),allowed=pmDeliveryAllowed(d);
   const fields=[field('交付进度',selector(r,'stage',['待联系','已接受','已寄样','已发布'],d.stage)),field('店铺广告权',selector(r,'right',['待授权','已授权','已撤回'],d.right)),field('授权到期',input(attr('pm-delivery',r.id)+' '+attr('pm-key','until'),d.until,'','date'))];
   if(!d.sample)fields.push(field('已发布的 TikTok 帖子',input(attr('pm-delivery',r.id)+' '+attr('pm-key','url'),d.url,'https://','url')));
-  const watch=d.sample&&r.range?button('pm-cr-play','查看示意片段','minor',attr('id',r.id)):link(d.url,'打开作品');
+  const watch=link(d.url,'打开作品');
   return '<div class="pm-delivery"><div class="pm-section-head"><h3>'+h(r.name)+'</h3><span class="pm-status">'+(allowed?'可加入广告草稿':'暂不可用于广告')+'</span></div>'+pmGrid(fields)+watch+'</div>';
  }).join('');
- return pmSection('交付和广告授权',pmNote('这些是本地跟进记录。真实投放要在后台确认联盟授权或单条视频授权码。')+rows+pmActions(...(sameProduct()&&list.some(r=>r.range&&!c.delivery[r.id])?[button('pm-cr-sim','载入示例交付','quiet')]:[]),button('pm-tab','去准备广告','quiet',attr('id','ads'))),promoLinkDoc('rights','视频授权方式'));
+ return pmSection('交付和广告授权',pmNote('这些是本地跟进记录。真实投放要在后台确认联盟授权或单条视频授权码。')+rows+pmActions(button('pm-tab','去准备广告','quiet',attr('id','ads'))),promoLinkDoc('rights','视频授权方式'));
 }
 function pmCreatorResult(c){
  const r=c.result;
@@ -1725,7 +1720,7 @@ function pmExportCreators(){
  const c=promotionState().creators,r=c.result;if(!r)return;
  const lines=[...r.terms.map(([k,v])=>k+'　'+v),'候选达人　'+(r.names.join('、')||'公开招募'),'目标买家　'+(r.audience||'待补'),'拟议使用权　'+(r.usage||'另行确认'),'','## 邀请 / 招募说明','',r.invite,'','## 交付要求','',r.brief,'','商家原始要求　'+r.request];
  for(const name of r.names)lines.push('','### '+name,'',r.invite.replaceAll('{{creator}}',()=>name));
- if(isTikTok()&&pmIsNamed(r.type))for(const creator of pmSelectedCreators()){const d=pmDelivery(c,creator.id);lines.push([creator.name,d.stage,d.right,d.until,d.sample?'模拟交付':d.url].filter(Boolean).join(' · '))}
+ if(isTikTok()&&pmIsNamed(r.type))for(const creator of pmSelectedCreators()){const d=pmDelivery(c,creator.id);lines.push([creator.name,d.stage,d.right,d.until,d.url].filter(Boolean).join(' · '))}
  pmExport('达人合作任务书',lines);
 }
 function pmDeliveryChange(el){
@@ -1735,12 +1730,6 @@ function pmDeliveryChange(el){
  if(!pmDeliveryAllowed(d,promotionState().ads.start))promotionState().ads.media=promotionState().ads.media.filter(v=>v!==id);
  save();promoRender();
 }
-function pmSeedDeliveries(c){
- const list=pmSelectedCreators().filter(r=>r.range);
- list.forEach((r,i)=>{
-  if(!c.delivery[r.id])c.delivery[r.id]={stage:'已发布',right:i%2?'待授权':'已授权',until:i%2?'':promoDate(60),sample:true,url:''};
- });
-}
 function pmCreatorAction(act,el){
  const c=promotionState().creators,id=el.dataset.id;
  if(act==='pm-cr-add'){
@@ -1748,17 +1737,6 @@ function pmCreatorAction(act,el){
   if(!name||!safeWeb(u)||!why){pmError('请填入达人名称、有效的 HTTPS 作品链接和选择理由。');return}
   if(c.extra.some(r=>r.url===safeWeb(u))){pmError('该作品已在候选清单中。');return}
   const ident='custom-'+(crypto.randomUUID?.()||Date.now());c.extra.push({id:ident,name,url:safeWeb(u),subject:why});c.selected.push(ident);
- }
- if(act==='pm-cr-sim'){
-  pmSeedDeliveries(c);
-  toast('已载入模拟交付。当作样片播放的画面来自商家。');
- }
- if(act==='pm-cr-play'||act==='pm-cr-reference'){
-  const r=pmCreatorList().find(v=>v.id===id&&v.range);
-  if(!isTikTok()||!r||act==='pm-cr-play'&&!pmDelivery(c,id).sample)return;
-  const [start,end]=r.range;
-  modal('拍法示意 · '+r.work,'<video class="pm-clip" controls playsinline preload="metadata" src="'+h(videoBlob()+'#t='+start+','+end)+'"></video>'+pmNote('画面取自商家自有竖版样片 '+start+'–'+end+' 秒，达人和合作均为虚构。'));
-  return;
  }
  save();promoRender();
 }
@@ -1822,7 +1800,7 @@ function pmCalendarResult(c){
  }).join('');
  const r=c.result;
  return pmResultBar('calendar','内容日历')+pmSection('账号定位',pmSummary([['目标买家',r.audience],...(r.position?[['内容定位',r.position]]:[])])+pmGrid([pmResultField('calendar','profile','账号名称 / 定位建议',r.profile,2),pmResultField('calendar','bio','账号简介',r.bio,2)]))+
- pmSection('首周三条内容',rows)+(isTikTok()?pmNote('商家发布时挂上本店商品。示例采用 AI 上手镜头，正式发布前核实演示动作并按当地规则标识。')+promoLinkDoc('ai','TikTok Shop 美国站 AI 内容说明'):pmNote('追踪标签是命名草稿。可在 Amazon Attribution 生成对应链接，再粘贴到每条排期里。'))+
+ pmSection('首周三条内容',rows)+(isTikTok()?pmNote('发布时关联店铺商品。若使用 AI 生成画面，请核实商品动作并按平台要求标识。')+promoLinkDoc('ai','TikTok Shop 美国站 AI 内容说明'):pmNote('追踪标签是命名草稿。可在 Amazon Attribution 生成对应链接，再粘贴到每条排期里。'))+
  pmActions(button('pm-tab','看内容表现','quiet',attr('id','reports')+' data-report-kind="content"'));
 }
 function pmExportCalendar(){
@@ -1862,7 +1840,7 @@ function pmMediaOptions(start){
  if(pmIsNamed(c.type))for(const r of pmSelectedCreators()){
   const d=pmDelivery(c,r.id),eligible=pmDeliveryAllowed(d,start);
   const label=d.stage!=='已发布'?'待交付':d.right!=='已授权'?d.right:!d.until?'待填授权期限':d.until<([start,promoDate()].sort().at(-1))?'授权未覆盖投放日期':!eligible?'待补作品链接':'授权至 '+d.until;
-  list.push({id:r.id,name:r.name,url:d.url,info:(d.sample?'模拟交付 · ':'')+label,eligible});
+  list.push({id:r.id,name:r.name,url:d.url,info:label,eligible});
  }
  return list;
 }
@@ -1970,12 +1948,6 @@ const pmAliases={
  orders:['订单','订单数','购买量','orders','total orders','purchases','sku orders','orders (sku)','attributed orders'],
  sales:['活动期成交额','归因销售额','成交额','销售额','总收入','sales','total sales','attributed sales','gmv','gross revenue','total gross revenue']
 };
-function pmExampleRows(kind){
- const bag=sameProduct(),tt=isTikTok(),name=noun();
- if(kind==='content')return (bag?['水瓶插入侧袋','前袋的开口','门禁卡收纳']:['商品全貌','一处使用细节','回答买家问题']).map((label,i)=>({label,views:[4100,2900,1800][i],clicks:[82,25,48][i],orders:[6,1,5][i],sales:[215,36,179][i],spend:null}));
- if(tt)return [{label:name,views:null,clicks:null,spend:38,orders:8,sales:264}];
- return (bag?['canvas daypack','backpack with side pocket','school travel bag']:[name,name+' detail',name+' alternative']).map((label,i)=>({label,views:[1250,790,510][i],clicks:[42,26,19][i],spend:[26.5,15.6,13.3][i],orders:[3,2,0][i],sales:[107,71,0][i]}));
-}
 function pmSplitCSV(text){
  const src=text.replace(/^\uFEFF/,'').trim(),first=src.split(/\r?\n/,1)[0];
  const delimiter=[',',';','\t'].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
@@ -2023,13 +1995,13 @@ function pmParseReport(text,kind){
   groups.set(label,output);
  }
  if(!groups.size)throw Error('没有可读取的明细行。');
- if(groups.size>500)throw Error('本地演示每份支持 500 个不同的明细项目，请按活动或日期筛选后导入。');
+ if(groups.size>500)throw Error('每份报表最多支持 500 个不同的明细项目，请按活动或日期筛选后导入。');
  return [...groups.values()];
 }
 async function pmReadReport(file){
  if(file.size>3*1024*1024){pmError('请按日期或活动筛选到 3 MB 以内再导入。');return}
  const p=promotionState(),kind=p.reports.kind;
- try{const rows=pmParseReport(await file.text(),kind);p.reports.sets[kind]={rows,source:'本地导入 · '+file.name};flash='';save();promoRender()}
+ try{const rows=pmParseReport(await file.text(),kind);p.reports.sets[kind]={rows,source:'CSV · '+file.name};flash='';save();promoRender()}
  catch(e){pmError(e.message||'无法读取文件。')}
 }
 const pmLedgerLabels={receipts:'这批订单的商品实收（退款前）',refunds:'已退款金额',commission:'达人佣金',fixed:'固定合作费与寄样成本',costs:'货品、履约、平台费及其他成本'};
@@ -2054,10 +2026,10 @@ function pmLedgerInput(el){
 function pmReports(){
  const r=promotionState().reports,k=r.kind,content=k==='content',tt=isTikTok(),set=r.sets[k];
  const choose=pmField('reports','kind','报表类型',{choices:[['ads',tt?'Product GMV Max 活动报表':'Sponsored Products 搜索词报告'],['content',tt?'自营内容表现':'站外内容与引流表现']]});
- const tools=pmActions(button('pm-rp-example','载入示例报表','quiet'),'<label class="file-action">导入 CSV<input type="file" class="visually-hidden" id="pmReportFile" accept=".csv,.tsv,text/csv"></label>',button('pm-rp-template','下载 CSV 模板','minor'));
+ const tools=pmActions('<label class="file-action">导入 CSV<input type="file" class="visually-hidden" id="pmReportFile" accept=".csv,.tsv,text/csv"></label>',button('pm-rp-template','下载 CSV 模板','minor'));
  const help=content?'每条内容记录观看、商品点击和订单。可从表现值得追问的选题继续排下一周。':tt?'GMV Max 的成交额含活动期所选商品的自然成交。报表 ROI 不能直接衡量广告新增利润。':'按搜索词查看花费和归因订单。ACoS = 广告花费 ÷ 广告归因销售额。';
  const input=pmSection('选择数据',choose+tools+pmNote(help));
- if(!set)return input+pmNote('尚未载入报表。示例与本地导入的数据分别标注来源。');
+ if(!set||set.source==='模拟数据 · 首周示例')return input+pmNote('下载模板并按列填写数据，再导入 CSV 查看表现和调整建议。');
  const sums=Object.fromEntries(['views','clicks','spend','orders','sales'].map(key=>{const vals=set.rows.map(x=>x[key]).filter(Number.isFinite);return [key,vals.length?vals.reduce((a,b)=>a+b,0):null]}));
  const ratio=(a,b,percent=false)=>Number.isFinite(a)&&b>0?(percent?(a/b*100).toFixed(1)+'%':(a/b).toFixed(2)+'×'):'—';
  const stats=content?[['观看',sums.views],['商品点击',sums.clicks],['订单',sums.orders]]:[['广告费',promoMoney(sums.spend)],[tt?'活动期成交额':'归因销售额',promoMoney(sums.sales)],[tt?'报表 ROI':'ACoS',tt?ratio(sums.sales,sums.spend):ratio(sums.spend,sums.sales,true)]];
@@ -2068,17 +2040,9 @@ function pmReports(){
  }).join('')+'</tbody></table></div>';
  return input+pmSection('表现明细',pmSummary(stats)+table+(tt&&!content?pmLedger(set,sums.spend):''),'<span class="small">'+h(set.source)+'</span>');
 }
-function pmExampleReport(kind){
- const set={source:'模拟数据 · 首周示例',rows:pmExampleRows(kind)};
- if(isTikTok()&&kind==='ads')set.ledger={receipts:'264.00',refunds:'22.00',commission:'21.12',fixed:'12.00',costs:'142.00'};
- return set;
-}
 function pmReportAction(act,el){
  if(case25())return P140.reportAction(act,el);
  const p=promotionState(),r=p.reports,kind=r.kind;
- if(act==='pm-rp-example'){
-  r.sets[kind]=pmExampleReport(kind);flash='';save();promoRender();
- }
  if(act==='pm-rp-template'){const cols=pmReportColumns(kind);pmDownload('\uFEFF'+cols.map(c=>c[1]).join(',')+'\r\n',platformName()+'-'+(kind==='ads'?'广告':'内容')+'报表模板.csv','text/csv;charset=utf-8')}
  if(act==='pm-rp-topic'){const topic=r.sets.content?.rows[Number(el.dataset.i)]?.label;if(topic){p.calendar.focus=topic;p.calendar.view='setup';p.calendar.start=promoDate(7,p.calendar.entries?.[0]?.date||promoDate());promoGo('calendar')}}
 }
@@ -2171,7 +2135,7 @@ function nav(){
   el.setAttribute('aria-pressed',String(el.dataset.id===S.channel));el.disabled=busy;
  }
  $('#sideDraft').textContent=SITES[S.site].name+' · '+draftLang();
- $('#modeLabel').textContent=mode==='live'?'实时 GPT':'离线演示';
+ $('#modeLabel').textContent=promoting?'':mode==='live'?'实时 GPT':'离线演示';
  $('#count').textContent=platformName()+' / '+(promoting?'商品推广':'商品上架');
  $('#work').classList.toggle('final-wrap',!promoting&&d.stage===7);
  const photo=promoClipPhoto();
@@ -2285,13 +2249,11 @@ function seedExampleChannel(channel){
 async function prepareExamplePromotion(){
  const p=promotionState();
  if(pmIsNamed(p.creators.type)){
-  p.creators.selected=pmSampleCreators.slice(0,2).map(r=>r.id);
   p.creators.usage='拟在店铺广告中使用 30 天，剪辑权另行确认。';
  }
- await pmMakeCreators(p);
+ if(!pmIsNamed(p.creators.type)||pmSelectedCreators().length)await pmMakeCreators(p);
  if(isTikTok()){
-  pmSeedDeliveries(p.creators);
-  p.ads.media=['own-film',...pmSelectedCreators().filter(r=>pmDeliveryAllowed(p.creators.delivery[r.id])).map(r=>r.id)];
+  p.ads.media=['own-film'];
  }else{
   const targets=pmAdReferences().slice(0,2);
   if(targets.length){
@@ -2303,8 +2265,8 @@ async function prepareExamplePromotion(){
  await pmMakeAds(p);
  p.calendar.position='给通勤者演示随身物品怎样收纳和取用。';
  await pmMakeCalendar(p);
- for(const task of [p.creators,p.ads,p.calendar])task.view='result';
- p.reports.sets={ads:pmExampleReport('ads'),content:pmExampleReport('content')};
+ for(const task of [p.ads,p.calendar])task.view='result';
+ p.creators.view=p.creators.result?'result':'setup';
 }
 async function prepareCompleteExample(){
  const d=D();
@@ -3021,7 +2983,10 @@ const byID=Object.fromEntries(C130.items.map(x=>[x.asin,x])),e=v=>String(v??'').
 const names=['主图','场景与全貌','细节一','细节二','使用方式','补充视角','详情首图','详情收尾'];
 const ttOrder=[null,[1,2,4,3,5],[1,2,5,3,4],[1,2,4,3,5],[1,2,3,5,4],[1,4,3,2,5],[1,3,2,4,5],[1,2,5,3,4],[1,3,2,4,5],[1,2,4,3,5],[1,4,2,5,3],[1,2,3,4,5],[1,2,4,3,5],[1,2,4,3,5],[1,2,3,5,4],[1,2,4,3,5],[1,3,4,2,5],[1,2,3,5,4],[1,3,2,5,4],[1,3,4,2,5],[1,2,4,3,5],[1,3,2,4,5],[1,3,4,2,5],[1,2,4,3,5],[1,2,3,4,5],[1,3,2,5,4]];
 const store=new Map(),clone=v=>JSON.parse(JSON.stringify(v));
-function load(id){
+function load(id,uploads){
+ if(uploads?.has(id))return new Promise((resolve,reject)=>{
+  const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('图片读取失败'));im.src=uploads.get(id)
+ });
  if(!store.has(id)){if(store.size>28)store.delete(store.keys().next().value);
   store.set(id,new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>{store.delete(id);reject(Error('图片读取失败 '+id))};im.src=C130.pix[id]||(typeof src==='function'?src(id):'')}))}
  return store.get(id)
@@ -3253,7 +3218,7 @@ async function paint(cv,x,tt,kind,idx,data){
  const layout=gal?null:Rich.profile(x,tt);
  if(layout)x={...x,richLayout:layout};
  const token=Symbol();cv.v130=token;
- const photos=await Promise.all([...rows.map(r=>load(card(r.p,x)[0])),...(gal&&!tt&&rows[0].pair!=null?[load(card(rows[0].pair,x)[0])]:[])]);if(cv.v130!==token)return;
+ const photos=await Promise.all([...rows.map(r=>load(card(r.p,x)[0],data.uploads)),...(gal&&!tt&&rows[0].pair!=null?[load(card(rows[0].pair,x)[0],data.uploads)]:[])]);if(cv.v130!==token)return;
  if(single){
   let r=rows[0],im=photos[0],[id,rc,n]=card(r.p,x),u=im.width*rc[2]/100*n,v=im.height*rc[3]/100,ratio=Math.min(1,2200/Math.max(u,v));
   cv.width=Math.max(1,Math.round(u*ratio));cv.height=Math.max(1,Math.round(v*ratio));
@@ -3810,34 +3775,22 @@ const copyEditor=window.FCListingCopyView.create({
 });
 
 
-const PLANS140={"1":{"id":"1","english":"wood wall shelves, set of four","audience":"桌面窄、想把书和小物移上墙的租住家庭","position":"每周改造家里一小块闲置墙面","kw":"wood floating shelves set of 4;rustic wall shelves with brackets;small display shelves for bedroom","neg":"adhesive shelves;corner shelf","risk":"Check wall type and mounting requirements. Do not promise a load rating or a specific wood stain.","cost":"13.80","rate":"12","bid":"0.42","daily":"18","request":"四块板都要入镜。用同一面墙对比排法，别拿承重当卖点。","ideas":[{"niche":"小户型改造","topic":"四块搁板怎么排","am":"Two layouts for the same four wood shelves","tt":"Four shelves. One awkward wall. Which layout wins?","shoot":"地上用纸胶带框出墙面，四块板先横排再错落摆，最后切到完成效果。","brief":"Lay out all four boards in a row, then stagger them in the same space. Show the finished wall from straight on.","end":"Pick a layout before you open the toolbox.","amazonShot":"在同一张墙面底图上并排放两种四块板布局，用一盆绿植作比例参照。"},{"niche":"书桌整理","topic":"给台灯腾位置","am":"What moved off my desk and onto the wall","tt":"My desk was missing exactly one lamp’s worth of space.","shoot":"固定机位拍桌前后，把相框和小花盆移上架，台灯放回原处。","brief":"Keep the desk in frame while you move the photo and planter up and put the lamp back.","end":"What would you move off your desk first?","amazonShot":"左右各拍一张相同桌面，把移上墙的物件逐一对应，留出放回台灯的位置。"},{"niche":"木作细节","topic":"支架会露多少","am":"A side view of the wood edge and metal brackets","tt":"Here’s the angle most shelf photos skip.","shoot":"从板前沿平移到侧面，拍清木纹、支架方向和墙的相对位置。","brief":"Move from a front view to a side view so the wood edge and bracket profile stay visible.","end":"Check the side profile against your space.","amazonShot":"用一张正面照和一张侧面近照回答支架是否露出，附上墙体核对清单。"}],"test":["壁架四件套和小户型壁架分开看，核对搜单块或免打孔的人是否点进来却没有下单。","同一面墙用横排和错落两种完成画面开场，看哪种布局带来更多商品点击。"]},"2":{"id":"2","english":"rainbow static-cling window film","audience":"白天需要遮挡视线、仍想保留采光的临街住户","position":"用同一扇窗记录不同光线下的居家改造","kw":"rainbow window film static cling;decorative privacy film for glass;non adhesive prism window film","neg":"blackout film;one way mirror","risk":"Use smooth glass. Privacy and rainbow effects depend on light. Avoid blackout or guaranteed nighttime privacy claims.","cost":"5.85","rate":"10","bid":"0.18","daily":"12","request":"同机位保留窗外轮廓，说明彩虹出现的光线条件，别调高饱和度。","ideas":[{"niche":"采光改造","topic":"同一扇窗的早晚","am":"How the same window film looks in sun and shade","tt":"Where did the rainbow go when the sun moved?","shoot":"锁定曝光，晴天直射和阴天漫射各拍一次，把时段写进画面。","brief":"Film the same pane in direct sunlight and shade with exposure locked. Label both conditions.","end":"When does the sun hit your window?","amazonShot":"同一扇窗的两张照片写明天气和拍摄时段，按直射、散射光并列。"},{"niche":"家居手作","topic":"收好一条边","am":"Fitting static-cling film along a window frame","tt":"This little corner tells you how the film goes on.","shoot":"先拍光滑玻璃，再近拍揭背膜、湿贴和刮走边缘气泡的过程。","brief":"Show the backing coming off, then smooth the wet film toward one edge on clean glass.","end":"Save this corner check for installation day.","amazonShot":"把揭背膜、刮平和修边排成三张特写，边角保留足够放大空间。"},{"niche":"租房布置","topic":"看清遮挡程度","am":"What you can still see through patterned window film","tt":"Can you read this book through the glass?","shoot":"同一本书依次贴近、移远玻璃，从窗外拍清能看到的轮廓。","brief":"Move a printed book toward and away from the pane. Show the actual outlines from outside.","end":"Check the view from both sides before deciding.","amazonShot":"用相同字号的书页在玻璃两侧做距离对照，单列夜间隐私需要另测的提示。"}],"test":["把彩虹装饰和隐私遮挡分开看，检查 blackout 相关点击有没有造成预期落差。","对比阳光下的彩虹开场和窗外看轮廓的开场，记录每千次观看的商品点击和夜间遮挡提问。"]},"3":{"id":"3","english":"nine black 8 × 10 picture frames","audience":"想用现有两种尺寸照片布置整面墙的家庭","position":"把散落的照片变成可照着摆的家庭画廊","kw":"8x10 picture frames set of 9;5x7 with mat black frames;gallery wall frame set","neg":"11x14 frames;digital frame","risk":"The mat fits a 5 × 7 photo. Remove it for an 8 × 10 print. Prints and decor are props.","cost":"13.25","rate":"12","bid":"0.38","daily":"17","request":"拆一只相框演示有卡纸和无卡纸两种尺寸，确保九只都能数清。","ideas":[{"niche":"家庭摄影","topic":"同一只框放两种照片","am":"Which photo fits with the mat in place?","tt":"These two prints fit the very same frame.","shoot":"俯拍 5×7 相片入卡纸，再抽出卡纸换 8×10，标明单位为英寸。","brief":"Fit a 5 × 7 print with the mat, then remove the mat and fit an 8 × 10 print in the same frame.","end":"Measure your print first.","amazonShot":"把带卡纸和去卡纸的相框并排，在照片旁分别标清 5×7 和 8×10 英寸。"},{"niche":"画廊墙布置","topic":"先排九宫格","am":"Plan a nine-frame gallery wall on the floor","tt":"Don’t make nine holes before you try this.","shoot":"九只空框在地上排成三行，调整横竖方向后再看上墙效果。","brief":"Arrange all nine frames on the floor in a three-by-three grid, then show the wall layout.","end":"Save the grid for your next photo wall.","amazonShot":"给九只框编号，配一张地面预排图和一张上墙全景，方便读者照排。"},{"niche":"亲子影像整理","topic":"照片的留白","am":"One portrait, two border treatments","tt":"Does this portrait need the white border?","shoot":"同一人像用两种印刷尺寸左右对照，最后拉远到整组墙面。","brief":"Compare two print sizes of the same portrait side by side, one with a mat and one without.","end":"Which border works better for your portrait?","amazonShot":"用同一张授权人像对照两种留白，再展示相框在整面墙上的比例。"}],"test":["分别核对 8×10 框和 5×7 带卡纸的搜索意图，记录买家是否误解套装数量。","先放大照片尺寸或先摊开九只框，比较点击率和有关卡纸的评论。"]},"4":{"id":"4","english":"teal chenille pillow covers, set of two","audience":"已有方形枕芯、想换沙发配色的家庭","position":"只换一件软装，记录自然光下真实的颜色变化","kw":"teal pillow covers 18x18 set of 2;chenille cushion covers square;solid teal throw pillow cases","neg":"pillows with inserts;lumbar pillow","risk":"Two 18 × 18 inch covers only. Inserts are separate. Show actual color under the stated lighting.","cost":"8.15","rate":"12","bid":"0.24","daily":"12","request":"把两个空套先摊开，拉链和绒面给近景，枕芯明确是自备。","ideas":[{"niche":"软装搭配","topic":"原来的芯还能用吗","am":"A sofa refresh using two covers and existing inserts","tt":"I changed the color and kept both inserts.","shoot":"先铺两个空枕套，用已有枕芯装入，固定机位对比沙发色块。","brief":"Show two empty covers first, then reuse your own inserts and hold the sofa framing steady.","end":"Check the size of your inserts before ordering.","amazonShot":"两只空套与自备枕芯分区陈列，再附一张换色后的沙发照。"},{"niche":"面料实测","topic":"顺毛和逆毛","am":"How teal chenille changes with the direction of the pile","tt":"Same cover, same light. Watch my hand.","shoot":"固定窗边白平衡，手掌来回轻扫同一块绒面，保留明暗变化。","brief":"Brush the same patch of fabric in opposite directions under fixed window light.","end":"Look at the texture before picking a shade.","amazonShot":"相同白平衡下拍绒毛朝向不同的两块区域，用近景辅助判断颜色。"},{"niche":"收纳换季","topic":"拉链藏在哪","am":"Where the zipper sits after the insert goes in","tt":"Can you spot the zipper from the sofa?","shoot":"拍开口到闭合的连续动作，手指沿缝线停在拉头处，再拉远。","brief":"Close the zipper in one shot, trace the seam and pull back to normal seating distance.","end":"Take a close look at the finished seam.","amazonShot":"细节页按开口、拉头和闭合后正面排列，补充枕芯需另备的说明。"}],"test":["比较颜色词与材质词带来的订单，单独检查要买枕芯的流量。","试试先铺空套和先拍换色后沙发，商品链接相同，观察关于是否含枕芯的提问。"]},"5":{"id":"5","english":"two white spring tension rods","audience":"需要为窄窗或柜内小开口挂轻帘的人","position":"量一处窄空间，再判断哪种配件能放进去","kw":"28 to 43 inch tension rod;white spring curtain rods 2 pack;small window tension rod","neg":"shower rod 72 inch;heavy duty closet rod","risk":"Show the 28–43 inch span and 5/8 inch diameter. Avoid claims about load capacity or surface safety.","cost":"7.70","rate":"10","bid":"0.23","daily":"12","request":"先量内宽，再拍白色端头如何贴住两边。帘子只是摆拍道具。","ideas":[{"niche":"窄窗布置","topic":"卷尺从哪边起量","am":"Measuring an opening for a 28–43 inch tension rod","tt":"Don’t measure the outside of the frame.","shoot":"卷尺贴两侧内壁，拍到起点和读数，再把杆放到同一高度。","brief":"Show the inside edges, the tape reading and the rod at the same height.","end":"Compare your inside width with the adjustment range.","amazonShot":"窗洞正面照标出内侧起止点，旁边列出 28–43 英寸适用跨度。"},{"niche":"橱柜整理","topic":"两根杆装在哪里","am":"Two narrow openings and one pair of rods","tt":"One pack, two small places I wanted to hide.","shoot":"两根白杆平铺，分别对照柜口和小窗，各展示一次装好轻帘的远景。","brief":"Count both rods, then show each in a different measured opening with a lightweight curtain.","end":"Which opening would you cover first?","amazonShot":"两根杆各配一张实际安装环境照，写清柜口和小窗的实测内宽。"},{"niche":"家居五金","topic":"帘孔能穿过去吗","am":"Checking a curtain pocket against a 5/8 inch rod","tt":"Will your curtain pocket slide over this rod?","shoot":"量杆身直径，近拍手中轻帘的穿杆口，再演示帘布在杆上滑动。","brief":"Show the rod diameter and how your own fabric pocket slides along the shaft.","end":"Check the pocket opening as well as the window width.","amazonShot":"把杆身直径与自备轻帘的穿杆口放在一起，区分端头和杆身。"}],"test":["对比 28–43 英寸窄窗词与两根装词，核对误搜长浴帘杆的点击。","用卷尺读数和帘布滑动分别开场，比较商品点击及咨询最大跨度的次数。"]},"6":{"id":"6","english":"twelve separate artificial ivy strands","audience":"想为聚会或卧室做一面绿植背景的人","position":"把一包装饰拆开，示范可复用的布景方法","kw":"artificial ivy garland 12 strands;fake ivy vines for wall;greenery backdrop hanging vines","neg":"live ivy plant;vines with lights","risk":"Each vine is about seven feet. Do not add up an unverified total length or imply lights are included.","cost":"6.90","rate":"12","bid":"0.20","daily":"11","request":"数清 12 根独立藤条，用疏密变化说明覆盖效果。不要写有争议的总长度。","ideas":[{"niche":"派对布景","topic":"一面墙用几条","am":"Six strands versus twelve on the same backdrop","tt":"Watch the gaps disappear as I add six more vines.","shoot":"固定背景宽度，先挂六根，再补六根，用同机位展示间隔变化。","brief":"Hang six vines, then fill the gaps with six more without changing the camera position.","end":"Save both spacing ideas for your backdrop.","amazonShot":"将同样宽度背景上的六根、十二根布置做成左右对照，保留自然空隙。"},{"niche":"卧室布置","topic":"从一条开始排","am":"How far one ivy strand drapes along a window","tt":"How much of this window can one vine cover?","shoot":"桌面摊开一条靠卷尺对照，再跟拍绕窗一角的自然下垂。","brief":"Measure one strand, then drape it around one corner of a window and show where it ends.","end":"Measure your own window before choosing a layout.","amazonShot":"一张平铺图展示单根长度，另一张标出绕过窗角后还剩的垂落段。"},{"niche":"静物摄影","topic":"镜头内外的叶片","am":"A close view of the leaves and the full photo background","tt":"This is the backdrop from six inches away.","shoot":"微距拍叶面和连接处，后退到拍照位，再给一张未经滤镜的成景。","brief":"Start on a leaf joint and walk back to reveal the full photography setup in the same light.","end":"Which distance would you use for photos?","amazonShot":"把叶片连接点与拍照距离下的布景并列，留出原色细节供放大。"}],"test":["比较 12 根装和背景墙用途词，检查带灯或真藤的误点击。","同机位先挂六根和先展示满墙两种开场，比较收藏后带来的商品点击。"]},"7":{"id":"7","english":"3.2 L stainless steel pet fountain","audience":"每日给猫添水、关心清洁步骤和耗材的养宠家庭","position":"把猫咪日用设备拆开给人看，记录真实维护过程","kw":"stainless steel cat water fountain;108 oz pet drinking fountain;3.2l cat fountain with filters","neg":"filter refills only;cordless fountain","risk":"Show four spare filters separately. Avoid promises about noise, health or how long one fill lasts.","cost":"21.75","rate":"12","bid":"0.58","daily":"24","request":"开场拍真实水流，再拆开看清洁位置。把四个备用滤芯和主机分开拍。","ideas":[{"niche":"养猫日常","topic":"水到底从哪流回来","am":"Follow the water from the spout to the tray","tt":"Where does the water go after it hits the tray?","shoot":"低机位跟一滴水从出水口走到回流口，拉远看水盘和猫的相对高度。","brief":"Follow the stream from the spout into the tray, then pull back to show the full fountain.","end":"Would this fit your cat’s usual drinking spot?","amazonShot":"用出水口、水盘和回流口三张图解释循环路径，配一张整机比例照。"},{"niche":"宠物用品清洁","topic":"清洗要拆几件","am":"A closer look under the stainless steel tray","tt":"Here’s what I lift out on cleaning day.","shoot":"先断电，再把可拆件按取下顺序摆在毛巾上，近拍水盘底面。","brief":"Unplug the unit, lift out the removable parts and line them up in order on a towel.","end":"Save the parts layout for cleaning day.","amazonShot":"拆下的部件按顺序编号，在旁边单独展示不锈钢托盘底面。"},{"niche":"多猫家庭","topic":"备用滤芯清点","am":"What comes in the box with the 3.2 L fountain","tt":"Let’s count the spare filters together.","shoot":"主机留在中间，四只备用滤芯依次摆入画面，最后定格包装合照。","brief":"Keep the fountain centered while you count all four spare filters into a separate row.","end":"Check the included spares before buying extras.","amazonShot":"主机和四个备用滤芯分栏陈列，列出购买替换滤芯前应核对的规格。"}],"test":["分开看 108 oz 容量词与不锈钢材质词，核对只买替换滤芯的人是否造成空耗。","从水流或拆洗开场，比较商品点击率，同时记录对备用滤芯数量的提问。"]},"8":{"id":"8","english":"cardboard scratcher box with five inserts","audience":"经常换磨爪纸板、希望保留外盒的室内猫家庭","position":"记录猫抓板从拆箱到换芯的全过程","kw":"cardboard cat scratcher box;cat scratching bed with 5 pads;replaceable corrugated cat scratch pads","neg":"sisal scratching post;wall mounted scratcher","risk":"Show one outer box with five inserts in total. Avoid promises about durability or cat behavior.","cost":"14.10","rate":"11","bid":"0.39","daily":"16","request":"外盒和五块纸芯分开数。换芯动作一镜拍完，猫不配合也别摆拍。","ideas":[{"niche":"猫用品实测","topic":"旧纸芯怎么换","am":"Swapping one insert without replacing the box","tt":"Only this part comes out.","shoot":"固定盒子角度，取出用过的纸芯，放入新芯，手掌压平边角。","brief":"Lift out the worn pad and seat a fresh pad in the same box in one unbroken shot.","end":"Save this for the first pad change.","amazonShot":"同一个外盒依次展示空盒、装芯和剩余纸芯，注明五块为总数。"},{"niche":"宠物开箱","topic":"一盒有几块","am":"Five pads and one box, counted separately","tt":"Five scratchers or five pads? Watch the count.","shoot":"从空盒开始，五块逐一摊平，再放回一块并保留其余四块在旁。","brief":"Count five pads, put one in the box and keep the remaining four visible.","end":"Check the pack count before picking a refill.","amazonShot":"一张平铺清单数清五块纸芯和一个盒，配一张装好后的俯视图。"},{"niche":"猫咪生活观察","topic":"瓦楞近景到整盒","am":"What the scratching surface looks like up close","tt":"This is the texture under those paws.","shoot":"近拍瓦楞切面，镜头抬高到整盒，等猫自然靠近再录动作。","brief":"Show the corrugated edge and full box, then record only voluntary interaction.","end":"Does your cat like a flat scratching surface?","amazonShot":"瓦楞剖面与完整抓板并排，用猫自然靠近时的远照辅助判断比例。"}],"test":["重点看可换芯纸板与抓板床两组词，复核误搜剑麻柱的花费。","换旧芯和猫咪自然使用分别开场，比较每千次观看的点击及套装数量疑问。"]},"9":{"id":"9","english":"folding gray cat window perch","audience":"想给猫留看窗位置、又需要拉窗帘的家庭","position":"从窗边收纳到宠物休息位，实测同一扇窗的空间变化","kw":"foldable cat window perch;cordless cat hammock for window;cat bed with four suction cups","neg":"window sill clamp;cat tree","risk":"Verify the window and mounting instructions. Demonstrate folding with the perch empty. Verify the cover count before mentioning it. Avoid weight claims.","cost":"14.20","rate":"12","bid":"0.43","daily":"18","request":"先给空床侧面和四个吸盘，再拍收起让窗帘通过。猫入镜时不动支架。","ideas":[{"niche":"小户型养猫","topic":"拉窗帘要拆猫床吗","am":"What the empty perch looks like folded against the glass","tt":"Can I close the curtains without taking this down?","shoot":"侧拍展开的空床，向上收起，再从同一侧拉过窗帘。","brief":"Fold the empty perch against the glass and draw the curtain past it from a fixed side angle.","end":"Check the gap behind your curtain.","amazonShot":"用同一侧面拍展开、折起两种状态，标出窗帘需要通过的那段空间。"},{"niche":"猫家具测评","topic":"四个吸盘在哪里","am":"A clear view of all four mounting points","tt":"Count the cups from the other side of the glass.","shoot":"用安全可达的玻璃另一侧或室内斜角，依次拍清上下两组吸盘和支架。","brief":"From a safe angle, show all four suction cups and the frame before any pet approaches.","end":"Compare the mounting area with your clear glass space.","amazonShot":"在空床安装照上标出四个吸盘位置，附窗面检查项，避免写未经核验的承重。"},{"niche":"宠物软装","topic":"绒面和网面摸起来有什么区别","am":"Plush and mesh textures in the same light","tt":"Which surface would your cat choose?","shoot":"同样的窗边光线下，分别近拍绒面和网面，空床状态下展示拉链。","brief":"Film the plush and mesh textures in the same window light. Show the zipper with the perch empty and verify the package contents before mentioning quantities.","end":"Which texture suits your cat’s favorite spot?","amazonShot":"同倍率近拍绒面与网面，附一张空床拉链特写。外罩件数留待核对。"}],"test":["将折叠床与吸盘床两个搜索意图区分，检查夹窗台款是否带来无订单点击。","先收起空床拉窗帘，或先从玻璃侧展示四个吸盘。比较商品点击和安装条件提问。"]},"10":{"id":"10","english":"raised ceramic cat bowl set with bamboo stand","audience":"需要把食物和水集中放在一处的养猫家庭","position":"从喂食台的一顿饭看摆放和清洗细节","kw":"elevated ceramic cat bowls;tilted double cat bowls bamboo stand;raised cat food and water dishes","neg":"automatic feeder;stainless steel dog bowl","risk":"Avoid a numerical tilt angle and health claims. Show the two ceramic bowls and bamboo stand as supplied.","cost":"11.85","rate":"10","bid":"0.36","daily":"16","request":"从猫视角拍碗口和餐架的高度，再示范取碗。不要写防吐或矫正姿势。","ideas":[{"niche":"喂食区布置","topic":"站在碗口看高度","am":"A side view of the raised bowls at floor level","tt":"This is the view from the floor.","shoot":"先展示碗落在竹架上，从地面平移到碗边，让倾斜结构清楚可见。","brief":"Move the camera from floor level to the rim and keep both bowls and the stand in view.","end":"Compare the profile with your current setup.","amazonShot":"用地面侧视图解释碗口与架子的相对高度，再附俯视摆位图。"},{"niche":"宠物用品清洗","topic":"端走一只碗","am":"How the bowls lift out of the bamboo stand","tt":"Dinner’s over. Which part comes to the sink?","shoot":"一手端起空碗，竹架和另一只碗留在画面，清洁后放回。","brief":"Lift one empty bowl free while the other stays in the stand. Show it seating again.","end":"Save this view if you wash the bowls separately.","amazonShot":"整套、取出一只碗、两个碗都取出三张照片说明哪些部件可以分离。"},{"niche":"养猫新手","topic":"一餐的摆放顺序","am":"A two-bowl setup for food and water","tt":"Can both dishes fit in this feeding corner?","shoot":"空角落俯拍，放入竹架，再放两个碗，补一张与周围过道的全景。","brief":"Place the stand in a real feeding corner and show how much floor area remains around both dishes.","end":"Where would you put the water bowl?","amazonShot":"从正面和俯视展示餐架占地，配一张双碗与旁边通道的比例图。"}],"test":["比较陶瓷双碗和抬高餐架两类词，排查自动喂食器的误点。","同一个喂食角落先展示碗口侧面或先取碗，比较点击和清洁相关评论。"]},"11":{"id":"11","english":"gray loop-texture cat litter mat","audience":"猫砂盆前经常有散砂、想观察清理效果的家庭","position":"用少量干净猫砂测试不同表面的日常清扫","kw":"gray cat litter trapping mat;looped pvc litter mat;large litter box floor mat","neg":"double layer honeycomb;disposable liner","risk":"The recorded lengths disagree. Measure the physical mat before stating dimensions. Show any granules left behind.","cost":"8.30","rate":"11","bid":"0.25","daily":"13","request":"先复量再报尺寸。保留抖过后还在表面的砂粒，别许诺完全防带出。","ideas":[{"niche":"清洁实测","topic":"砂粒掉在哪里","am":"A close-up of dry litter in the looped surface","tt":"Can you spot the grains from up here?","shoot":"先俯拍一小撮干净猫砂落在灰垫上，再贴近圈丝拍颗粒位置。","brief":"Drop a small amount of clean, dry litter on the mat and show the grains from above and at surface level.","end":"Compare the texture with the litter you use.","amazonShot":"圈丝表面放大图与整张垫子的俯视图并排，标出同一处干净猫砂颗粒。"},{"niche":"养猫动线","topic":"把垫子铺在出口","am":"Positioning a litter mat along the exit path","tt":"The box fits. Where do the paws land next?","shoot":"俯拍猫砂盆出口和门口，把垫子分别横向、纵向放置，避免挡门。","brief":"Try both mat orientations at the box exit and show how the nearby door opens.","end":"Which way does your cat usually walk out?","amazonShot":"给猫砂盆出口画两种摆位，标出开门和猫走动要留出的空间，尺寸留待复量。"},{"niche":"家务记录","topic":"抖完还剩多少","am":"A real cleanup over a white tray","tt":"Let’s see what actually comes out.","shoot":"对白盘轻抖，近摄盘中砂粒和垫面残留，最后展示清扫所需空间。","brief":"Shake the mat over a white tray and show both the collected grains and anything left in the loops.","end":"Save the tray test for your next cleanup.","amazonShot":"抖砂后同框展示白盘和垫面残留，让买家看到后续清理工作。"}],"test":["重点看圈丝垫和大号猫砂垫，尺寸复量前不按某一精确长宽扩词。","用表面微距和抖砂实测做两种开头，比较商品点击及对残留情况的追问。"]},"12":{"id":"12","english":"black medium toiletry bag","audience":"周末出差、想把小瓶和牙刷分开放的人","position":"一个洗漱台、一只包，实测短途旅行装法","kw":"black travel toiletry bag;medium dopp kit with mesh pockets;toiletry organizer front zipper","neg":"clear quart bag;hard makeup case","risk":"Use personal toiletries as props. Do not claim a particular fabric, waterproofing or a hanging hook.","cost":"9.25","rate":"12","bid":"0.29","daily":"15","request":"拍网袋、前拉链和侧提手。别把侧提手说成挂钩，洗漱品要说明是自备。","ideas":[{"niche":"短途旅行","topic":"早上先拿到牙刷","am":"What goes in the front pocket of a weekend wash bag","tt":"I packed the last thing I’ll need first.","shoot":"把小瓶放入主仓，牙刷收在前袋，合包后只开前袋拿出牙刷。","brief":"Pack bottles in the main compartment and show the toothbrush coming out without opening the top zipper.","end":"Which item do you reach for first?","amazonShot":"主仓全开和前袋单开各拍一次，列出周末随身物件在两个区的收纳位置。"},{"niche":"极简打包","topic":"小瓶放哪里","am":"Mesh pockets versus the open compartment","tt":"Where did that tiny bottle go?","shoot":"同一只瓶子先放主仓再放网袋，镜头从正上方展示取用差别。","brief":"Move one small bottle from the center to the mesh pocket and show both views from above.","end":"Save a pocket for your smallest item.","amazonShot":"同一只旅行瓶分别放网袋和中央，俯拍比较边缘遮挡和找取难度。"},{"niche":"酒店生活","topic":"小洗手台怎么放","am":"Opening a medium Dopp kit on a small counter","tt":"This is all the counter space I got.","shoot":"侧提手提包落在台面，拉开主仓，固定镜头给出打开后的占位。","brief":"Set the bag down by its side handle, open it fully and show the remaining counter space.","end":"Measure your usual travel essentials against the open bag.","amazonShot":"给闭合包体与完全打开后的状态各配一张小台面俯视图，保留侧提手。"}],"test":["黑色洗漱包与前袋分区词分别看转化，避开只找硬壳化妆箱的人。","对比取出牙刷与小台面打开包的开头，比较商品点击和关于收纳空间的提问。"]},"13":{"id":"13","english":"16-piece travel toiletry container kit","audience":"需要区分不同液体用量、想减少整瓶携带的旅客","position":"按旅行天数拆解每一件分装用品","kw":"travel bottles for toiletries set;2 oz 3 oz silicone squeeze bottles;16 piece travel containers","neg":"full size shampoo;glass perfume vial","risk":"Count sixteen pieces in total, including four squeeze bottles. Do not guarantee leak protection or airport clearance.","cost":"6.80","rate":"11","bid":"0.21","daily":"12","request":"把 2 oz、3 oz 分开并排，别把十六件说成十六瓶，也不要承诺过安检。","ideas":[{"niche":"行李减量","topic":"两种容量怎么选","am":"Two bottle sizes for two different packing needs","tt":"Which bottle would you fill with shampoo?","shoot":"让两种瓶身刻字同时对焦，在旁边放洗发液和乳液作容量参照。","brief":"Pair the 2 oz and 3 oz bottles with your own toiletries and show both size markings together.","end":"Which product do you finish first?","amazonShot":"将 2 oz 与 3 oz 瓶同尺度并排，标出瓶身刻度和可分装用品示例。"},{"niche":"旅行收纳","topic":"十六件拆开数","am":"What the sixteen pieces actually include","tt":"There are sixteen pieces, but how many squeeze bottles?","shoot":"挤压瓶、罐子、喷瓶与配件分组，先数四只软瓶，再逐一清点全套。","brief":"Group the jars, sprayers, bottles and accessories. Count the four squeeze bottles before the full set.","end":"Look through the full kit before adding more bottles.","amazonShot":"按软瓶、罐、喷瓶和其余配件分组，突出四个挤压瓶与十六件总数。"},{"niche":"洗漱分装","topic":"收进透明袋","am":"How the containers sit inside the clear pouch","tt":"Can I see the labels without unpacking?","shoot":"俯拍将常用的容器摆进透明袋，标签朝外，闭合后翻到另一面展示。","brief":"Turn your own labels outward as you pack the clear pouch, then show both sides closed.","end":"Save this packing order for the next trip.","amazonShot":"用正反两张透明袋收纳照呈现可见标签，注明自备洗漱品。"}],"test":["比较 2 oz / 3 oz 和全套分装两种意图，核对是否误以为十六件都是软瓶。","容量刻字与分组清点分别开场，对照点击率和有关瓶数的咨询。"]},"14":{"id":"14","english":"convertible 45 L garment duffel","audience":"短途出差要带西装和另一双鞋的人","position":"用一趟行程的真实衣物拆解行李布局","kw":"convertible garment bag duffel;45l suit travel bag;garment duffel with shoe pocket","neg":"rolling suitcase;hard shell luggage","risk":"Do not guarantee wrinkle-free clothing or airline acceptance. Identify the shoes and clothing as styling props.","cost":"26.75","rate":"13","bid":"0.69","daily":"25","request":"把衣袋变成旅行包的过程拍完整，鞋仓单独展示，别承诺西装绝对无褶。","ideas":[{"niche":"商务出差","topic":"平铺怎么变成提包","am":"Packing a jacket flat before closing the duffel","tt":"That flat garment bag turns into this.","shoot":"一镜从平铺外套到沿边拉上拉链，最后拎起包给出侧面。","brief":"Start with a jacket laid flat and follow the zipper around the edges until the bag can be lifted.","end":"Would you pack your jacket first or last?","amazonShot":"将平铺衣袋和拉合后的提包放在同一页，画出外套位置如何随包折叠。"},{"niche":"行李评测","topic":"鞋子放在哪边","am":"A look inside the separate shoe compartment","tt":"My dress shoes have their own entrance.","shoot":"外侧拉开鞋仓，放入一双自备鞋，再从主仓视角看所占空间。","brief":"Follow one pair of shoes through the side opening, then show the space they take up inside.","end":"Check the shoe space against your own pair.","amazonShot":"并列鞋仓外侧和主仓内侧，标出放一双自备鞋后占用的位置。"},{"niche":"周末旅行","topic":"肩背和手提怎么换","am":"Two ways to carry a packed 45 L bag","tt":"Hand full? Here’s where the strap clips in.","shoot":"先展示两端连接位置，再在同一段走廊内对比手提和肩背。","brief":"Show both strap connections and walk the same short stretch carrying the bag each way.","end":"Which carry would you use at the station?","amazonShot":"用同一身穿搭对比手提与肩背，补肩带两处连接点的放大图。"}],"test":["把西装袋和旅行包两种搜索意图分开，观察带鞋仓词是否带来更多订单。","从铺开西装或从拉开独立鞋仓开始，比较商品点击和行李限制相关评论。"]},"15":{"id":"15","english":"black nylon crossbody with an RFID pocket","audience":"日常出门想把卡、钥匙和手机分开的人","position":"把出门常用物逐件放进包，展示走动时怎么取","kw":"women nylon crossbody bag;black crossbody with rfid pocket;adjustable shoulder bag with zippers","neg":"rfid wallet only;leather handbag","risk":"Limit RFID references to the designated pocket. Do not claim whole-bag protection or demonstrate unverified blocking performance.","cost":"15.20","rate":"12","bid":"0.44","daily":"18","request":"只给指定内袋标 RFID。拿空白卡做示范，真人背上后拍清拉链够不够得着。","ideas":[{"niche":"城市通勤","topic":"卡究竟放哪层","am":"Locating the designated card pocket inside the bag","tt":"Only one pocket gets this label.","shoot":"打开内层，用无个人信息的卡指向指定袋，再拍其他分区全景。","brief":"Use a blank card to identify the designated RFID pocket and show where it sits relative to the other compartments.","end":"Find the card pocket before you pack.","amazonShot":"包口俯视照只标出指定卡袋，配空白卡示意图，其他袋不做防护声明。"},{"niche":"穿搭实测","topic":"背带调节前后","am":"Two strap lengths with the same jacket","tt":"Same bag. Look where the zipper lands.","shoot":"固定腰部机位，调整肩带前后各取一次手机，保留真实比例。","brief":"Wear the same jacket at two strap settings and reach for the phone without changing the camera angle.","end":"Which strap length would you pick?","amazonShot":"用同一件外套对照两档背带长度，图上标出手触及主拉链的位置。"},{"niche":"随身整理","topic":"钥匙别压着手机","am":"A front-zip layout for keys and a phone","tt":"This is where my keys used to scratch my screen.","shoot":"桌上放钥匙和手机，分仓放妥后从前袋单独拿取钥匙。","brief":"Give the keys their own front compartment and show how you reach them while the phone stays inside.","end":"What else deserves its own pocket?","amazonShot":"给钥匙和手机各画一条简短收纳路径，配前袋和主袋的开口照。"}],"test":["对比可调肩带与卡袋词，排除寻找单独钱包的流量。","从空白卡入指定内袋或真人背带调节开始，观察点击和内袋位置提问。"]},"16":{"id":"16","english":"100/180 nail files and buffer blocks","audience":"想分清锉条两面和抛光块用途的居家美甲用户","position":"用练习甲片做工具对照，避免在真人指甲上试错","kw":"100 180 nail files and buffers;double sided emery boards;nail buffer block set","neg":"electric nail drill;glass nail file","risk":"Use practice tips. Show six files and six buffers separately. Do not label all twelve pieces as files.","cost":"3.20","rate":"10","bid":"0.10","daily":"9","request":"练习甲片上分别展示两面纹理，先把六支黑锉与六块彩色块分清。","ideas":[{"niche":"美甲入门","topic":"十二件怎么分","am":"What you get in a twelve-piece nail prep set","tt":"Twelve pieces, but only six look like this.","shoot":"黑色锉条排成一列，彩色块另摆一列，每列数到六。","brief":"Separate the black files from the colored blocks and count six of each on a clean mat.","end":"Check the two groups before restocking.","amazonShot":"把六支双面锉和六块抛光块排成上下两排，给出每组数量和形状。"},{"niche":"甲片实测","topic":"同一支锉的两面","am":"Seeing the 100 and 180 grit surfaces up close","tt":"Can you tell the two grits apart up close?","shoot":"固定侧光，把锉条翻面，分别对准标记和表面纹理拍近景。","brief":"Flip a file under the same side light and show each grit marking next to its texture.","end":"Save the close-up for your next supply check.","amazonShot":"用相同倍率对照 100 与 180 两面，保留表面纹理和原有标记。"},{"niche":"美甲工作台","topic":"锉条和方块的握法","am":"A flat file and a block on the same practice tip","tt":"Same practice tip. Watch the contact area.","shoot":"俯拍手指握持两件工具，让侧边和块面依次接触固定甲片。","brief":"Hold both tools against a practice tip to show how the edge and the flat surface meet it.","end":"Which shape is easier for you to hold?","amazonShot":"同一张练习甲片上对比锉条边缘与方块平面的接触位置，附握持图。"}],"test":["区分 100/180 锉条和锉块组合词，低客单价优先核对每单花费。","先拍两面纹理或先数清六加六，比较点击和关于工具种类的评论。"]},"17":{"id":"17","english":"digital tire pressure gauge","audience":"车内想常备一个读数工具、容易把测压与充气混淆的车主","position":"停车后认识常备小工具，先讲读数再讲用途","kw":"digital tire pressure gauge;150 psi tire gauge;backlit tire pressure checker","neg":"air compressor;tire inflator pump","risk":"This tool reads pressure only. The 150 PSI rating is a measurement limit, never a recommended tire pressure.","cost":"6.75","rate":"10","bid":"0.22","daily":"13","request":"不要出现充气镜头。特写单位切换与背光表头，量程上限不能当作胎压建议。","ideas":[{"niche":"车主科普","topic":"测压和充气差在哪","am":"What a handheld tire gauge actually does","tt":"This won’t put any air in your tire.","shoot":"在停稳车辆边先给整件工具，再拍表头读数，最后展示无充气软管的外形。","brief":"Show the complete handheld gauge and a reading on a parked vehicle. Explain that it only measures pressure.","end":"Check whether you need a gauge or a pump.","amazonShot":"一页讲清手持测压计的用途，用完整外形和实际读数提示它只能测压。"},{"niche":"数码小工具","topic":"单位变化看哪里","am":"Finding the unit next to the pressure reading","tt":"Same gauge. Did you catch the tiny letters?","shoot":"微距拍按键与屏幕，逐次切换显示单位，每次停留让角标可读。","brief":"Film the display as you cycle through the four units and pause on the unit label each time.","end":"Read the unit before comparing numbers.","amazonShot":"四种单位各截取一个清晰显示状态，按单位名称排成对照小图。"},{"niche":"夜间用车","topic":"暗处表头可读性","am":"Backlight and nozzle light in a dim garage","tt":"Here’s the screen with the garage light off.","shoot":"停在安全车位，锁住曝光记录照明变化，分别近拍表头与测嘴亮光。","brief":"Keep exposure fixed in a parked setting and show the lit nozzle separately from the backlit display.","end":"Which light is more useful in your garage?","amazonShot":"暗处屏幕、测嘴照明分开拍，再附相同角度的日间整机照。"}],"test":["核对 gauge 与 inflator 的搜索差异，重点查充气泵词产生的无订单花费。","对比表头背光和单位切换开场，记录商品点击与是否能充气的疑问。"]},"18":{"id":"18","english":"12V DC corded tire inflator","audience":"自驾前要确认车载电源和气管够不够用的车主","position":"从后备箱到轮边，按实际车型拍清车载工具的连接路径","kw":"12v tire inflator for car;corded portable air compressor;digital preset tire pump","neg":"cordless inflator;120v wall plug","risk":"Show the 12V DC plug and cable. The 100 PSI maximum is not a tire setting. Refer to the vehicle placard. Avoid speed claims.","cost":"18.90","rate":"12","bid":"0.55","daily":"22","request":"开场就把插头拿给我看。镜头沿电线走到车轮，气管和电源线别混在一起，不剪成无线泵。","ideas":[{"niche":"自驾装备","topic":"插头到后轮够不够","am":"Tracing the 12V lead from the outlet to the rear wheel","tt":"Will this cord reach my rear tire?","shoot":"停好车，先给 12V 插头，再沿线从车内移到后轮旁的黑黄泵体，结尾交代车型。","brief":"On a parked car, show the 12V plug, trace the power cord to the pump beside the rear wheel and identify the vehicle tested.","end":"Where is the 12V outlet in your car?","amazonShot":"用一张俯视车身示意图标出 12V 电源口和后轮，再配实车走线图，注明测试车型。"},{"niche":"汽车用品评测","topic":"哪根线接轮胎","am":"Power lead and air hose, shown separately","tt":"These two black lines do different jobs.","shoot":"白桌俯拍黑黄泵体，左右分开展开电源线和气管，分别给到接头近景。","brief":"Lay the power lead and air hose on opposite sides of the pump. Finish on each connector in turn.","end":"Check both connectors before you pack it.","amazonShot":"在白底实物图上把气管和电源线分列两侧，放大气嘴与 12V 插头，分别标明用途。"},{"niche":"新手车主","topic":"预设数值看哪里","am":"Finding the pressure preset on the display","tt":"The maximum on the box isn’t your target.","shoot":"先拍车门胎压标签位置，再拍调节键和显示变化，避免推荐统一数值。","brief":"Point out the vehicle tire placard and show the preset controls without recommending a universal pressure.","end":"Look up your own vehicle’s placard first.","amazonShot":"并排放车辆胎压标签位置和预设面板，解释最高量程与目标胎压的区别。"}],"test":["单独追踪 12V 有线泵的搜索，核对 cordless 和家用插座词是否花钱却没有订单。","用 12V 插头近景和后轮实地走线做两种开场，其余镜头不变，对比商品点击和线长提问。"]},"19":{"id":"19","english":"five-piece automotive trim tool kit","audience":"想先认清卡扣和饰板工具区别的车主","position":"在废弃饰板样件上比较工具形状与接触位置","kw":"auto trim removal tool kit;nylon panel pry tools;car clip puller set","neg":"metal crowbar;panel clips only","risk":"Use a loose demonstration panel. Avoid safety systems and scratch-free or universal-fit claims. Identify the metal-tip tool.","cost":"8.10","rate":"10","bid":"0.24","daily":"13","request":"只在桌上的废饰板样件演示。四支蓝色尼龙工具和金属头拔扣器分开，不能承诺零划痕。","ideas":[{"niche":"汽车内饰手作","topic":"五件里谁是拔扣器","am":"Four nylon levers and one metal-tip puller","tt":"One of these five tools has a different tip.","shoot":"白底排五件，蓝色四支留在原地，单独拿起金属头给叉口特写。","brief":"Line up all five pieces and isolate the metal-tip puller against the four blue nylon levers.","end":"Check which tip your project calls for.","amazonShot":"用配件清单把四件蓝色尼龙工具与金属头拔扣器分组，另附叉口近景。"},{"niche":"工具测评","topic":"宽头和窄头","am":"Comparing two lever shapes on a loose trim sample","tt":"Look at how much of the edge each tip touches.","shoot":"对同一块桌面样件分别贴近宽头和窄头，侧面拍接触面积。","brief":"Hold two lever widths against the same detached trim edge and compare the contact area from the side.","end":"Save this profile comparison for your tool drawer.","amazonShot":"相同样件上左右并列宽、窄工具头的接触轮廓，保留真实厚度。"},{"niche":"车库整理","topic":"叉口和样件怎么对齐","am":"A close look at the forked end on a sample clip","tt":"Here’s the gap most kit photos hide.","shoot":"透明托盘上摆单独卡扣样件，近拍叉口与卡扣头的相对宽度。","brief":"Frame a loose sample clip and the forked tip together so viewers can compare the opening with the clip head.","end":"Compare your loose sample before choosing a tip.","amazonShot":"用一张叉口正面图和一张散件卡扣对照图，展示选工具前要测的位置。"}],"test":["比较 nylon trim tools 与 clip puller 搜索意图，核对只想买卡扣本身的词。","先拍金属叉口或五件平铺，比较点击和询问具体工具数量的评论。"]},"20":{"id":"20","english":"50 × 18 inch truck bed storage net","audience":"皮卡货斗里经常有手套、绳圈等零散轻物的车主","position":"记录停稳的皮卡尾门边如何整理小件","kw":"truck bed cargo net pocket;50 x 18 pickup bed net;elastic mesh storage net","neg":"roof rack net;heavy duty tie down","risk":"Verify all four clips and anchor points before filming. This is storage for light items. Do not imply it secures heavy cargo.","cost":"14.65","rate":"12","bid":"0.44","daily":"18","request":"停着拍，给口袋开口和四个挂钩特写。只放手套等轻物，别演示行车承重。","ideas":[{"niche":"皮卡生活","topic":"尾门边找手套","am":"A mesh pocket for loose gloves at the tailgate","tt":"I’m tired of reaching across the bed for these.","shoot":"固定尾门机位，手套从货斗角落取回，放入网兜后再从尾门处拿取。","brief":"On a stationary truck, move work gloves from a distant corner into the pocket and retrieve them from the tailgate.","end":"What small item do you always lose back there?","amazonShot":"在同一辆停稳的皮卡上拍尾门旁收纳前后图，展示手套的取用距离。"},{"niche":"户外收纳","topic":"平网还是口袋","am":"A side angle on the mesh pocket opening","tt":"Watch where my hand goes between the layers.","shoot":"近拍双层网边，手掌拉开口袋，放进卷好的轻布，保留侧面厚度。","brief":"Separate the mesh layers, slide in a folded cloth and show the pocket in profile.","end":"Check the opening against the items you carry.","amazonShot":"侧面展示双层网兜的开口，俯视图标出轻物放入后的位置。"},{"niche":"皮卡配件","topic":"先看挂点间距","am":"Checking your bed layout against a 50 × 18 inch net","tt":"Before you order, find these four points.","shoot":"地面平铺量长宽，依次清点四个挂扣，再切到车上已有挂点全景。","brief":"Measure the net flat, count the clips and show the available anchor locations on your truck without claiming universal fit.","end":"Measure your own anchor spacing first.","amazonShot":"给出平铺网兜长宽示意和四个挂点照片，提醒先核对自家货斗。"}],"test":["对比 pocket 型网兜和货斗固定网词，检查车顶网与重载捆绑带的无效流量。","从网兜开口或尾门取手套开始，比较商品点击和对挂点间距的追问。"]},"21":{"id":"21","english":"200 thermal laminating pouches for Letter paper","audience":"需要批量塑封课堂卡片或清单、已有塑封机的人","position":"展示一张纸从选择膜袋到保存成品的过程","kw":"letter size laminating pouches;3 mil thermal pouches 200 pack;9 x 11.5 laminating sheets","neg":"laminator machine only;self adhesive sheets","risk":"Pouches only. Show a compatible machine as a separate prop. Confirm the 3 mil setting with its manual.","cost":"11.75","rate":"10","bid":"0.34","daily":"15","request":"让 Letter 纸在透明袋里四边留白看得清。封口机放在旁边并注明自备。","ideas":[{"niche":"课堂备课","topic":"纸和袋的尺寸差","am":"How a Letter sheet sits in a 9 × 11.5 inch pouch","tt":"Why is the pouch bigger than the page?","shoot":"深色桌面俯拍 Letter 纸放入膜袋，推近四个边缘再拉远看整体。","brief":"Slide a Letter page into one pouch on a dark surface and show the clear border all around.","end":"Check both the paper size and the pouch size.","amazonShot":"俯拍 Letter 纸放入 9×11.5 英寸袋后的边距，角落用放大图补充。"},{"niche":"办公耗材","topic":"三密耳在哪看","am":"Matching a 3 mil pouch to your laminator","tt":"This tiny number matters before you start.","shoot":"近拍包装 3 mil 字样，再拍自备机器说明书对应的厚度范围。","brief":"Match the 3 mil mark on the package to the thickness options in your own machine’s manual.","end":"Check compatibility with the machine you already own.","amazonShot":"厚度标记与自备塑封机说明书并排，附购前兼容性核对项。"},{"niche":"家庭计划表","topic":"从清单到覆膜成品","am":"A weekly checklist before and after thermal lamination","tt":"Can you see the finish when I tilt the page?","shoot":"用同一张清单做前后对比，在侧光下倾斜展示亮面和透明边。","brief":"Film the same checklist before and after sealing, then tilt it to reveal gloss and edge clarity.","end":"Would you use these for a menu or a checklist?","amazonShot":"同一张清单在塑封前后分别平拍，再用一张斜角照展示亮面反光。"}],"test":["分别看 Letter、3 mil 和 200 张规格词，排查只找塑封机的花费。","先拍膜袋余边或包装的厚度标记，比较商品点击和机器兼容问题。"]},"22":{"id":"22","english":"D110 Bluetooth thermal label maker","audience":"想给厨房小罐、抽屉和文件夹统一标签的人","position":"从手机输入一行字开始，实拍标签落到物品上的全过程","kw":"d110 bluetooth label maker;mini thermal label printer;small label maker for jars","neg":"4x6 shipping printer;full color photo printer","risk":"Show actual label size. Check app and roll compatibility. Do not promise shipping-label or full-color printing.","cost":"17.70","rate":"12","bid":"0.51","daily":"21","request":"手机画面里只放示例文字。输入、出纸、贴上三步连续拍，最后让人看到标签实际大小。","ideas":[{"niche":"厨房收纳","topic":"从输入到贴上","am":"From a phone note to a labeled spice jar","tt":"I typed one word. Now watch the slot.","shoot":"手机键入 BASIL，切到白色打印机出纸，撕下贴到空罐正面。","brief":"Type BASIL on the phone, show the strip emerging and apply the label to a clean jar in one sequence.","end":"Which jar would you label first?","amazonShot":"把手机上的 BASIL、刚打印的标签和贴好的罐子做成三格流程图。"},{"niche":"办公日常","topic":"长短标签读得清吗","am":"Short and long folder names on the same roll","tt":"Same label, twice as many letters.","shoot":"保持纸卷不变，打印两个不同长度的文件夹名，贴在并排的侧脊上。","brief":"Print a short name and a longer name on the same stock, then compare them on adjacent folders.","end":"Try your longest folder name first.","amazonShot":"文件夹并排放置，用同一卷介质比较短名和长名的可读性。"},{"niche":"数码开箱","topic":"标签卷有多宽","am":"The actual scale of a D110 label roll","tt":"This is how small the roll really is.","shoot":"拍开盖后的纸卷，拿一张样签与尺子同框，再放到抽屉拉手旁。","brief":"Show the roll inside the unit and place a printed strip beside a ruler and a drawer pull.","end":"Compare the strip with the surface you want to label.","amazonShot":"展示装卷位置和贴纸靠尺的大小，附抽屉实物比例图。"}],"test":["核对 D110 型号词与厨房小罐标签用途词，排查寻找 4×6 运单打印机的点击。","从手机输入或标签出纸开场，保持同一只香料罐，比较商品点击和标签宽度提问。"]},"23":{"id":"23","english":"two boxes of 24 colored pencils","audience":"要给家校各备一盒或两位孩子分用的家庭","position":"用一张试色纸解决开学采购里的数量和颜色问题","kw":"colored pencils 24 pack two boxes;48 pencils 2 packs of 24;pre sharpened school colored pencils","neg":"48 unique colors;watercolor pencils","risk":"Two boxes of 24 give 48 pencils total. Do not claim 48 distinct colors. Use real swatches when available.","cost":"5.65","rate":"10","bid":"0.16","daily":"10","request":"先实拍两盒，再做两排同色对照。48 支不等于 48 色，不要靠复制一盒冒充实拍。","ideas":[{"niche":"开学采购","topic":"两盒一共多少支","am":"Two boxes of 24 explained with one count","tt":"Do 48 pencils mean 48 different colors?","shoot":"真实两盒同时入镜，依次打开，各自摆出一排，再并拢对齐相同颜色。","brief":"Open two actual boxes together, count each set and align corresponding colors in two rows.","end":"Count the boxes and the colors separately.","amazonShot":"两个实盒都打开，给每盒 24 支单独编号，注明总支数和颜色数的区别。"},{"niche":"手绘试色","topic":"同色画两笔","am":"Side-by-side swatches from both pencil boxes","tt":"Let’s try the same blue from each box.","shoot":"从两盒各挑一支对应蓝色，在同一张白纸上画相邻色块，保留纸纹。","brief":"Pick a matching blue from each box and shade adjacent swatches on the same sheet without filters.","end":"Save the swatch pair for your supply list.","amazonShot":"把同一色系在两盒里对应的色块排成两行，保留无滤镜试色。"},{"niche":"家庭学习","topic":"一盒留在家里","am":"Packing one pencil set for school and one for home","tt":"Which supplies stay on the desk?","shoot":"一盒放到书桌，另一盒放入书包，在相同俯拍镜头先后打开。","brief":"Place one complete box at a desk and the other in a school bag, then show both contents.","end":"Where would your second set live?","amazonShot":"一张书桌照和一张书包内景分别展示一整盒，说明两盒如何分配。"}],"test":["对比两盒装和 24 支装搜索意图，排查把总支数当成颜色数的流量。","从两盒同框或两排同色试色开场，对比点击和询问颜色数的评论。"]},"24":{"id":"24","english":"beginner crochet kit with three animal patterns","audience":"第一次学钩针、想知道材料与成品区别的手作爱好者","position":"用新手能跟上的节奏记录从毛线到第一只玩偶","kw":"beginner crochet animal kit;frog penguin owl crochet set;crochet starter kit with tutorials","neg":"finished plush toys;yarn only","risk":"This is a DIY kit. Separate supplied materials from finished examples and avoid guarantees about completion time.","cost":"9.45","rate":"13","bid":"0.29","daily":"14","request":"把现成样品和收到的材料分开，青蛙、企鹅和猫头鹰只当示例。手部动作慢一点。","ideas":[{"niche":"钩针教学","topic":"打开盒子先拿什么","am":"What a beginner needs for the first crochet session","tt":"The frog doesn’t arrive like this.","shoot":"先展示手作成品示例，镜头切回毛线和钩针，手指点出第一步要用的材料。","brief":"Label the finished frog as a project example, then show the yarn and hook you would pick up first.","end":"Which animal would you start with?","amazonShot":"把材料包平铺图与已完成的青蛙分区摆放，标出新手先用的毛线和钩针。"},{"niche":"新手手账","topic":"第一圈的进度","am":"A real first round beside the finished example","tt":"Here’s how small my first round was.","shoot":"俯拍真实钩织的第一圈，停下来展示线头与针圈，再与成品示例并排。","brief":"Pause after making a real first round and hold it next to the completed example for scale.","end":"Save your first round for a progress photo.","amazonShot":"将起针、第一圈和最终手作示例按实际进度排列，避免承诺完成时间。"},{"niche":"创意礼物","topic":"挑一个图案开工","am":"Choosing among the frog, penguin and owl patterns","tt":"Frog, penguin or owl? Pick my next project.","shoot":"三种图案并排，按选中的图案整理对应颜色毛线，最后展示待开工桌面。","brief":"Show all three project options and sort the yarn colors for one chosen pattern on the work surface.","end":"Vote for the next project in the comments.","amazonShot":"将三种动物图案与各自所用线色做成对照，附上入门前要准备的物件。"}],"test":["分开看入门材料包与动物图案词，整只成品玩偶的需求单独排查。","先给材料或先给标清手作示例的青蛙，比较商品点击和是否收到成品的疑问。"]},"25":{"id":"25","english":"silk purple PLA filament on a 1 kg spool","audience":"已确认打印机兼容 1.75 mm 耗材、关心紫色光泽的创客","position":"用同一卷材料、同一盏灯和真实试件做打印记录","kw":"silk purple pla filament;1.75mm purple pla 1kg;glossy violet 3d printer filament","neg":"resin for printer;2.85mm filament","risk":"Verify the spool label before filming. Printed pieces are examples only. Do not claim PLA+ or universal compatibility.","cost":"12.15","rate":"11","bid":"0.35","daily":"16","request":"只用核对过的黑盘紫色线材，花瓶是打印示例。固定白平衡拍光泽，不用滤镜加亮。","ideas":[{"niche":"3D 打印实测","topic":"同件转半圈","am":"How silk purple looks as the print turns","tt":"One print, one lamp. Watch the highlight travel.","shoot":"同卷试件放在固定灯下，缓慢旋转半圈，再让线盘和试件同框。","brief":"Rotate a sample made from this spool under one fixed lamp and end with the spool beside the sample.","end":"Check the finish from both angles.","amazonShot":"把同一试件在灯光下的正面与侧面并排，在角落展示对应紫色线盘。"},{"niche":"创客耗材","topic":"上机前核对什么","am":"Checking the 1.75 mm marking and net weight","tt":"Two numbers I read before loading a spool.","shoot":"对焦线盘标签上的直径与净重，切到自备打印机的兼容说明，避开序列号。","brief":"Show the diameter and net weight on a verified spool, then compare the diameter with the printer manual.","end":"Check your printer’s filament diameter first.","amazonShot":"线盘标签上分开圈出直径与净重，再附打印机进料规格核对项。"},{"niche":"模型制作","topic":"买到的是线盘还是花瓶","am":"Filament, a test piece and a finished print","tt":"Here’s what actually comes in the box.","shoot":"单独拍线盘，再加入同卷小试件和成品，给后两件标明打印示例。","brief":"Begin with the spool alone. Add a test piece and a finished print one at a time, labeling both as examples.","end":"What would you print in this shade?","amazonShot":"第一张只拍黑盘紫色线材，第二张才放试片与花瓶并注明为打印示例。"}],"test":["分别看 silk purple、1.75 mm 和 1 kg 规格词，排查光固化树脂搜索。","同一灯光下对比转动试件和线盘标签开头，比较点击和询问成品是否附送的评论。"]}};
-/* Listing Studio 1.4 · local promotion plans for the 25 catalog examples */
+/* Listing Studio · campaign editor. The preview and export share the plan model. */
 const P140=(()=>{
-const item=()=>V130.byID[S.catalog25],plan=()=>PLANS140[item().n],tt=()=>isTikTok(),price=()=>num(offer().price),usd=promoMoney,when=promoDate;
+const item=()=>V130.byID[S.catalog25],plan=()=>window.FCPromotionCatalog[item().n],tt=()=>isTikTok(),price=()=>num(offer().price),usd=promoMoney,when=promoDate;
 const num=v=>{let n=promoNum(v);return n!==null&&n>=0?n:null},rd=n=>Math.round((n+Number.EPSILON)*100)/100;
-const list=pmTokens,br='\n',full=()=>W130.data().copy.title||item().name;
-const pack=()=>[S.f.brand,plan().english].filter(Boolean).join(' '),product=()=>item().name;
-const englishSample=()=>listingEnglish()?window.FCCampaignSamples?.[Number(item().n)-1]:null;
-const sampleRights='仅限约定账号自然发布。广告、剪辑和跨平台复用需另外确认。';
-const campaignProduct=()=>listingEnglish()?plan().english:product();
-const topicFor=(value,i)=>englishSample()&&value===plan().ideas[i].topic?plan().ideas[i].am:value;
-const shotFor=(value,i)=>englishSample()&&value===(tt()?plan().ideas[i].shoot:plan().ideas[i].amazonShot)?plan().ideas[i].brief:value;
+const list=pmTokens,full=()=>W130.data().copy.title||item().name;
+const product=()=>item().name;
+const custom=()=>window.FCPlan.profile(api.product());
+const source=()=>({draft:D(),price:price(),sku:S.f.sku,brand:S.f.brand});
+const context=()=>window.FCPlan.context(api.product(),tt(),source(),state());
+const ideas=()=>custom()?.creators().ideas()||plan().ideas;
+const campaignProduct=()=>context().name;
 const asUser=value=>'<span data-user-content>'+h(value)+'</span>';
 function campaignValue(key,value) {
- if(!englishSample()||typeof value!=='string')return value;
- const q=plan(),en=englishSample();
- if(key==='audience'&&value===q.audience)return en.audience;
- if(key==='position'&&value===q.position)return en.position;
- if(key==='goal'&&value===q.request)return en.request;
- if(key==='objective'&&value===q.test[+tt()])return en.test[+tt()];
- if(key==='rights'&&value===sampleRights)return listingCopy(value);
- if(key==='adName'&&value===(tt()?'GMV':'SP')+' · '+(S.f.sku||'Demo')+' · '+product())return value.slice(0,-product().length)+campaignProduct();
- const entry=key.match(/^calendar\.entries\.(\d+)\.(topic|shot|format)$/);
- if(!entry)return value;
- const i=Number(entry[1]);
- if(entry[2]==='topic')return topicFor(value,i);
- if(entry[2]==='shot')return shotFor(value,i);
- return value===kinds()[i]?listingCopy(value):value;
+ if(['audience','goal','position','objective','rights','adName'].includes(key))return context()[key];
+ const entry=key.match(/^calendar\.entries\.(\d+)\.(topic|shot|format|kpi)$/);
+ return entry?context().entries[+entry[1]]?.[entry[2]]??value:value;
 }
 
 const btn=(type,label,cl='quiet',n='')=>'<button type="button" class="'+cl+'" data-p140="'+type+'" data-n="'+h(n)+'">'+h(label)+'</button>';
@@ -3847,27 +3800,14 @@ const grid=(arr,n=2)=>'<div class="p14-grid c'+n+'">'+arr.join('')+'</div>';
 const block=(head,body,extra='')=>'<section class="p14-block"><header><h2>'+h(head)+'</h2>'+extra+'</header>'+body+'</section>';
 const stat=(a)=>'<dl class="p14-stats">'+a.map(([key,v])=>'<div><dt>'+h(key)+'</dt><dd>'+h(v)+'</dd></div>').join('')+'</dl>';
 const statusNames=['待沟通','已沟通','已确认合作','已寄样','已交付'],permissions=['未授权','已核验广告授权','已到期或撤销'];
-const kinds=()=>tt()?['商品演示','细节近拍','买家问答']:['场景图文','对照实测','选购问答'];
 const docs=(key,lbl)=>promoLinkDoc(key,lbl+' ↗');
 const asins=()=>{const seen=new Set([item().asin,api.product().asin]),output=[];for(let r of [...pickedRefs(),...item().ref.amazon]){let id=pmAsin(r.url)||(/^[A-Z0-9]{10}$/.test(r.id)?r.id:'');if(id&&!seen.has(id)){seen.add(id);output.push({id,name:referenceTitle(r)||r.indexTitle||id,url:'https://www.amazon.com/dp/'+id})}}return output};
-const profiles=['Erin','Jamie','Noel','Sage','Robin','Alex','Sky','Cameron','Finley','Casey','Morgan','Sam','Jordan','Avery','Riley','Terry','Taylor','Drew','Shannon','Jules','Emery','Sidney','Chris','Parker','Ash'];
-const profile=(i)=>profiles[(item().n-1+i*9+(tt()?6:0))%profiles.length];
-const name=i=>(currentPromotion()?.people?.[i]?.handle?.trim()||profile(i))+' · '+(englishSample()?.niches[i]||plan().ideas[i].niche);
+const name=i=>window.FCPlanBook.person(context(),i);
 const isCC=()=>!tt()&&state().route==='cc';
 function state(){
  const d=D(),slot=promotionSlot();
- if(d[slot]?.edition===140)return d[slot];
- if(slot==='presentationPromotion'&&d.promotion?.edition===140){
-  return d[slot]={...structuredClone(d.promotion),profit:'',roi:'',fee:''};
- }
- const q=plan(),n=item().n,am=!tt(),s=window.FCStaticDemo?price():price()||Number(item().price);
- const cost=Number(q.cost),margin=s?rd(s*.1):null,share=am?0:50;
- const roi=s?Math.ceil(s/Math.max(.1,s-cost-margin-s*Number(q.rate)*share/10000)*10)/10:null;
- const rows=q.ideas.map((r,i)=>({date:when([0,2,5][i]),topic:r.topic,hook:am?r.am:r.tt,shot:am?r.amazonShot:r.shoot,body:r.brief,end:r.end,format:kinds()[i],published:false,link:''}));
- d[slot]={edition:140,tab:d.promotion?.tab||d.promotionTab||'home',audience:q.audience,goal:q.request,position:q.position,productId:am?api.product().asin:'',landing:'',cost:q.cost,profit:margin?.toFixed(2)??'',share:String(share),
-   ccStart:when(),start:when(),days:'7',daily:String(+q.daily+(am?0:8)),bid:q.bid,roi:roi===null?'':String(roi),cvr:'8',mode:'keyword',match:'精准匹配',terms:q.kw.replaceAll(';',br),neg:q.neg.replaceAll(';',br),targets:[asins()[0]?.id].filter(Boolean),custom:'',adName:(am?'SP':'GMV')+' · '+(S.f.sku||'Demo')+' · '+product(),objective:q.test[+tt()],media:[0,1],post:'',
-   route:am?'fee':'target',rate:q.rate,fee:s?String(25+5*Math.ceil(s/5)):'',cap:'5000',period:'30',sample:'1',due:when(14),rights:sampleRights,people:q.ideas.map((r,i)=>({chosen:i===0,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false})),ccDraft:null,ccSign:'',calendar:{entries:rows,start:when(),focus:'',next:[]},reports:{kind:'ads',sets:{}},note:'',adsNotes:'',calendarNotes:'',creatorNotes:''};
- return d[slot];
+ if(d[slot]?.planRevision>=window.FCPlan.revision(api.product()))return d[slot];
+ return d[slot]=window.FCPlan.prepare(api.product(),tt(),{...source(),targets:[asins()[0]?.id].filter(Boolean)});
 }
 function get(path){if(path==='price')return offer().price;return path.split('.').reduce((a,k)=>a[k],state())}
 function put(path,v){if(path==='price'){offer().price=v;return}let a=path.split('.'),k=a.pop(),obj=a.reduce((o,part)=>o[part],state());obj[k]=v}
@@ -3884,13 +3824,8 @@ const identity=()=>tt()?'TikTok Shop':'Amazon';
 const method=()=>tt()?'Product GMV Max':'Sponsored Products';
 const isActive=id=>tt()?!!id.trim()&&/^\d+$/.test(id.trim()):/^[A-Z0-9]{10}$/i.test(id.trim());
 const pinned=()=>tt()?'Shop 商品 ID':'自有 ASIN';
-const titleLine=()=>'<div class="p14-product"><canvas data-hero140 aria-label="当前商品主图"></canvas><div><strong>'+h(campaignProduct())+'</strong><span>'+h([S.f.brand,S.f.sku,usd(price()),item().mock141!=null&&W130.data().gallery[0].p===item().mock141?'AI 白底候选图':''].filter(Boolean).join('　·　'))+'</span></div>'+button('nav','查看商品页','plain',attr('i','7'))+'</div>';
-function calc(){
- const p=state(),s=price(),cost=num(p.cost),g=num(p.profit),share=num(p.share),rate=num(p.rate);
- if(!s||cost===null||g===null||share===null||share>100||(share>0&&(rate===null||rate>100)))return {};
- const comm=rd(s*share*(rate||0)/10000),avail=rd(s-cost-g-comm);
- return {s,comm,avail,ratio:avail>0?s/avail:null,acos:avail>0?100*avail/s:null,cpc:avail>0&&num(p.cvr)!==null&&num(p.cvr)<=100?Math.floor((avail*num(p.cvr))+1e-8)/100:null}
-}
+const titleLine=()=>'<div class="p14-product"><canvas data-hero140 aria-label="当前商品主图"></canvas><div><strong>'+h(campaignProduct())+'</strong><span>'+h([S.f.brand,context().sku,usd(price())].filter(Boolean).join('　·　'))+'</span></div>'+button('nav','查看商品页','plain',attr('i','7'))+'</div>';
+function calc(){return window.FCPlan.economy(state(),price())}
 const fmt=(v,d=2,s='')=>Number.isFinite(v)?v.toFixed(d)+s:'—';
 const boundary=()=>{let m=calc();return m.avail===undefined?'请补齐有效售价、成本、目标利润和佣金比例。':m.avail<=0?'目前没有可用广告空间。请复核售价、成本和保留利润。':''};
 function figures(){
@@ -3898,42 +3833,32 @@ function figures(){
  return stat(a)+(boundary()?warn(boundary()):'')+note('售价减去每单成本、希望保留的利润和平均佣金，就是每单可用广告费。固定合作费和寄样另计。'+(tt()?'这里按每单经济性估算，平台 ROI 含自然成交。':'ACoS 是广告费占归因销售额的比例。'));
 }
 function home(){
- const p=state(),q=plan();
- return '<div class="p14-lead"><canvas data-hero140 aria-label="当前商品主图"></canvas><div><div class="p14-meta">'+h([S.f.brand,S.f.sku,item().mock141!=null&&W130.data().gallery[0].p===item().mock141?'AI 白底候选图':''].filter(Boolean).join('　/　'))+'</div><h2>'+h(campaignProduct())+'</h2><p data-user-content>'+h(full())+'</p>'+button('nav','查看商品页','plain',attr('i','7'))+'</div></div>'+
+ const p=state();
+ return '<div class="p14-lead"><canvas data-hero140 aria-label="当前商品主图"></canvas><div><div class="p14-meta">'+h([S.f.brand,context().sku].filter(Boolean).join('　/　'))+'</div><h2>'+h(campaignProduct())+'</h2><p data-user-content>'+h(full())+'</p>'+button('nav','查看商品页','plain',attr('i','7'))+'</div></div>'+
  block('这次推广给谁看',grid([ctrl('audience','目标买家',{rows:2}),ctrl('goal','商家要求',{rows:2})])+note('商家要求会保存在方案里，供达人和自营账号拍摄时核对。'))+
- block('每卖一件，能花多少广告费',grid([money('price','售价（与上架同步，USD）'),money('cost','货品、履约及平台费 / 单（USD）'),money('profit','希望保留的利润 / 单（USD）'),pct('rate','佣金率（%）'),pct('share','预计计佣订单占比（%）'),money('daily','广告日预算（USD）')],3)+'<div id="p14-finance" aria-live="polite">'+figures()+'</div>','<span class="p14-meta">可修改的演示假设</span>')+
- box('填写真实投放前要核对的资料',grid([ctrl('productId',pinned(),{ph:tt()?'填写已上架的店铺商品编号':'填写自己的 10 位 ASIN'}),ctrl('landing','商品页链接',{ph:'https://…'})])+note('示例商品编号只用来核对资料。实际推广前需确认店铺、商品可售状态、库存和账号资格。')+note(q.risk))+
- box('本周准备做什么',pmSummary([['合作内容',topicFor(p.calendar.entries[0].topic,0)],['广告形式',method()],['账号定位',campaignValue('position',p.position)],['复盘重点',tt()?'核对自然成交与广告费，查看扣除佣金和退款后的利润。':'按搜索词看订单与实际花费，复核高花费无订单的词。']]))
+ block('每卖一件，能花多少广告费',grid([money('price','售价（与上架同步，USD）'),money('cost','货品、履约及平台费 / 单（USD）'),money('profit','希望保留的利润 / 单（USD）'),pct('rate','佣金率（%）'),pct('share','预计计佣订单占比（%）'),money('daily','广告日预算（USD）')],3)+'<div id="p14-finance" aria-live="polite">'+figures()+'</div>')+
+ box('店铺与商品链接',grid([ctrl('productId',pinned(),{ph:tt()?'填写已上架的店铺商品编号':'填写自己的 10 位 ASIN'}),ctrl('landing','商品页链接',{ph:'https://…'})])+note('投放前确认店铺、商品可售状态、库存和账号资格。'))+
+ box('本周准备做什么',pmSummary([['合作内容',context().entries[0].topic],['广告形式',method()],['账号定位',campaignValue('position',p.position)],['复盘重点',tt()?'核对自然成交与广告费，查看扣除佣金和退款后的利润。':'按搜索词看订单与实际花费，复核高花费无订单的词。']]))
 }
 function chosen(){return state().people.map((p,i)=>p.chosen?i:null).filter(i=>i!==null)}
-function allowed(r){return +r.stage===4&&+r.license===1&&tiktokURL(r.url)&&!!r.expiry&&r.expiry>=when()&&r.expiry>=(state().start||when())}
-function tiktokURL(s){try{let u=new URL(s);return u.protocol==='https:'&&/(^|\.)tiktok\.com$/i.test(u.hostname)&&/\/video\/\d+/.test(u.pathname)}catch{return false}}
-const endDate=()=>when(Math.max(0,Math.floor(+state().days||1)-1),state().start||when());
-function mediaOK(r){return allowed(r)&&r.expiry>=endDate()}
-const deal=()=>tt()?'TikTok Shop 定向合作':isCC()?'Creator Connections · Affiliate+':'站外定向约稿';
+const tiktokURL=s=>window.FCPlan.tikTokURL(s);
+const endDate=()=>window.FCPlan.endDate(state());
+function mediaOK(r){return window.FCPlan.eligibleMedia(r,endDate())}
 function terms(){
  const p=state(),n=chosen().length,rate=num(p.rate),fee=num(p.fee),units=num(p.sample),count=units===null?null:n*units;
- if(isCC())return stat([['佣金预算上限',usd(num(p.cap))],['奖励佣金率',fmt(rate,1,'%')],['计划周期',p.period+' 天']])+((num(p.cap)||0)<5000||rate===null||rate<10||rate>100||+p.period<30||+p.period>365||!Number.isInteger(+p.period)?warn('请核对美国站示例条件。佣金预算至少 $5,000，佣金率至少 10%，周期 30 至 365 天。'):'')+note('仅合资格的美国站广告账号和品牌可用。预算是奖励佣金上限，按符合条件的成交计佣。活动面向符合条件的创作者开放。');
+ if(isCC())return stat([['佣金预算上限',usd(num(p.cap))],['奖励佣金率',fmt(rate,1,'%')],['计划周期',p.period+' 天']])+((num(p.cap)||0)<5000||rate===null||rate<10||rate>100||+p.period<30||+p.period>365||!Number.isInteger(+p.period)?warn('请核对美国站活动条件。佣金预算至少 $5,000，佣金率至少 10%，周期 30 至 365 天。'):'')+note('仅合资格的美国站广告账号和品牌可用。预算是奖励佣金上限，按符合条件的成交计佣。活动面向符合条件的创作者开放。');
  const fixed=tt()?0:fee===null?null:rd(n*fee),unit=price()&&rate!==null&&rate<=100?rd(price()*rate/100):null;
  return stat([['合作人选',n+' 位'],['计划寄样',count===null?'—':count+' 件'],[tt()?'每笔计佣订单估算':'约稿费合计',usd(tt()?unit:fixed)]])+note(tt()?'按商品售价和约定佣金率试算，实际结算基数以平台为准。寄样、运费需要另外计入。':'每人约一份原创内容。固定费用按已选人数计算，寄样与广告使用权另谈。');
 }
-function autoText(i,which){
- const q=plan(),r=q.ideas[i],p=state(),a=p.people[i],hook=tt()?r.tt:r.am;
- const sample=+p.sample>0?'We can arrange '+p.sample+' sample unit'+(+p.sample===1?'':'s')+' for this collaboration. ':'';
- const offer=tt()?'We propose '+(p.rate||'[rate]')+'% commission on qualifying sales through TikTok Shop. ':'Our proposed fee is '+(usd(num(p.fee))==='—'?'[fee]':usd(num(p.fee)))+' for one original post. ';
- if(which==='invite')return 'Hi '+(a.handle.trim()||profile(i))+',\n\nWould you be interested in featuring our '+pack()+'? '+(tt()?'We’d love a shoppable TikTok that opens with “'+hook+'”':'We’d love an independent post for your audience on “'+hook+'”.')+' '+r.brief+'\n\n'+offer+sample+(p.due?'Could you share a draft by '+p.due+'? ':'')+'Please disclose the partnership clearly and give your honest view. Any paid reuse or editing would need a separate agreement.';
- return [(tt()?'Shoppable vertical video':'External social post')+'  /  '+hook,r.brief,'Closing line — '+r.end,'Product check — '+q.risk,tt()?'Link the correct Shop product and disclose the partnership.':'Use the approved product link with a clear sponsorship disclosure. Do not request or incentivize a customer review.'].join('\n\n')
-}
+function autoText(i,which){return window.FCPlanBook.auto(context(),i,which)}
 function outreach(i,k){return state().people[i][k]??autoText(i,k)}
-function ccText(){
- const p=state(),q=plan();return 'Show your audience our '+pack()+'. '+q.ideas[0].brief+' '+q.ideas[1].brief+'\n\n'+q.risk+'\n\nShare your honest experience and clearly disclose the relationship. Use the approved product link. The proposed bonus is '+(p.rate||'[rate]')+'% on qualifying sales. Paid usage outside this campaign requires separate permission.'
-}
-function signature(){const p=state();return JSON.stringify([p.fee,p.rate,p.sample,p.due,p.period,pack(),p.people.map(a=>a.handle)])}
+function ccText(){return window.FCPlanBook.activity(context())}
+function signature(){return window.FCPlan.signature(state(),S.f.brand,plan())}
 function staleInvite(p){return (p.invite!==null||p.brief!==null||p.ccDraft!=null)&&p.sign!==signature()}
 function perPerson(i){
- const p=state(),a=p.people[i],r=plan().ideas[i],key='people.'+i+'.',tag=tt()?'带商品链接的短视频':'站外原创内容';
- return '<article class="p14-person"><header><h3 data-user-content>'+h(name(i))+'</h3><span class="p14-meta">'+tag+'　·　'+h(statusNames[+a.stage])+'</span></header>'+note(shotFor(tt()?r.shoot:r.amazonShot,i))+
- grid([ctrl(key+'handle','称呼或账号',{ph:profile(i)+'（模拟）'}),ctrl(key+'stage','跟进状态',{options:statusNames})])+
+ const p=state(),a=p.people[i],r=ideas()[i],key='people.'+i+'.',tag=tt()?'带商品链接的短视频':'站外原创内容';
+ return '<article class="p14-person"><header><h3 data-user-content>'+h(name(i))+'</h3><span class="p14-meta">'+tag+'　·　'+h(statusNames[+a.stage])+'</span></header>'+note(listingEnglish()?r.brief:tt()?r.shoot:r.amazonShot)+
+ grid([ctrl(key+'handle','称呼或账号',{ph:'@'}),ctrl(key+'stage','跟进状态',{options:statusNames})])+
  '<div class="p14-stale">'+(staleInvite(a)?warn('合作条件已改，请核对手动修改的内容。'):'')+'</div>'+
  ctrl(key+'invite','英文邀约',{rows:7,val:outreach(i,'invite')})+
  box('拍摄任务与使用范围',ctrl(key+'brief','英文拍摄任务书',{rows:8,val:outreach(i,'brief')})+'<p class="p14-note" data-user-content>'+h(campaignValue('rights',p.rights))+'</p>')+
@@ -3941,12 +3866,12 @@ function perPerson(i){
  '<div class="p14-row">'+btn('copyInvite','复制邀约','quiet',i)+((a.invite!==null||a.brief!==null)?btn('resetInvite','恢复按条件生成的底稿','plain',i):'')+'</div></article>'
 }
 function creators(){
- const p=state(),q=plan(),cc=isCC();
- const pick=q.ideas.map((r,i)=>'<label class="p14-candidate"><input type="checkbox" data-c140="people.'+i+'.chosen" '+(p.people[i].chosen?'checked':'')+'><span><b data-user-content>'+h(name(i))+'</b><span>'+h(topicFor(r.topic,i))+'</span><small>'+h(tt()?r.tt:r.am)+'</small></span></label>').join('');
+ const p=state(),cc=isCC();
+ const pick=ideas().map((r,i)=>'<label class="p14-candidate"><input type="checkbox" data-c140="people.'+i+'.chosen" '+(p.people[i].chosen?'checked':'')+'><span><b data-user-content>'+h(name(i))+'</b><span>'+h(listingEnglish()?r.brief:r.topic)+'</span><small>'+h(tt()?r.tt:r.am)+'</small></span></label>').join('');
  let input=tt()?[pct('rate','成交佣金（%）')]:[money('fee','每位约稿费（USD）')];
  let cond=cc?grid([money('cap','佣金预算上限（USD）'),pct('rate','奖励佣金（%）'),money('period','活动天数',{attrs:'min="30" max="365" step="1"'}),date('ccStart','活动开始日')]):grid([...input,money('sample','每人寄样数',{attrs:'min="0" step="1"'}),date('due','期望交稿日')],3);
  return titleLine()+block('合作方式',tt()?'<b>TikTok Shop Affiliate · 定向合作</b>'+note('在联盟中心按受众、同类带货内容和成交记录筛人。确认样品和交稿方式后，再向选中的达人发出邀请。'):ctrl('route','选择合作方式',{options:[['fee','站外定向约稿 · 按条付费'],['cc','Creator Connections · 按成交奖励']]}),docs(tt()?'collab':'affiliate',tt()?'联盟合作说明':'美国站品牌合作说明'))+
- (!cc?block('选择合作达人','<div class="p14-candidates">'+pick+'</div>'+note('均为模拟人选。可在下方填写真实称呼和跟进记录。')):'')+
+ (!cc?block('选择合作方向','<div class="p14-candidates">'+pick+'</div>'+note('按内容方向选择达人，在邀约中填写称呼或账号。')):'')+
  block(cc?'活动条件':'合作条件',cond+'<div id="p14-terms" aria-live="polite">'+terms()+'</div>'+box('商家要求和授权范围',ctrl('goal','拍摄重点',{rows:2})+ctrl('rights','使用范围',{rows:2})+ctrl('creatorNotes','补充说明',{rows:2})),tt()?docs('rights','查看广告授权'):'')+
  (cc?block('英文活动说明',note('在广告后台创建 Affiliate+ 活动，再选品牌和已上架的 ASIN。这里准备面向符合条件创作者的公开说明。')+ctrl('ccDraft','给创作者的消息',{rows:8,val:p.ccDraft??ccText()})+(p.ccDraft!==null?btn('resetCC','按当前条件恢复底稿','plain'):'')+'<div id="p14-ccwarn">'+(p.ccDraft!==null&&p.ccSign!==signature()?warn('合作条件有变动，请复核活动说明。'):'')+'</div>'):
  block('邀约与跟进',chosen().map(perPerson).join('')||note('选择上面的内容方向，即可编辑对应邀约、拍摄要求和交付记录。')))
@@ -3975,20 +3900,20 @@ function adFigures(){
   if(p.mode==='product'&&list(p.custom).some(x=>!/^[A-Z0-9]{10}$/i.test(x)))alerts.push('格式不符的 ASIN 已排除。');
  }
  if(!isActive(p.productId))alerts.push('待补充有效的'+pinned()+'，可先下载策划稿。');
- const period=p.start?(listingEnglish()?p.start+' to '+endDate()+'. ':p.start+' 至 '+endDate()+'。'):'';
+ const period=endDate()?(listingEnglish()?p.start+' to '+endDate()+'. ':p.start+' 至 '+endDate()+'。'):'';
  const budgetHint=listingCopy('日预算乘观察天数仅用于规划，不代表平台实际扣款上限。');
  const estimateHint=listingCopy(tt()?'上方成交额按预算用满计算，含自然成交。':'可承受 CPC 按每单可用广告费乘预估点击转化率估算，向下取整到美分。');
  return stat([['观察期预算估算',usd(test)],...extra])+note(period+budgetHint+(listingEnglish()?' ':'')+estimateHint)+(alerts.length?warn(alerts.map(listingCopy).join(' ')):'')
 }
 function targeting(){
- const p=state(),q=plan();
+ const p=state();
  const choices=ctrl('mode','定向方式',{options:[['keyword','手动 · 关键词'],['product','手动 · 同类商品'],['auto','自动定向']]});
  const a=p.mode==='auto'?note('让 Amazon 根据商品信息匹配相关搜索与商品。观察搜索词报告，把持续带来订单的查询单独整理为手动词。'):p.mode==='keyword'?grid([ctrl('terms','关键词，每行一个',{rows:4}),ctrl('match','匹配方式',{options:['精准匹配','词组匹配','广泛匹配'].map(x=>[x,x])})]):'<div class="p14-refs">'+asins().map(r=>'<div>'+tick('targets',r.name,p.targets.includes(r.id),' value="'+h(r.id)+'"')+link(r.url,r.id+' ↗')+'</div>').join('')+'</div>'+ctrl('custom','补充同类 ASIN，每行一个',{rows:2})+note('先列出上架时选过的商品，再补上本款图文使用的对照款。这里只选定向对象，不会把竞品设置成自己的商品。');
  return choices+a+(p.mode==='product'?'':ctrl('neg','建议排除的搜索词，每行一个',{rows:2})+note('先核对真实搜索报告，再决定是否添加否定关键词。'));
 }
 function assets(){
- const p=state(),rows=p.calendar.entries;
- const opts=rows.map((r,i)=>'<div>'+tick('media',topicFor(r.topic,i),p.media.includes(i),' value="'+i+'"')+'<small>'+h(r.hook)+'</small></div>').join('');
+ const p=state(),rows=context().entries;
+ const opts=rows.map((r,i)=>'<div>'+tick('media',r.topic,p.media.includes(i),' value="'+i+'"')+'<small>'+h(r.hook)+'</small></div>').join('');
  const acts=chosen().map(i=>{const r=p.people[i],ok=mediaOK(r);return tick('people.'+i+'.use',name(i)+'　·　'+(ok?'已记录授权，加入备选':'待交付或授权未覆盖观察期'),r.use&&ok,ok?'':' disabled')}).join('');
  return note('商品卡随商品准备。下面勾选的是自营待拍题目，发布并关联商品后才有原帖。平台从合资格的素材中优化展示。')+
  '<div class="p14-media">'+opts+'</div>'+ctrl('post','自有、已获投放许可的 TikTok 原帖（可选）',{ph:'https://www.tiktok.com/@…/video/…'})+
@@ -4009,52 +3934,25 @@ function scheduleCount(){
  return listingEnglish()?entries.length+' planned · '+published+' published':entries.length+' 条计划　·　已发布 '+published+' 条';
 }
 function calendar(){
- const p=state(),entries=p.calendar.entries;
+ const p=state(),entries=context().entries;
  const actions=entries.map((r,i)=>{
   const key='calendar.entries.'+i+'.';
-  return '<article class="p14-post"><div class="p14-stamp"><small>'+h(r.date||'日期待定')+'</small><b data-user-content>'+h(campaignValue(key+'format',r.format))+'</b></div><div><div class="p14-posthead"><h3 data-user-content>'+h(topicFor(r.topic,i))+'</h3>'+tick(key+'published','已发布',r.published)+'</div><p lang="en" class="p14-line" data-user-content>'+h(r.hook)+'</p><p data-user-content>'+h(shotFor(r.shot,i))+'</p><p class="p14-end" lang="en" data-user-content>'+h(r.end)+'</p>'+
-   box('编辑日期、文案与拍法',grid([date(key+'date','计划日期'),ctrl(key+'format','内容形式'),ctrl(key+'topic','选题'),ctrl(key+'hook',tt()?'英文开场':'英文标题')])+ctrl(key+'shot','怎么拍',{rows:2})+ctrl(key+'body','英文制作要求',{rows:2})+ctrl(key+'end','结尾引导')+ctrl(key+'link',tt()?'发布后的帖子链接':'对应内容的跟踪链接',{ph:'https://…'}))+'</div></article>'
+  return '<article class="p14-post"><div class="p14-stamp"><small>'+h(r.date||'日期待定')+'</small><b data-user-content>'+h(campaignValue(key+'format',r.format))+'</b></div><div><div class="p14-posthead"><h3 data-user-content>'+h(r.topic)+'</h3>'+tick(key+'published','已发布',r.published)+'</div><p lang="en" class="p14-line" data-user-content>'+h(r.hook)+'</p><p data-user-content>'+h(r.shot)+'</p><p class="p14-end" lang="en" data-user-content>'+h(r.end)+'</p>'+
+   box('编辑日期、文案与拍法',grid([date(key+'date','计划日期'),ctrl(key+'format','内容形式'),ctrl(key+'topic','选题'),ctrl(key+'hook',tt()?'英文开场':'英文标题')])+ctrl(key+'shot','怎么拍',{rows:2})+ctrl(key+'body',custom()?'英文口播':'英文制作要求',{rows:3})+(custom()?ctrl(key+'caption','英文发布文案',{rows:3})+grid([ctrl(key+'tags','话题标签'),ctrl(key+'kpi','观察指标')]):'')+ctrl(key+'end','结尾引导')+ctrl(key+'link',tt()?'发布后的帖子链接':'对应内容的跟踪链接',{ph:'https://…'}))+'</div></article>'
  }).join('');
  return titleLine()+block('账号定位',grid([ctrl('position','持续讲什么',{rows:2}),ctrl('audience','主要给谁看',{rows:2})])+note(tt()?'首周用同一商品回答三个具体问题。发布前绑定可用账号，添加对应 Shop 商品链接，并检查审核结果。':'在品牌自己的站外账号发布。若账号符合条件，可为每篇内容单独建 Amazon Attribution 跟踪链接，区分各自带来的商品点击和购买。'),docs(tt()?'posts':'attribution',tt()?'商品链接说明':'Amazon Attribution'))+
- block('首周排期','<p class="p14-note">商家要求　'+asUser(campaignValue('goal',p.goal))+'</p>'+actions+'<div class="p14-schedule">'+date('calendar.start','调整首日')+btn('reschedule','按首日重新排期','quiet')+'</div>'+note('重新排期会按第 1、3、6 天更新日期，保留对文字的修改。'),'<span class="p14-meta">'+scheduleCount()+'</span>')+
- block('下周备选',p.calendar.next.map((r,i)=>'<div class="p14-queue"><div><b>'+h(r.topic)+'</b>'+note(r.date+'　·　'+r.shot)+'</div>'+btn('unqueue','移除','plain',i)+'</div>').join('')+(p.calendar.next.length?'':note('从「数据复盘」里的内容报表选一条加入下周，再补充要改的地方。'))+ctrl('calendarNotes','下一轮要验证的事',{rows:2})+'<div class="p14-row">'+btn('contentReport','查看内容复盘','quiet')+'</div>')
+ block(custom()?'30 天排期':'首周排期','<p class="p14-note">商家要求　'+asUser(campaignValue('goal',p.goal))+'</p>'+actions+'<div class="p14-schedule">'+date('calendar.start','调整首日')+btn('reschedule','按首日重新排期','quiet')+'</div>'+note('按原计划的间隔更新未发布内容，保留已发布的日期和全部文案。'),'<span class="p14-meta">'+scheduleCount()+'</span>')+
+ block('下轮备选',p.calendar.next.map((r,i)=>'<div class="p14-queue"><div><b>'+h(r.topic)+'</b>'+note(r.date+'　·　'+r.shot)+'</div>'+btn('unqueue','移除','plain',i)+'</div>').join('')+(p.calendar.next.length?'':note('从「数据复盘」里的内容报表选一条加入下轮，再补充要改的地方。'))+ctrl('calendarNotes','下一轮要验证的事',{rows:2})+'<div class="p14-row">'+btn('contentReport','查看内容复盘','quiet')+'</div>')
 }
 function columns(k){
  const content=k==='content',cr=k==='creators';
  return [['label',content?'内容标题':cr?'达人名称':tt()?'商品名称':state().mode==='product'?'广告目标':'搜索词',true],['views',content||cr?'观看量':'展示量',content],['clicks',content||cr?'商品点击':'点击量',content||(!cr&&!tt())],['spend',cr?'合作成本':'花费',!content],['orders','订单',true],['sales',tt()?'成交额':'归因销售额',!content]];
 }
 const reportLabel=k=>k==='ads'?(tt()?'GMV Max 活动':state().mode==='product'?'SP 商品定向':'SP 搜索词'):k==='creators'?'达人合作':tt()?'自营内容':'站外内容';
-function sample(k){
- const p=state(),q=plan(),n=item().n,s=price()||0,unit=num(p.cost)||0,amt=num(p.daily)||0,flag=tt(),rate=(num(p.rate)||0)/100;
- let rows=[];
- const periodSpend=rd(amt*(3.55+(n%6)*.47)),shopOrders=s?Math.max(0,Math.round(periodSpend*(2.5+n%7*.36)/s)):window.FCStaticDemo?null:0;
- const salesFor=orders=>s||!window.FCStaticDemo?rd(s*orders):null;
- if(k==='content'||k==='creators'){
-  let cr=k==='creators',indexes=cr&&!isCC()?chosen():[0,1,2];
-  rows=indexes.map(i=>{
-   const views=(cr?2410:760)+((n*(cr?327:157)+i*(cr?1579:881)+(flag?617:313))%(cr?5770:3120))+(flag?1120:0);
-   const clicks=Math.round(views*((cr?.017:.012)+((i+n+(cr?2:0))%4)*.004));
-   const fraction=(cr?[.19,.12,.075]:[.155,.095,.047])[(i+n)%3];
-   const orders=flag?(shopOrders===null?null:Math.min(Math.floor(clicks*.25),Math.round(shopOrders*fraction))):Math.round(clicks*((cr?.04:.025)+((n+2*i+(cr?1:0))%5)*.014)),sales=salesFor(orders);
-   const variableFee=flag||isCC(),paidFee=variableFee?(sales===null?null:sales*rate):num(p.fee);
-   return {label:cr?name(i):p.calendar.entries[i].topic,views,clicks,orders,sales,spend:cr&&paidFee!==null?rd(paidFee+(isCC()?0:unit*+p.sample)):null}
-  });
- }else if(flag){
-  const spend=periodSpend,orders=shopOrders;
-  rows=[{label:product(),views:null,clicks:null,orders,spend,sales:salesFor(orders)}];
- }else{
-  const labels=p.mode==='product'?list(goalList().split(' / ').join(br)):p.mode==='auto'?list(q.kw):list(p.terms);
-  rows=labels.slice(0,8).map((label,i)=>{const clicks=11+(17*n+23*i)%47,orders=i%3===2?0:Math.round(clicks*(.07+((n+i)%4)*.03));return {label,views:clicks*(22+(n+i)%31),clicks,spend:rd((+p.bid||0)*clicks*(.57+(n+2*i)%4*.1)),orders,sales:salesFor(orders)}});
- }
- const set={rows,source:'首周模拟数据',demo:true};
- if(k==='ads'){const totals=sum(rows);set.ledger={receipts:(totals.sales||0).toFixed(2),refunds:totals.orders>7?s.toFixed(2):'0',commission:rd((totals.sales||0)*(+p.share||0)*rate/100).toFixed(2),fixed:'0',costs:rd((totals.orders||0)*unit).toFixed(2)}}
- return set;
-}
 function sum(rows){return Object.fromEntries(['views','clicks','spend','orders','sales'].map(k=>{let a=rows.map(x=>x[k]).filter(Number.isFinite);return [k,a.length?rd(a.reduce((t,u)=>t+u,0)):null]}))}
 function dataSet(k){
- const a=state().reports.sets[k];if(a&&!a.demo)return a;
- const fresh=sample(k);if(a?.ledger&&fresh.ledger)Object.assign(fresh.ledger,a.ledger);
- return fresh;
+ const a=state().reports.sets[k];
+ return a&&!a.demo&&Array.isArray(a.rows)?a:{rows:[],source:'尚未导入报表'};
 }
 function totalsFor(k,rows){
  const t=sum(rows),ratio=(a,b,pc=false)=>Number.isFinite(a)&&b>0?(pc?fmt(a/b*100,1,'%'):fmt(a/b,2,'×')):'—';
@@ -4062,14 +3960,7 @@ function totalsFor(k,rows){
  if(k==='creators')return [['合作成本',usd(t.spend)],['关联订单',t.orders??'—'],['关联销售额',usd(t.sales)]];
  return [['广告花费',usd(t.spend)],[tt()?'活动期成交额':'归因销售额',usd(t.sales)],[tt()?'报表 ROI':'ACoS',tt()?ratio(t.sales,t.spend):ratio(t.spend,t.sales,true)]]
 }
-function decision(k,row){
- let m=calc();if(k==='content')return row.orders?'可用相同场景换一个开头再测试。':'先核对购买入口和商品点击。';
- if(k==='creators')return !row.orders?'复核发布与商品链接。':!m.s?'先补齐售价。':row.sales-row.spend-(num(state().cost)||0)*row.orders>0?'按推广设置扣除订单成本后仍有结余，复核退款再续约。':'先核对费用和退货，再定续约条件。';
- if(tt())return '核对同周期自然订单、退款和佣金，再看利润。';
- if(!row.orders)return row.spend?'已有花费，尚无归因订单，先查相关性。':'等归因数据完整后再判断。';
- if(!(m.avail>0))return '先核对单笔成本与保留利润。';
- return row.spend/row.orders>m.avail?'每单花费超过目标，核对转化率和出价。':'每单花费在目标内，等归因窗口结束再扩量。'
-}
+function decision(k,row){return window.FCPlanBook.decision(context(),k,row)}
 const reminder=k=>k==='content'?'按内容核对商品点击和订单。各报表的订单可能重叠，不可相加。':k==='creators'?'合作成本含约稿费、样品与佣金，导入时请使用同一口径。此表单独核算，避免与广告归因重复计单。':tt()?'GMV Max 包含活动期所选商品的自然成交。报表 ROI 无法单独说明广告带来了多少新增利润。':'ACoS 等于广告花费除以归因销售额。先对照可用广告费，再决定是否调整出价。';
 function ledger(a){
  const spend=sum(a.rows).spend,fields=Object.entries(pmLedgerLabels).map(([key,label])=>field(label,input('data-ledger140="'+key+'" min="0" step="0.01"',a.ledger?.[key]??'','无此项填 0','number')));
@@ -4078,67 +3969,50 @@ function ledger(a){
 function reports(){
  const p=state(),k=p.reports.kind,a=dataSet(k),cols=columns(k).filter(([key])=>a.rows.some(o=>o[key]!=null));
  const types=ctrl('reports.kind','选择报表',{options:['ads','creators','content'].map(k=>[k,reportLabel(k)])});
- const tools='<div class="p14-row"><label class="file-action">导入 CSV<input class="visually-hidden" id="pmReportFile" type="file" accept=".csv,.tsv,text/csv"></label>'+btn('template','下载模板','plain')+(a.demo?'':btn('example','切回模拟数据','plain'))+'</div>';
+ const tools='<div class="p14-row"><label class="file-action">导入 CSV<input class="visually-hidden" id="pmReportFile" type="file" accept=".csv,.tsv,text/csv"></label>'+btn('template','下载模板','plain')+'</div>';
  const rows=a.rows.map((r,i)=>'<tr>'+cols.map(([key])=>{
   let value=r[key];
-  if(key==='label'&&a.demo){
-   if(k==='content')value=topicFor(value,i);
-   if(k==='ads'&&tt())value=campaignProduct();
-  }
   return '<td'+(key==='label'?' data-user-content':'')+'>'+h(value==null?'—':['spend','sales'].includes(key)?usd(value):value)+'</td>';
- }).join('')+'<td>'+(k==='content'?btn('queue',state().calendar.next.some(e=>e.topic===r.label)?'已加入下周':'加入下周选题','plain',i):h(decision(k,r)))+'</td></tr>').join('');
+ }).join('')+'<td>'+h(decision(k,r))+(k==='content'?btn('queue',state().calendar.next.some(e=>e.topic===r.label)?'已加入下轮':'加入下轮选题','plain',i):'')+'</td></tr>').join('');
  const table='<div class="pm-scroll"><table class="pm-report"><thead><tr>'+cols.map(c=>'<th scope="col">'+h(c[1])+'</th>').join('')+'<th>下一步</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
  return titleLine()+'<div class="p14-filter">'+types+tools+'</div>'+
- block('表现明细',note(reminder(k))+(a.rows.length?stat(totalsFor(k,a.rows))+table:note('当前未选投放目标或合作人选。请先选择，也可以导入报表。'))+(k==='ads'&&a.rows.length?ledger(a):'')+ctrl('note','复盘记录',{rows:2})+(k==='ads'&&tt()?docs('gmvReport','GMV Max 归因口径'):''),'<span class="p14-source">'+h(a.source)+'</span>')
+ block('表现明细',note(reminder(k))+(a.rows.length?stat(totalsFor(k,a.rows))+table:note('下载模板并按列填写数据，再导入 CSV 查看表现和调整建议。'))+(k==='ads'&&a.rows.length?ledger(a):'')+ctrl('note','复盘记录',{rows:2})+(k==='ads'&&tt()?docs('gmvReport','GMV Max 归因口径'):''),'<span class="p14-source">'+h(a.source)+'</span>')
 }
 function reportAction(act,el){
  if(act==='pm-rp-template')return template();
  if(act==='pm-rp-topic')return queue(+el.dataset.i);
- if(act==='pm-rp-example')return example();
 }
 function template(){const k=state().reports.kind;pmDownload('\uFEFF'+columns(k).map(r=>r[1]).join(',')+'\r\n',identity()+'-'+reportLabel(k)+'-报表模板.csv','text/csv;charset=utf-8')}
-function example(){const r=state().reports;delete r.sets[r.kind];save();render()}
 function queue(i){
  const p=state(),a=dataSet('content').rows[i];if(!a)return;
  markCampaignTab('calendar');
  let t=p.calendar.next;if(!t.some(e=>e.topic===a.label)){let own=p.calendar.entries.find(v=>v.topic===a.label);
- t.push({topic:a.label,date:when(7+t.length*2,p.calendar.start||when()),shot:own?'保留原场景，换一个开头再测试。原拍法为'+own.shot:'保留原商品与受众，只换开头，对照两次的点击率和订单。'})}
- save();promoGo('calendar');$('#body .p14-queue')?.scrollIntoView({block:'center'})
-}
-const actualAds=()=>state().people.flatMap((r,i)=>r.use&&r.chosen&&mediaOK(r)?[name(i)+' · '+r.url+'　授权至 '+r.expiry]:[]);
-function exportData(){
- const p=state(),q=plan(),m=calc(),cc=isCC(),sel=chosen(),platform=identity(),sections=[];
- const md=a=>a.filter(s=>s!==null&&s!==undefined&&s!=='').join('\n\n');
- const part=(id,title,lines)=>sections.push({id,title,text:md(lines)});
- const nums=a=>a.map(([k,v])=>k+'　'+v).join('\n');
- part('home','推广设置',[full(),nums([['店铺商品',p.productId||'待上架后补充'],['商品链接',p.landing||'待补充'],['目标买家',p.audience],['商家要求',p.goal],['售价',usd(price())],['订单成本',usd(num(p.cost))],['希望保留利润',usd(num(p.profit))],['佣金率',p.rate+'%'],['预计计佣订单占比',p.share+'%'],['每单预计佣金',usd(m.comm)],['每单可用广告费',Number.isFinite(m.avail)?usd(Math.max(0,m.avail)):'—'],[tt()?'测算最低收入花费比':'测算 ACoS 上限',tt()?fmt(m.ratio,2,'×'):fmt(m.acos,1,'%')]]),boundary(),q.risk]);
- const offerSummary=cc?'奖励佣金 '+p.rate+'%　·　预算上限 '+usd(num(p.cap))+'　·　'+p.ccStart+' 起 '+p.period+' 天':(tt()?'成交佣金 '+p.rate+'%':'每位约稿费 '+usd(num(p.fee)))+'　·　每人寄样 '+p.sample+' 件　·　交稿日 '+p.due;
- part('creators','达人合作',[deal(),offerSummary,cc?'':'合作人选　'+chosen().length+' 位　·　计划寄样 '+(chosen().length*Number(p.sample))+' 件'+(!tt()?'　·　约稿合计 '+usd(rd(chosen().length*Number(p.fee))):''),p.rights,p.creatorNotes,cc&&p.ccDraft!==null&&p.ccSign!==signature()?'活动条件有变动，请核对说明。':'',cc?p.ccDraft??ccText():null,...(cc?[]:sel.length?sel.map(i=>{
-  const a=p.people[i];return md(['### '+name(i),tt()?q.ideas[i].shoot:q.ideas[i].amazonShot,'英文邀约',outreach(i,'invite'),'拍摄任务',outreach(i,'brief'),statusNames[+a.stage]+' · '+permissions[+a.license]+(a.expiry?' · '+a.expiry:'')+(a.url?' · '+a.url:''),a.memo,staleInvite(a)?'条件有变，请核对修改过的邀约。':''])
- }):['尚未选择合作人选。']),promoDocs[tt()?'collab':'affiliate']]);
- const budget=(num(p.daily)&&num(p.days))?usd(rd(+p.days*+p.daily)):'—';
- part('ads','广告投放',[method()+'　/　'+p.adName,p.objective,'观察期 '+(p.start||'待定')+' 至 '+endDate()+'　·　日预算 '+usd(num(p.daily))+'　·　观察期预算估算 '+budget,
-  tt()?'目标 ROI '+p.roi+'×':'竞价 '+usd(num(p.bid))+'　·　预估转化率 '+p.cvr+'%　·　可承受 CPC '+usd(m.cpc),goalList(),tt()?'按目标估算成交额　'+(num(p.roi)&&num(p.daily)&&num(p.days)?usd(rd(+p.roi*+p.daily*+p.days)):'—'):'',tt()?(tiktokURL(p.post)?'自有原帖　'+p.post:'自有原帖待补充'):p.mode==='product'?'竞品仅用作定向对象。':'否定词备选　'+list(p.neg).join(' / '),...(tt()?actualAds():[]),reminder('ads'),p.adsNotes,promoDocs[tt()?'gmv':'amazonAds']]);
- part('calendar',tt()?'自营账号运营':'站外账号运营',[p.position,...p.calendar.entries.map(e=>md(['### '+e.date+'　'+e.topic+' · '+e.format+(e.published?' · 已发布':''),e.hook,e.shot,e.body,e.end,e.link])),...p.calendar.next.map(e=>'下周　'+e.date+'　'+e.topic+'　'+e.shot),p.calendarNotes,promoDocs[tt()?'posts':'attribution']]);
- part('reports','数据复盘',[...['ads','creators','content'].map(k=>{const a=dataSet(k),s=sum(a.rows);return md(['### '+reportLabel(k)+'　·　'+a.source,reminder(k),nums(totalsFor(k,a.rows)),...a.rows.map(o=>o.label+'　'+columns(k).slice(1).filter(([key])=>o[key]!=null).map(([key,label])=>label+' '+(['sales','spend'].includes(key)?usd(o[key]):o[key])).join(' / ')+'　'+decision(k,o)),k==='ads'&&a.ledger?nums(Object.entries(pmLedgerLabels).map(([key,title])=>[title,usd(num(a.ledger[key]))]))+'\n结余　'+pmLedgerTotal(a.ledger,s.spend):''])}),p.note]);
- const title=String(item().n).padStart(2,'0')+' '+product()+' · '+platform+' 美国站';
- const disclaimer='离线演示。达人、预算和初始报表为模拟数据。尚未邀约、发布或投放。';
- return {n:item().n,product:product(),brand:S.f.brand,platform,title,disclaimer,sections,text:md(['# '+title,disclaimer,...sections.map(v=>'## '+v.title+'\n\n'+v.text)])};
+ t.push({topic:a.label,date:when((custom()?30:7)+t.length*2,p.calendar.start||when()),shot:own?'保留原场景，换一个开头再测试。原拍法为'+own.shot:'保留原商品与受众，只换开头，对照两次的点击率和订单。'})}
+ save();nextMode='edit';
+ if(window.FCTree?.active&&!window.FCTree.active.steps.includes('calendar')){
+  window.FCHub.open(api.product().n,tt()?'tiktok':'amazon','calendar');return
+ }
+ promoGo('calendar');$('#body .p14-queue')?.scrollIntoView({block:'center'})
 }
 function header(){
  const tab=activePromoTab(),pName=identity();
  const intros={home:'先确认买家和单笔成本，或从左侧直接进入任何一项推广。',creators:tt()?'挑选合适的达人，准备英文邀约，跟进寄样和视频授权。':'选定向约稿或品牌联盟活动，准备合作条件和英文拍摄要求。',ads:tt()?'准备单品 GMV Max 方案，核对预算、目标 ROI 和可用素材。':'准备 Sponsored Products 方案，比较投放目标、竞价和预算。',calendar:tt()?'首周围绕三个问题拍三条短视频，可修改开场、拍法和结尾。':'首周用三篇站外内容回答买家的问题，分别跟踪商品点击和订单。',reports:'对照广告、达人和自营内容表现。导入本地 CSV 后，可用自己的数字复盘。'};
- $('#intro').textContent=intros[tab];
+ $('#intro').textContent=tab==='calendar'&&custom()?'首月按阶段安排内容，按商品点击、订单和退款调整下一轮选题。':intros[tab];
  $('#heading').textContent=tab==='calendar'&&!tt()?'站外账号运营':promoTabs[tab];
  $('#sideDraft').textContent=product();$('#count').textContent=pName+(innerWidth<510?' / 商品推广':' 美国站　/　商品推广');
- $('#modeLabel').textContent='离线演示';
+ $('#modeLabel').textContent='';
 }
+let viewKey='',viewMode='plan',nextMode='';
 function display(){
- const p=state(),tab=activePromoTab();
+ const tab=activePromoTab();
  nav();$('.actions').hidden=true;
- $('#pageTools').innerHTML=action25('open','切换演示商品','quiet')+btn('download','下载推广方案','primary');
+ $('#pageTools').innerHTML='';
  $('#notice').innerHTML=flash?'<div class="notice warn" role="alert">'+h(flash)+'</div>':'';
- $('#body').innerHTML='<div class="p14" data-tab="'+h(tab)+'">'+({home,creators,ads,calendar,reports}[tab]||home)()+'</div>';
+ const key=item().n+'/'+identity()+'/'+tab;
+ if(viewKey!==key){viewMode=nextMode||'plan';viewKey=key;nextMode=''}
+ $('#body').innerHTML='<div class="p14" data-tab="'+h(tab)+'"><div class="fp-editor">'+({home,creators,ads,calendar,reports}[tab]||home)()+'</div></div>';
+ const host=$('#body .p14');
+ window.FCPlanView.mount(host,host.querySelector('.fp-editor'),context,tab,viewMode,mode=>{viewMode=mode});
  const cv=$('#body [data-hero140]');if(cv)V130.paint(cv,item(),tt(),'g',0,W130.data()).catch(()=>{if(cv.isConnected)cv.outerHTML=pic(case25().thumb,'p14-fallback',product())})
 }
 function replaceIf(id,fn){const el=$(id);if(el)el.innerHTML=fn()}
@@ -4147,6 +4021,8 @@ function update(){
  const p=state();if(activePromoTab()==='creators'){
  for(const i of chosen()){
  const a=p.people[i],inv=$('[data-f140="people.'+i+'.invite"]');
+ const brief=$('[data-f140="people.'+i+'.brief"]');
+ if(brief&&a.brief===null&&brief!==document.activeElement)brief.value=autoText(i,'brief');
  if(inv){if(a.invite===null&&inv!==document.activeElement)inv.value=autoText(i,'invite');
  let text=inv.closest('article').querySelector('.p14-stale');text.innerHTML=staleInvite(a)?warn('合作条件已变动，请核对手动修改的内容。'):'';
  }
@@ -4165,7 +4041,7 @@ document.addEventListener('input',ev=>{
  if(!active())return;
  const el=ev.target,key=el.dataset.f140,ledger=el.dataset.ledger140;
  if(ledger&&Object.hasOwn(pmLedgerLabels,ledger)){
-  const m=state().reports.sets;m.ads??={demo:true,ledger:{}};m.ads.ledger??={};m.ads.ledger[ledger]=el.value;
+  const m=state().reports.sets;if(!m.ads||m.ads.demo)return;m.ads.ledger??={};m.ads.ledger[ledger]=el.value;
   const a=dataSet('ads');$('#p14-profit').textContent=pmLedgerTotal(a.ledger,sum(a.rows).spend);soon();return
  }
  if(!key||el.tagName==='SELECT')return;
@@ -4209,18 +4085,16 @@ document.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-p140]');if(!el||!active())return;
  const a=el.dataset.p140,p=state(),i=Number(el.dataset.n);
  if(['reschedule','unqueue','resetInvite','resetCC'].includes(a))markCampaignTab();
- if(a==='download'){const v=exportData();pmDownload(v.text,v.title.replace(/[\/:*?<>|"\\]/g,'-')+' 推广方案.md');return}
  if(a==='copyInvite'){const field=$('[data-f140="people.'+i+'.invite"]');try{await navigator.clipboard.writeText(field.value);toast('已复制英文邀约')}catch{field.focus();field.select();try{if(document.execCommand('copy'))return toast('已复制英文邀约')}catch{}toast('已选中邀约，可直接复制')}return}
  if(a==='resetInvite'){Object.assign(p.people[i],{invite:null,brief:null,sign:''});focusRefresh();return}
  if(a==='resetCC'){p.ccDraft=null;p.ccSign='';focusRefresh();return}
- if(a==='reschedule'){if(!p.calendar.start)return toast('先选一个首日');p.calendar.entries.forEach((r,j)=>r.date=when([0,2,5][j],p.calendar.start));focusRefresh();toast('已更新首周日期');return}
+ if(a==='reschedule'){if(!p.calendar.start)return toast('先选一个首日');window.FCPlan.reschedule(p.calendar);focusRefresh();toast('已更新排期');return}
  if(a==='adsReport'||a==='contentReport'){p.reports.kind=a==='adsReport'?'ads':'content';promoGo('reports');return}
  if(a==='template')return template();
- if(a==='example')return example();
  if(a==='queue')return queue(i);
  if(a==='unqueue'){p.calendar.next.splice(i,1);focusRefresh();return}
 });
-return {state,display,header,columns,reportAction,exportData,calc,sample,goalList,mediaOK,dataSet,asins,reportLabel}
+return {state,display,header,columns,reportAction,calc,goalList,mediaOK,dataSet,asins,reportLabel}
 })();
 
 const F31=(()=>{
@@ -4466,7 +4340,7 @@ function summary({forHandoff=false}={}){
  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,facts:summaryFacts(),copyRevision:D().w130?.copyRevision,title:d.copy.title,highlight:d.copy.highlight||'',bullets:[...d.copy.bullets],desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().film31?.rows?.length||0,include:D().film31?.include!==false,video:F31.film()?.file};
 }
 closeNavigation();refreshProducts();
-return {supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,videoContext,chooseChannel,
+return {promotionArt:{file:V130.file,byID:V130.byID,getDB},supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,videoContext,chooseChannel,
  summary(options){
   const snapshot=summary(options);
   // The existing product/platform handoff can locate this draft without duplicating content.
