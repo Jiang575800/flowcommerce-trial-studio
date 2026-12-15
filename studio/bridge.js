@@ -162,7 +162,7 @@ function sync(st){
   const videoTabs=playing?`<nav class="fc-steps" aria-label="${editorText('视频生产','Video production')}">${leaf.steps.map(x=>
    `<button data-step="${x}" aria-current="${x===sel?'step':'false'}">${x===5?editorText('视频分镜','Storyboard'):editorText('视频成片','Finished video')}</button>`).join('')}</nav>`:'';
   const saveButton=playing?'':`<button type="button" data-tree-save ${st.busy?'disabled':''}>${FCStoreListings.text('保存草稿并返回','Save draft and return')}</button>`;
-  const toolbar=`<div class="fc-leaf-head"><button type="button" data-tree-back>← ${editorText('返回推广方式导图','Back to promotion map')}</button><div><img src="${esc(FCCardImage(product.image))}" alt=""><span><strong>${esc(title)}</strong><small>${esc(product.sku)} · ${tag} · ${esc(method)}</small></span></div>${saveButton}</div>${videoTabs}`;
+  const toolbar=`<div class="fc-leaf-head"><button type="button" data-tree-back>← ${leaf.fromMulti?FCStoreListings.text('返回多商品配置','Back to multi-product setup'):editorText('返回推广方式导图','Back to promotion map')}</button><div><img src="${esc(FCCardImage(product.image))}" alt=""><span><strong>${esc(title)}</strong><small>${esc(product.sku)} · ${tag} · ${esc(method)}</small></span></div>${saveButton}</div>${videoTabs}`;
   if(hero._html!==toolbar||!hero.querySelector('[data-tree-back]')){hero.innerHTML=toolbar;hero._html=toolbar}
   panel.dataset.leafStep=String(sel);
   if(leaf.steps.includes(sel))saveUrl(FCTree.leafURL(leaf,sel));updateLeafFooter();saveSummary();return
@@ -240,7 +240,7 @@ async function activate(p,m,step){
  entering=true;visible=false;retry=null;product=null;locationState=null;
  const name=productName(p);
  const escapeButton=FCTree.active
-  ? '<button type="button" data-tree-back>'+FCStoreListings.text('返回推广方式导图','Back to promotion map')+'</button>'
+  ? '<button type="button" data-tree-back>'+(FCTree.active.fromMulti?FCStoreListings.text('返回多商品配置','Back to multi-product setup'):FCStoreListings.text('返回推广方式导图','Back to promotion map'))+'</button>'
   : '<button type="button" data-library>'+FCStoreListings.text('切换商品','Change product')+'</button>';
  hero.innerHTML='<div class="fc-status" role="status">'+esc(name)+' · '+FCStoreListings.text('正在加载商品资料…','Loading product details…')+' '+escapeButton+'</div>';
  panel.hidden=true;
@@ -448,7 +448,7 @@ function updateLeafFooter(){
   const end=document.createElement('button');end.type='button';end.dataset.treeDone='';end.className='primary';actions.append(end);
  }
  const done=actions.querySelector('[data-tree-done]');
- const label=FCStoreListings.text('完成并返回导图','Done and back to the map');
+ const label=leaf?.fromMulti?FCStoreListings.text('完成并返回多商品配置','Done and back to multi-product setup'):FCStoreListings.text('完成并返回导图','Done and back to the map');
  if(done.textContent!==label)done.textContent=label;
  const txt=window.UII18n?.source(primary)||primary.textContent||'';
  const finished=leaf&&locationState&&!locationState.busy&&locationState.stage===leaf.steps.at(-1)&&/^(下一步|查看商品页|全屏预览|Next|View product page|Full-screen preview)/.test(txt);

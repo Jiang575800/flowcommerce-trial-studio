@@ -1,0 +1,353 @@
+/* The placement and the plan share a single scroll surface. */
+#campaign-comparison {
+  & .cr-stage:not(:has(.cr-schedule)):has(.cr-metrics[hidden]) {grid-template-rows:minmax(0,1fr)}
+  & .cr-tools [data-cw=schedule] {border-color:#dedbe6;color:var(--ink)}
+  & .cs-toolbar {display:flex;align-items:center;gap:6px;min-width:0}
+  & .cs-tabs {display:flex;padding:3px;border-radius:10px;background:#f1f0f4}
+  & .cs-tabs button {min-height:34px;font-size:14px;padding-inline:14px;color:var(--muted)}
+  & .cs-tabs button[aria-pressed=true] {color:var(--ink);background:white;box-shadow:0 1px 4px #1a182024}
+  & .cs-toolbar button[data-cw=play] {margin-left:auto;color:var(--accent);background:var(--wash)}
+  & .cr-id {gap:6px}
+  & .cr-id>div {min-width:0}
+  & .cr-id h3 {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & .cr-id button.cr-open {white-space:nowrap;gap:6px}
+  & .cr-stage .cr-id button.cr-copy {border-color:transparent;color:var(--muted);background:transparent;padding:6px}
+  & .cr-stage .cr-id button.cr-copy:hover {background:var(--wash);color:var(--accent)}
+  & .cs-shortcuts {display:flex;flex-wrap:wrap;gap:4px;margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+  & .cs-shortcuts button {font-size:13px;padding-inline:10px;color:var(--accent)}
+  & .cs-shortcuts svg {width:13px}
+  & .cs-copy {background:var(--rail);padding:12px 15px;margin-bottom:15px}
+  & .cs-edit {gap:10px;padding:0 0 16px}
+  & .cs-edit>div {display:flex;align-items:center;gap:8px}
+  & .cs-edit span {margin-right:auto;color:var(--muted);font-size:12px}
+  & .cs-source {display:block;text-align:center;font-size:12px;color:var(--muted);margin:10px auto;line-height:1.4}
+}
+#campaign-comparison[data-view=screen] {
+  & .cr-spread {background:#f6f6f8}
+  & .cr-id {min-height:72px;background:#f6f6f8;padding:10px 0}
+  & .cr-column {padding-inline:clamp(15px,1.7vw,32px);padding-bottom:0}
+  & .cr-column+.cr-column {border-color:#e4e3e9}
+  & .cr-material {padding-bottom:2px}
+  & .cs-feed {
+    margin:auto;width:min(100%,520px,max(220px,calc((100cqh - 108px)*.529)));
+    display:block;aspect-ratio:9/17;box-shadow:0 1px 3px #1112,0 13px 30px -13px #12111c50;
+    background:#111117;isolation:isolate;border-radius:16px;
+  }
+  & .cs-feed svg {stroke:none;fill:none}
+  & .cs-feed .fc-feed-header {position:absolute;top:0;left:0;right:0;height:10%;padding:0 4%;background:linear-gradient(#0009,transparent);text-shadow:0 1px 3px #0006}
+  & .cs-feed .fc-feed-header svg {width:6cqw}
+  & .cs-feed .fc-feed-nav {position:absolute;bottom:0;width:100%;height:7.5%}
+  & .cs-feed .fc-feed-nav svg {width:5.3cqw;height:5.3cqw}
+  & .cs-feed .fc-feed-rail {bottom:11%}
+  & .cs-feed .fc-feed-rail>svg {width:8cqw;height:8cqw}
+  & .cs-feed .fc-feed-disc svg {width:4cqw;height:4cqw}
+  & .cs-frame {position:absolute;inset:0 0 7.5%;display:grid;place-items:center;overflow:hidden}
+  & .cs-frame> :is(img,video) {position:absolute;inset:0;width:100%;height:100%;max-height:none;background:#111115;border-radius:0;object-fit:contain}
+  & .cs-frame>video {object-fit:cover}
+  & .cs-frame>.cs-product {background:#fff;padding:12%}
+  & .cs-frame button.cs-play {position:absolute;inset:0;width:100%;height:100%;color:#fff;background:transparent;border:0}
+  & button.cs-play::before {content:"";width:16cqw;aspect-ratio:1;border-radius:50%;background:#15111e80;border:1px solid #fff8;backdrop-filter:blur(7px)}
+  & button.cs-play::after {content:"";position:absolute;border-left:5cqw solid white;border-block:3.1cqw solid transparent;margin-left:1.1cqw}
+  & button.cs-play.cs-running::before {opacity:0}
+  & button.cs-play.cs-running::after {opacity:0;width:4cqw;height:5cqw;border:0;border-inline:1.4cqw solid white;margin:0}
+  & button.cs-play.cs-running:is(:hover,:focus-visible)::before,& button.cs-play.cs-running:is(:hover,:focus-visible)::after {opacity:1}
+  & button.cs-play:focus-visible {outline-offset:-5px}
+  & .cs-feed .cs-story {position:absolute;bottom:7.5%;left:0;right:0;display:grid;gap:1.5cqw;padding:24% 16% 4% 4%;background:linear-gradient(transparent,#000a 68%,#000c);pointer-events:none;z-index:0}
+  & .cs-feed .fc-feed-rail {z-index:1}
+  & .cs-handle {font-size:4.5cqw;color:white;text-shadow:0 1px 3px #0004;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  & .cs-ad {font-size:3.2cqw;margin-left:2cqw;font-weight:500}
+  & .cs-caption {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:max(10px,3.7cqw);line-height:1.25;min-width:0}
+  & .cs-feed button.cs-shop {pointer-events:auto;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:max(10px,3.6cqw);color:white;text-align:left;background:#ffffff30;backdrop-filter:blur(12px);min-height:10cqw;border:0;border-radius:1.8cqw;padding:1.6cqw 2.8cqw}
+  & .cs-feed button.cs-shop:hover {background:#ffffff48}
+  & .cs-feed :is(.cs-sound,.cs-next,.cs-prev),& .cs-count {position:absolute;min-height:28px;top:10%;border-radius:20px;background:#14131b96;padding:4px 9px;font-size:max(10px,3.4cqw);color:white}
+  & .cs-feed button:is(.cs-sound,.cs-next,.cs-prev):enabled:hover {background:#171620cc;color:white}
+  & .cs-sound {left:4%}
+  & .cs-count {right:4%;display:flex;align-items:center;justify-content:center}
+  & .cs-feed button:is(.cs-next,.cs-prev) {top:41%;font-size:22px;padding:0;width:32px;height:36px}
+  & .cs-next {right:2%}
+  & .cs-prev {left:2%}
+  & .cs-item {position:absolute;inset:0;z-index:2;background:white;color:var(--ink);padding:4%;font-size:5cqw;overflow:auto}
+  & .cs-item .cs-product {display:block;width:100%;height:44%;object-fit:contain}
+  & .cs-item b {display:block;padding:3% 0}
+  & .cs-item p {font-size:4cqw}
+  & .cs-store {background:#fff;color:#111820;border-radius:10px;overflow:hidden;box-shadow:0 1px 5px #12152215;font-family:Arial,sans-serif;max-width:680px;margin:auto}
+  & .cs-search {display:flex;align-items:center;background:#172333;color:white;padding:12px 16px;line-height:1.15}
+  & .cs-search strong {font-size:20px;letter-spacing:-1px;margin:0 15px 5px 0;position:relative}
+  & .cs-search strong::after {content:"";position:absolute;bottom:-4px;left:12%;width:56%;height:10px;border-bottom:2px solid #ffae35;border-radius:50%;transform:rotate(5deg)}
+  & .cs-search span {flex:1;background:#fff;padding:8px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#545862;border-radius:5px 0 0 5px;font-size:13px}
+  & .cs-search i {background:#febd69;color:#222;font:24px/31px Arial;text-align:center;flex:0 0 34px;border-radius:0 5px 5px 0}
+  & .cs-store-body {padding:15px 18px 22px}
+  & .cs-store .cs-label {display:block;font-size:18px;font-weight:600;margin-bottom:10px}
+  & .cs-productline,& .cs-store button.cs-sponsored {display:grid;grid-template-columns:34% minmax(0,1fr);gap:16px;text-align:left;margin:0 0 15px;padding:0 0 15px;border:0;border-radius:0;border-bottom:1px solid #ddd;font-size:16px;font-weight:400;color:#0f1111;line-height:1.38}
+  & .cs-store button.cs-sponsored {grid-template-columns:42% minmax(0,1fr);width:100%;margin:0;border:0;padding:0}
+  & .cs-store button.cs-sponsored:hover {background:white}
+  & .cs-store button.cs-sponsored:hover strong {color:#ba4a08}
+  & .cs-adcopy {display:grid;gap:7px}
+  & .cs-store .cs-product {display:block;width:100%;height:100%;min-height:95px;max-height:235px;object-fit:contain}
+  & .cs-productline .cs-product {max-height:130px}
+  & .cs-brand,& .cs-link,& .cs-store .cs-results {font-size:13px;color:#006a90}
+  & .cs-store .cs-results {padding:0;min-height:34px;margin-bottom:8px}
+  & .cs-price {font-weight:500;font-size:23px}
+  & .cs-sponsored-label {font-size:12px;color:#5d6266}
+  & .cs-description {font-size:14px;margin:0 0 10px;color:#3b4044}
+  & .cs-store img.cm-media {max-height:none;border-radius:0}
+  & .cs-store video.cm-media {aspect-ratio:16/9;height:auto}
+  & .cs-row {display:block;margin-bottom:4px}
+}
+@media (max-height:760px) {
+  #campaign-comparison .cr-heading {padding-block:9px}
+  #campaign-comparison[data-view=screen] .cr-id {min-height:62px;padding:7px 0}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #campaign-comparison .cs-play::before,#campaign-comparison .cs-play::after {transition:opacity .16s ease}
+  #campaign-comparison .cs-item {animation:cr-content .16s ease-out}
+}
+/* Expand the same workspace in place. Keep the media elements and their
+   playback positions alive; Escape restores the usual navigation first. */
+/* Reclaim both the workspace subnav and the second bar, without losing
+   access to setup, settings, playback or individual placements. */
+body[data-workspace-desk] .app-layout > #content:has(> #campaign-comparison) > #subnav {display:none}
+#campaign-comparison.cs-placement {
+  container:comparison / inline-size;
+  & .cr-heading {padding:8px 20px;gap:10px;position:relative;z-index:3;flex-wrap:wrap}
+  & .cr-heading>h2 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
+  & .cr-heading>span,& .cr-rail,& .cr-total {display:none}
+  & .cr-heading button {white-space:nowrap;font-size:14px}
+  & .cr-body {grid-template-columns:minmax(0,1fr)}
+  & .cr-tools {gap:7px}
+  & .cr-tools button,& .cs-toolbar>button {padding-inline:11px;gap:6px}
+  & .cr-tools button.cr-primary {padding-inline:16px}
+  & .cr-tools [data-cw=schedule] {border-color:transparent}
+  & .cr-tools [data-cw=edit] {background:none;color:var(--muted)}
+  & .cr-tools [data-cw=edit]:hover {background:var(--wash);color:var(--accent)}
+  & [data-cw=chrome][aria-pressed=true] {background:var(--ink);color:white}
+  & .cs-switch {position:relative;min-width:125px;max-width:255px}
+  & .cs-switch summary {
+    display:flex;align-items:center;gap:10px;color:var(--ink);white-space:nowrap;
+    cursor:pointer;list-style:none;min-height:40px;padding:6px 12px;font-weight:620;
+    border-radius:8px;font-size:15px
+  }
+  & .cs-switch summary::-webkit-details-marker {display:none}
+  & .cs-switch summary span {overflow:hidden;text-overflow:ellipsis}
+  & .cs-switch summary svg {width:15px;transform:rotate(90deg)}
+  & .cs-switch[open] summary svg {transform:rotate(-90deg)}
+  & .cs-switch[open] summary,& .cs-switch summary:hover {background:var(--rail)}
+  & .cs-switch .cr-menu {
+    position:absolute;top:calc(100% + 7px);left:0;min-width:254px;width:max-content;max-width:355px;
+    max-height:min(650px,100dvh - 145px);background:white;border:1px solid var(--line);border-radius:12px;
+    padding:8px;box-shadow:0 5px 12px #190f3108,0 16px 40px #21103518
+  }
+  & .cs-switch .cr-menu button {white-space:normal;min-height:40px}
+  & .cs-switch .cr-menu h3 {margin:8px 14px 2px;font-size:13px;color:var(--muted)}
+  & .cr-spread {container-type:size}
+  & .cr-id {min-height:64px;padding-block:7px}
+  & .cr-id>div {display:flex;align-items:baseline;gap:10px}
+  & .cr-id small {flex:none}
+  & .cr-id h3 {font-size:16px}
+  & .cs-source {margin:8px auto}
+  & .cs-toolbar [data-cw=wide] {border-color:var(--line)}
+}
+@container comparison (max-width:1380px) {
+  #campaign-comparison.cs-placement .cr-heading :is([data-cw=back],[data-cw=chrome]) span {display:none}
+  #campaign-comparison.cs-placement .cr-heading :is([data-cw=back],[data-cw=chrome]) {padding:0;width:40px}
+}
+@container comparison (max-width:1240px) {
+  #campaign-comparison.cs-placement .cr-heading :is([data-cw=schedule],[data-cw=edit]) span {display:none}
+  #campaign-comparison.cs-placement .cr-heading {gap:6px;padding-inline:12px}
+  #campaign-comparison.cs-placement .cr-heading [data-cw=back] {margin-left:0}
+  #campaign-comparison.cs-placement .cr-heading .cs-tabs button {padding-inline:9px}
+}
+@container comparison (max-width:1040px) {
+  #campaign-comparison.cs-placement .cs-switch {max-width:170px}
+  #campaign-comparison.cs-placement .cr-tools {gap:3px}
+}
+#campaign-comparison.cs-placement .cr-heading:has(.cr-index) :is([data-cw=schedule],[data-cw=edit]) span {display:none}
+/* The assistant launcher is fixed independently of the desktop header. */
+body[data-workspace-desk]:has(#campaign-comparison.cs-wide) > .site-header {display:none}
+body[data-workspace-desk]:not(.guide-open):has(#flow-guide) #campaign-comparison.cs-wide .cr-heading {
+  padding-inline-end:calc(var(--desk-guide-width,110px) + 36px)
+}
+body[data-workspace-desk] .app-layout > #content:has(> #campaign-comparison.cs-wide) {padding-top:0!important}
+#campaign-comparison.cs-wide {
+  & .cr-column:only-child {max-width:none}
+  & .cr-id {max-width:860px;min-height:54px;margin:auto}
+  & .cs-feed {width:min(100%,590px,max(240px,calc((100cqh - 92px)*.529)))}
+  & .cs-store {max-width:860px}
+}
+#campaign-comparison.cs-clean .cs-feed {
+  & :is(.fc-feed-header,.fc-feed-rail,.fc-feed-nav,.cs-story) {display:none}
+  & .cs-frame {inset:0}
+  & .cs-frame video {object-fit:contain}
+  & .cs-sound {top:auto;bottom:2%;opacity:0}
+  &:hover .cs-sound,& .cs-sound:focus-visible {opacity:1}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #campaign-comparison .cs-switch[open] .cr-menu {animation:cr-content .14s ease-out}
+  #campaign-comparison .cs-switch summary svg {transition:transform .15s ease}
+}
+
+/* Compare the same asset in each context. The layout changes without
+   detaching the player, the product link, or the active gallery image. */
+#campaign-comparison {
+  & .cs-tabs button {padding-inline:11px;gap:6px}
+  & .cs-tabs svg {width:16px;height:16px}
+  & .cs-tabs button[data-view=plan] {margin-inline-start:4px}
+  & .cs-web,& .cs-fallback,& .cs-asset-note {display:none}
+  & .cs-author {display:contents}
+  & .cs-feed .cs-story {grid-template-columns:minmax(0,1fr)}
+  & .cs-handle {display:block}
+  & .cs-feed .cs-phone-label {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@container comparison (max-width:1480px) {
+  #campaign-comparison.cs-placement .cr-heading :is([data-cw=back],[data-cw=chrome]) span {display:none}
+  #campaign-comparison.cs-placement .cr-heading :is([data-cw=back],[data-cw=chrome]) {width:40px;padding:0}
+}
+@container comparison (max-width:1330px) {
+  #campaign-comparison.cs-placement .cr-heading :is([data-cw=edit],[data-cw=schedule]) span {display:none}
+  #campaign-comparison.cs-placement .cs-tabs button {padding-inline:10px}
+}
+@container comparison (max-width:1180px) {
+  #campaign-comparison.cs-placement .cs-tabs svg {display:none}
+  #campaign-comparison.cs-placement .cr-heading {gap:5px;padding-inline:10px}
+  #campaign-comparison.cs-placement .cs-toolbar>button {padding-inline:8px}
+}
+#campaign-comparison[data-view=screen][data-device=desktop] {
+  & .cs-feed {
+    --height:max(382px,calc(100cqh - 108px));
+    --picture:min(52%,calc(var(--height)*.5625));
+    height:var(--height);width:100%;max-width:min(1020px,calc(var(--height)*1.55));
+    aspect-ratio:auto;background:white;color:#15151b;border-radius:10px;
+    box-shadow:0 0 0 1px #1916270a,0 2px 6px #17152407;color-scheme:light
+  }
+  &.cs-wide .cs-feed {--height:max(390px,calc(100cqh - 92px))}
+  & .cs-feed :is(.fc-feed-header,.fc-feed-nav,.cs-phone-label) {display:none}
+  & .cs-frame {inset:0 auto 0 0;width:var(--picture);background:#151518}
+  & .cs-frame video {object-fit:contain}
+  & .cs-frame button.cs-play::before {width:clamp(42px,8cqw,64px)}
+  & .cs-frame button.cs-play::after {border-left-width:clamp(12px,2.5cqw,19px);border-block-width:clamp(8px,1.6cqw,12px);margin-left:.5cqw}
+  & .cs-frame button.cs-running::after {border-inline:clamp(4px,.75cqw,6px) solid white;border-block:0;width:clamp(11px,2cqw,17px);height:clamp(14px,2.8cqw,22px);margin:0}
+  & .cs-feed :is(.cs-sound,.cs-count) {top:13px;left:13px;right:auto;font-size:12px;min-height:30px}
+  & .cs-feed button:is(.cs-prev,.cs-next) {top:calc(50% - 18px)}
+  & .cs-feed button.cs-prev {left:8px}
+  & .cs-feed button.cs-next {left:calc(var(--picture) - 40px);right:auto}
+  & .cs-feed .cs-story {
+    inset:0 0 0 var(--picture);display:flex;flex-direction:column;gap:14px;
+    padding:clamp(15px,3.7cqw,34px);background:none;text-shadow:none;
+    pointer-events:auto;overflow:auto;scrollbar-width:thin
+  }
+  & .cs-story>* {flex-shrink:0}
+  & .cs-author {display:flex;align-items:center;gap:9px;min-width:0}
+  & .cs-initial {display:grid;place-items:center;font-size:14px;font-weight:700;color:#fff;width:34px;height:34px;flex:none;border-radius:50%;background:#222126}
+  & .cs-handle {color:#19191e;text-shadow:none;font-size:clamp(14px,2.65cqw,18px);letter-spacing:-.025em}
+  & .cs-ad {display:block;margin:2px 0 0;color:#706e79;font-size:12px;letter-spacing:0}
+  & .cs-network {display:block;margin-left:auto;font-size:16px;font-weight:800;letter-spacing:-.055em}
+  & .cs-caption {display:block;overflow:visible;color:#222329;font-size:clamp(14px,2.6cqw,18px);line-height:1.45;white-space:pre-line}
+  & .cs-tags {display:block;line-height:1.5;color:#354f72;font-size:clamp(13px,2.25cqw,15px);font-weight:550;white-space:pre-wrap}
+  & .cs-feed .fc-feed-rail {
+    position:static;flex-direction:row;align-items:center;gap:14px;justify-content:flex-start;
+    width:100%;color:#34353b;background:none;margin-top:2px
+  }
+  & .cs-feed .fc-feed-rail :is(.fc-feed-avatar,.fc-feed-disc) {display:none}
+  & .cs-feed .fc-feed-rail>svg {width:20px;height:20px;filter:none}
+  & .cs-feed button.cs-shop {
+    margin-top:auto;display:grid;gap:16px;background:none;backdrop-filter:none;padding:16px 0 0;
+    border-top:1px solid #eae9ee;border-radius:0;white-space:normal;color:#17181c;pointer-events:auto;
+    font-size:14px;line-height:1.4;min-height:0;overflow:visible;text-align:left;justify-content:stretch
+  }
+  & .cs-offer {display:grid;grid-template-columns:clamp(46px,10cqw,72px) minmax(0,1fr);gap:12px;align-items:center}
+  & .cs-offer img {display:block;width:100%;aspect-ratio:1;object-fit:contain}
+  & .cs-offer strong {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
+  & .cs-offer-price {display:block;margin-top:4px;font-weight:600}
+  & .cs-visit {display:block;min-height:40px;text-align:center;background:#e82150;color:white;padding:10px 14px;border-radius:6px;font-weight:650}
+  & .cs-shop:hover .cs-visit {background:#ca1741}
+  & .cs-item {inset:0 0 0 var(--picture);padding:4%;font-size:clamp(15px,3cqw,20px)}
+  & .cs-item p {font-size:15px}
+  & .cs-item .cs-back {padding-inline:0;min-height:36px;font-size:14px;color:#595665}
+  & .cs-item .cs-product {height:40%}
+  & .cs-store {max-width:1000px}
+  & .cs-store .cs-productline {grid-template-columns:minmax(126px,32%) 1fr}
+}
+@container (max-width:500px) {
+  #campaign-comparison[data-device=desktop] .cs-feed .cs-network {display:none}
+  #campaign-comparison[data-device=desktop] .cs-feed .cs-story {gap:10px;padding:13px}
+  #campaign-comparison[data-device=desktop] .cs-feed .cs-offer {gap:6px;font-size:12px}
+}
+#campaign-comparison[data-view=screen][data-device=mobile] {
+  & .cs-store {
+    width:min(100%,360px,max(272px,calc((100cqh - 108px)*.62)));
+    max-height:max(390px,calc(100cqh - 108px));overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;
+    border-radius:16px;box-shadow:0 2px 4px #1618200f,0 12px 30px -16px #181b2540
+  }
+  &.cs-wide .cs-store {width:min(100%,390px,max(280px,calc((100cqh - 92px)*.62)));max-height:max(390px,calc(100cqh - 92px))}
+  & .cs-search {background:#233244;padding:10px 12px;display:grid;grid-template-columns:1fr 34px;row-gap:12px}
+  & .cs-search strong {grid-column:1/-1;width:max-content;font-size:17px}
+  & .cs-store-body {padding:12px}
+  & .cs-store-body .cs-label {font-size:16px}
+  & .cs-productline,& .cs-store button.cs-sponsored {display:flex;flex-direction:column;gap:9px;font-size:14px;align-items:stretch}
+  & .cs-store .cs-product {height:155px;max-height:190px}
+  & .cs-store .cs-adcopy {gap:5px}
+  & .cs-store .cs-description {font-size:13px;margin-bottom:4px}
+  & .cs-store .cs-price {font-size:19px}
+}
+#campaign-comparison[data-view=screen][data-device=original] {
+  & .cs-feed,& .cs-store {
+    width:100%;max-width:1100px;margin:auto;aspect-ratio:auto;border-radius:0;background:none;box-shadow:none;color-scheme:normal
+  }
+  & .cs-feed, & .cs-fallback, & .cs-store video.cm-media {height:max(290px,calc(100cqh - 108px))}
+  &.cs-wide :is(.cs-feed,.cs-fallback,.cs-store video.cm-media) {height:max(290px,calc(100cqh - 92px))}
+  & .cs-feed :is(.fc-feed-header,.fc-feed-nav,.cs-story,.cs-shop,.cs-sound,.cs-play,.cs-item),
+  & .cs-search, & .cs-store-body>:not(.cm-media),& .cs-store:has(.cs-fallback) .cs-store-body,& .cs-mock-note {display:none}
+  & .cs-frame {inset:0;display:grid;place-items:center;background:transparent}
+  & .cs-frame> :is(img,video),& .cs-fallback,& .cs-store video.cm-media {background:none;object-fit:contain;max-height:none;border-radius:0;padding:0}
+  & .cs-store-body {padding:0}
+  & .cs-fallback {display:block;width:100%}
+  & .cs-asset-note {display:inline}
+  & .cs-count {top:10px;font-size:12px}
+  & .cs-feed button:is(.cs-prev,.cs-next) {top:calc(50% - 18px);width:36px}
+}
+
+/* More than one row shares the available height. Expand for a larger
+   inspection without dropping the remaining products from the document. */
+#campaign-comparison.cr-many[data-view=screen] {
+  & .cr-spread {gap:1px;background:var(--line)}
+  & .cr-column {border:0;background:#f6f6f8;padding-inline:clamp(12px,1.25vw,24px)}
+  & .cr-id {min-height:54px;padding-block:5px}
+  & .cr-id>div {display:grid;gap:0;line-height:1.1}
+  & .cr-id h3 {font-size:15px}
+  & .cs-source {margin:5px auto 4px;font-size:12px}
+}
+#campaign-comparison.cr-grid[data-view=screen]:not(.cs-wide) {
+  --tile-height:clamp(212px,calc(50cqh - 85px),460px);
+  &[data-device=desktop] .cs-feed {
+    --height:var(--tile-height);max-width:840px;
+    --picture:min(47%,max(33%,calc(var(--height) * .5625)))
+  }
+  &[data-device=desktop] .cs-feed .cs-story {padding:clamp(12px,2.6cqw,20px);gap:8px}
+  &[data-device=desktop] .cs-feed .cs-initial {width:26px;height:26px;font-size:12px}
+  &[data-device=desktop] .cs-feed .cs-network {font-size:14px}
+  &[data-device=desktop] .cs-feed .cs-caption {font-size:14px;line-height:1.38}
+  &[data-device=desktop] .cs-feed .cs-tags {font-size:12px;line-height:1.35}
+  &[data-device=desktop] .cs-feed .fc-feed-rail {gap:10px}
+  &[data-device=desktop] .cs-feed .fc-feed-rail>svg {width:16px;height:16px}
+  &[data-device=desktop] .cs-feed button.cs-shop {
+    grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding-top:8px;font-size:12px
+  }
+  &[data-device=desktop] .cs-offer {grid-template-columns:36px 1fr;gap:7px}
+  &[data-device=desktop] .cs-offer strong {-webkit-line-clamp:2}
+  &[data-device=desktop] .cs-visit {min-height:34px;padding:8px 10px}
+  &[data-device=desktop] .cs-search {padding:7px 12px}
+  &[data-device=desktop] .cs-store-body {padding:9px 13px 12px}
+  &[data-device=desktop] .cs-store .cs-label {font-size:15px;margin-bottom:6px}
+  &[data-device=desktop] .cs-store button.cs-sponsored {grid-template-columns:32% minmax(0,1fr);gap:12px;font-size:14px}
+  &[data-device=desktop] .cs-store .cs-product {max-height:clamp(122px,calc(var(--tile-height) - 94px),226px)}
+  &[data-device=desktop] .cs-store .cs-adcopy {gap:4px}
+  &[data-device=desktop] .cs-store .cs-description {font-size:13px;margin-bottom:2px}
+  &[data-device=original] :is(.cs-feed,.cs-fallback,.cs-store video.cm-media) {height:var(--tile-height)}
+}
+@container (max-width:435px) {
+  #campaign-comparison.cr-grid[data-device=desktop] .cs-feed .cs-offer img {display:none}
+  #campaign-comparison.cr-grid[data-device=desktop] .cs-feed .cs-offer>span {grid-column:1/-1}
+}
+@media(max-height:780px){
+  #campaign-comparison.cr-grid[data-device=desktop]:not(.cs-wide) .cs-feed :is(.cs-tags,.fc-feed-rail) {display:none}
+}

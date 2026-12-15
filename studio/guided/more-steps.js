@@ -1,5 +1,92 @@
 ;(() => {
 'use strict'
+// The combination workspace is a shadow root. Its comparison and editors
+// live outside that root. Resolve products in draft order, never by the
+// filtered list or by Integration.current(), which is a single product.
+function campaignContext(win) {
+  const app=win.Integration
+  if (app?.route!=='work'||app.engine!=='flow') return
+  const root=app.roots['flow-host'], page=win.document.querySelector('#campaign-comparison')
+  if (!page && !root?.querySelector('.map-card')) return
+  const flow=app.bridge.b,draft=flow.draft()
+  const byId=new Map(flow.products().map(p=>[p.id,p]))
+  const products=[...new Set(draft.productIds)].map(id=>byId.get(id)).filter(Boolean)
+  const methods=flow.listingMethods().filter(m=>draft.channels.includes(m.channel)&&draft.methods.includes(m.id))
+  const current=page?.querySelector('[data-method-key][aria-pressed=true]')?.dataset.methodKey
+  const channels=win.FlowGuide.campaignChannels.filter(([id])=>methods.some(m=>m.id===id))
+  const editing=page?.querySelector('.cs-edit,.cr-schedule') || win.document.querySelector('#campaign-info[open]') ||
+    root.querySelector('#modal-root > *')
+  return {products,methods,channels,current,editing,root,page}
+}
+
+// Controllers here can navigate or open a form only. No selection toggles,
+// form submissions, drafts or ad-publishing controls are in this allowlist.
+function campaignNavigate(win,request) {
+  const ctx=campaignContext(win)
+  if (!ctx || win.Integration.bridge.a.current().locked) throw Error('请先打开多商品投流配置，等待页面就绪。')
+  const {products,methods,channels,current,editing,root}=ctx
+  let {page}=ctx
+  if (editing) throw Error('请先在原页面应用或取消正在编辑的内容。')
+  const {action,index,view}=request
+  if (!products.length) throw Error('请先手动勾选要投流的商品。')
+  if (index!=null && !products[index]) throw Error('当前选中了 '+products.length+' 款商品，请按勾选顺序指定序号。')
+  const needsMethod=['copy','configure','view'].includes(action)
+  const method=request.method || (needsMethod && (current || (methods.length===1 ? methods[0].id : '')))
+  if (request.method && !methods.some(m=>m.id===method)) throw Error('当前方案没有勾选该推广方式。请先在配置页核对平台与方式。')
+  if (needsMethod && !method) {
+    const sample=channels[0]?.[1]
+    throw Error(sample?'请指定一种已选推广方式，例如“查看'+sample+'”。':'请先在配置页勾选推广方式。')
+  }
+  if (['view','configure'].includes(action) && !channels.some(([id])=>id===method)) throw Error('当前方式没有对应的预览或配置，请在原页面核对。')
+  if (['copy','configure'].includes(action) && index==null && products.length>1) throw Error('请指定要编辑第几款商品，例如“配置第2款”。')
+  function click(node) {
+    if (!node?.isConnected || node.disabled || node.closest('[hidden],[inert]') || node.getAttribute('aria-busy')==='true') {
+      throw Error('当前入口不可用，请先在原页面确认已选商品和推广方式。')
+    }
+    node.click()
+  }
+  if (action==='back') {
+    if (page) click(page.querySelector('[data-cw=back]'))
+    return 'multiPreview'
+  }
+  if (!page) {
+    click(root.querySelector('.cr-selection > [data-cw=compare]'))
+    page=win.document.querySelector('#campaign-comparison')
+    if (!page) throw Error('联合预览暂时无法打开，请稍后重试。')
+  }
+  if (action==='open') return 'previewProducts'
+  if (action==='overview' || (method && method!==current)) {
+    const key=action==='overview'?'':method
+    const tab=[...page.querySelectorAll('[data-method-key]')].find(b=>b.dataset.methodKey===key)
+    if (tab?.getAttribute('aria-pressed')!=='true') click(tab)
+    if (tab?.getAttribute('aria-pressed')!=='true') throw Error('推广方式没有切换，请检查当前页面。')
+  }
+  if (action==='schedule') {
+    click(page.querySelector('[data-cw=schedule]'))
+    return 'previewSchedule'
+  }
+  if (action==='info') {
+    click(page.querySelector('[data-cw=edit]'))
+    if (index!=null) click(win.document.querySelector('#campaign-info[open] [data-item="'+index+'"]'))
+    return 'previewInfo'
+  }
+  if (action==='view') {
+    const selector=view==='plan'?'[data-view=plan]':'button[data-device="'+view+'"]'
+    click(page.querySelector(selector))
+    if (page.querySelector(selector)?.getAttribute('aria-pressed')!=='true') throw Error('预览未切换，请核对当前视图。')
+  }
+  if (index!=null || ['copy','configure'].includes(action)) {
+    const position=index??0
+    if (!win.FCCampaignReview?.focusProduct?.(position)) throw Error('该商品暂未显示，请重新打开预览。')
+    if (action==='copy' || action==='configure') {
+      const name=action==='copy'?'data-copy':'data-configure-item'
+      click(page.querySelector('['+name+'="'+position+'"]'))
+      return action==='copy'?'previewCopyForm':'previewConfigure'
+    }
+  }
+  return action==='view'?'previewView':'previewProducts'
+}
+
 // Extra flows use only existing controls. Never submit forms, call a generator,
 // accept risks, change inventory, contact a creator or publish an ad.
 function moreSteps(frame) {
@@ -148,6 +235,10 @@ function moreSteps(frame) {
   }
   const workRoot = {querySelector:selector=>(I.engine==='flow'?flow:trial).querySelector(selector)}
   const brief = (key,label,question,hint,config)=>control('work',workRoot,'[data-listing-brief] [name=brief-'+key+']','brief-'+key,label,'画面与文案',question,hint,config)
+  const previewGuide = (key,label,selector,hint,prompt) => ({
+    ...guide(key,label,'联合预览',label,hint,doc,'#campaign-comparison '+selector),
+    prompt
+  })
   const campaign = [
     ...checks(doc,'生成推广图',[
       ['promoFormat','图片格式','#promotion-branch [name=promo-format]','按当前商品和平台选择图文格式。多品方案也只会处理当前一件商品。'],
@@ -175,12 +266,31 @@ function moreSteps(frame) {
     tactic('ads','商品广告','Amazon','需要规划 Amazon 商品推广吗？','只会加入广告草案，不会提交投放、设置真实预算或扣费。'),
     guide('otherPlatform','其他平台','推广方式','还需要其他平台吗？','选择平台后核对适用方式及账户条件。',trial,'#nativePlatform'),
     guide('editMethod','编辑推广方式','推广方式','需要修改广告或素材吗？','点击对应方式的配置按钮。编辑器内也可继续使用助手。',trial,'[data-start-module]'),
+    {...guide('multiPreview','联合预览','多商品','想一起查看已选商品吗？','按勾选顺序查看全部商品，也可以直接说“查看第3款”。',flow,'.cr-selection > [data-cw=compare]'),prompt:'打开联合预览'},
+    {...guide('multiInfo','编辑商品资讯','多商品','要补充哪一款的商品资讯？','填写本次投放使用的售价、卖点和受众，核对后手动应用。',flow,'.cr-topcopy [data-edit]'),prompt:'编辑第1款商品资讯'},
+    guide('multiConfigure','逐款配置','多商品','需要单独设置某款商品吗？','点推广方式旁的配置，再选择商品。打开配置不会改变勾选状态。',flow,'[data-configure-method]:enabled'),
     guide('multiSearch','搜索投流商品','多商品','需要组合哪些商品？','按名称或 SKU 筛选。筛选不会移除已经勾选的商品。',flow,'#product-search'),
     guide('multiProducts','商品组合','多商品','各商品都适合本次投流吗？','逐件勾选，核对 SKU、平台和选中状态。',flow,'[data-product]'),
     guide('multiMethods','平台和方式','多商品','组合商品适合哪些推广方式？','核对涉及的渠道和素材要求，再点击需要的方式。',flow,'[data-method]'),
     control('work',flow,'[data-config=budget]','multiBudget','整体日预算','多商品','这组商品共用多少美元日预算？','所有入选商品共用，按整美元填写。仅修改方案草稿。',{min:1,max:100000,step:1,unit:'USD'}),
     guide('dates','计划周期','多商品','开始日和结束日正确吗？','请按实际排期填写，并检查开始日不晚于结束日。',flow,'[data-config=from]'),
     control('work',flow,'[data-config=goal]','multiGoal','投流目标','多商品','最希望改善哪项表现？','选择本轮推广的主要目标。'),
+    previewGuide('previewProducts','查看已选商品','.cr-spread','商品按勾选顺序显示。说“查看第3款”可定位该款，不改变选择。','查看全部商品'),
+    previewGuide('previewIndex','按序号定位','.cr-index summary','从商品目录定位任意一款。请按勾选顺序填写商品序号。',()=> '查看第'+campaignContext(win).products.length+'款'),
+    previewGuide('previewMethod','切换推广方式','.cr-rail .cr-menu, #campaign-comparison .cs-switch:not([hidden]) summary','查看已勾选的推广方式。进入单项后，可通过左上角的菜单切换。',()=> {
+      const ctx=campaignContext(win)
+      const channel=ctx?.channels.find(([id])=>id!==ctx.current) || ctx?.channels[0]
+      return channel?'查看'+channel[1]:'查看全部商品'
+    }),
+    previewGuide('previewView','切换预览方式','.cs-tabs','电脑、手机、原素材可直接切换。方案明细用于核对参数。', '切换到手机预览'),
+    previewGuide('previewCopy','编辑投放文案','[data-copy]','按款修改当前推广方式下的标题和文案。请自行决定是否应用。','修改第1款文案'),
+    previewGuide('previewConfigure','编辑当前推广方式','[data-configure-item]','按款进入对应编辑器。编辑完成后可返回组合预览。','配置第1款'),
+    previewGuide('previewInfo','补充商品资讯','[data-cw=edit]','可在商品列表中切换商品，逐款填写后再应用。','编辑第1款商品资讯'),
+    previewGuide('previewSchedule','预算与排期','[data-cw=schedule]','检查整组预算和日期。单品草稿金额与整组预算分开。','打开预算与排期'),
+    previewGuide('previewCopyForm','核对当前文案','.cs-edit','修改标题或文案后，请手动应用或取消，再切换视图。'),
+    previewGuide('previewScheduleForm','核对预算和日期','.cr-schedule','检查每日预算、起止日期和目标，再手动应用或取消。'),
+    previewGuide('previewReview','核对方案','[data-cw=review]','核对商品和方案状态，确认和保存需你手动处理。'),
+    previewGuide('previewBack','返回多商品配置','[data-cw=back]','返回配置可调整勾选的商品或推广方式。','返回多商品配置'),
     guide('planName','方案名称','多商品','如何识别这轮推广？','建议填写目标市场、商品组合和排期，方便重开方案时查找。',flow,'[data-config=name]'),
     guide('brief-scope','设计范围','设计需求','要为哪个平台和素材类型准备需求？','先核对当前的平台和类型。修改后，后面的设计参数会应用到所选范围。',workRoot,'[name=brief-platform]'),
     guide('description','设计描述','设计需求','希望画面呈现什么场景？','亲自填写使用场景、主体位置和卖点。例如“浅色背景，主体居中，展示面料纹理”。',workRoot,'[name=brief-description]'),
@@ -359,5 +469,5 @@ function moreSteps(frame) {
   ])
 }
 
-Object.assign(globalThis.FlowGuide ??= {}, {moreSteps})
+Object.assign(globalThis.FlowGuide ??= {}, {moreSteps,campaignContext,campaignNavigate})
 })()

@@ -4100,6 +4100,7 @@ function template(){const k=state().reports.kind;pmDownload('\uFEFF'+columns(k).
 function example(){const r=state().reports;delete r.sets[r.kind];save();render()}
 function queue(i){
  const p=state(),a=dataSet('content').rows[i];if(!a)return;
+ markCampaignTab('calendar');
  let t=p.calendar.next;if(!t.some(e=>e.topic===a.label)){let own=p.calendar.entries.find(v=>v.topic===a.label);
  t.push({topic:a.label,date:when(7+t.length*2,p.calendar.start||when()),shot:own?'保留原场景，换一个开头再测试。原拍法为'+own.shot:'保留原商品与受众，只换开头，对照两次的点击率和订单。'})}
  save();promoGo('calendar');$('#body .p14-queue')?.scrollIntoView({block:'center'})
@@ -4156,6 +4157,10 @@ function update(){
 }
 function focusRefresh(){const y=window.scrollY;save();render();window.scrollTo(0,y)}
 function active(){return !!case25()&&inPromotion()}
+// Merely entering the editor seeds all tabs. Only identify sections the merchant touched.
+function markCampaignTab(tab=activePromoTab()){
+ if(['ads','creators','calendar'].includes(tab))(state().editedTabs??={})[tab]=true;
+}
 document.addEventListener('input',ev=>{
  if(!active())return;
  const el=ev.target,key=el.dataset.f140,ledger=el.dataset.ledger140;
@@ -4164,6 +4169,7 @@ document.addEventListener('input',ev=>{
   const a=dataSet('ads');$('#p14-profit').textContent=pmLedgerTotal(a.ledger,sum(a.rows).spend);soon();return
  }
  if(!key||el.tagName==='SELECT')return;
+ markCampaignTab();
  put(key,el.value);
  if(/^people\.\d+\.(invite|brief)$/.test(key)){
    const i=+key.split('.')[1],a=state().people[i];a.sign=signature();
@@ -4181,6 +4187,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{
  if(!active())return;let el=ev.target,key=el.dataset.f140,c=el.dataset.c140;
+ if(c||key&&el.tagName==='SELECT')markCampaignTab();
  if(c){
   if(c==='targets'||c==='media'){const p=state(),v=c==='media'?Number(el.value):el.value;p[c]=pmChangeSet(p[c],v,el.checked)}
   else put(c,el.checked);
@@ -4201,6 +4208,7 @@ document.addEventListener('change',ev=>{
 document.addEventListener('click',async ev=>{
  const el=ev.target.closest('[data-p140]');if(!el||!active())return;
  const a=el.dataset.p140,p=state(),i=Number(el.dataset.n);
+ if(['reschedule','unqueue','resetInvite','resetCC'].includes(a))markCampaignTab();
  if(a==='download'){const v=exportData();pmDownload(v.text,v.title.replace(/[\/:*?<>|"\\]/g,'-')+' 推广方案.md');return}
  if(a==='copyInvite'){const field=$('[data-f140="people.'+i+'.invite"]');try{await navigator.clipboard.writeText(field.value);toast('已复制英文邀约')}catch{field.focus();field.select();try{if(document.execCommand('copy'))return toast('已复制英文邀约')}catch{}toast('已选中邀约，可直接复制')}return}
  if(a==='resetInvite'){Object.assign(p.people[i],{invite:null,brief:null,sign:''});focusRefresh();return}
@@ -4458,7 +4466,16 @@ function summary({forHandoff=false}={}){
  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,facts:summaryFacts(),copyRevision:D().w130?.copyRevision,title:d.copy.title,highlight:d.copy.highlight||'',bullets:[...d.copy.bullets],desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().film31?.rows?.length||0,include:D().film31?.include!==false,video:F31.film()?.file};
 }
 closeNavigation();refreshProducts();
-return {supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,summary,videoContext,chooseChannel,
+return {supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,videoContext,chooseChannel,
+ summary(options){
+  const snapshot=summary(options);
+  // The existing product/platform handoff can locate this draft without duplicating content.
+  if(snapshot&&S.catalog25&&activeDraftKey){
+   snapshot.studioDraftKey=activeDraftKey;
+   snapshot.studioDraftScope=keyOf();
+  }
+  return snapshot;
+ },
  async costCompetitors(p,platform,container,notify){
   if(busy)throw Error('Studio busy');
   await restoreProduct(p,platform);

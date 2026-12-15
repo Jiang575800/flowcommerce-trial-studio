@@ -683,7 +683,7 @@ body[data-campaign-area] #promotion-branch .unified-select-trigger {
     }
     & :is(.branch,.tree-branch) + :is(.branch,.tree-branch) {border-top:1px solid var(--cw-line);padding-top:16px}
     & :is(.branch-platform,.tree-branch-head) {
-      display:flex;align-items:center;width:100%;min-height:35px;gap:12px;padding:0;
+      display:flex;align-items:center;width:100%;min-height:44px;gap:12px;padding:0;
       border:none;flex-wrap:wrap;background:none;box-shadow:none;
     }
     & .branch .branch-platform:hover {transform:none}
@@ -711,44 +711,59 @@ body[data-campaign-area] #promotion-branch .unified-select-trigger {
       padding:0 0 0 20px;width:auto;align-content:start;align-items:stretch;
     }
     & :is(.branch .methods,.tree-tactics)::before {
-      display:block;content:"";position:absolute;left:0;top:0;bottom:19px;width:1px;background:#e5e3eb;
+      display:block;content:"";position:absolute;left:0;top:0;bottom:24px;width:1px;background:#e5e3eb;
     }
     & :is(.tree-tactic,.branch .method) {
-      display:flex;align-items:center;gap:10px;grid-column:1!important;position:relative;min-height:38px;
-      border:0;border-radius:5px;box-shadow:none;padding:2px 9px;background:none;overflow:visible;
+      display:flex;align-items:center;gap:10px;grid-column:1!important;position:relative;min-height:48px;
+      border:0;border-radius:8px;box-shadow:none;padding:0 8px 0 0;background:none;overflow:visible;
     }
     & :is(.branch .method,.tree-tactic)::before {
       content:"";position:absolute;inset:auto auto 50% -20px;width:15px;height:8px;
       border:solid #e5e3eb;border-width:0 0 1px 1px;border-radius:0 0 0 5px;
     }
     & :is(.tree-tactic,.branch .method):hover:not(:active) {background:#f7f6fa;transform:none}
-    & .branch button.method {flex-wrap:wrap;padding-right:51px;gap:1px 12px}
+    & .branch button.method {flex-wrap:wrap;padding:6px 60px 6px 12px;gap:1px 12px}
+    & :is(.branch button.method[aria-pressed=true],.tree-tactic:has(input:checked)) {background:#f7f4fc}
+    & :is(.branch button.method[aria-pressed=true],.tree-tactic:has(input:checked)):hover {background:#f1ecfb}
+    & :is(.branch button.method,.tree-tactic) + :is(.method,.tree-tactic) {margin-top:3px}
+    & .branch button.branch-platform:hover {background:var(--desk-rail)}
+    & .branch button.branch-platform .check {width:20px;height:20px}
+    & .map-toolbar [data-action=recommend] {min-width:44px;min-height:42px}
+    & .branch .more-methods {min-height:44px}
+    & :is(.rollout-buttons,.footer-action .flex) button {min-height:44px}
     & .branch button.method .top {min-width:clamp(160px,13.5cqi,210px);gap:12px}
     & .branch button.method strong {font-size:14px;font-weight:540}
-    & .branch .method .top > svg {width:16px;height:16px;color:var(--cw-muted)}
+    & .branch .method .top > svg {width:18px;height:18px;color:var(--cw-muted)}
     & .branch .method.selected .top > svg {color:var(--cw-tone)}
     & .branch .method:not(.selected)::after, & #main-content .branch .method.selected .tiny-check {
-      position:absolute;display:block;right:4px;top:50%;margin:0;
-      background:#d5d3dc;border:0;border-radius:999px;transform:translateY(-50%);width:29px;height:17px;
+      position:absolute;display:block;right:12px;top:50%;margin:0;
+      background:#d5d3dc;border:0;border-radius:999px;transform:translateY(-50%);width:36px;height:22px;
     }
-    & .branch .method:not(.selected)::after {content:"";background:radial-gradient(circle at 8.5px 8.5px,white 6px,transparent 6.8px),#d5d3dc}
+    & .branch .method:not(.selected)::after {content:"";background:radial-gradient(circle at 11px 11px,white 8px,transparent 8.5px),#d5d3dc}
     & #main-content .branch .method.selected .tiny-check {background:var(--cw-tone)}
     & #main-content .branch .method.selected .tiny-check svg {display:none}
     & #main-content .branch .method.selected .tiny-check::after {
-      content:"";position:absolute;right:2px;top:2px;width:13px;height:13px;background:white;border-radius:50%;
+      content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;background:white;border-radius:50%;
     }
-    & .tree-tactic label {display:flex;flex:1;min-height:34px;margin:0}
-    & .tree-tactic input[type=checkbox] {width:16px;height:16px;min-height:0}
+    & .tree-tactic label {display:flex;flex:1;min-height:48px;padding:5px 0 5px 12px;margin:0}
+    & .tree-tactic input[type=checkbox] {width:20px;height:20px;min-height:0}
     & .tree-tactic input[type=checkbox]:checked {background:var(--cw-tone);border-color:var(--cw-tone)}
     & .tree-tactic label > span {display:grid;grid-template-columns:clamp(130px,12cqi,172px) 1fr;align-items:baseline;gap:0 10px}
     & .tree-branch.branch-native .tree-tactic label > span {grid-template-columns:clamp(168px,15cqi,228px) 1fr}
     & :is(.branch button.method,.tree-tactic label) small {font-size:13px;font-weight:400;margin:0}
-    & .tree-tactic .tree-config {color:var(--cw-muted);padding:3px 4px;min-height:32px;gap:6px}
+    & .tree-tactic .tree-config {
+      color:var(--cw-tone);font-size:14px!important;padding:8px 14px;min-width:88px;min-height:40px;gap:10px;
+      border:1px solid #ded9e8;border-radius:8px!important;background:#fff;font-weight:600;
+    }
+    & .tree-tactic:has(input:checked) .tree-config {border-color:#d7c9eb}
+    & .tree-tactic > span:first-child {padding-left:12px;margin-right:auto}
+    & .tree-tactic .tree-config:focus-visible, & .branch-platform:focus-visible,
+    & .tree-tactic label:has(input:focus-visible) {outline:3px solid #916ccf;outline-offset:1px;border-radius:7px}
+    & .tree-tactic .tree-config:active, & .branch button.method:active {background:#e7dcf8}
     & .tree-tactic .tree-config::after {
       content:"";width:5px;height:5px;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg);
     }
-    & .tree-tactic .tree-config:hover {background:var(--cw-wash);border-color:transparent;color:var(--cw-tone)}
-    & .tree-tactic:has(input:checked) .tree-config {color:var(--cw-tone)}
+    & .tree-tactic .tree-config:hover {background:var(--cw-tone);border-color:var(--cw-tone);color:white}
     & .map-card .map-bottom {padding-inline:var(--cw-page)}
   }
 }
@@ -873,10 +888,10 @@ body[data-campaign-area] #promotion-branch .unified-select-trigger {
   to {stroke-dasharray:160;stroke-dashoffset:0}
 }
 @keyframes toggle-off {
-  from {background-position:12px 0}
+  from {background-position:14px 0}
   to {background-position:0 0}
 }
-@keyframes move-switch {from {transform:translateX(-12px)} to {transform:none}}
+@keyframes move-switch {from {transform:translateX(-14px)} to {transform:none}}
 @media (prefers-reduced-motion:no-preference) {
   :host([data-campaign-view=work]) .campaign-network [data-choice-feedback=path] {animation:route-trace .32s ease-out}
   :host([data-campaign-view=work]) #app .campaign-estimate strong[data-choice-feedback=amount] {animation:campaign-update .18s ease-out}

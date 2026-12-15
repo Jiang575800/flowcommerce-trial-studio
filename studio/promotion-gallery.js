@@ -242,5 +242,5 @@ window.FCPromotionGallery = ({el, button, t, readError}) => {
     }
     return ()=>dismiss?.(false);
   }
-  return {cards,aplus};
+  return {cards,aplus,feedHeader,feedRail,feedFooter};
 };

@@ -2,6 +2,16 @@
 (() => {
   'use strict';
   const sheet = new URL('campaign-workspace.css',document.currentScript.src);
+  let loadingReview = false;
+  function prepareReview() {
+    if (loadingReview || window.FCCampaignReview) return;
+    loadingReview = true;
+    const script = document.createElement('script');
+    script.src = new URL('campaign-review.js',sheet);
+    script.onload = controls;
+    script.onerror = () => { loadingReview = false; script.remove(); };
+    document.head.append(script);
+  }
   const label = (zh,en) => window.FCStoreListings.text(zh,en);
   const app = () => window.Integration;
   const productsOpen = {trial:false,flow:true};
@@ -232,16 +242,7 @@
       const header = root.querySelector('.map-card .map-toolbar');
       const current = root.querySelector('.map-canvas > .map-root');
       if (current && header) header.before(current);
-      // Use the engine's full selection, including items hidden by filters.
-      const summary = root.querySelector('.map-card .map-root');
-      const count = Number(summary?.querySelector('.root-bottom span')?.textContent.match(/\d+/)?.[0]);
-      const caption = summary?.querySelector('.root-sku');
-      if (caption && count > 1) {
-        caption.dataset.noI18n = '';
-        const more = count - 1;
-        caption.textContent = label('另有 '+more+' 件商品共同配置',
-          'Shared settings with '+more+(more === 1 ? ' other product' : ' other products'));
-      }
+      window.FCCampaignReview?.mount(root);
       schedule(panel);
     }
   }
@@ -303,6 +304,7 @@
     if (!I || !document.body) return;
     const {route,engine,roots} = I;
     const active = window.Navigation.group(route)?.id === 'campaigns';
+    if (active || route === 'monitor') prepareReview();
     if (active) styles(document.head);
     for (const id of ['trial-host','flow-host','fc-content']) {
       const host = document.getElementById(id);

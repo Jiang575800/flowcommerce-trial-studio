@@ -1,0 +1,19 @@
+#campaign-comparison .cr-stage:has(> .cr-schedule) {
+  grid-template-rows:auto minmax(0,1fr);
+  & > .cr-metrics {display:none}
+}
+#campaign-comparison .cr-schedule {
+  display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0;
+  padding:16px var(--cr-pad);border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,#fff,#faf9fc);max-height:50dvh;overflow:auto;
+  & label {display:grid;gap:6px;flex:1 1 148px;color:var(--muted);font-size:13px;font-weight:500}
+  & label:first-child {flex:1.6 1 164px}
+  & :is(input,select) {
+    margin:0;width:100%;min-width:0;height:40px;border:1px solid #dcd9e4;
+    border-radius:8px;background:white;padding:0 10px;color:var(--ink);font:inherit;font-size:14px
+  }
+  & :is(input,select):hover {border-color:#aaa5b6}
+  & .cr-schedule-actions {display:flex;align-items:center;flex:1 0 100%;gap:10px}
+  & output {margin-right:auto;font-weight:600;color:var(--accent)}
+  & button {min-width:78px}
+}
