@@ -31,7 +31,7 @@ export function planFilm(rows,snap,asset,previous=[],archive,force=false){
     const prompt=['Match the same reference product throughout. Preserve proportions, colors, closures and markings. No added lettering, subtitles, logos or sound.',
       ...shots.map((s,i)=>[i+1,s.duration_ms/1000+'s',s.fields.title,s.fields.action,s.fields.camera,s.fields.prompt,
         'reference order '+s.reference_ids.map(id=>images.findIndex(a=>a.asset_id===id)+1)].join(' · '))].join('\n')
-    const args={model:'ng-h3-dto',resolution:'768p',ratio,duration:ms/1000,generate_audio:false,prompt,images,shot_ids:shots.map(s=>s.shot_id)}
+    const args={model:'ng-h3-dto',resolution:'768p',ratio,duration:Math.max(3,Math.ceil(ms/1000)),generate_audio:false,prompt,images,shot_ids:shots.map(s=>s.shot_id)}
     return {...args,kind:'video',refs:images.map(i=>i.asset_id),fingerprint:sha(args)}
   }
   // Old cuts can be retained only at audited edit boundaries, including fractional PTS.
@@ -41,8 +41,14 @@ export function planFilm(rows,snap,asset,previous=[],archive,force=false){
   for(const b of archive?.shots||[])offsets.push(offsets.at(-1)+Number(b.fields.seconds))
   function split(start,end){
     const history=previous.filter(u=>shots.slice(start,end).some(s=>u.shot_ids[0]===s.shot_id))
-    return partition(shots.slice(start,end),input,'ng-h3-dto','768p',history,(r,u)=>describe(r).fingerprint===u.fingerprint)
-      .ranges.map(r=>{
+    const seq=shots.slice(start,end),matches=(r,u)=>describe(r).fingerprint===u.fingerprint
+    let grouped
+    try{grouped=partition(seq,input,'ng-h3-dto','768p',history,matches)}
+    catch{
+      // Frame-authored source timings are fractional. Round only the order duration up, never the storyboard.
+      grouped=partition(seq,input,'ng-h3-dto','768p',history,matches,true)
+    }
+    return grouped.ranges.map(r=>{
         const a=describe(r),prior=!force&&previous.find(p=>p.fingerprint===a.fingerprint&&p.file)
         return prior?{...a,file:prior.file,seconds:prior.seconds,reused:prior.order||prior.reused}:a
       })
@@ -91,7 +97,7 @@ export async function mute(src,dest,ratio,duration){
 }
 async function titleCard(text,width,path){
   const escaped=text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-  const glyph=await sharp({text:{text:escaped,font:'sans bold '+Math.floor(width*.032),width:Math.floor(width*.85),align:'center',rgba:true}}).png().toBuffer()
+  const glyph=await sharp({text:{text:'<span foreground="white">'+escaped+'</span>',font:'sans bold '+Math.floor(width*.032),width:Math.floor(width*.85),align:'center',rgba:true}}).png().toBuffer()
   const {height}=await sharp(glyph).metadata()
   await sharp({create:{width,height:height+36,channels:4,background:'#101919bc'}}).composite([{input:glyph}]).png().toFile(path)
 }
@@ -109,7 +115,7 @@ export async function assemble(units,ratio,locate,save,music){
       if(!unit.master){
         let at=0
         for(const cue of unit.titles){
-          const end=at+cue.seconds/unit.duration*duration
+          const end=at+cue.seconds/unit.titles.reduce((sum,x)=>sum+x.seconds,0)*duration
           if(cue.text){
             const n=filters.length,path=join(dir,index+'-'+n+'.png')
             await titleCard(cue.text,w,path);args.push('-i',path)

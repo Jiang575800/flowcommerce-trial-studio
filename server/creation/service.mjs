@@ -108,7 +108,7 @@ export function createService(env=process.env,inject={}){
         case 'drafts':return scoped('draft',sha([sid,rid]))
         case 'assets':{
           const a=asset(rid)
-          check(['jpg','mp4','audio'].includes(a.ext)&&(!path[4]||+path[4]===a.revision))
+          check(['jpg','mp4','audio'].includes(a.ext)&&(path[4]==='revisions'&&+path[5]===a.revision&&path[6]==='content'&&path.length===7))
           return media(db.read(a),{jpg:'image/jpeg',mp4:'video/mp4',audio:'audio/mpeg'}[a.ext],req)
         }
         case 'masters':{
@@ -223,7 +223,7 @@ export function createService(env=process.env,inject={}){
       }
       if(action==='restore'){
         const e=edition(input.from)
-        return {id:derive(scope,head,e.blocks,'恢复历史',{master:e.master,units:e.units||[],confirmed:e.confirmed}).id}
+        return {id:derive(scope,head,e.blocks,'恢复历史',{master:e.master,units:e.units||[],confirmed:e.confirmed,originalSource:e.originalSource}).id}
       }
       if(action==='confirm'){
         const shots=base.blocks.filter(b=>b.kind==='shot')
@@ -258,4 +258,4 @@ export function createService(env=process.env,inject={}){
   return {handle,db,worker,async close(){await worker.close();db.close()}}
 }
 let instance
-export function service(env){return instance??=createService(env)}
+export function service(env,dependencies){return instance??=createService(env,dependencies)}

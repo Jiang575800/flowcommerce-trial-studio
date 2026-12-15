@@ -29,7 +29,7 @@ export const block=z.strictObject({
   const keys=Object.keys(b.fields)
   if(!(allowed[b.section]||['offer']).includes(b.kind)||!keys.length||keys.some(k=>!fieldNames[b.kind].includes(k))||
    b.locked.some(k=>!keys.includes(k))||b.kind==='post'&&!b.day||
-   b.kind==='shot'&&(!(Number(b.fields.seconds)>0&&Number(b.fields.seconds)<=30&&Number.isInteger(Number(b.fields.seconds)*1000))||
+   b.kind==='shot'&&(!(Number(b.fields.seconds)>0&&Number(b.fields.seconds)<=30&&Math.abs(Math.round(+b.fields.seconds*1000)-Number(b.fields.seconds)*1000)<1e-6)||
    !['free','must','prefer','break'].includes(b.fields.join)))c.addIssue({code:'custom',message:'请检查字段、时长和衔接方式'})
 })
 export const blocks=z.array(block).min(1).max(200).refine(rows=>new Set(rows.map(b=>b.id)).size===rows.length)
@@ -135,4 +135,3 @@ export const requestSchema=z.strictObject({
   instruction:plain.default(''),answer:plain.optional(),parent:id.optional(),authorize:z.boolean().default(false),
   revision:id,contextId:id.optional(),reuse:z.boolean().default(true),music:id.optional()
 })
-
