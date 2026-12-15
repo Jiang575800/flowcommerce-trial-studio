@@ -14,6 +14,7 @@ const server = new URL('dist/server/', project);
 const publicDir = new URL('dist/public/',project);
 const hosting = new URL('dist/.openai/', project);
 await Promise.all([
+  mkdir(new URL('studio/amazon-inspection/', server), {recursive: true}),
   mkdir(new URL('server/demo-api/', server), {recursive: true}),
   mkdir(new URL('frontend/monitor/', server), {recursive: true}),
   mkdir(hosting, {recursive: true}),
@@ -59,6 +60,8 @@ await Promise.all([
     const path = 'frontend/monitor/' + file;
     return copyFile(new URL(path, project), new URL(path, server));
   }),
+  ...['server/amazon-inspect.mjs','studio/amazon-inspection/parse.js'].map(name =>
+    copyFile(new URL(name, project), new URL(name, server))),
   copyFile(new URL('server/monitor.mjs', project), new URL('server/monitor.mjs', server)),
   copyFile(new URL('server/demo-api/supplier-adapter.mjs', project), new URL('server/demo-api/supplier-adapter.mjs', server)),
   copyFile(new URL('.openai/hosting.json', project), new URL('hosting.json', hosting)),
