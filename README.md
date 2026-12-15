@@ -35,13 +35,25 @@
 
 | 入口 | 可用数据与范围 |
 | --- | --- |
+| 按商品匹配 | 本机默认入口。按品名和现有商品词生成可编辑的搜索短语。点击「搜索匹配达人」后，从 SocialCrawl 查询近一个月的 TikTok 作品，按内容匹配度推荐最多 12 位作者。无需 TikTok Shop 卖家授权。 |
 | 公开名单 | 9 类共 36 个公开账号，供美国受众选人参考。粉丝和均播为 [Modash](https://www.modash.io/find-influencers/tiktok/united-states/travel) 与 [Creator River](https://www.creatorriver.com/influencers/tiktok/tech/us) 榜单的历史约数，分类页链接和日期随名单显示。建议场景用于构思脚本，联系前需确认近期作品、可邀资格和合作意向。 |
 | 输入账号、核对主页 | 服务端 `POST /api/creators/profiles` 接受 `handles` 数组，一次 1 至 6 个 @账号。通过 [TikTok oEmbed](https://developers.tiktok.com/docs/en/embed-creator-profiles/) 核对已知账号和昵称，成功结果缓存 15 分钟。未返回的主页标为待核对，手动账号不会补造粉丝量。 |
 | 达人广场 | 美国站 TikTok Shop 本机服务使用 `POST /api/creators/search`，按账号或昵称检索，留空浏览，每页 12 个账号。带货视频均播来自[官方达人广场](https://partner.tiktokshop.com/docv2/page/search-creators-in-creator-marketplace-202608)近 30 天数据，和公开榜单的视频均播分开显示。 |
 
 使用达人广场需为 TikTok Shop 应用开通 `seller.creator_marketplace.read` 并取得美国站卖家授权。在本机服务环境中配置 `TIKTOK_SHOP_APP_KEY`、`TIKTOK_SHOP_APP_SECRET`、`TIKTOK_SHOP_ACCESS_TOKEN`、`TIKTOK_SHOP_CIPHER`，重启 `npm start`。仅本机回环地址直连可使用这组凭据。访问令牌过期后需更新。公开部署与离线 HTML 不读取店铺授权，离线仍可浏览名单并手动填写账号。请勿将凭据写入前端或版本库。
 
-浏览器回归使用独立的本机服务、Playwright 和 Chromium。将 `ACCEPTANCE_DIR` 设为仓库外的证据目录，执行 `node tests/promotion-reports.browser.mjs http://127.0.0.1:44121/`，端口换成实际服务端口。可通过 `PLAYWRIGHT_MODULE` 和 `VIDEO_LAB_CHROMIUM` 指定本机依赖。
+#### 按商品匹配达人
+
+1. [注册 SocialCrawl](https://www.socialcrawl.dev/auth/register)，打开 **Dashboard → API Keys → Create Key**。可将密钥命名为 `flowcommerce-local` 并单独设置积分上限。按[密钥说明](https://www.socialcrawl.dev/docs/authentication)，新账户有 100 个赠送积分。密钥只在本机使用，请勿粘贴到聊天、商品关键词或代码里。
+2. 在 Mac 的访达中双击 [配置达人搜索.command](scripts/配置达人搜索.command)，按终端提示粘贴并回车。输入时不显示字符。脚本将密钥写入仓库根目录下已被 Git 忽略的 `.env.socialcrawl`，权限为 `600`。文件为本机明文，请勿分享。也可在服务端环境变量或 `.env` 中设置 `SOCIALCRAWL_API_KEY` 并重启服务，这两处的非空值优先于脚本配置。
+3. 打开本机服务的「达人合作 → 按商品匹配」。若页面已经打开，保存脚本配置后点「重新检查」，无需重启。此操作只确认已设置密钥，实际权限与余额在查询时核验。可修改自动生成的短语，保留 1 至 3 个。无法推断商品词时，请填入当地常用的产品名。
+4. 点击「搜索匹配达人」。根据匹配分、相关作品、发布日期与互动表现选择一人，选定拍摄方向后点「生成邀约方案」。邀约引用该达人的一条作品，保存后可从「历史人选」恢复。该作品不会自动成为已授权素材。
+
+搜索只向第三方提交关键词、市场和检索条件。服务端 `POST /api/creators/discover` 将去重后的每个短语交给 [TikTok 视频搜索](https://www.socialcrawl.dev/platforms/tiktok/search)，每词一页，使用[强制刷新](https://www.socialcrawl.dev/docs/response-schema)，不自动重试。按[标准查询价格](https://www.socialcrawl.dev/blog/tiktok-video-search-api)预计每个词 1 积分。界面展示可确认的实际消耗，发生超时或取消时请以服务商记录为准。同一页面返回同一款商品时可查看带时间的上次结果，重新搜索才会再次请求。公开部署和离线文件不使用这份本机密钥。
+
+同一作品和作者会合并。匹配分按内容与话题匹配度（65 分）、近期活跃程度（11 分）、相关作品数量（10 分）、单条播放与点赞（6 分）、作品登记地区（4 分）和多组关键词覆盖（4 分）计算。疑似店铺账号会降权或过滤。分数用于比较本次候选，无法证明受众所在地、成交额、可邀资格或合作意向。
+
+浏览器回归使用独立的本机服务、Playwright 和 Chromium。将 `ACCEPTANCE_DIR` 设为仓库外的证据目录，执行 `node tests/promotion-reports.browser.mjs http://127.0.0.1:44121/` 和 `node tests/creator-discovery.browser.mjs http://127.0.0.1:44121/`，端口换成实际服务端口。后者使用模拟的上游响应，不需要密钥或积分。可通过 `PLAYWRIGHT_MODULE` 和 `VIDEO_LAB_CHROMIUM` 指定本机依赖。
 
 ### 启动开发服务
 

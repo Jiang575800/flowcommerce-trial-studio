@@ -152,6 +152,7 @@ try {
         const creators = async () => {
           assert.equal(await p.locator(ed + '.fp-copy').count(), 0);
           assert.ok(await l(ed + '.cp-generate').isDisabled());
+          await click(ed + '[data-source=public]');
           await click(ed + '.cp-row:nth-child(2) input');
           assert.equal(await p.locator(ed + '.fp-copy').count(), 0);
           await click(ed + '.cp-generate');
@@ -285,6 +286,7 @@ try {
         assert.ok(!tt.includes('kit trace'));
         await tab('creators');
         await click(ed + '.cp-switch summary');
+        await click(ed + '[data-source=public]');
         await click(ed + '.cp-row:first-child input');
         await click(ed + '.cp-generate');
         await fill('rate', '18');

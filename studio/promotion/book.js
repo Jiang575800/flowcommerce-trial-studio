@@ -16,6 +16,8 @@ window.FCPlanBook=(()=>{
     const person=c.people[i], body=template(c,i,key);
     if(!person?.creator || c.cc)return body;
     if(key==='brief')return person.handle+' · '+(c.tt?'TikTok Shop':'Amazon')+'\n\n'+body;
+    const example=window.FCCreatorPicker?.videoUrl?.(person.creator);
+    if(example)return body.replace('\n\n','\n\nYour TikTok post caught our eye ('+example+'). We’d love to see your own approach.\n\n');
     const setting=person.creator.setting;
     if(!setting)return body;
     return body.replace('\n\n','\n\nWe’d love to see your take on '+setting+'. ');

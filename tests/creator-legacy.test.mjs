@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
+import {readFileSync} from 'node:fs';
 import {composeStaticDemo} from '../static-demo/compose.mjs';
 
 const html=await composeStaticDemo();
@@ -97,6 +98,31 @@ test('旧输入、授权和手改文本按合作对象保留，新选达人不�
   assert.match(t.view(),/Custom for Zed/);
   assert.equal(project.kol.manual.listingDeliverables[0].link,'old');
   assert.equal(campaign.moduleOptions.edits['ad.4'],'Other copy');
+});
+
+test('同一作者在两个商品中的代表作品、历史人选和导出邀约彼此独立',async()=>{
+  const t=setup(),{api}=t;
+  const win={};
+  runInNewContext(readFileSync(new URL('../studio/promotion/creator-picker.js',import.meta.url),'utf8'),{window:win});
+  const videoUrl=win.FCCreatorPicker.videoUrl;
+  t.window.FCCreatorPicker.videoUrl=videoUrl;
+  const candidate=id=>({handle:'@travel',name:'Travel',source:'socialcrawl',region:'US',
+    video:{url:'https://www.tiktok.com/@travel/video/'+id}});
+  assert.equal(videoUrl({...candidate('123'),handle:'@another'}),'');
+  assert.equal(videoUrl(candidate('123?redirect=external')),'');
+  for(const [product,id] of [['pouch','101'],['stand','102']]){
+    api.select(product,'GB');api.open(3);
+    assert.equal(t.picker().saved.length,0);
+    t.picker().onGenerate(candidate(id));
+    assert.ok(t.view().includes(candidate(id).video.url));
+    assert.equal(api.businessInputs().creators.find(p=>p.name==='@travel').audience,'');
+  }
+  api.select('pouch','GB');api.open(3);
+  assert.equal(t.picker().saved[0].video.url,candidate('101').video.url);
+  await t.click({act:'brief'});
+  const text=await t.download();
+  assert.ok(text.includes(candidate('101').video.url));
+  assert.ok(!text.includes(candidate('102').video.url));
 });
 
 test('美国站单品保存签名区分人数相同的不同收件人',()=>{
