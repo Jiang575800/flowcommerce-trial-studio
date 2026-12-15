@@ -77,7 +77,8 @@ window.FCPlan = (() => {
     const title=custom?.name(false)||product.name;
     const adName=(tt?'GMV':'SP')+' · '+sku+' · '+title;
     const current=draft[slot(product)];
-    const count=custom?.creators().ideas().length||q.ideas.length;
+    const extra=!custom&&window.FCEditorial&&window.FCFieldNotes?.[product.n]&&product.n!==12;
+    const count=custom?.creators().ideas().length||(extra?5:q.ideas.length);
     let p=current?.edition===140 ? current : null;
     if(!p && window.FCStaticDemo && draft.promotion?.edition===140){
       p=structuredClone(draft.promotion);
@@ -86,6 +87,8 @@ window.FCPlan = (() => {
       day:[1,3,6][i],topic:r.topic,hook:tt?r.tt:r.am,shot:tt?r.shoot:r.amazonShot,body:r.brief,end:r.end,
       format:(tt?['商品演示','细节近拍','买家问答']:['场景图文','对照实测','选购问答'])[i]
     }));
+    const old=standard.slice();
+    if(extra)standard.splice(0,standard.length,...window.FCEditorial.series(product.n,tt));
     const saved=p;
     {
       const s=number(price);
@@ -108,7 +111,14 @@ window.FCPlan = (() => {
       if(!Array.isArray(p.calendar.entries))p.calendar.entries=seed.calendar.entries;
       if(!Array.isArray(p.calendar.next))p.calendar.next=[];
       if(!p.reports.sets)p.reports.sets={};
-      if(!custom)seed.calendar.entries.forEach((entry,i)=>{p.calendar.entries[i]={...entry,...p.calendar.entries[i]}});
+      if(!custom)seed.calendar.entries.forEach((entry,i)=>{
+        const prior=p.calendar.entries[i];
+        const combined={...entry,date:date(entry.day-1,p.calendar.start),...prior};
+        if(extra&&prior&&!prior.published&&!prior.link&&!saved.editorialVersion){
+          for(const k of Object.keys(old[i]||{}))if(prior[k]===old[i][k])combined[k]=entry[k];
+        }
+        p.calendar.entries[i]=combined;
+      });
       if(!Array.isArray(p.media))p.media=[];
     }else if(product.n===26 && draft.promotion?.shared){
       const {shared,creators={},ads={},calendar={},reports}=draft.promotion;
@@ -133,6 +143,7 @@ window.FCPlan = (() => {
       custom?.upgrade(p,tt,q,standard,date);
       p.planRevision=revision(product);
     }
+    if(extra)p.editorialVersion=1;
     const initial=p.defaultAdName;
     if(p.adName===initial||(!initial||!saved?.planRevision)&&[product.name,title].some(name=>[sku,product.sku,'DEMO-'+String(product.n).padStart(2,'0'),'Demo'].some(id=>
       p.adName===(tt?'GMV':'SP')+' · '+id+' · '+name)))p.adName=adName;
@@ -165,7 +176,10 @@ window.FCPlan = (() => {
     const days=Number.isInteger(values.days)&&values.days>=1&&values.days<=365?values.days:null;
     const end=endDate(p);
     const m=economy(p,source.price);
+    const localized=en&&!custom&&window.FCEditorial&&window.FCFieldNotes?.[product.n]&&product.n!==12;
+    const translated=localized?window.FCEditorial.series(product.n,tt,true):[],originals=localized?window.FCEditorial.series(product.n,tt):[];
     const entries=custom?custom.entries(p,tt,t):p.calendar.entries.map((r,i)=>{
+      if(translated[i])return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v===originals[i][k]?translated[i][k]:v]));
       const idea=q.ideas[i];
       if(!idea)return r;
       return {...r,topic:copy(r.topic,idea.topic,idea.am),shot:copy(r.shot,tt?idea.shoot:idea.amazonShot,idea.brief),
@@ -182,7 +196,7 @@ window.FCPlan = (() => {
       window.FCbrief?.[product.id]?.[tt?'tiktok':'amazon']?.title,
       photos:w130?.res?.gallery?.length??source.listing?.qty??(album?.length||null),
       film:adoptedFilm?.id && adoptedFilm.src ? adoptedFilm.version:null};
-    return {listing,p,q,tt,t,en,money,custom,sku,name,brand:source.brand??product.brand,cc:!tt&&p.route==='cc',product,price:number(source.price),
+    return {listing,p,q:p.editorialVersion?{...q,ideas:window.FCEditorial.ideas(product.n)}:q,tt,t,en,money,custom,sku,name,brand:source.brand??product.brand,cc:!tt&&p.route==='cc',product,price:number(source.price),
       ...values,days,available:m.avail??null,commission:m.comm??null,cpc:m.cpc??null,ratio:m.ratio??null,acos:m.acos??null,
       budget:values.daily&&days?round(values.daily*days):null,mode:p.mode,match:p.match,
       terms:tokens(p.terms),neg:tokens(p.neg),targets:[...new Set([...(p.targets||[]),...tokens(p.custom).map(s=>s.toUpperCase()).filter(v=>/^[A-Z0-9]{10}$/.test(v))])],

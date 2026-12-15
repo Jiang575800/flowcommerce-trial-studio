@@ -3798,7 +3798,7 @@ const context=()=>{
  }
  return window.FCPlan.context(api.product(),tt(),sourceData,state());
 };
-const ideas=()=>custom()?.creators().ideas()||plan().ideas;
+const ideas=()=>custom()?.creators().ideas()||window.FCEditorial?.ideas(api.product().n)||plan().ideas;
 const campaignProduct=()=>context().name;
 const asUser=value=>'<span data-user-content>'+h(value)+'</span>';
 function campaignValue(key,value) {

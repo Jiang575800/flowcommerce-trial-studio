@@ -114,7 +114,7 @@ window.FCPlanBook=(()=>{
       return [person(c,i),stage,license];
     });
     const signature=model.signature(p,c.brand,c.q);
-    const directions=c.custom?c.people.slice(0,5).map((_,i)=>i):selected;
+    const directions=c.custom||p.editorialVersion?c.people.slice(0,5).map((_,i)=>i):selected;
     const changed=c.cc?p.ccDraft!=null&&p.ccSign!==signature:directions.some(i=>{
       const r=c.people[i];
       return (r.invite!==null||r.brief!==null)&&r.sign!==signature;
@@ -125,9 +125,12 @@ window.FCPlanBook=(()=>{
     if(c.cc)result.push({title:t('品牌合作活动','Creator Connections'),copies:[{label:t('英文活动说明','Campaign invitation'),text:p.ccDraft??activity(c)}]});
     else for(const i of directions){
       const r=c.people[i];
-      result.push({title:person(c,i),paragraphs:nonempty([r.url,r.memo]),copies:[
-        {label:t('英文邀约','Invitation'),text:r.invite??auto(c,i,'invite')},
-        {label:t('拍摄任务书','Creative brief'),text:r.brief??auto(c,i,'brief')}]});
+      const detail=p.editorialVersion?window.FCEditorial.creator(c.product.n,i,c.tt,r):null;
+      result.push({title:person(c,i),paragraphs:nonempty([r.url,r.memo,detail?.screen,detail?.avoid]),copies:[
+        {label:t('英文邀约','Invitation'),text:detail?.invite??r.invite??auto(c,i,'invite')},
+        {label:t('拍摄任务书','Creative brief'),text:detail?.brief??r.brief??auto(c,i,'brief')},
+        ...(!detail?[]:['noReply','confirm','dispatch','delivery','renew'].map((key,index)=>({
+          label:t(['首次跟进','确认条款','寄样后','交付复核','申请续约'][index],['Follow-up','Terms','Dispatch','Delivery','Renewal'][index]),text:detail[key]})))]});
     }
     if(c.custom)result.push(...c.custom.creators().plan(c));
     return result;
@@ -191,7 +194,13 @@ window.FCPlanBook=(()=>{
       t('同一订单可能出现在多个渠道，不将渠道销售额相加。','Do not add channel revenues if they share attributed orders.')])},...list];
   }
   function build(c,id) {
-    return {id,title:titles(c)[id],stats:stats(c,id),sections:({home,ads,creators,calendar,reports})[id](c)};
+    const sections=({home,ads,creators,calendar,reports})[id](c);
+    if(c.p.editorialVersion&&!c.en){
+      const extra=window.FCEditorial.strategy(c.product.n,c.tt).filter(b=>b.section===id)
+        .map(({fields:f})=>({title:f.title,paragraphs:nonempty([f.body,f.evidence,f.next])}));
+      sections.splice(1,0,...extra);
+    }
+    return {id,title:titles(c)[id],stats:stats(c,id),sections};
   }
   return {titles,build,person,auto,activity,decision,period};
 })();
