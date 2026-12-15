@@ -9,6 +9,11 @@ on:
         type: boolean
         default: true
         required: true
+        main_sha:
+          description: 仅发布当前 main（填入完整提交 SHA 跳过所有 PR，留空沿用原流程）
+          type: string
+          required: false
+          default: ''
 
 permissions: {}
 concurrency:
@@ -44,9 +49,10 @@ jobs:
       - name: 自检自动化脚本
         run: python3 -m unittest discover -s .github/automation
       - id: merge
-        name: 逐个核对并锁定 PR 提交
+        name: 锁定指定主线或逐个核对 PR
         env:
           GH_TOKEN: ${{ github.token }}
+          MAIN_ONLY_SHA: ${{ inputs.main_sha }}
         run: python3 .github/automation/merge.py
       - id: plan
         name: 检查本轮合并及未完成发布

@@ -115,8 +115,12 @@ def main():
     if os.environ["GITHUB_REPOSITORY"] != REPO:
         raise ValueError("仓库不符")
     dry_run = os.getenv("DRY_RUN", "true").lower() != "false"
+    main_only = os.getenv("MAIN_ONLY_SHA", "")
     merged = []
     try:
+        if main_only:
+            print("仅核对当前 main，跳过全部 PR")
+            return
         # 先收齐各页，避免合并导致后续页的开放 PR 向前移动。
         numbers = [int(p["number"]) for p in pages("pulls?state=open&base=main&sort=created&direction=asc")]
         print(f"面向 main 的开放 PR 共 {len(numbers)} 个")
@@ -129,6 +133,8 @@ def main():
         sha = api("git/ref/heads/main")["object"]["sha"]
         if not re.fullmatch("[0-9a-f]{40}", sha):
             raise ValueError("主分支提交格式异常")
+        if main_only and main_only != sha:
+            raise ValueError("指定提交与当前 main 不一致，停止发布")
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             print(f"sha={sha}", file=output)
             print("merged=" + ",".join(map(str, merged)), file=output)

@@ -27,7 +27,7 @@ class TestMerge(unittest.TestCase):
         self.refreshed = None
         self.enterContext(patch.object(merge, "api", side_effect=self.fake_api))
         self.enterContext(patch.dict(os.environ, GITHUB_REPOSITORY=merge.REPO,
-                                    GITHUB_OUTPUT="unused", DRY_RUN="false"))
+                                    GITHUB_OUTPUT="unused", DRY_RUN="false", MAIN_ONLY_SHA=""))
         self.out = self.enterContext(patch("builtins.open", mock_open()))
         self.log = self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
 
@@ -66,6 +66,25 @@ class TestMerge(unittest.TestCase):
         self.assertFalse(self.puts)
         self.out().write.assert_any_call("merged=")
         self.out().write.assert_any_call(f"sha={BASE}")
+
+    def test_main_only_does_not_list_or_merge_prs(self):
+        for dry_run in ("true", "false"):
+            with self.subTest(dry_run=dry_run), patch.dict(os.environ, MAIN_ONLY_SHA=BASE, DRY_RUN=dry_run):
+                merge.api.reset_mock()
+                self.out().write.reset_mock()
+                merge.main()
+                merge.api.assert_called_once_with("git/ref/heads/main")
+                self.out().write.assert_any_call(f"sha={BASE}")
+                self.out().write.assert_any_call("merged=")
+        self.assertFalse(self.puts)
+
+    def test_main_only_rejects_other_or_malformed_commit_before_any_merge(self):
+        for expected in (HEAD, BASE[:7], " ", "main", BASE + "\n"):
+            with self.subTest(expected=expected), patch.dict(os.environ, MAIN_ONLY_SHA=expected):
+                with self.assertRaises(ValueError):
+                    merge.main()
+        self.assertFalse(self.puts)
+        self.out().write.assert_not_called()
 
     def test_blocked_pr(self):
         for changes in ({"draft": True}, {"mergeable": False}, {"mergeable": None},
