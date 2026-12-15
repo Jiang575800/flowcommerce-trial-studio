@@ -1,0 +1,163 @@
+/* Customer questions share the trial engine, while reports live in the
+   main document. Keep tokens and keyboard feedback local to both surfaces. */
+.ir-index,.ir-count,.ir-photo {display:none}
+@media(min-width:1024px) {
+  body:is([data-insight-area=service],[data-insight-area=data]),:host([data-service-editor]) {
+    --ir-gutter:clamp(24px,2.5vw,52px);
+    --ir-stroke:#e9e7ef;
+    --ir-ink:#23212c;
+    --ir-muted:#686578;
+    --ir-tone:#6941b2;
+    --ir-panel:#f8f8fa;
+    --ir-wash:#f0ebfa;
+  }
+  body:is([data-insight-area=service],[data-insight-area=data]) #business-panel {
+    border:0;border-top:1px solid var(--ir-stroke);margin:0;padding:18px var(--ir-gutter);background:#fff;
+  }
+  body:is([data-insight-area=service],[data-insight-area=data]) #business-panel > details.ops-form {
+    border:0;border-radius:0;background:none;padding:0;margin:0;
+  }
+  body:is([data-insight-area=service],[data-insight-area=data]) #business-panel > details > summary {
+    font-weight:540;font-size:14px;color:var(--ir-muted);
+  }
+  :host([data-service-editor]) #app,body[data-insight-area=data] #content :is(#data,#ops-panel) {
+    & :is(button,.ops-file,.file-button) {
+      display:inline-flex;align-items:center;justify-content:center;gap:7px;
+      min-height:36px;padding:6px 13px;font-size:14px;font-weight:530;line-height:1.45;
+      background:white;border:1px solid #dcd9e5;border-radius:6px!important;color:var(--ir-ink);box-shadow:none;
+    }
+    & :is(button:enabled,.ops-file,.file-button):hover {background:#f4f2f8;border-color:#cdc8d8;transform:none}
+    & button:is(.primary,[data-backup],[data-op=export]) {
+      background:var(--ir-ink);border-color:var(--ir-ink);color:white;
+    }
+    & button:is(.primary,[data-backup],[data-op=export]):enabled:hover {background:#433b53}
+    & button:disabled {background:#f2f1f5;border-color:var(--ir-stroke);color:#75717f;cursor:not-allowed}
+    & button.primary:disabled {background:#f2f1f5;border-color:var(--ir-stroke);color:#75717f}
+    & :is(button,input,select,summary,h1,h2):focus-visible,& label:has(input[type=file]:focus-visible) {
+      outline:2px solid var(--ir-tone);outline-offset:3px;
+    }
+    & :is(.ir-index, #ask, [data-act=back]) svg {
+      display:inline-block;flex:none;width:16px;height:16px;stroke:currentColor;stroke-width:1.65;fill:none;
+      stroke-linecap:round;stroke-linejoin:round;
+    }
+  }
+
+  /* A working document and a separate context pane, with no nested cards. */
+  :host([data-service-editor]) #app {
+    color:var(--ir-ink);padding:0;margin:0;background:#fff;max-width:none;
+    & .head {
+      display:flex;align-items:baseline;gap:5px 22px;flex-wrap:wrap;
+      padding:16px var(--ir-gutter);border-bottom:1px solid var(--ir-stroke);margin:0;
+    }
+    & .head h1 {font-size:20px;font-weight:640;letter-spacing:-.015em;line-height:1.45;margin:0}
+    & .head .sub {font-size:13px;color:var(--ir-muted);line-height:1.6;margin:0}
+    & .grid {
+      display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);
+      gap:0;align-items:stretch;margin:0;min-height:clamp(410px,57vh,730px);
+    }
+    & .grid .panel {
+      min-width:0;background:white;padding:28px var(--ir-gutter);
+      border:0;box-shadow:none;border-radius:0;margin:0;overflow-wrap:anywhere;
+    }
+    & .grid .panel:last-child {background:var(--ir-panel);border-left:1px solid var(--ir-stroke)}
+    & .panel h2, & .panel h3 {font-size:16px!important;line-height:1.55;margin:0 0 14px;font-weight:640}
+    & .panel p {font-size:14px;margin:0 0 12px;line-height:1.75}
+    & .panel :is(.hint,label) {font-size:13px;font-weight:400;color:var(--ir-muted);line-height:1.7}
+    & .ir-photo {display:block;float:right;width:86px;height:86px;object-fit:contain;margin:0 0 12px 22px;mix-blend-mode:multiply}
+    & .panel .item {clear:both;background:transparent;border:none;border-radius:0;padding:24px 0 0;margin:25px 0 0;border-top:1px solid var(--ir-stroke)}
+    & .item .box {
+      padding:2px 0 3px 18px;margin:0 0 12px;font-size:15px;line-height:1.8;color:var(--ir-ink);
+      background:none;border:0;border-radius:0;border-left:2px solid #ac96d9;
+    }
+    & .item .feedback {background:transparent;border:0;padding:8px 0;border-bottom:1px solid var(--ir-stroke)}
+    & #ask label {display:block}
+    & #ask #query {
+      display:block;width:100%;min-height:clamp(124px,19vh,215px);margin:8px 0 14px;resize:vertical;
+      font-size:15px;font-weight:400;line-height:1.7;padding:14px 16px;background:white;color:var(--ir-ink);
+      border-radius:7px;border:1px solid #d6d3df;
+    }
+    & #ask #query:focus {outline:none;border-color:var(--ir-tone);box-shadow:0 0 0 3px var(--ir-wash)}
+    & #ask .buttons {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}
+    & .ir-count {display:inline;color:var(--ir-muted);font-size:12px;font-variant-numeric:tabular-nums;margin-inline-start:auto}
+    & #ask button.primary {background:var(--ir-tone)!important;border-color:var(--ir-tone)!important;color:white!important}
+    & #ask button.primary:hover {background:#563393!important}
+    & .panel button[data-act=back] {background:none!important;border:0!important;padding-inline:0;color:var(--ir-tone)!important}
+    & .panel button[data-act=back]:hover {text-decoration:underline;text-underline-offset:4px}
+    & button:enabled:active {background:var(--ir-wash)}
+    & #ask button.primary:active {background:#42237c!important}
+  }
+
+  body[data-insight-area=data] #content {
+    & > #context:not([hidden]) {padding:10px var(--ir-gutter);margin:0;border-color:var(--ir-stroke)}
+    & > #context .context-actions button {border-radius:6px!important;min-height:36px;padding:6px 10px!important}
+    & #ops-panel:not([hidden]) {
+      display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;
+      margin:0;padding:20px var(--ir-gutter) 22px;background:white;
+      border:none;border-bottom:1px solid var(--ir-stroke);border-radius:0;
+    }
+    & #ops-panel .ops-heading {margin:0;flex-basis:100%}
+    & #ops-panel .ops-heading > div {display:flex;align-items:baseline;gap:4px 24px;flex-wrap:wrap}
+    & #ops-panel .ops-heading h2 {font-weight:640;font-size:19px;line-height:1.5;margin:0}
+    & #ops-panel .ops-heading p {font-size:13px;color:var(--ir-muted);margin:0;line-height:1.5}
+    & #ops-panel > label {display:flex;flex-direction:row;align-items:center;gap:12px;margin:0;color:var(--ir-muted);font-size:14px}
+    & #ops-panel > label .unified-select {width:186px}
+    & #ops-panel .ops-actions {margin:0;gap:8px}
+    & #ops-panel [data-op=restore-safety] {margin-inline-start:auto;color:var(--ir-tone);background:none;border-color:transparent}
+    & #data:not([hidden]) {
+      display:grid;grid-template-columns:clamp(202px,17.5vw,300px) minmax(0,1fr);align-items:start;
+      grid-auto-rows:auto;margin:0;padding:0;max-width:none;
+      color:var(--ir-ink);background:linear-gradient(to right,var(--ir-panel) calc(clamp(202px,17.5vw,300px) - 1px),var(--ir-stroke) 0 clamp(202px,17.5vw,300px),white 0);
+    }
+    & #data > :not(.ir-index) {grid-column:2;min-width:0;padding-inline:var(--ir-gutter);margin:0}
+    & #data .ir-index {
+      display:grid;position:sticky;top:10px;align-self:start;gap:4px;
+      grid-area:1/1/9/2;padding:22px 14px;
+    }
+    & #data .ir-index button {
+      display:flex;align-items:center;gap:12px;justify-content:flex-start;padding:8px 12px;
+      background:transparent;border:0;color:#514e60;font-weight:500;text-align:left;
+    }
+    & #data .ir-index button:is(:hover,:focus-visible) {background:var(--ir-wash);color:var(--ir-tone)}
+    & #data .ir-index button[aria-current] {color:var(--ir-tone);background:var(--ir-wash);font-weight:620}
+    & #data .data-heading {display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 22px;padding-block:20px 12px}
+    & #data :is(h1,h2) {font-size:17px;line-height:1.6;font-weight:640;margin:0}
+    & #data p {font-size:13px;line-height:1.7;color:var(--ir-muted);margin:6px 0}
+    & #data .data-heading p {margin:0}
+    & #data > .note {margin:2px 0}
+    & #data > .actions {margin-bottom:9px}
+    & #data .actions {display:flex;flex-wrap:wrap;gap:8px;margin-block:12px;padding-block:0}
+    & #data > .actions {margin-top:0}
+    & #data .data-section {border:0;border-top:1px solid var(--ir-stroke);background:none;border-radius:0;padding-block:20px 4px;margin-top:21px}
+    & #data .data-section:last-child {padding-bottom:32px}
+    & #data .table-scroll {border:1px solid var(--ir-stroke);border-radius:6px;overflow:auto;margin:14px 0 6px}
+    & #data table {width:100%;font-size:13px;min-width:0;font-variant-numeric:tabular-nums}
+    & #data :is(th,td) {font-size:13px;padding:11px 12px;line-height:1.6;overflow-wrap:anywhere;white-space:normal}
+    & #data th {font-weight:550;color:#575466;background:var(--ir-panel)}
+    & #data td[colspan] {padding-block:18px;text-align:center;color:var(--ir-muted)}
+    & #data .data-section details {margin:12px 0 0;border:0;padding:0;background:none}
+    & #data .data-section summary {font-size:14px;color:var(--ir-tone);font-weight:530}
+    & #data form {margin:14px 0 0}
+    & #data .form-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(197px,100%),1fr));gap:12px}
+    & #data .form-grid label {font-size:13px;color:var(--ir-muted);min-width:0}
+    & #data .form-grid input, & :is(#ops-panel,#data) .unified-select-trigger {
+      border:1px solid #dcd9e5!important;border-radius:6px!important;height:auto;min-height:36px;
+      padding:6px 10px!important;color:var(--ir-ink);font-size:14px!important;
+    }
+    & #data .bar-track i {background:var(--ir-tone)}
+    & :is(#ops-panel,#data) .unified-select-trigger {justify-content:space-between}
+  }
+}
+@media(min-width:1024px) and (prefers-reduced-motion:no-preference) {
+  :host([data-service-editor]) #app :is(button,#query) {
+    transition:background .14s,border-color .14s,box-shadow .14s,scale .12s ease-out;
+  }
+  :host([data-service-editor]) #app button:enabled:active {scale:.975;transition-duration:65ms}
+  :host([data-service-editor]) #app button svg {transition:transform .17s cubic-bezier(.2,.75,.3,1)}
+  :host([data-service-editor]) #app [data-act=back]:hover svg {transform:translateX(3px)}
+  body[data-insight-area=data] #data .ir-index button:hover svg {transform:translateX(2px)}
+  body[data-insight-area=data] #data .ir-index button svg {transition:transform .15s ease-out}
+  body[data-insight-area=data] #data details[open] > form {
+    animation:ir-in .17s cubic-bezier(.2,.7,.25,1);
+  }
+  @keyframes ir-in {from {opacity:0;transform:translateY(-4px)} to {opacity:1;transform:none}}
+}

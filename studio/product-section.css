@@ -1,5 +1,5 @@
-/* Local to the product and campaign workspaces. Keep the home page and the shop chooser independent. */
-body[data-scene=workspace]:is([data-product-area],[data-campaign-area]) {
+/* Common workspace frame for products, campaigns and insights. Keep the home page and the shop chooser independent. */
+body[data-scene=workspace][data-workspace-desk] {
   --desk-canvas:#fff;
   --desk-rail:#f7f7f9;
   --desk-line:#e9e8ed;
@@ -12,64 +12,64 @@ body[data-scene=workspace]:is([data-product-area],[data-campaign-area]) {
   background:var(--desk-canvas);
   color:var(--desk-ink);
 }
-body:is([data-product-area],[data-campaign-area]) #content :is(#trial-host,#flow-host) {
+body[data-workspace-desk] #content :is(#trial-host,#flow-host) {
   background:transparent;
 }
-body:is([data-product-area],[data-campaign-area]) .app-layout #content {
+body[data-workspace-desk] .app-layout #content {
   background:var(--desk-canvas);
   border-radius:0;
 }
-body:is([data-product-area],[data-campaign-area]) > .site-header {
+body[data-workspace-desk] > .site-header {
   background:white;
   border-color:var(--desk-line);
   color:var(--desk-ink);
   gap:8px;
 }
-body:is([data-product-area],[data-campaign-area]) .site-header .brand {
+body[data-workspace-desk] .site-header .brand {
   display:flex;align-items:center;gap:9px;letter-spacing:0;
 }
-body:is([data-product-area],[data-campaign-area]) .site-header .brand .brand-mark {
+body[data-workspace-desk] .site-header .brand .brand-mark {
   display:block; width:25px; height:25px; flex:none; font-size:0; border:0; border-radius:0;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23282430' d='M2 12Q2 4 10 4H31L25 11H12Q8 11 8 16V23L2 30Z'/%3E%3Cpath fill='%236941b2' d='M10 19Q10 13 15 13H24L18 20H16V23L10 30Z'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 .pm-crumb {display:none}
-body[data-scene=workspace]:is([data-product-area],[data-campaign-area]) .site-header .language-control button.unified-select-trigger {
+body[data-scene=workspace][data-workspace-desk] .site-header .language-control button.unified-select-trigger {
   border-color:#d9d8df!important; border-radius:8px!important;
 }
-body:is([data-product-area],[data-campaign-area]) .site-header :is(.unified-select-trigger,#menu,[data-route=data]) {
+body[data-workspace-desk] .site-header :is(.unified-select-trigger,#menu,[data-route=data]) {
   border:1px solid transparent; border-radius:8px!important; background:transparent; color:#201e26;
 }
-body:is([data-product-area],[data-campaign-area]) .site-header :is(.unified-select-trigger,#menu,[data-route=data]):hover {
+body[data-workspace-desk] .site-header :is(.unified-select-trigger,#menu,[data-route=data]):hover {
   background:var(--desk-canvas);
 }
-body:is([data-product-area],[data-campaign-area]) #navigation #primary > button[aria-current=page] {
+body[data-workspace-desk] #navigation #primary > button[aria-current=page] {
   background:var(--desk-wash); color:#6941b2; border-radius:50%;
 }
-body:is([data-product-area],[data-campaign-area]) #navigation #primary > button[aria-current=page] svg {color:inherit}
+body[data-workspace-desk] #navigation #primary > button[aria-current=page] svg {color:inherit}
 @media (min-width:1024px) {
-  body:is([data-product-area],[data-campaign-area]) > .site-header {
+  body[data-workspace-desk] > .site-header {
     border-radius:0; border:0; padding-inline:24px;
     background:var(--desk-canvas); box-shadow:none;
   }
-  body:is([data-product-area],[data-campaign-area]) .app-layout #content {padding-inline:12px;scrollbar-gutter:auto}
-  body:is([data-product-area],[data-campaign-area]) .site-header .brand {margin-inline-end:0}
-  body:is([data-product-area],[data-campaign-area]) .site-header .brand strong {font-weight:680;font-size:16px}
-  body:is([data-product-area],[data-campaign-area]) .site-header .pm-crumb {
+  body[data-workspace-desk] .app-layout #content {padding-inline:12px;scrollbar-gutter:auto}
+  body[data-workspace-desk] .site-header .brand {margin-inline-end:0}
+  body[data-workspace-desk] .site-header .brand strong {font-weight:680;font-size:16px}
+  body[data-workspace-desk] .site-header .pm-crumb {
     display:inline-flex; align-items:center; gap:16px; margin-right:auto; margin-left:9px;
     color:var(--desk-label); font-size:14px; font-weight:500;white-space:nowrap;
   }
   .pm-crumb::before {content:"";width:6px;height:6px;border:solid #93919f;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
-  body:is([data-product-area],[data-campaign-area]) .site-header :is(.unified-select-trigger,#menu,[data-route=data]) {
+  body[data-workspace-desk] .site-header :is(.unified-select-trigger,#menu,[data-route=data]) {
     min-height:36px; height:36px; font-size:13px; padding-inline:11px;
   }
-  body:is([data-product-area],[data-campaign-area]) .site-header button[data-route=data] {
+  body[data-workspace-desk] .site-header button[data-route=data] {
     border-color:transparent; background:transparent; box-shadow:none;
   }
 }
 /* Reserve a real header slot for the assistant on desktops. Its actual
    control stays inside the guide shadow root so focus and history survive. */
 @media (min-width:1180px) {
-  body[data-scene=workspace]:is([data-product-area],[data-campaign-area]):not(.guide-open):has(#flow-guide) {
+  body[data-scene=workspace][data-workspace-desk]:not(.guide-open):has(#flow-guide) {
     --desk-guide-width:110px;
     --desk-guide-top:10px;
     --desk-guide-bottom:auto;
@@ -78,32 +78,32 @@ body:is([data-product-area],[data-campaign-area]) #navigation #primary > button[
     --desk-guide-font:13px;
     --desk-guide-shadow:none;
   }
-  html[lang=en] body[data-scene=workspace]:is([data-product-area],[data-campaign-area]):not(.guide-open):has(#flow-guide) {
+  html[lang=en] body[data-scene=workspace][data-workspace-desk]:not(.guide-open):has(#flow-guide) {
     --desk-guide-width:154px;
   }
-  body[data-scene=workspace]:is([data-product-area],[data-campaign-area]):not(.guide-open):has(#flow-guide) > .site-header {
+  body[data-scene=workspace][data-workspace-desk]:not(.guide-open):has(#flow-guide) > .site-header {
     padding-inline-end:calc(var(--desk-guide-width) + 38px);
   }
 }
 @media (max-width:540px) {
-  body:is([data-product-area],[data-campaign-area]) .site-header .brand .brand-mark {width:19px;height:19px}
+  body[data-workspace-desk] .site-header .brand .brand-mark {width:19px;height:19px}
 }
 /* The shared product navigator sits between the workspace header and the active page. */
-body:is([data-product-area],[data-campaign-area]) #basic-journey,
-body:is([data-product-area],[data-campaign-area]) #subnav .context-shortcuts,
-body:is([data-product-area],[data-campaign-area]) #content:has(.pm-product-nav) > #context { display:none!important }
+body[data-workspace-desk] #basic-journey,
+body[data-workspace-desk] #subnav .context-shortcuts,
+body[data-workspace-desk] #content:has(.pm-product-nav) > #context { display:none!important }
 
-body:is([data-product-area],[data-campaign-area]) #subnav {
+body[data-workspace-desk] #subnav {
   container:fc-product-nav / inline-size;
   min-width:0;
   overflow:visible;
 }
-body:is([data-product-area],[data-campaign-area]) #subnav:has(.pm-product-nav) {
+body[data-workspace-desk] #subnav:has(.pm-product-nav) {
   position:relative;
   z-index:3;
 }
-body:is([data-product-area],[data-campaign-area]) #content > #subnav:has(.pm-product-nav[data-modules-open]) { z-index:32 }
-body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {
+body[data-workspace-desk] #content > #subnav:has(.pm-product-nav[data-modules-open]) { z-index:32 }
+body[data-workspace-desk] #subnav .pm-product-nav {
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -428,88 +428,88 @@ body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#1919
   }
 }
 @media(min-width:1024px) {
-  body:is([data-product-area],[data-campaign-area]) #content > #subnav:has(.pm-product-nav) {
+  body[data-workspace-desk] #content > #subnav:has(.pm-product-nav) {
     border-bottom:1px solid var(--desk-line);margin:0;background:var(--desk-canvas);
   }
-  body:is([data-product-area],[data-campaign-area]) #subnav .pm-product-nav {padding-block:0;margin:0}
-  body:is([data-product-area],[data-campaign-area]) .site-header .language-control .unified-select button.unified-select-trigger {
+  body[data-workspace-desk] #subnav .pm-product-nav {padding-block:0;margin:0}
+  body[data-workspace-desk] .site-header .language-control .unified-select button.unified-select-trigger {
     background:transparent!important; border-color:transparent!important;
   }
-  body:is([data-product-area],[data-campaign-area]) #subnav .pm-context-trigger:hover,
-  body:is([data-product-area],[data-campaign-area]) .site-header :is(button[data-route=data],#menu):hover {background:#f1f1f4}
+  body[data-workspace-desk] #subnav .pm-context-trigger:hover,
+  body[data-workspace-desk] .site-header :is(button[data-route=data],#menu):hover {background:#f1f1f4}
 }
 
 /* The app frame owns the only global rail. Page content starts immediately
    after the navigation baseline, including content in the two shadow roots. */
 @media (min-width:1024px) {
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) {
+  body[data-scene=workspace][data-workspace-desk] {
     /* Only #content and the native pickers scroll. Focusing an item in a
        replaced shadow tree must not pan the entire shell sideways. */
     position:fixed;inset:0;padding:0;--frame-rail:64px;font-synthesis:weight;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]).sidebar-expanded {--frame-rail:248px}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) > .app-layout {height:100dvh;grid-template-columns:var(--frame-rail) minmax(0,1fr);width:100%;margin:0}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) > .site-header {
+  body[data-scene=workspace][data-workspace-desk].sidebar-expanded {--frame-rail:248px}
+  body[data-scene=workspace][data-workspace-desk] > .app-layout {height:100dvh;grid-template-columns:var(--frame-rail) minmax(0,1fr);width:100%;margin:0}
+  body[data-scene=workspace][data-workspace-desk] > .site-header {
     top:0;inset-inline:var(--frame-rail) 0;width:auto;height:var(--desk-header);min-height:0;
     border-bottom:1px solid var(--desk-line);background:white;gap:4px;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) .site-header .brand strong {font-size:15px;letter-spacing:.01em}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) .site-header .pm-crumb {margin-left:14px;font-size:13px;gap:16px}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) .pm-crumb::before {border:0;background:#ceccd5;width:1px;height:14px;transform:rotate(18deg)}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) .site-header :is(button#menu,button[data-route=data],.language-control button.unified-select-trigger) {
+  body[data-scene=workspace][data-workspace-desk] .site-header .brand strong {font-size:15px;letter-spacing:.01em}
+  body[data-scene=workspace][data-workspace-desk] .site-header .pm-crumb {margin-left:14px;font-size:13px;gap:16px}
+  body[data-scene=workspace][data-workspace-desk] .pm-crumb::before {border:0;background:#ceccd5;width:1px;height:14px;transform:rotate(18deg)}
+  body[data-scene=workspace][data-workspace-desk] .site-header :is(button#menu,button[data-route=data],.language-control button.unified-select-trigger) {
     color:#565461;min-height:32px;height:32px;font-size:13px;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) > .app-layout > #content {
+  body[data-scene=workspace][data-workspace-desk] > .app-layout > #content {
     padding-inline:0;padding-top:var(--desk-header);scroll-padding-top:calc(var(--desk-header) + 8px);
     scrollbar-width:thin;scrollbar-color:#d6d4dd transparent;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #content > #subnav:has(.pm-product-nav) {
+  body[data-scene=workspace][data-workspace-desk] #content > #subnav:has(.pm-product-nav) {
     padding-inline:24px;width:auto;min-height:50px;align-content:center;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #subnav .pm-product-nav .area-tabs > [role=tab] {
+  body[data-scene=workspace][data-workspace-desk] #subnav .pm-product-nav .area-tabs > [role=tab] {
     min-height:49px!important;font-size:14px!important;letter-spacing:.006em;padding-inline:0!important;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #subnav .pm-product-nav .area-tabs > [role=tab][aria-selected=true] {color:var(--desk-ink)!important}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #subnav .pm-product-nav .area-tabs > [role=tab][aria-selected=true]::after {background:var(--desk-accent)}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #subnav .pm-product-nav .pm-context-trigger {
+  body[data-scene=workspace][data-workspace-desk] #subnav .pm-product-nav .area-tabs > [role=tab][aria-selected=true] {color:var(--desk-ink)!important}
+  body[data-scene=workspace][data-workspace-desk] #subnav .pm-product-nav .area-tabs > [role=tab][aria-selected=true]::after {background:var(--desk-accent)}
+  body[data-scene=workspace][data-workspace-desk] #subnav .pm-product-nav .pm-context-trigger {
     min-height:32px;font-size:13px;color:#565461;border-radius:6px;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation {
+  body[data-scene=workspace][data-workspace-desk] #navigation {
     background:#211f29;color:#c2becf;border-radius:0;padding:7px 10px 12px;
     border:none;box-shadow:none;gap:0;scrollbar-width:thin;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation #primary {gap:8px;padding:0;margin-top:20px}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation :is(#primary,.aside-foot) > button,
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation .sidebar-toggle {
+  body[data-scene=workspace][data-workspace-desk] #navigation #primary {gap:8px;padding:0;margin-top:20px}
+  body[data-scene=workspace][data-workspace-desk] #navigation :is(#primary,.aside-foot) > button,
+  body[data-scene=workspace][data-workspace-desk] #navigation .sidebar-toggle {
     border:0;position:relative;margin:0;box-shadow:none;background:none;border-radius:9px;
     color:#bebacb;height:42px;min-height:42px;font-size:14px;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation:not(.open) :is(#primary,.aside-foot) > button,
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation:not(.open) .sidebar-toggle {width:44px;justify-content:center;padding:0}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation :is(.sidebar-toggle,.nav-icon) svg {width:19px;height:19px;color:inherit;stroke-width:1.65}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation :is(#primary,.aside-foot) > button:hover,
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation .sidebar-toggle:hover {color:white;background:#ffffff10}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation #primary > button[aria-current=page] {
+  body[data-scene=workspace][data-workspace-desk] #navigation:not(.open) :is(#primary,.aside-foot) > button,
+  body[data-scene=workspace][data-workspace-desk] #navigation:not(.open) .sidebar-toggle {width:44px;justify-content:center;padding:0}
+  body[data-scene=workspace][data-workspace-desk] #navigation :is(.sidebar-toggle,.nav-icon) svg {width:19px;height:19px;color:inherit;stroke-width:1.65}
+  body[data-scene=workspace][data-workspace-desk] #navigation :is(#primary,.aside-foot) > button:hover,
+  body[data-scene=workspace][data-workspace-desk] #navigation .sidebar-toggle:hover {color:white;background:#ffffff10}
+  body[data-scene=workspace][data-workspace-desk] #navigation #primary > button[aria-current=page] {
     background:#ffffff17;color:#fff;border-radius:9px;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation #primary > button[aria-current=page]::after {
+  body[data-scene=workspace][data-workspace-desk] #navigation #primary > button[aria-current=page]::after {
     content:"";position:absolute;inset:-1px auto -1px -10px;margin:auto;height:19px;width:3px;
     border-radius:0 4px 4px 0;background:#bf9cff;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation :is(#primary,.aside-foot) > button:focus-visible,
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation .sidebar-toggle:focus-visible {outline:2px solid #d7c1ff;outline-offset:1px}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation .aside-foot {border:0}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation .aside-foot p {color:#bbb8cb}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation .sidebar-toggle {color:#dedbe6}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation .sidebar-toggle::after {
+  body[data-scene=workspace][data-workspace-desk] #navigation :is(#primary,.aside-foot) > button:focus-visible,
+  body[data-scene=workspace][data-workspace-desk] #navigation .sidebar-toggle:focus-visible {outline:2px solid #d7c1ff;outline-offset:1px}
+  body[data-scene=workspace][data-workspace-desk] #navigation .aside-foot {border:0}
+  body[data-scene=workspace][data-workspace-desk] #navigation .aside-foot p {color:#bbb8cb}
+  body[data-scene=workspace][data-workspace-desk] #navigation .sidebar-toggle {color:#dedbe6}
+  body[data-scene=workspace][data-workspace-desk] #navigation .sidebar-toggle::after {
     position:absolute;content:"";height:1px;inset:auto 4px -4px; background:#ffffff18;
   }
 }
 @media(min-width:1024px) and (prefers-reduced-motion:no-preference) {
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation button {
+  body[data-scene=workspace][data-workspace-desk] #navigation button {
     transition:color .14s ease,background-color .14s ease,scale .12s ease;
   }
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation button:active {scale:.95}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation button .nav-icon {transition:transform .16s cubic-bezier(.2,.8,.2,1)}
-  body[data-scene=workspace]:is([data-campaign-area],[data-product-area]) #navigation button:hover .nav-icon {transform:translateY(-1px)}
+  body[data-scene=workspace][data-workspace-desk] #navigation button:active {scale:.95}
+  body[data-scene=workspace][data-workspace-desk] #navigation button .nav-icon {transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+  body[data-scene=workspace][data-workspace-desk] #navigation button:hover .nav-icon {transform:translateY(-1px)}
 }

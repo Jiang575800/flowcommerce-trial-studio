@@ -128,13 +128,35 @@
     trigger.setAttribute('aria-expanded',String(open));
     if (open && focusTab) nav.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
   }
-  function decorateNav(route, campaign) {
+  function decorateNav(route, campaign, insight) {
     const nav = document.querySelector('#subnav .area-navigation');
     const tabs = nav?.querySelector('.area-tabs');
+    const text = copy();
+    const section = insight ? FCStoreListings.text('数据洞察','Insights') : campaign ? window.UII18n.translate('投流工作台') : window.Navigation?.group(route)?.id === 'stores'
+      ? FCStoreListings.text('店铺管理','Store management') : text.section;
+    const brand = document.querySelector('.site-header .brand');
+    if (brand) {
+      let crumb = brand.parentElement.querySelector('.pm-crumb');
+      if (!crumb) {
+        crumb = document.createElement('span');
+        crumb.className = 'pm-crumb';
+        crumb.dataset.noI18n = '';
+        brand.after(crumb);
+      }
+      crumb.textContent = section;
+    }
+
     if (!tabs) return;
     nav.classList.add('pm-product-nav');
-    const text = copy();
-    const page = campaign ? window.UII18n.translate(window.Navigation.label(
+    if (insight && route === 'monitor') {
+      const labels = {trial:FCStoreListings.text('单商品','Single product'),flow:FCStoreListings.text('多商品','Multiple products')};
+      for (const tab of document.querySelectorAll('#subnav .workspace-tabs button[data-engine]')) {
+        if (!labels[tab.dataset.engine]) continue;
+        tab.dataset.noI18n = '';
+        tab.textContent = labels[tab.dataset.engine];
+      }
+    }
+    const page = insight ? window.UII18n.translate(window.Navigation.label(route)) : campaign ? window.UII18n.translate(window.Navigation.label(
       ['plans','sources'].includes(route) ? route : 'work'
     )) : text.pages[Object.keys(icons).indexOf(route)];
     let moduleButton = nav.querySelector('.pm-module-trigger');
@@ -154,25 +176,12 @@
       });
     }
     moduleButton.querySelector('.pm-module-name').textContent = page;
-    const section = campaign ? window.UII18n.translate('投流工作台') : window.Navigation?.group(route)?.id === 'stores'
-      ? FCStoreListings.text('店铺管理','Store management') : text.section;
     moduleButton.setAttribute('aria-label',section+' · '+page);
-    const brand = document.querySelector('.site-header .brand');
-    if (brand) {
-      let crumb = brand.parentElement.querySelector('.pm-crumb');
-      if (!crumb) {
-        crumb = document.createElement('span');
-        crumb.className = 'pm-crumb';
-        crumb.dataset.noI18n = '';
-        brand.after(crumb);
-      }
-      crumb.textContent = section;
-    }
 
     const context = document.getElementById('context');
     context?.querySelector('.context-label')?.parentElement?.remove();
     let contextButton = nav.querySelector('.pm-context-trigger');
-    if (route !== 'catalog' && !contextButton && (context?.querySelector('.context-actions') || activeDialog)) {
+    if (route !== 'catalog' && (!insight || route === 'service') && !contextButton && (context?.querySelector('.context-actions') || activeDialog)) {
       contextButton = document.createElement('button');
       contextButton.type = 'button';
       contextButton.className = 'pm-context-trigger';
@@ -246,6 +255,46 @@
   document.addEventListener('click',focusAfterNavigation,true);
   document.addEventListener('keydown',focusAfterNavigation,true);
 
+  const insightTabs = ['monitor','service','data'];
+  const desktop = matchMedia('(min-width:1024px)');
+  let lastInsight = '', routeMotion;
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+  reduced.addEventListener('change',() => {
+    if (reduced.matches) routeMotion?.cancel();
+  });
+  function insightPage(route) {
+    if (route) {
+      for (const name of ['insights.css',route === 'monitor' ? 'insights.js' : 'insight-records.js']) {
+        if (document.head.querySelector('[data-insight-file="'+name+'"]')) continue;
+        const file = new URL(name, stylesheet).href;
+        const asset = document.createElement(name.endsWith('.css') ? 'link' : 'script');
+        if (asset.tagName === 'LINK') {
+          asset.rel = 'stylesheet';
+          asset.href = file;
+        } else asset.src = file;
+        asset.dataset.insightFile = name;
+        asset.addEventListener('error',() => asset.remove(),{once:true});
+        document.head.append(asset);
+      }
+    }
+    if (route === lastInsight) return;
+    const direction = lastInsight ? Math.sign(insightTabs.indexOf(route)-insightTabs.indexOf(lastInsight)) : 0;
+    lastInsight = route;
+    routeMotion?.cancel();
+    routeMotion = null;
+    if (!route || reduced.matches) return;
+    const page = document.getElementById({monitor:'ops-panel',service:'trial-host',data:'data'}[route]);
+    // Animate the stable host once. Its content may refresh while the route stays put.
+    if (page?.animate) {
+      routeMotion = page.animate([
+        {opacity:.55,transform:'translateY('+(direction || 1)*6+'px)'},
+        {opacity:1,transform:'none'}
+      ],{duration:210,easing:'cubic-bezier(.2,.76,.23,1)'});
+      routeMotion.id = 'insight-route';
+    }
+  }
+  desktop.addEventListener('change',mount);
+
   function mount() {
     const app = window.Integration;
     if (!app || !document.body) return;
@@ -259,9 +308,14 @@
     const trial = app.roots?.['trial-host'];
     const trialHost = document.getElementById('trial-host');
     trialHost?.toggleAttribute('data-product-research',route === 'research');
-    if (productArea || campaign) {
+    const insight = desktop.matches && insightTabs.includes(route);
+    if (insight) document.body.dataset.insightArea = route;
+    else delete document.body.dataset.insightArea;
+    document.body.toggleAttribute('data-workspace-desk',productArea || campaign || insight);
+    insightPage(insight ? route : '');
+    if (productArea || campaign || insight) {
       addStyles(document.head);
-      decorateNav(route, campaign);
+      decorateNav(route, campaign, insight);
       const tabs = document.querySelectorAll('#subnav .area-tabs button[data-route]');
       for (const tab of tabs) {
         if (icons[tab.dataset.route] && !tab.querySelector('.pm-route-icon') && window.ProductUI?.icon) {

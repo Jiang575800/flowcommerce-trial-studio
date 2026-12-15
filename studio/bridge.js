@@ -305,8 +305,8 @@ function deepLink(hash){
  const [,a,b,c]=hash.split('/');
  if((hash.startsWith('#studio/')||hash.startsWith('#materials/'))&&byN(a)){
   const key=promos.includes(c)?c:/^[0-7]$/.test(c)?+c:0;open(+a,b==='tiktok'?'tiktok':'amazon',key,hash.startsWith('#materials/')?'fc-materials':undefined)
- }else if(hash==='#flow/multi'){I().show('work','flow')}else if(hash.startsWith('#flow/')&&['catalog','work','creators','creative','fc-listing','fc-promotion','fc-materials','research','cost','plans','home','monitor','warehouse','sources','stores'].includes(a)){
-  I().show(a,a==='work'?'trial':undefined);
+ }else if(hash==='#flow/multi'){I().show('work','flow')}else if(hash.startsWith('#flow/')&&['catalog','work','creators','creative','fc-listing','fc-promotion','fc-materials','research','cost','plans','home','monitor','service','data','warehouse','sources','stores'].includes(a)){
+  I().show(a,a==='work'||a==='service'?'trial':undefined);
   if(a==='catalog'&&b==='search')$('#context [data-pick]')?.click()
  }
  else if(hash.startsWith('#library/')||hash.startsWith('#samples/tiktok')||hash==='#samples/amazon/promotion')open(0,a==='tiktok'?'tiktok':'amazon',b==='promotion'?(promos.includes(c)?c:'home'):b==='materials'?(/^[2-7]$/.test(c)?+c:4):0,b==='materials'?'fc-materials':undefined)
