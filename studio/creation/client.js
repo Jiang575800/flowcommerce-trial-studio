@@ -123,6 +123,7 @@ window.FCCreation=(()=>{
   function resize(el){el.style.height='auto';el.style.height=el.scrollHeight+8+'px'}
   function mount(parent,source,section,purpose='listing',route){
     if(!parent||!section||!local)return
+    if(!source?.p)return
     const prior=parent.querySelector(':scope > .fc-paper')
     if(prior?.state?.section===section&&prior.state.source.p.id===source.p.id&&prior.state.source.platform===source.platform&&!pending)return
     prior?.remove()

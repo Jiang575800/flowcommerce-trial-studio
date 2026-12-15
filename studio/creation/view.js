@@ -9,6 +9,11 @@ window.FCCreationView=(()=>{
     return label(k)
   }
   const name=(s,e)=>e.label==='V1'||e.label==='V2'?e.label:t('版本 ','Version ')+(s.editions.length-s.editions.findIndex(x=>x.id===e.id))
+  function displayLabel(s,b){
+    const fresh=s.blocks.find(row=>row.id===b.id)
+    const value=fresh?.label||b.label
+    return window.UII18n?.translate?.(value)||value
+  }
   const line=(title,body)=>'<div class="fc-line"><strong>'+h(title)+'</strong><div class="fc-buttons">'+body+'</div></div>'
   function toolbar(s){
     const {section:a,current:e}=s,preview=a==='preview',isVideo=a==='film',isVision=a==='vision'
@@ -61,7 +66,7 @@ window.FCCreationView=(()=>{
     const move=['gallery','shot','offer','post'].includes(b.kind)
     const link=b.kind==='post'?s.source.plan?.calendar?.entries?.find(r=>r.day===b.day):null
     const editing=s.editor?.id===b.id
-    return '<div class="fc-block-head"><h3>'+h(b.label)+(link?.date?' · '+h(link.date):'')+'</h3>'+
+    return '<div class="fc-block-head"><h3>'+h(displayLabel(s,b))+(link?.date?' · '+h(link.date):'')+'</h3>'+
       (s.current.changed.includes(b.id)&&s.current.parent?'<small class="fc-mark">'+t('已调整','Updated')+'</small>':'')+
       (b.locked.length?'<small>'+t('已锁定','Locked')+'</small>':'')+
       (link?'<small>'+h(link.published?t('已发布','Published'):t('计划发布','Planned'))+'</small>':'')+'</div>'+media+
@@ -150,7 +155,7 @@ window.FCCreationView=(()=>{
     for(const area of areas){
       const e=preview?s.adoptedEditions[s.adopted[area]]||s.head:s.current
       const rows=e.blocks.filter(b=>b.section===area)
-      if(rows.length>4&&!preview)html+='<nav class="fc-chapters anchors">'+rows.map(b=>btn('scroll',b.day?'D'+b.day:b.label.slice(0,24),b.id)).join('')+'</nav>'
+      if(rows.length>4&&!preview)html+='<nav class="fc-chapters anchors">'+rows.map(b=>btn('scroll',b.day?'D'+b.day:displayLabel(s,b).slice(0,24),b.id)).join('')+'</nav>'
       html+='<div class="fc-cards '+area+'">'+rows.map(b=>'<article data-fc-block="'+b.id+'">'+
         (s.batch&&['gallery','rich'].includes(area)?'<label><input type="checkbox" name="batch" value="'+b.id+'">'+t('选中','Select')+'</label>':'')+
         content(s,b,e,preview)+'</article>').join('')+'</div>'

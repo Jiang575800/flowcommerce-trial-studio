@@ -48,7 +48,7 @@ window.FCBook=(()=>{
     for(let i=0;i<Math.max(source.gallery.length,merchant?6:1);i++){
       const g=source.gallery[i]||{},id='G'+(i+1)
       media[id]=g.image||photos[i]
-      add('gallery','gallery',id,text(roles[i]||'副图',i?'Photo '+(i+1):'Main image'),{role:g.role||roles[i]||'副图',prompt:g.prompt||(!i?'White background, show the complete product.':'')})
+      add('gallery','gallery',id,text(roles[i]||'副图',i?'Photo '+(i+1):'Main image'),{role:g.role||text(roles[i]||'副图',['Main image','In use','Detail','How to use','Scale','Second angle'][i]||'Additional photo'),prompt:g.prompt||(!i?'White background, show the complete product.':'')})
     }
     const count=tt?3:5
     for(let i=0;i<Math.max(count,source.rich.length);i++){

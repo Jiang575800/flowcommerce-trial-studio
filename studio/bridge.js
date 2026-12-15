@@ -121,7 +121,10 @@ function sync(st){
  if(window.FCCreation)queueMicrotask(()=>{
   if(!visible||st!==locationState||!product||!engine)return;
   const body=$s('#body');
-  if(!body||body.querySelector('.fp-editor'))return;
+  if(!body||body.querySelector('.fp-editor')||product.n!==26&&body.querySelector('.lc-editing,.lc-settings')){
+    body?.classList.remove('fc-book-open');
+    return;
+  }
   FCCreation.mount(body,engine.creationSource(),FCCreation.areaOf(st),asset?'promotion':'listing');
  });
  buyerVideoObserver?.disconnect();
@@ -514,7 +517,7 @@ function focusEditor(library=false){
   if(delta<0)$('#content')?.scrollBy({top:delta,behavior:'instant'})
  }
 }
-window.FCHub={creationSource:()=>engine?.creationSource(),preparePromotion,promotionArt,open,listingLibrary,costCompetitors,get costTarget(){return costTarget;},
+window.FCHub={creationSource:()=>product?engine?.creationSource():null,preparePromotion,promotionArt,open,listingLibrary,costCompetitors,get costTarget(){return costTarget;},
  get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return inStudio()?platform:FCStoreListings.editorPlatform()},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
 for(const [base, modules] of [
  ['product-section.js', ['research-workspace.js','campaign-workspace.js','campaign-plans.js']],

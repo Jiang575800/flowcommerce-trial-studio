@@ -48,5 +48,5 @@
 .fc-task-panel.fc-paper::backdrop{background:#17132450}
 .fc-task-panel.fc-paper article+article{margin-top:10px}
 .site-header .fc-task-entry{color:#513d98;font-size:13px;white-space:nowrap}
-@media(max-width:720px){.fc-paper article,.fc-tint,.fc-budget{padding:14px}.fc-paper h2{font-size:21px}.fc-paper p{font-size:14px}.fc-paper button{font-size:12px;padding:6px 9px}.fc-paper .fc-chapters{gap:1px}.fc-task-entry{position:fixed;right:12px;bottom:78px;z-index:21;background:white;box-shadow:0 3px 16px #0001}}
+@media(max-width:720px){.fc-paper article,.fc-tint,.fc-budget{padding:14px}.fc-paper h2{font-size:21px}.fc-paper p{font-size:14px}.fc-paper button{font-size:12px;padding:6px 9px}.fc-paper .fc-chapters{gap:1px}.fc-task-entry{position:fixed;right:12px;bottom:135px;z-index:21;background:white;box-shadow:0 3px 16px #0001}}
 @media print{.fc-paper button,.fc-chapters,.fc-task-entry{display:none!important}.fc-paper article{break-inside:avoid}}
