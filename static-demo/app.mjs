@@ -526,6 +526,12 @@ function loadMonitor() {
     window.FlowPublicRetailLabels = labels;
     window.FlowMonitorData = createMonitorData(window);
     window.FlowMonitorData.init();
+    // 本机预览链接直接展示当前上架商品的销量示例，不替换店铺数据。
+    if (['localhost','127.0.0.1'].includes(location.hostname) &&
+        new URLSearchParams(location.search).get('monitorExample')==='1' &&
+        window.FlowMonitorData.catalog().some(p=>p.demo&&p.id===window.FlowMonitorData.productId())) {
+      window.FlowMonitorData.setExample(true);
+    }
     window.FlowMonitorSurface.refresh();
   }).catch(() => {
     monitor = null;

@@ -305,6 +305,35 @@ export function createMonitorData(window) {
     return {...day,units:sales[i],orders:share(day.orders,sales),revenue:revenue/100,
       cancelledUnits:cancellations[i],cancelledValue:cancelled/100,netRevenue:(revenue-cancelled)/100};
   }
+  function exampleKeywordChange(row,product){
+    if(row.platform!=='Amazon'||row.eventType!=='keyword-change')return row;
+    const entry=window.FCproducts?.find(p=>'flow:'+p.id===product.id)||product;
+    const facts=entry.facts;
+    if(!facts?.en||!facts.spec)return row;
+    const film=entry.sku==='FC-02' && /^([\d.]+)\s*×\s*([\d.]+) in$/.exec(facts.dims);
+    const before=film?facts.en+', '+film[1]+' in wide':facts.en;
+    const after=film?facts.en+', 23.6 in wide':facts.en+', '+facts.spec;
+    const bullets=film?[film[2]+' in long. No adhesive required.']:[facts.spec];
+    return {...row,market:'US',evidence:{
+      reference:film?before+', '+bullets[0]:[facts.en,facts.spec,facts.material].filter(Boolean).join(' · '),
+      before:{keywords:before,keywordsEn:before},
+      after:{keywords:after,keywordsEn:after,title:after,bullets}
+    }};
+  }
+  function exampleSplit(base,skus,end){
+    // 模拟的父子标识只用于两次快照对照，不复用选品库中的竞品链接。
+    const prefix='SIM'+String(demonstrationRandom(base.productId)(1000000)).padStart(6,'0');
+    const children=skus.map(({id},i)=>({asin:prefix+(i+1),variantId:id}));
+    const noticeAt=shift(end,-5)+'T09:00:00Z', parentAsin=prefix+'0';
+    const detached=children[0];
+    return {...base,id:'demo-split:'+base.productId,type:'variation',eventType:'variation-split',
+      status:'unconfirmed',market:'US',noticeAt,variantId:detached.variantId,
+      evidence:{
+        before:{parentAsin,observedAt:shift(end,-12)+'T09:00:00Z',children},
+        after:{parentAsin,observedAt:noticeAt,children:children.slice(1)},
+        detached:[detached.asin]
+      }};
+  }
   function buildExample(product,prior){
     const sample=originalRetailSample(product.id);
     const retail=sample&&publicMeta();
@@ -317,7 +346,7 @@ export function createMonitorData(window) {
     const trades=new Map(),variants=[],sales=[],activities=[],competitors=[];
     const notices=window.FlowOriginalData?.records('risks',product.id)||[];
     const risks=(notices.length?notices:demonstrationRecords('risks',product.id,end))
-      .filter(row=>sites.includes(row.platform));
+      .filter(row=>sites.includes(row.platform)).map(row=>exampleKeywordChange(row,product));
     for(const platform of sites){
       // 所有视图使用同一店铺、平台、商品的原始日序列，合计时直接合并，绝不另外抽样。
       const channel=platformCode(platform);
@@ -326,8 +355,9 @@ export function createMonitorData(window) {
       const bottles=product.sku==='FC-13'||window.FCproducts?.some(p=>'flow:'+p.id===product.id&&p.sku==='FC-13');
       const sizes=bottles?['standard','bundle']:['M','L'];
       const colors=bottles?['grey','beige']:['black','grey'];
-      const skus=colors.flatMap(color=>sizes.map(size=>({...base,color,size,id:'example:'+channel+':'+color+':'+size})));;
+      const skus=colors.flatMap(color=>sizes.map(size=>({...base,color,size,id:'example:'+channel+':'+color+':'+size})));
       variants.push(...skus);
+      if(platform==='Amazon')risks.push(exampleSplit(base,skus,end));
       const market=I()?.db()?.context?.market||'US';
       const observed=window.FlowMonitorPeers?.snapshot(product,{market,platform}).peers||[];
       // 活动绑定在固定商品 ID 上。竞品指标切换只会影响界面排序。
@@ -383,6 +413,46 @@ export function createMonitorData(window) {
     const total=new Map(report.daily.map(row=>[row.date,row.units]));
     result.daily=details.daily.map(({date,units})=>({date,units:known(units)&&known(total.get(date))&&units<=total.get(date)?units:null}));
     return result;
+  }
+  function variantShare(r,variantId,days=7){
+    if(!variantId||!r?.daily?.length||!Number.isSafeInteger(days)||days<1||days>r.daily.length)return null;
+    const filters=options(), id=filters.productId;
+    if(!id || (r.metadata?.productId&&r.metadata.productId!==id))return null;
+    const variants=variantReport(r)?.variants||[];
+    const matches=variants.filter(row=>row.variant?.id===variantId&&row.variant.productId===id);
+    if(matches.length!==1)return null;
+    const {variant,daily}=matches[0];
+    if(selected==='live'&&(!real(variant)||!real(r)))return null;
+    if(listings()&&variant.store&&variant.store!==listings().currentStore())return null;
+    const platform=platformName(variant.platform)||filters.platform;
+    const splitPlatforms=filters.platform==='all'&&listedPlatforms().length>1;
+    if((splitPlatforms&&platform==='all')||(filters.platform!=='all'&&platform!==filters.platform))return null;
+    const end=filters.end;
+    if(!validDate(end))return null;
+    const start=shift(end,1-days);
+    // 沿用趋势图的订单行去重规则。全平台显示时只计算风险所在平台的分母。
+    let detail=daily, totalDaily=r.daily;
+    if(!detail||splitPlatforms){
+      const aggregate=window.FlowOriginalData?.aggregate;
+      if(!aggregate)return null;
+      const sales=records('sales').filter(row=>{
+        const date=(row.date||row.start||'').slice(0,10);
+        return row.productId===id&&(platform==='all'||row.platform===platform)&&date>=start&&date<=end;
+      });
+      if(!sales.length||sales.some(row=>row.complete===false))return null;
+      const bag={sales,variants:[variant]};
+      const params={...filters,platform,start,end};
+      if(!detail)detail=aggregate(bag,{...params,variantId}).daily;
+      if(splitPlatforms)totalDaily=aggregate(bag,params).daily;
+    }
+    // 要求每天都有明确数量，缺报与零销量分开处理。
+    const windowRows=rows=>rows.filter(row=>row.date>=start&&row.date<=end);
+    const totals=windowRows(totalDaily), matched=windowRows(detail);
+    const complete=rows=>rows.length===days&&rows.every((row,i)=>
+      row.date===shift(start,i)&&row.complete!==false&&Number.isSafeInteger(row.units)&&row.units>=0);
+    if(!complete(totals)||!complete(matched)||matched.some((row,i)=>row.units>totals[i].units))return null;
+    const units=sum(matched,'units'),total=sum(totals,'units');
+    return total>0?{units,total,share:units/total*100,start,end}:null;
   }
   function records(kind,pid=productId()){
     init();
@@ -608,5 +678,5 @@ export function createMonitorData(window) {
     else result.recommendations=[{text:L('继续观察表现稳定的颜色与尺码，并关注库存变化。','Keep tracking the colors and sizes with steady sales and monitor stock changes.')}];
     return result;
   }
-  return {listedPlatforms,setExample,variantTrend,productLabel,variantReport,localLiveReport,syncWorkspaceProduct,init,source,meta,state,productId,catalog,records,report,metricRows,rankings,status,chooseSource,selectProduct,setView,refresh,analyze,options,sum,publicReport,publicDaily};
+  return {listedPlatforms,setExample,variantTrend,variantShare,productLabel,variantReport,localLiveReport,syncWorkspaceProduct,init,source,meta,state,productId,catalog,records,report,metricRows,rankings,status,chooseSource,selectProduct,setView,refresh,analyze,options,sum,publicReport,publicDaily};
 }

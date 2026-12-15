@@ -23,6 +23,9 @@ window.FlowMonitorSurface = (() => {
   const productRows = key => records(key).filter(row => !row.productId || row.productId === pid());
   const report = () => {if(D())return D().report();const r=C()?.currentReport();return r&&r.metadata?.demo!==true&&r.metadata?.mode!=='demo'?r:null;};
   const icons = {
+    branch:'<path d="M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"/>',
+    link:'<path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l1-1"/>',
+    more:'<path d="m9 5 7 7-7 7"/>',
     refresh: '<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 7a7 7 0 0 1 11.5-2L20 8M4 16l2.4 3A7 7 0 0 0 18 17"/>',
     settings: '<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="m9.7 3-.5 2-1.8 1-2-.5-2.2 3.8 1.5 1.5v2.1L3.2 15l2.2 3.8 2-.5 1.8 1 .5 2.2h4.5l.5-2.2 1.8-1 2 .5 2.2-3.8-1.5-1.5v-2.1l1.5-1.7-2.2-3.8-2 .5-1.8-1-.5-2Z"/>',
     risk: '<path d="m12 3 9 17H3L12 3Z"/><path d="M12 9v4m0 3v.1"/>',
@@ -107,10 +110,13 @@ window.FlowMonitorSurface = (() => {
       <p class="fc-source-small">${L('UCI Online Retail · 2011 年开票销量','UCI Online Retail · Invoiced units, 2011')}</p>
     </section>`;
   }
+  const variantScope=()=>JSON.stringify([listing()?.storeKey?.()||listing()?.currentStore(),pid(),source()]);
+  const isAmazon=()=>!listing() || D()?.listedPlatforms?.().includes('Amazon');
   function variation(r){
     if(ui.metric!=='units'||!r||source()==='public'||!D())return null;
-    const scope=JSON.stringify([listing()?.storeKey?.()||listing()?.currentStore(),pid(),source()]);
+    const scope=variantScope();
     if(ui.variantScope!==scope){
+      ui.impact=null;
       ui.variantScope=scope;
       const first=example()?r.variants?.[0]?.variant:null;
       ui.variant={color:first?.color||'',size:first?.size||''};
@@ -134,7 +140,10 @@ window.FlowMonitorSurface = (() => {
       ${picker('color',colors,color,colorName,L('颜色','Color'),L('全部颜色','All colors'))}
       ${picker('size',sizes,size,sizeName,L('尺码','Size'),L('全部尺码','All sizes'))}</div>
       <div class="fc-variant-labels"><span>${E(totalLabel)}</span>${selected}</div></div>`;
-    return {title,controls,values:new Map(daily.map(row=>[row.date,row.units]))};
+    const focus=ui.impact;
+    const impact=focus && focus.color===color && focus.size===size && riskRows().some(row=>row.id===focus.id)
+      ? {...focus,label:focus.moved?L('改挂父商品','Parent changed'):L('疑似拆分','Possible split')} : null;
+    return {title,controls,impact,values:new Map(daily.map(row=>[row.date,row.units]))};
   }
   function trendHeading(metrics){
     return `<div class="fc-segmented" role="group" aria-label="${L('趋势指标','Trend metric')}">${metrics.map(([key,label])=>`<button data-fc-metric="${key}" aria-pressed="${ui.metric===key}">${label}</button>`).join('')}</div>`;
@@ -175,20 +184,49 @@ window.FlowMonitorSurface = (() => {
     const detail=variant?.title?series('variant',variant.title,rows.map(row=>({date:row.date,value:variant.values.get(row.date)})),'#ad5129','#ffd1b6'):'';
     const axis=[0,1,2,3,4].map(i=>`<text x="${left-10}" y="${top+plotHeight*i/4+4}" text-anchor="end">${number(max*(1-i/4))}</text>`).join('');
     const labels=ticks.map(p=>`<text x="${x(p.date)}" y="249" text-anchor="middle">${E(p.date.slice(5))}</text>`).join('');
-    return `${variant?.controls||''}<div class="fc-trend-plot"><svg viewBox="0 0 800 260" role="img" aria-label="${E(L(name+'趋势',name+' trend'))} · ${E(rows[0].date)} — ${E(rows.at(-1).date)}">${band}${grid}${axis}${labels}${total}${detail}</svg><output class="fc-chart-tooltip" aria-live="polite"></output>${band?`<p class="fc-public-activity-legend">${L('浅橙色为观察周','The shaded area marks the review week')}</p>`:''}</div>`;
+    const impact=variant?.impact;
+    const marked=impact && rows.some(day=>day.date===impact.date);
+    const at=marked?x(impact.date):0;
+    const tag=marked?`<g data-fc-split-marker pointer-events="none">
+      <line x1="${at}" x2="${at}" y1="${top}" y2="${top+plotHeight}" stroke="#ba592f" stroke-width="2" stroke-dasharray="5 5"/>
+      <circle cx="${at}" cy="${top}" r="5" fill="#ba592f" stroke="white" stroke-width="2"/>
+      <title>${E(impact.date+' · '+impact.label+' · '+variant.title)}</title></g>`:'';
+    const week=impact?D().variantShare(r,impact.variantId):null;
+    const shareLabel=week?L('近 7 天占比 ','7-day share ')+number(week.share,1)+'%':'';
+    const note=impact?`<div class="fc-impact-note" role="status">${icon('branch')}
+      <span><strong>${E(impact.label)}</strong> · ${E(variant.title)} · ${E(impact.date)} ${marked?L('发现','detected'):L('（所选日期范围外）','(outside date range)')}${shareLabel?' · '+shareLabel:''}</span>
+      <button type="button" data-fc-clear-impact>${L('退出对比','Clear comparison')}</button></div>`:'';
+    return `${variant?.controls||''}${note}<div class="fc-trend-plot"><svg viewBox="0 0 800 260" role="img" aria-label="${E(L(name+'趋势',name+' trend'))} · ${E(rows[0].date)} — ${E(rows.at(-1).date)}">${band}${grid}${axis}${labels}${tag}${total}${detail}</svg><output class="fc-chart-tooltip" aria-live="polite"></output>${band?`<p class="fc-public-activity-legend">${L('浅橙色为观察周','The shaded area marks the review week')}</p>`:''}</div>`;
+  }
+  function riskKind(row) {
+    if(row.type==='variation'||['variation-split','variation-moved'].includes(row.eventType))return 'variation';
+    if(row.type==='keywords'||row.eventType==='keyword-change')return 'keywords';
+    if(row.type==='delisted'||['delisted','delisting','delisting-warning','listing-warning'].includes(row.eventType))return 'delisted';
+    return 'store';
   }
   function risks() {
-    const risks = riskRows(), status = D()?.status() || C()?.status?.() || {};
-    const riskConnected = example() || source()==='original' || status.connector?.notificationsConnected === true || status.connector?.riskFeedConnected === true;
+    const rows = riskRows(), status = D()?.status() || C()?.status?.() || {};
+    const connected = example() || source()==='original' || status.connector?.notificationsConnected === true || status.connector?.riskFeedConnected === true;
     const categories = [
-      ['store',L('店铺通知','Store notices'),r=>['shop','store','platform-notice','account-warning'].includes(r.type)||['store-warning','account-warning','platform-notice'].includes(r.eventType)],
-      ['box',L('商品下架','Listing removals'),r=>['delisted','delisting','delisting-warning','listing-warning'].includes(r.eventType)||r.type==='delisted'],
-      ['key',L('关键词变动','Keyword changes'),r=>r.type==='keywords'||r.eventType==='keyword-change']
+      ['store','store',L('店铺通知','Store notices')],
+      ['delisted','box',L('商品下架','Listing removals')],
+      ['keywords','key',L('关键词变动','Keyword changes')]
     ];
-    const total = risks.length;
-    const demonstration=source()==='original'?`<span class="fc-source-small">${L('演示记录','Demo records')}</span>`:'';
-    const action=source()==='live'?button('risks',L('处理风险','Review risks'),'data-mode="live" class="fc-risk-action"'):`<button class="fc-button fc-risk-action" data-fc-risks>${L('查看记录','View records')}</button>`;
-    return `<section class="fc-card fc-risk-card"><div class="fc-card-heading"><h2>${L('风险监控','Risk monitoring')}</h2>${demonstration}${total ? `<span class="fc-count fc-count-alert">${total}</span>`:''}</div><div class="fc-risk-chart"><div class="fc-risk-ring ${total?'has-risk':''}" role="img" aria-label="${total ? riskCount(total) : riskConnected ? L('暂无已收到的风险通知','No risk notices received') : L('风险数据未连接','Risk data is disconnected')}"><strong>${total || (riskConnected?'0':'—')}</strong><span>${total?L('待处理','Pending'):L('风险','Risks')}</span></div><div class="fc-risk-categories">${categories.map(([key,label,predicate])=>{const count=risks.filter(predicate).length;return `<div>${icon(key)}<span>${label}</span><b class="${count?'fc-risk-number':''}">${count|| (riskConnected?'0':'—')}</b></div>`;}).join('')}</div></div>${total ? action : `<div class="fc-card-foot">${riskConnected?L('暂无通知','No notices'):L('等待数据连接','Waiting for a connection')}</div>`}</section>`;
+    if(isAmazon()||rows.some(r=>riskKind(r)==='variation')) categories.push(['variation','branch',L('子链接拆分','Variation splits')]);
+    const items=categories.map(([key,glyph,label])=>{
+      const n=rows.filter(r=>riskKind(r)===key).length;
+      const content=`${icon(glyph)}<span>${label}</span><b>${n||(connected?'0':'—')}</b>`;
+      return n?`<button type="button" data-fc-risk-kind="${key}">${content}${icon('more')}</button>`:`<div>${content}</div>`;
+    }).join('');
+    const total=rows.length;
+    const action=source()==='live'?button('risks',L('处理风险','Review risks'),'data-mode="live"'):
+      `<button class="fc-button" data-fc-risks>${L('查看记录','View records')}</button>`;
+    const check=isAmazon()?`<button type="button" data-fc-inspect class="fc-button">${icon('link')}${L('链接检查','Check link')}</button>`:'';
+    const caption=connected?L('暂无通知','No notices'):L('等待数据连接','Waiting for a connection');
+    return `<section class="fc-card fc-risk-card"><div class="fc-card-heading"><h2>${L('风险监控','Risk monitoring')}</h2>${source()==='original'?`<span class="fc-source-small">${L('演示记录','Demo records')}</span>`:''}${total?`<span class="fc-count fc-count-alert">${total}</span>`:''}</div>
+      <div class="fc-risk-chart"><div class="fc-risk-ring ${total?'has-risk':''}" role="img" aria-label="${E(total?riskCount(total):caption)}"><strong>${total||(connected?'0':'—')}</strong><span>${total?L('待处理','Pending'):L('风险','Risks')}</span></div>
+      <div class="fc-risk-categories">${items}</div></div>
+      <div class="fc-risk-tools">${total?action:`<span>${caption}</span>`}${check}</div></section>`;
   }
   function transactionCard(r){
     const s=r?.summary||{},gross=Number(s.revenue)||0,cancel=Number(s.cancelledValue)||0,pct=gross+cancel>0?gross/(gross+cancel)*100:0;
@@ -347,6 +385,7 @@ window.FlowMonitorSurface = (() => {
     dialog.innerHTML=`<header><h2 id="fc-data-dialog-title">${E(title)}</h2><button data-fc-close-dialog aria-label="${L('关闭','Close')}">×</button></header><div class="fc-data-dialog-body">${body}</div>`;
     dialog.setAttribute('aria-labelledby','fc-data-dialog-title');
     if(!dialog.open)dialog.showModal();dialog.querySelector('button')?.focus();
+    return dialog;
   }
   function sourceInfo(from){
     const m=D()?.meta()||{},r=report(),sample=r?.metadata?.retailSample;
@@ -361,9 +400,57 @@ window.FlowMonitorSurface = (() => {
       [L('商品明细','Product details'),L('规格销量按日汇总，风险和竞品活动独立于历史交易。','Variant sales are grouped by day. Risks and competitor activity are separate from historical transactions.') ]);
     dataModal(L('数据来源','Data source'),`<dl class="fc-source-facts">${rows.map(([name,text])=>`<div><dt>${E(name)}</dt><dd>${E(text)}</dd></div>`).join('')}</dl>${isRetail?`<p class="fc-source-license"><a href="https://doi.org/10.24432/C5BW33" target="_blank" rel="noopener noreferrer">${L('数据原文与引用','Dataset and citation')}</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p><p class="fc-source-small">${L('已按商品、日期汇总并过滤邮费及调整项；金额为 GBP，冲销金额不代表已结算退款。未导出客户标识。','Aggregates are by product and date and exclude postage and adjustments. Amounts are in GBP. Cancellation amounts are not settled refunds. Customer IDs are excluded from exports.')}</p>`:''}`,from);
   }
-  function showRisks(from){
-    const titles={delisted:L('商品下架','Listing removal'),'keyword-change':L('关键词变化','Keyword change'),'delisting-warning':L('下架提醒','Listing removal warning'),'listing-warning':L('商品提醒','Product alert'),'store-warning':L('店铺提醒','Store alert'),'account-warning':L('账户提醒','Account alert'),'platform-notice':L('平台通知','Platform notices')};
-    dataModal(L('风险记录','Risk records'),riskRows().map(row=>`<article class="fc-record-card"><header>${icon('risk')}<h3>${E(titles[row.eventType]||row.eventType||L('风险记录','Risk records'))}</h3><span>${E(row.platform||'')}</span></header><div class="fc-record-time">${E(String(row.noticeAt||row.updatedAt||'').slice(0,16).replace('T',' '))}</div>${row.evidence?.before?.keywords?`<div class="fc-record-change"><div><span>${L('变更前','Before')}</span><p>${E(recordText(row.evidence.before,'keywords'))}</p></div><div><span>${L('变更后','After')}</span><p>${E(recordText(row.evidence.after,'keywords')||'—')}</p></div></div>`:`<p>${E(recordText(row,'notice')||row.description||L('暂无补充记录','No additional record'))}</p>`}</article>`).join('')||empty(L('暂无风险记录','No risk records')),from);
+  // 只接受有当前商品和平台身份的规格。销量图用已有的颜色和尺码筛选器。
+  function showImpact(event) {
+    const variant=productRows('variants').find(v=>v.id===event.variantId && (!v.platform||v.platform===event.platform));
+    if(!variant || !(variant.color||variant.size) || event.productId!==pid())return;
+    const prior=ui.impact?.prior||{...ui.variant};
+    const priorMetric=ui.impact?.priorMetric||ui.metric;
+    const site=event.platform==='Amazon'?'amazon':event.platform==='TikTok'?'tiktok':null;
+    if(site && listing()?.platform()==='all' && D().listedPlatforms().length>1 && !listing().switchPlatform(site))return;
+    ui.variantScope=variantScope();
+    ui.variant={color:variant.color||'',size:variant.size||''};
+    ui.metric='units';
+    const date=String(event.noticeAt||event.discoveredAt||'').slice(0,10);
+    ui.impact={...ui.variant,id:event.id,variantId:event.variantId,date,prior,priorMetric,moved:event.eventType==='variation-moved'};
+    refresh();
+    const chart=document.querySelector('.fc-trend-card');
+    if(chart) {
+      chart.tabIndex=-1;
+      chart.focus({preventScroll:true});
+      const bounds=chart.getBoundingClientRect();
+      if(bounds.top<60 || bounds.bottom>innerHeight) chart.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
+  }
+  async function showListingDialog(from,check=false,kind='') {
+    const product=D()?.catalog().find(p=>p.id===pid());
+    if(!product)return;
+    const scope=variantScope(),site=listingScope();
+    const title=check?L('亚马逊链接检查','Amazon listing check'):L('风险记录','Risk records');
+    const dialog=dataModal(title,`<div class="fc-listing-view" role="region" aria-label="${title}">${L('正在加载…','Loading…')}</div>`,from);
+    const root=dialog.querySelector('.fc-listing-view');
+    const active=()=>dialog.open && root.isConnected && scope===variantScope() && site===listingScope() && I().route==='monitor';
+    try {
+      const module=await import('./studio/amazon-inspection/panels.js');
+      if(!active())return;
+      const original=window.FCproducts?.find(item=>item.id===product.flowId || 'flow:'+item.id===product.id);
+      const facts=original?.facts||{};
+      const asin=original?.markets?.includes('US') && /^[A-Z0-9]{10}$/.test(original.original)?original.original:'';
+      const ctx={locale:locale(),name:productName(product),productId:product.id,store:listing()?.storeKey?.()||product.storeId||product.store,
+        storeName:listing()?.currentStore()||product.store,sku:original?.sku||product.sku,asin,thumb:original?.image,
+        reference:[original?.name,facts.en,facts.spec,facts.material].filter(Boolean).join(' · '),
+        canCheck:isAmazon(),active,rows:riskRows().map(r=>({...r,kind:riskKind(r)})),variants:productRows('variants'),
+        hasSales:v=>D().variantTrend(report(),v).daily.some(day=>value(day.units)),
+        share:id=>D().variantShare(report(),id),charts:window.FlowMonitorCharts,
+        impact:event=>{if(active()){dialog.close();showImpact(event);}},
+        inspect:group=>showListingDialog(from,true,group),
+        back:check&&kind?()=>showListingDialog(from,false,kind):null};
+      if(check)module.renderCheck(root,ctx);
+      else module.renderRecords(root,ctx,kind);
+    } catch(err) {
+      if(active())root.textContent=L('记录加载失败，请关闭后重试。','Unable to load records. Close and retry.');
+      console.error(err);
+    }
   }
   function showActivity(id,from){
     const channel=from?.dataset?.fcPeerPlatform;
@@ -427,7 +514,13 @@ window.FlowMonitorSurface = (() => {
     if(e.target.closest('[data-fc-close-dialog]')){document.querySelector('#fc-data-dialog')?.close();return;}
     if(e.target.closest('[data-fc-open-stores]')){document.querySelector('#monitor-detail')?.close();I().show('stores');return;}
     const info=e.target.closest('[data-fc-source-info]');if(info){sourceInfo(info);return;}
-    const risk=e.target.closest('[data-fc-risks]');if(risk){showRisks(risk);return;}
+    const risk=e.target.closest('[data-fc-risks],[data-fc-risk-kind],[data-fc-inspect]');
+    if(risk)return showListingDialog(risk,risk.hasAttribute('data-fc-inspect'),risk.dataset.fcRiskKind);
+    if(e.target.closest('[data-fc-clear-impact]')){
+      ui.variant=ui.impact?.prior||{};ui.metric=ui.impact?.priorMetric||'units';ui.impact=null;refresh();
+      document.querySelector('.fc-trend-card [data-fc-metric][aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
     const model=e.target.closest('[data-fc-model]');if(model){await runModel(model);return;}
     const analysis=e.target.closest('[data-fc-analysis]');if(analysis){dataModal(L('变化分析','Trend analysis'),modelButton(report())+diagnosisDetail(report(),D()?.analyze()),analysis);return;}
     if(e.target.closest('[data-fc-refresh]')){await D()?.refresh();refresh();return;}
@@ -456,6 +549,7 @@ window.FlowMonitorSurface = (() => {
     if(variant){
       const key=variant.dataset.fcVariant;
       if(!['color','size'].includes(key))return;
+      ui.impact=null;
       ui.variant[key]=variant.value;
       refresh();
       const next=document.querySelector(`[data-fc-variant="${key}"]`);
@@ -487,7 +581,7 @@ window.FlowMonitorSurface = (() => {
   for(const event of ['pointerover','focusin'])document.addEventListener(event,e=>{const target=e.target.closest?.('[data-fc-point]');if(target){const out=target.closest('.fc-trend-plot')?.querySelector('output');if(out)out.textContent=target.dataset.fcPoint;}});
   document.addEventListener('fc-store-listings-change',()=>{
     exampleRequest++;
-    ui.peerReference='';ui.metric='units';ui.peerMetric='purchases';
+    ui.impact=null;ui.peerReference='';ui.metric='units';ui.peerMetric='purchases';
     D()?.syncWorkspaceProduct?.();
     if(I()?.route==='monitor'){
       document.querySelector('#fc-data-dialog')?.close();
@@ -495,6 +589,6 @@ window.FlowMonitorSurface = (() => {
     }
   });
   document.addEventListener('ui-language-change',refresh);
-  document.addEventListener('integration-route-change',()=>{exampleRequest++;document.body.classList.toggle('fc-monitor-route',I()?.route==='monitor');if(I()?.route==='monitor')refresh();});
+  document.addEventListener('integration-route-change',()=>{exampleRequest++;if(I()?.route!=='monitor')document.querySelector('#fc-data-dialog:has(.fc-listing-view)')?.close();document.body.classList.toggle('fc-monitor-route',I()?.route==='monitor');if(I()?.route==='monitor')refresh();});
   return {modelButton,html,toolbar,riskBadge,refresh,diagnosisDetail,ui};
 })();
