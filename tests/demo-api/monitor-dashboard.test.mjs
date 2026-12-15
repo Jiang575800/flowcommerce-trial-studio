@@ -595,3 +595,44 @@ test('店铺预览沿用原版分装瓶日交易并保留指标、风险、交�
   assert.equal(model.report(),null);
   assert.match(page.html(),/访问量/);
 });
+
+test('公网进入数据洞察先看销量示例，手动返回店铺后在本页保持选择',async()=>{
+  const {context,model,page,data}=await dashboard();
+  runInContext(await readFile(new URL('../../studio/catalog.js',import.meta.url),'utf8'),context);
+  const samples=context.FCproducts.slice(0,2).map(p=>({...p,id:'flow:'+p.id,listingPlatforms:['amazon']}));
+  const own={id:'own',name:'自有商品',demo:false,listingPlatforms:['amazon']};
+  let active=samples[0], listed=[...samples,own];
+  const listeners=[];
+  context.document.addEventListener=(name,callback)=>{if(name==='integration-route-change')listeners.push(callback);};
+  context.FCStaticDemo=true;
+  Object.assign(context.Integration,{route:'monitor',current:()=>active,catalog:()=>listed});
+  context.FCStoreListings={listedProducts:()=>listed,platform:()=>'amazon',currentStore:()=>'甲店'};
+  data.sales=[{id:'actual',store:'甲店',platform:'Amazon',productId:active.id,date:'2026-01-01',units:11}];
+  const original=JSON.stringify(data);
+  model.init();
+  assert.equal(model.source(),'example');
+  assert.match(page.html(),/返回店铺数据.*data-fc-series="total"/s);
+  assert.ok(model.report().metadata.retailSample);
+  active=samples[1];
+  assert.match(page.html(),/返回店铺数据/);
+  assert.equal(model.report().metadata.retailSample.productId,active.id);
+  active=samples[0];
+  model.setExample(false);
+  const navigate=route=>{
+    context.Integration.route=route;
+    listeners.forEach(callback=>callback({detail:{route}}));
+  };
+  navigate('monitor');
+  assert.match(page.html(),/查看销量示例/);
+  assert.equal(model.report().summary.units,11);
+  assert.match(page.html(),/data-fc-active-source="live"/);
+  navigate('catalog');
+  navigate('monitor');
+  assert.match(page.html(),/data-fc-active-source="example"/);
+  active=own;
+  assert.doesNotMatch(page.html(),/data-fc-example|data-fc-active-source="example"/);
+  listed=[];
+  assert.match(page.html(),/当前店铺暂无已上架商品/);
+  assert.equal(model.report(),null);
+  assert.equal(JSON.stringify(data),original);
+});

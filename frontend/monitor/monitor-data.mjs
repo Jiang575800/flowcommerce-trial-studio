@@ -29,7 +29,7 @@ export function createMonitorData(window) {
     return ['Amazon','TikTok'].filter(site=>sites.includes(site)&&(filter==='all'||filter===site));
   }
   function listedPlatforms(){return platformsFor(catalog().find(p=>p.id===productId()));}
-  let listingKey=null, preview=null;
+  let listingKey=null, preview=null, stayOnStore=false;
   function productLabel(product) {
     const archived = product.sourceKey==='original' && window.DemoEntities?.products[product.id];
     if(archived && window.UII18n?.locale==='en')return archived[1];
@@ -85,12 +85,15 @@ export function createMonitorData(window) {
         product&&listings().onPlatforms?.(product.id)]);
       if(key!==listingKey){
         listingKey=key;
-        // 同店同款切平台保留时段和模拟模式，重新读取所选平台。跨店或切款则恢复店铺数据。
-        const keep=preview&&preview.storeKey===storeKey()&&product&&preview.view.product===product.id;
+        // 同店同款切平台保留时段。跨店或切款时不能复用上一款的示例。
+        const keep=preview&&preview.storeKey===storeKey()&&product?.demo&&preview.view.product===product.id;
         preview=keep?buildExample(product,preview):null;
         Object.assign(state,{platform:storePlatform()||'all',currency:'auto'});
       }
       state.product=product?.id||null;
+      if(window.FCStaticDemo && I()?.route==='monitor' && product?.demo && !stayOnStore && !preview){
+        preview=buildExample(product);
+      }
       selected=preview?'example':'live';
       return;
     }
@@ -111,6 +114,10 @@ export function createMonitorData(window) {
   }
   function init(){
     if(ready)return;ready=true;
+    // 公网演示版只在离开数据洞察后重置选择，页内刷新、切换筛选都不打断店铺查看。
+    if(window.FCStaticDemo)window.document?.addEventListener('integration-route-change',()=>{
+      if(I()?.route!=='monitor')stayOnStore=false;
+    });
     const saved=O()?.data()?.monitoring?.presentation;
     if(saved?.version===1){if(IDs.includes(saved.source))selected=saved.source;views=structuredClone(saved.views||{});}
     if(selected==='original'&&!window.FlowOriginalData)selected=window.FlowPublicSnapshot?'public':'live';
@@ -280,13 +287,14 @@ export function createMonitorData(window) {
     sampleVariants.set(r,result);
     return result;
   }
-  // 仅在用户主动点选后生成内存示例。切店或切换商品即退出，不写入店铺记录。
+  // 销量示例只在内存中展示，不写入店铺记录。
   function setExample(on){
     syncWorkspaceProduct();
     const product=catalog().find(p=>p.id===productId());
     if(!listings()||!product?.demo)return;
+    stayOnStore=!on;
     if(!on){preview=null;selected='live';return;}
-    preview=buildExample(product);
+    preview??=buildExample(product);
     selected='example';
   }
   function retailIdentity(productId,sample){

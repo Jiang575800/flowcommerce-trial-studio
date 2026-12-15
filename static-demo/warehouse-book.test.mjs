@@ -77,7 +77,7 @@ const env={window:{}, URL, queueMicrotask(){}, document:{
 }};
 runInContext(workspaceScript,createContext(env));
 const {sellable,recentSales,incomingStock,recommend}=env.window.FCWarehouseWorkspace;
-const preview={units:21,window:7,warning:14,urgent:7,air:5,sea:20,target:60,moq:12};
+const preview={units:21,window:7,warning:14,urgent:7,productionDays:0,air:5,sea:20,target:60,moq:12};
 const onHand=qty=>({known:true,available:qty,backlog:0});
 
 test('warehouse availability counts committed orders once across reservation, shipment and cancellation',()=>{
@@ -130,8 +130,9 @@ test('试销账切回七天时仍使用标明来源的洛杉矶模拟销量，�
   assert.equal(recentSales(s,v,'WH-LA',14,end).units,null);
   const sales=recentSales(s,v,'WH-LA',7,end);
   assert.deepEqual({...sales},{source:'example',units:21});
-  const plan=recommend(b,{...preview,...sales},incomingStock(s,v.id,'WH-LA',end));
-  assert.deepEqual([plan.cover,plan.alert,plan.airUnits,plan.seaUnits,plan.total],[23/3,'warning',37,60,97]);
+  const plan=recommend(b,{...preview,...sales,productionDays:3},incomingStock(s,v.id,'WH-LA',end));
+  assert.deepEqual([plan.cover,plan.alert,plan.airUnits,plan.seaUnits,plan.total],[23/3,'urgent',46,60,106]);
+  assert.deepEqual([plan.airDays,plan.seaDays,plan.earlyGap],[8,23,1]);
   assert.equal(s.sales.length,0);
   for(let i=1;i<=7;i++)s.sales.push({date:new Date(Date.parse(end)-i*86400000).toISOString().slice(0,10),
     productId:v.productId,variantId:v.id,warehouseId:'WH-LA',units:2});
@@ -153,6 +154,38 @@ test('日均销量为小数时，刚好七天和十四天仍触发对应预警',
   assert.equal(recommend(onHand(17),params,[]).alert,'urgent');
   assert.equal(recommend(onHand(34),params,[]).alert,'warning');
   assert.equal(recommend(onHand(35),params,[]).alert,'');
+});
+
+test('制作周期同时提前两档预警，现货按原时间计算，可售时长不变',()=>{
+  const params={...preview,productionDays:3};
+  assert.equal(recommend(onHand(51),params,[]).alert,'warning');
+  assert.equal(recommend(onHand(52),params,[]).alert,'');
+  assert.equal(recommend(onHand(31),params,[]).alert,'warning');
+  assert.equal(recommend(onHand(30),params,[]).alert,'urgent');
+  const stock=recommend(onHand(51),preview,[]);
+  assert.deepEqual([stock.cover,stock.airDays,stock.seaDays,stock.alert],[17,5,20,'']);
+  const unknown=recommend(onHand(23),{...params,productionDays:null},[]);
+  assert.equal(unknown.cover,23/3);
+  assert.equal(unknown.total,undefined);
+});
+
+test('已在途批次不再加制作天数，按实际到货先后抵扣各段需求',()=>{
+  const params={...preview,productionDays:3};
+  const plan=recommend(onHand(23),params,[{days:7,qty:4},{days:21,qty:9},{days:24,qty:100}]);
+  assert.deepEqual([plan.received,plan.earlyGap,plan.airUnits,plan.seaUnits,plan.total],[13,0,36,57,93]);
+});
+
+test('制作周期按仓库和规格独立保存，旧补货交期不会被重复计入',()=>{
+  const {book,op}=workspace(),s=book.data();
+  const row={variantId:s.variants[2].id,warehouseId:'WH-LA',safety:12,leadDays:7,moq:12,target:60};
+  const policy=op.policy(s,{...row,productionDays:'3'});
+  assert.equal(policy.productionDays,3);
+  assert.equal(policy.leadDays,7);
+  assert.equal(op.policy(s,row).productionDays,3);
+  assert.equal(op.policy(s,{...row,productionDays:'0'}).productionDays,0);
+  assert.throws(()=>op.policy(s,{...row,productionDays:'-1'}),/invalid/);
+  assert.throws(()=>op.policy(s,{...row,productionDays:'1.5'}),/invalid/);
+  assert.ok(op.exports.policies.includes('productionDays'));
 });
 
 test('stockout simulation preserves the split, distinguishes no demand and warns about gaps before air arrival',()=>{
