@@ -1,0 +1,245 @@
+/* The campaign picker and the saved plan live in the flow shadow root. */
+:host([data-campaign-view=work]) #app .map-card > .map-root.cr-selection {
+  display:flex;flex-flow:row wrap;align-items:center;gap:10px 15px;min-height:105px;
+  padding:15px var(--cw-page,18px);border-bottom:1px solid var(--cw-line);text-align:left;
+}
+.cr-selection svg, :is(#campaign-comparison,#campaign-info) svg {
+  width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none
+}
+#app .cr-selection button, :is(#campaign-comparison,#campaign-info) button {
+  display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:0 14px;
+  min-height:40px;border:1px solid transparent;border-radius:8px;background:transparent;
+  text-align:center;box-shadow:none;cursor:pointer;font:inherit;font-weight:560;line-height:1.35;color:inherit;
+}
+#app .cr-selection .cr-strip {display:flex;align-items:center;isolation:isolate}
+#app .cr-selection .cr-strip button {
+  position:relative;padding:0;width:clamp(46px,4.5cqi,64px);aspect-ratio:1;border-radius:10px;
+  background:#f7f7f9;border:2px solid white;overflow:hidden;color:var(--desk-label);font-size:14px
+}
+#app .cr-strip button+button {margin-left:-10px}
+#app .cr-strip img {width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+#app .cr-selection .cr-strip button:is(:hover,:focus-visible) {z-index:1;border-color:#d1c3ee}
+#app .cr-selection .cr-topcopy {display:grid;align-content:center;justify-items:start;flex:1 1 130px;gap:2px}
+#app .cr-topcopy strong {line-height:1.4;font-size:clamp(16px,1.36cqi,21px);font-weight:650;color:var(--cw-ink);overflow-wrap:anywhere}
+#app .cr-topcopy button {padding:0 5px;margin-left:-5px;gap:6px;color:var(--desk-accent);min-height:36px;font-size:14px}
+#app .cr-topcopy button svg {width:15px}
+#app .cr-topcopy button:hover {background:var(--desk-wash)}
+#app .map-card .cr-selection > button[data-cw] {
+  min-height:44px;margin-left:auto;background:var(--desk-action);color:white;white-space:nowrap;font-size:14px;letter-spacing:0
+}
+#app .map-card .cr-selection > button[data-cw]:hover {background:#453b55}
+#app .cr-selection button:focus-visible, :is(#campaign-comparison,#campaign-info) :focus-visible {outline:3px solid #926bd8;outline-offset:2px}
+@container campaign (min-width:1001px) and (max-width:1260px) {
+  #app .map-card > .cr-selection .cr-strip button {width:44px}
+  #app .map-card > .cr-selection .cr-strip button+button {margin-left:-13px}
+}
+:host #modal-root article:has(.campaign-product-details) {align-items:start;height:auto;min-height:max-content}
+#modal-root .campaign-product-details {grid-column:1/-1;display:grid;gap:5px;width:100%;padding:8px 0 0;border-top:1px solid #ebe9f0}
+#modal-root .campaign-product-details > div {display:grid;grid-template-columns:minmax(64px,26%) 1fr;gap:8px;font-size:13px}
+#modal-root .campaign-product-details span {color:#6b6976}
+#modal-root .campaign-product-details b {font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Comparison replaces the configuration surface in the workspace. Only the
+   editor uses the modal top layer. Keep both app navigation bars accessible. */
+body[data-workspace-desk] .app-layout > #content:has(> #campaign-comparison) {
+  display:flex;flex-direction:column;padding-bottom:0;overflow:hidden;
+  & > :not(#subnav,#campaign-comparison), & #subnav .workspace-tabs {display:none!important}
+  & > #subnav {flex:none}
+}
+#campaign-comparison {display:grid;flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr);padding:0;margin:0}
+#campaign-info {
+  position:fixed;inset:0;margin:auto;padding:0;width:min(1120px,94vw);height:min(700px,90dvh);
+  max-height:none;max-width:none;border:none;border-radius:18px;box-shadow:0 28px 100px -12px #19132444,0 3px 16px #1512220d
+}
+#campaign-info::backdrop {background:rgba(27,23,37,.38)}
+#campaign-info[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+:is(#campaign-comparison,#campaign-info) {
+  --ink:var(--desk-ink,#201e26);--muted:var(--desk-label,#6b6976);--line:var(--desk-line,#e9e8ed);
+  --accent:var(--desk-accent,#6941b2);--wash:var(--desk-wash,#f1ecfb);--rail:var(--desk-rail,#f7f7f9);
+  --cr-pad:clamp(20px,2vw,34px);
+  overflow:hidden;background:white;color:var(--ink);
+  font-family:inherit;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;
+  & * {box-sizing:border-box}
+  & :is(h2,h3,p,dl,dt,dd,small) {margin:0;padding:0;letter-spacing:normal;line-height:1.5}
+  & [hidden] {display:none!important}
+  & button {white-space:normal;flex:none;min-width:0;letter-spacing:normal}
+  & button:enabled:hover {background:#eeecf3;color:var(--ink)}
+  & button:disabled {cursor:default;opacity:.45}
+  & .cr-heading, & .cr-footer, & .cr-tools, & .cr-id {display:flex;align-items:center;gap:10px}
+  & .cr-heading {padding:14px var(--cr-pad);border-bottom:1px solid var(--line)}
+  & .cr-heading h2 {font-size:21px;font-weight:650;white-space:nowrap}
+  & .cr-heading > span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--muted);padding-left:12px;border-left:1px solid var(--line)}
+  & .cr-tools {margin-left:auto;gap:16px;color:var(--muted);white-space:nowrap}
+  & .cr-tools [data-cw=close], & .cr-id button {width:38px;min-height:38px;padding:0}
+  & .cr-tools [data-cw=close] svg {width:21px;height:21px}
+  & .cr-heading [data-cw=back] {margin-left:-12px;padding:0 12px;color:var(--muted)}
+  & .cr-heading [data-cw=back]+h2 {border-left:1px solid var(--line);padding-left:18px;font-size:19px}
+  & .cr-tools [data-cw=edit] {color:var(--accent);background:#f6f3fc}
+  & .cr-tools [data-cw=edit]:hover {background:var(--wash)}
+  & .cr-rail {display:flex;flex-direction:column;min-height:0;background:var(--rail)}
+  & .cr-rail p.cr-hint {margin-top:auto;padding:14px 22px}
+  & .cr-body {display:grid;grid-template-columns:clamp(195px,17vw,246px) minmax(0,1fr);min-height:0}
+  & nav {display:flex;flex-direction:column;gap:3px;background:var(--rail);overflow:auto;padding:20px 14px;scrollbar-width:thin;overscroll-behavior:contain}
+  & nav button {justify-content:flex-start;min-height:42px;padding:8px 14px;text-align:left;font-weight:500;color:#4e4b57;overflow-wrap:anywhere}
+  & nav button[aria-pressed=true] {color:var(--accent);background:#ebe5f8;font-weight:650}
+  & .cr-menu h3 {margin:16px 14px 2px;color:var(--ink);font-weight:660;font-size:15px}
+  & .cr-menu p {padding:16px 14px;color:var(--muted)}
+  & .cr-menu button[data-method-key]:not([data-method-key=""]) {padding-left:26px}
+  & .cr-stage {display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}
+  & .cr-metrics {display:flex;align-items:center;justify-content:space-between;gap:15px;padding:17px var(--cr-pad);border-bottom:1px solid var(--line)}
+  & .cr-metrics dt {color:var(--muted);font-size:13px}
+  & .cr-metrics dd {font-weight:570;font-size:15px;line-height:30px}
+  & .cr-metrics div:nth-child(-n+2) dd {font-size:22px;letter-spacing:-.035em}
+  & .cr-metrics div:nth-child(2) dd {color:var(--accent)}
+  & .cr-spread {display:grid;grid-template-columns:repeat(var(--cr-count),minmax(0,1fr));isolation:isolate;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+  & .cr-column {min-width:0;padding:0 var(--cr-pad) 22px;overflow-wrap:anywhere}
+  & .cr-column + .cr-column {border-left:1px solid var(--line)}
+  & .cr-id {position:sticky;top:0;background:white;z-index:1;justify-content:space-between;min-height:82px;padding-block:14px}
+  & .cr-id button {color:var(--accent);background:#f6f3fc}
+  & .cr-id small, & .cr-focus small {color:var(--muted);font:500 12px/1.5 ui-monospace,monospace;letter-spacing:.04em}
+  & .cr-id h3, & .cr-focus h3 {font-weight:650;font-size:17px}
+  & .cr-photo {display:grid;grid-template: minmax(0,1fr)/minmax(0,1fr);place-items:center;height:clamp(126px,22vh,230px);background:#f8f8f9;border-radius:9px;overflow:hidden;padding:12px}
+  & .cr-photo img {width:100%;height:100%;min-height:0;object-fit:contain;mix-blend-mode:multiply}
+  & .cr-data {margin-top:10px}
+  & .cr-data div {display:flex;gap:12px;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0}
+  & .cr-data div:last-child {border:0}
+  & .cr-data dt {flex:0 0 auto;color:var(--muted);max-width:44%}
+  & .cr-data dd {white-space:pre-wrap;font-weight:500;text-align:right}
+  & .cr-data div:first-child dd {font-size:17px;font-weight:600}
+  & .cr-footer {border-top:1px solid var(--line);padding:13px var(--cr-pad);gap:12px;background:white}
+  & .cr-column:only-child {max-width:870px;width:100%;margin-inline:auto}
+  & .cr-hint {color:var(--muted);margin-right:auto;font-size:13px}
+  & button.cr-primary {background:var(--accent);color:white;padding-inline:20px;font-weight:600}
+  & button.cr-primary:enabled:hover {background:#553098;color:white}
+  & .cr-footer :is([data-cw=back],[data-cw=next]) {border-color:#dcd9e3}
+  & .cm-material {display:grid;align-content:start;gap:10px}
+  & .cm-material+.cm-material {border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+  & .cm-source {color:#726388;font-size:13px}
+  & .cm-empty {margin-top:10px;background:var(--rail);color:var(--muted);padding:24px}
+  & .cm-media {display:block;max-width:100%;width:100%;max-height: min(56dvh,580px);object-fit:contain;border-radius:8px;background:var(--rail)}
+  & video.cm-media {background:#17161c;height: min(56dvh,580px)}
+  & .cm-title {font-weight:630;font-size:16px}
+  & .cm-copy {color:#4c4956;line-height:1.75;white-space:pre-line;font-size:14px}
+  & .cm-reference {color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+  & .cr-products button {padding:10px;gap:12px;font-weight:520}
+  & .cr-products button span {min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  & .cr-products button small {display:block;font-size:12px;font-weight:400;color:var(--muted)}
+  & .cr-products button.cr-changed small::after {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 6px 2px;background:var(--accent)}
+  & .cr-products img {width:42px;height:42px;flex:none;object-fit:contain;mix-blend-mode:multiply}
+  & .cr-form {display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.5fr);align-content:center;align-content:safe center;gap:clamp(22px,3vw,52px);padding:var(--cr-pad);overflow:auto;overscroll-behavior:contain}
+  & .cr-focus {align-self:start;overflow-wrap:anywhere}
+  & .cr-focus .cr-photo {height:clamp(170px,30vh,290px);margin-bottom:18px}
+  & .cr-focus p {font-size:14px;color:var(--muted);margin-top:9px}
+  & .cr-fields {display:grid;gap:18px}
+  & .cr-fields label {display:grid;gap:7px;font-weight:580;font-size:14px;line-height:1.45;margin:0;color:var(--ink)}
+  & .cr-fields input, & .cr-fields textarea, & .cr-price {display:block;background:white;min-height:44px;border:1px solid #d9d6e1;border-radius:8px;padding:10px 12px;width:100%;font-family:inherit;font-size:15px;line-height:1.45;font-weight:400;color:var(--ink)}
+  & .cr-fields textarea {resize:vertical;min-height:104px}
+  & .cr-fields :is(input,textarea)::placeholder {color:#888491}
+  & .cr-fields :is(input,textarea):focus, & .cr-price:focus-within {border-color:#9171cc;box-shadow:0 0 0 3px var(--wash);outline:none}
+  & .cr-price {display:flex;align-items:center;padding:0 12px;color:var(--muted);font-size:13px;gap:12px}
+  & .cr-price input, & .cr-price input:focus {border:0;box-shadow:none;outline:none;min-height:42px;padding-inline:0}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #campaign-comparison {animation:cr-content .16s ease-out}
+  #campaign-info[open] {animation:cr-arrive .18s cubic-bezier(.2,.75,.2,1)}
+  :is(#campaign-comparison,#campaign-info) .cr-column, :is(#campaign-comparison,#campaign-info) .cr-form > * {animation:cr-content .16s ease-out}
+  :is(#campaign-comparison,#campaign-info) button, #app .cr-selection button {transition:background-color .14s,transform .14s,color .14s,border-color .14s}
+  :is(#campaign-comparison,#campaign-info) button:enabled:active, #app .cr-selection button:active {transform:scale(.97)}
+  #app .cr-selection .cr-strip button:hover {transform:translateY(-3px)}
+}
+@keyframes cr-arrive {from{opacity:0;transform:translateY(8px) scale(.992)}}
+@keyframes cr-content {from{opacity:.5;transform:translateY(3px)}}
+
+/* The full method label toggles selection. Its adjacent action is a separate
+   keyboard stop that keeps the selection unchanged. */
+:host([data-campaign-view=work]) #app #main-content .cr-setting {
+  min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;
+  grid-column:1/-1;margin:2px 0;
+  & button.method {margin:0;min-width:0;width:100%;min-height:48px}
+  & .method .top {min-width:clamp(135px,11.5cqi,182px);gap:10px}
+  & .cr-config {
+    display:inline-flex;align-items:center;justify-content:center;gap:11px;min-width:88px;min-height:40px;
+    padding:7px 13px;border:1px solid #ded9e8;border-radius:8px;box-shadow:none;text-decoration:none;
+    background:#fff;color:var(--desk-accent);font-size:14px;font-weight:600
+  }
+  & .cr-config::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+  & .cr-config[aria-expanded=true]::after {transform:rotate(135deg)}
+  & .cr-config:is(:hover,[aria-expanded=true]):not(:disabled) {background:var(--desk-accent);color:white;border-color:var(--desk-accent)}
+  & .cr-config:disabled {opacity:.45}
+  & .cr-choices {grid-column:1/-1;padding:12px 0 12px 12px;min-width:0}
+  & .cr-choices strong {display:block;margin:0 0 8px;font-size:13px;font-weight:570;color:var(--desk-label)}
+  & .cr-choices>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(212px,100%),1fr));max-height:235px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:3px}
+  & .cr-choices button {
+    display:flex;align-items:center;justify-content:start;gap:10px;text-align:left;min-width:0;
+    color:var(--desk-ink);font-size:14px;font-weight:550;box-shadow:none;padding:9px;
+    border:0;background:var(--desk-rail);border-radius:7px
+  }
+  & .cr-choices button:hover {background:var(--desk-wash)}
+  & .cr-choices button:focus-visible {outline:2px solid var(--desk-accent);outline-offset:-2px}
+  & .cr-choices img {width:40px;height:40px;object-fit:contain;mix-blend-mode:multiply;flex:none}
+  & .cr-choices span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  & .cr-choices small {display:block;font-size:12px;color:var(--desk-label);margin:2px 0 0}
+  & .cr-choices svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;flex:none;margin-left:auto}
+}
+#campaign-comparison .cr-stage .cr-id {
+  & > div {margin-right:auto}
+  & .cr-open {width:auto;min-height:40px;border:1px solid #ded9e8;padding:8px 12px;color:var(--accent);background:white}
+  & .cr-open:hover {color:white;background:var(--accent);border-color:var(--accent)}
+  & .cr-open svg {width:14px}
+}
+#campaign-comparison .cr-stage .cm-material > summary.cm-reference {cursor:pointer}
+#campaign-comparison .cr-stage .cm-material[open] > summary.cm-reference {margin-bottom:10px}
+@media(prefers-reduced-motion:no-preference) {
+  #app .cr-choices {animation:cr-content .15s ease-out}
+  #app .cr-setting .cr-config {transition:background-color .14s,color .14s,transform .12s}
+  #app .cr-setting .cr-config:active {transform:scale(.97)}
+}
+
+/* Keep a single selection in draft order. Locating a product never filters
+   the preview, changes the selection, or tears down the other players. */
+#campaign-comparison {
+  & .cr-heading {position:relative;z-index:3}
+  & .cr-index {position:relative;color:var(--ink)}
+  & .cr-index summary {
+    display:flex;align-items:center;gap:8px;padding:8px 10px;min-height:40px;
+    border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;white-space:nowrap;list-style:none
+  }
+  & .cr-index summary::-webkit-details-marker {display:none}
+  & .cr-index summary svg {width:14px;transform:rotate(90deg)}
+  & .cr-index[open] summary svg {transform:rotate(-90deg)}
+  & .cr-index[open] summary,& .cr-index summary:hover {background:var(--wash);color:var(--accent)}
+  & .cr-finder {
+    position:absolute;top:calc(100% + 7px);right:0;display:grid;gap:8px;min-width:320px;
+    padding:10px;background:white;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 5px 12px #190f3108,0 16px 40px #21103518
+  }
+  & .cr-finder input {font:inherit;min-height:40px;padding:7px 12px;border:1px solid #d9d6e1;border-radius:7px;width:100%}
+  & .cr-finder>div {max-height:min(49dvh,400px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  & .cr-finder button {
+    display:flex;gap:12px;justify-content:flex-start;padding:8px;text-align:left;font-size:14px;
+    width:100%;font-weight:520;white-space:normal
+  }
+  & .cr-finder button:focus-visible {outline-offset:-3px}
+  & .cr-finder small {display:block;color:var(--muted);min-width:18px;font-weight:400;font-variant-numeric:tabular-nums}
+  & .cr-finder img {object-fit:contain;width:40px;height:40px}
+  & .cr-finder button span {white-space:normal;max-width:220px;overflow-wrap:anywhere}
+  & .cr-finder p {color:var(--muted);padding:8px}
+  & .cr-column:focus {outline:2px solid var(--accent);outline-offset:-3px}
+  & .cr-column:focus .cr-id {color:var(--accent)}
+  &.cr-many .cr-stage {container:product-grid / inline-size}
+  &.cr-many .cr-spread {row-gap:1px;background:var(--line)}
+  &.cr-many .cr-column {background:white;min-height:0}
+  &.cr-many .cr-id {gap:5px}
+  &.cr-many .cr-id h3 {font-size:15px}
+  &.cr-many .cr-stage .cr-id button.cr-open {padding-inline:8px}
+  &.cr-many .cr-stage .cr-id button.cr-copy {padding-inline:5px}
+  &.cr-many .cs-shortcuts {margin-top:4px;padding-top:6px}
+  &.cr-many .cs-shortcuts button {padding:4px 7px;min-height:34px}
+  &.cr-many .cr-photo {height:clamp(100px,16dvh,176px)}
+}
+@container product-grid (max-width:1100px) {
+  #campaign-comparison.cr-many .cr-spread {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container product-grid (max-width:680px) {
+  #campaign-comparison.cr-many .cr-spread {grid-template-columns:minmax(0,1fr)}
+}

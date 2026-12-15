@@ -6,7 +6,8 @@ window.FCTree=(()=>{
   TikTok:Object.freeze({video:['视频生产',5,6],images:['图文生成',4],incubation:['自有 KOL 账号孵化','calendar'],partners:['达人投放','creators'],traffic:['流量投放','ads']}),
   Amazon:Object.freeze({video:['视频生产',5,6],detail:['A+ 页面生产',4],ads:['广告投放','ads']})
  });
- let active=null,returnMark=null,turn=0;
+ const multiURL='#flow/multi';
+ let active=null,returnMark=null,turn=0,nativeMulti=null;
  const I=()=>window.Integration;
  const sample=n=>window.FCproducts.find(p=>p.n===Number(n));
  const onTree=()=>I()?.route==='work'&&I().engine==='trial';
@@ -19,18 +20,19 @@ window.FCTree=(()=>{
  function merchantVideo(root, platform){
   const selected=I().bridge?.a.current(), current=I().current();
   const product=I().catalog().find(p=>p.trialId===selected?.id) || current;
-  if(!product || !window.FCVideoIteration)return;
+  if(!product || !window.FCVideoIteration || !window.FCVideoIterationModel)return;
   const editor=window.FlowListing;
-  const draft=editor?.scope?.productId===product.id && editor?.scope?.platform===platform ? editor.getDraft() : {};
+  const draft=editor?.scope?.productId===product.id && editor?.scope?.platform===platform &&
+   (!editor.scope.market || editor.scope.market===selected.market) ? editor.getDraft() : {};
   const resolveImage=window.FCListingMerchantView?.imageFor || (()=>'');
-  const ctx=FCVideoIterationModel.merchantContext(product,{...draft,platform},'promotion',resolveImage);
+  const ctx=window.FCVideoIterationModel.merchantContext(product,{...draft,platform,market:selected.market},'promotion',resolveImage);
   let container=root.querySelector('[data-vi-merchant-promotion]');
   if(!container){
    container=document.createElement('section');container.dataset.viMerchantPromotion='';
    (root.querySelector('.rollout-map')||root.querySelector('.rollout-summary')).after(container);
   }
-  FCVideoIteration.mount(container,ctx,'standalone');
-  container.scrollIntoView({block:'start'});
+  window.FCVideoIteration.mount(container,ctx,'standalone');
+  if(!container.dataset.viMerchantPromotion)container.scrollIntoView({block:'start'});
  }
  function openVideo(root,platform){
   const p=actual();
@@ -97,24 +99,69 @@ window.FCTree=(()=>{
   I().show('work','trial')
  }
  function onRoute(){
+  if(nativeMulti){
+   // The creator picker is a child of the merchant's TikTok partner editor.
+   if(nativeMulti.toCreators&&I().route==='creators')nativeMulti.toCreators=false;
+   else if(nativeMulti.toEditor&&onTree()){nativeMulti.toEditor=false;requestAnimationFrame(labelNativeBack)}
+   else nativeMulti=null;
+  }
   if(onTree()){requestAnimationFrame(decorateVideoTree);const mark=returnMark||active;active=null;returnMark=null;
    replace(rootURL());
    // Keep the section navigator visible on entry. Restore the trigger only on editor return.
-   if(mark&&actual()?.n===mark.n)focusTree(mark);
+   if(mark&&!mark.fromMulti&&actual()?.n===mark.n)focusTree(mark);
    return}
   if(!['fc-promotion','fc-materials'].includes(I()?.route)){active=null;returnMark=null}
  }
- function enter(n,k,mod,stage,push=false){
+ function pushEditor(origin,destination){
+  replace(origin);
+  try{history.pushState({...history.state,treeOrigin:origin},'',destination)}catch{}
+ }
+ function enter(n,k,mod,stage,push=false,fromMulti=false){
   const p=sample(n),r=rules[k]?.[mod];
-  if(!p||!r)return false;
+  if(!p||!Array.isArray(r))return false;
   const leaf={n:p.n,platform:k,module:mod,title:r[0],steps:r.slice(1)};
+  if(fromMulti)leaf.fromMulti=true;
   const st=leaf.steps.find(x=>String(x)===String(stage))??leaf.steps[0];
-  if(push){const orig=rootURL();replace(orig);try{history.pushState({...history.state,treeOrigin:orig},'',leafURL(leaf,st))}catch{}}
+  if(push)pushEditor(fromMulti?multiURL:rootURL(),leafURL(leaf,st));
   active=leaf;++turn;
   FCHub.open(p.n,id(k),st,typeof st==='number'?'fc-materials':undefined,true);return true
  }
+ function labelNativeBack(){
+  if(!nativeMulti||!onTree())return;
+  const root=I().roots['trial-host'];
+  for(const b of root.querySelectorAll('[data-work="back"]')){
+   b.dataset.noI18n='';
+   b.textContent=window.FCStoreListings.text('返回多商品配置','Back to multi-product setup');
+  }
+  const slot=root.querySelector('[data-vi-merchant-promotion]');
+  if(slot?.dataset.viMerchantPromotion)merchantVideo(root,slot.dataset.viMerchantPromotion);
+ }
+ // Open the same editor and storage scope as the single-product map. The
+ // active product can change, but never synchronize it into the batch draft.
+ function openFromMulti(flowId,k,mod){
+  const app=I();
+  if(app?.route!=='work'||app.engine!=='flow'||!Array.isArray(rules[k]?.[mod])||
+     !app.bridge.b.draft().productIds.includes(flowId)||!window.FCHub?.ready)return false;
+  const product=app.catalog().find(p=>p.flowId===flowId);
+  const market=app.db().context?.market||'US';
+  if(!product||!app.select(product.id,market,false))return false;
+  const item=actual();
+  if(item)return enter(item.n,k,mod,undefined,true,true);
+  pushEditor(multiURL,'#flow/work');
+  app.show('work','trial');
+  if(!app.bridge.a.open(2,k,mod)){returnMulti();return false}
+  nativeMulti={id:product.id,market};
+  labelNativeBack();
+  return true
+ }
+ function returnMulti(){
+  if(history.state?.treeOrigin===multiURL&&location.hash!==multiURL)history.back();
+  else I().show('work','flow')
+ }
  function back(){
+  if(nativeMulti&&onTree())return returnMulti();
   const a=active;if(!a)return;
+  if(a.fromMulti)return returnMulti();
   returnMark=a;
   if(history.state?.treeOrigin==='#tree/'+a.n&&location.hash.startsWith('#tree/')){
    history.back();return
@@ -125,15 +172,17 @@ window.FCTree=(()=>{
   if(!hash.startsWith('#tree/'))return false;
   const [,n,m,mod,st]=hash.split('/');
   if(!sample(n)){openRoot();return true}
-  if(!m||!enter(n,platform(m),mod,st,false))openRoot(n,returnMark||active);
+  const multi=history.state?.treeOrigin===multiURL&&I().route==='work'&&I().engine==='flow'&&
+    I().bridge.b.draft().productIds.includes(sample(n).id);
+  if(!m||!enter(n,platform(m),mod,st,false,multi))openRoot(n,returnMark||active);
   return true
  }
  function followSelection(){
   if(!active)return false;
   const p=actual(),l=active;if(p?.n===l.n)return false;
-  if(!p){active=null;returnMark=null;I().show('work','trial');return true}
+  if(!p){active=null;returnMark=null;I().show('work',l.fromMulti?'flow':'trial');return true}
   const cur=FCHub.status,step=cur&&(cur.area==='promotion'?cur.tab:cur.stage);
-  return enter(p.n,l.platform,l.module,step,false)
+  return enter(p.n,l.platform,l.module,step,false,l.fromMulti)
  }
  function previewContext(){
   const s=I()?.bridge?.a.current();
@@ -161,6 +210,18 @@ window.FCTree=(()=>{
   }catch(error){if(ticket===previewRequest&&status())status().textContent=label('未能读取本地成品，请检查示例资源是否齐全。','The saved examples could not be opened. Check the local preview files.')}
  }
  function clicks(e){
+  if(nativeMulti){
+   const app=I(),action=e.composedPath().find(v=>v?.matches?.('button[data-work],button[data-module]'));
+   if(app.current()?.id!==nativeMulti.id||app.db().context?.market!==nativeMulti.market)nativeMulti=null;
+   else if(action&&action.getRootNode()===app.roots['trial-host']){
+    if(onTree()&&action.dataset.work==='back'){
+     e.preventDefault();e.stopImmediatePropagation();return returnMulti()
+    }
+    if(action.dataset.module)requestAnimationFrame(labelNativeBack);
+    if(action.dataset.work==='partners')nativeMulti.toCreators=true;
+    if(action.dataset.work==='backToPartners')nativeMulti.toEditor=true;
+   }
+  }
   if(!onTree())return;
   const b=e.composedPath().find(v=>v?.matches?.('button[data-config][data-start-module],button[data-store-product],.rollout-summary button[data-work="generate"]'));
   if(!b||b.getRootNode()!==I().roots['trial-host'])return;
@@ -175,6 +236,7 @@ window.FCTree=(()=>{
  }
  document.addEventListener('click',clicks,true);
  document.addEventListener('ui-language-change',decorateVideoTree);
+ document.addEventListener('ui-language-change',labelNativeBack);
  document.addEventListener('change',()=>{if(onTree())requestAnimationFrame(()=>{if(onTree())replace(rootURL())})},true);
- return {get active(){return active},onTree,openRoot,onRoute,followSelection,routeHash,leafURL,back,openVideo,clear(){active=null;returnMark=null;turn++}}
+ return {get active(){return active},onTree,openRoot,openFromMulti,onRoute,followSelection,routeHash,leafURL,back,openVideo,clear(){active=null;returnMark=null;nativeMulti=null;turn++}}
 })();

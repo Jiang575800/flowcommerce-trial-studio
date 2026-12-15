@@ -255,5 +255,61 @@ function reviewStep(steps, text, current) {
   return matches[0]
 }
 
-Object.assign(globalThis.FlowGuide ??= {}, {command,example,template,reviewStep,destination,listRequested})
+// Navigation commands are full utterances, not partial matches or writes to
+// a campaign. A request to view an item never selects it for advertising.
+const campaignChannels = [
+  ['tt-video','TikTok 视频',/^(?:tiktok(?:短)?视频(?:生产)?|视频生产)$/],
+  ['tt-image','TikTok 图文',/^(?:tiktok)?图文(?:生成)?$/],
+  ['tt-own','TikTok 账号运营',/^(?:tiktok)?(?:账号运营|自有kol账号孵化|自营账号)$/],
+  ['tt-creator','TikTok 达人投放',/^(?:tiktok)?达人(?:合作|投放)?$/],
+  ['tt-ads','TikTok 流量投放',/^(?:tiktok(?:广告|推广广告)|(?:tiktok)?流量投放)$/],
+  ['am-aplus','Amazon A+',/^(?:amazon|亚马逊)?a\+(?:商品)?(?:页面生产|页面|详情页)?$/],
+  ['am-ads','Amazon 广告',/^(?:(?:amazon|亚马逊)(?:搜索|商品)?广告(?:投放)?|广告投放)$/],
+  ['am-video','Amazon 推广视频',/^(?:(?:amazon|亚马逊)(?:推广)?视频|推广视频)$/]
+]
+function campaignRequest(text) {
+  const raw=String(text??'').normalize('NFKC')
+  if (/\d\s+\d/.test(raw) || raw.length>300) return
+  const phrase=raw.toLowerCase().replace(/\s+/g,'').replace(/[。!]$/,'')
+    .replace(/^(?:请|麻烦)?(?:你)?(?:帮我|带我|我想)?/,'')
+  if (phrase==='预览方案') return {action:'open'}
+  if (/^(?:返回|回到)(?:多商品|投流)?配置(?:页)?$/.test(phrase)) return {action:'back'}
+  const [,verb='',rest]=phrase.match(/^(打开|进入|预览|切换(?:到|至)?|切到|看(?:看)?|查看|对照|显示|编辑|修改|改|配置)?(.+)$/) || []
+  if (!rest) return
+  const editing=/^(编辑|修改|改|配置)$/.test(verb)
+  if (!editing) {
+    if (/^(?:联合预览|多商品预览|多品预览|预览方案)$/.test(rest)) return {action:'open'}
+    if (/^(?:方案总览|(?:所有|全部)(?:已选|选中的?)?(?:商品|产品))$/.test(rest)) return {action:'overview'}
+  }
+  if (/^(?:整体)?(?:预算(?:与排期)?|排期)$/.test(rest) && /^(?:打开|编辑|进入|查看)$/.test(verb)) return {action:'schedule'}
+  let part=rest
+  let index
+  const ordinal=part.match(/^第([1-9]\d{0,4}|[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])(?:款|件|个)(?:商品|产品)?(?:的)?/)
+  if (ordinal) {
+    const n=ordinal[1], digits='〇一二三四五六七八九'
+    const [tens,ones]=n.split('十')
+    index=(/^\d/.test(n) ? Number(n) : ones===undefined ? digits.indexOf(n) :
+      10*(tens?digits.indexOf(tens):1)+(ones?digits.indexOf(ones):0))-1
+    part=part.slice(ordinal[0].length)
+  }
+  if (/^(?:商品)?(?:资料|资讯|信息)$/.test(part) && verb) return {action:'info',index}
+  const suffix=part.match(/(方案明细|配置(?:页)?|编辑器|(?:投放)?文案|电脑(?:端|版)?|桌面(?:端|版)?|手机(?:端|版)?|移动端|原(?:始)?素材)(?:模式|预览|视图|效果)?$/)?.[0]
+  const target=suffix ? part.slice(0,-suffix.length).replace(/的$/,'') : part.replace(/预览$/,'')
+  const method=campaignChannels.find(([, ,pattern])=>pattern.test(target))?.[0]
+  if (target && !method) return
+  if (suffix?.includes('文案') && verb && (editing || /^(打开|进入)$/.test(verb))) return {action:'copy',method,index}
+  if (suffix?.includes('文案')) return
+  if (/^(?:配置|编辑器)/.test(suffix) || (!suffix && editing)) {
+    if (verb && (index!=null || method)) return {action:'configure',method,index}
+    return
+  }
+  if (editing) return
+  if (suffix) {
+    const view=/^(手机|移动)/.test(suffix)?'mobile':/^(电脑|桌面)/.test(suffix)?'desktop':suffix.startsWith('原')?'original':'plan'
+    return {action:'view',view,method,index}
+  }
+  if (method || (index!=null && verb)) return {action:'show',method,index}
+}
+
+Object.assign(globalThis.FlowGuide ??= {}, {campaignRequest,campaignChannels,command,example,template,reviewStep,destination,listRequested})
 })()

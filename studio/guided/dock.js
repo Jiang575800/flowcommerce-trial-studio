@@ -1,6 +1,6 @@
 (async () => {
 'use strict'
-const {icon,monitor,trialSteps,monitorSteps,moreSteps,spotlight,command,selectGuideSample,destination,listRequested,template,reviewStep,marketResearch}=window.FlowGuide
+const {icon,monitor,trialSteps,monitorSteps,moreSteps,spotlight,command,selectGuideSample,destination,listRequested,template,reviewStep,marketResearch,campaignRequest,campaignContext,campaignNavigate}=window.FlowGuide
 if(document.readyState!=='complete')await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}))
 const host=document.createElement('div')
 host.id='flow-guide'
@@ -51,6 +51,12 @@ const draftKey=()=>[route,key,app.engine,app.current()?.id,mode,app.bridge.a.cur
 const lastContext={}
 let app,win,doc,spot,routes,route='',key='',mode='auto',busy=false,opening=false,seq=0,receipt=null,status='',seen,scrollTimer,followTimer
 const all=()=>routes[route]?.steps||[]
+const campaign=()=>route==='work' && app.engine==='flow' ? campaignContext(win) : null
+function stepStamp(list) {
+  const ctx=campaign()
+  const stamp=list.map(s=>s.key).join('|')
+  return ctx ? JSON.stringify([stamp,ctx.products.map(p=>p.id),ctx.methods.map(m=>m.id),ctx.current,ctx.page?.dataset.device,!!ctx.editing]) : stamp
+}
 const steps=()=>all().filter(q=>!q.visible||q.visible())
 const question=()=>all().find(q=>q.key===key)
 const canFill=q=>!!q && !q.manual && !!q.write && (!q.canWrite || q.canWrite())
@@ -123,6 +129,7 @@ function sample() {
   const q=question()
   if(mode==='teach' && q)return '请定位到'+q.label
   if(route==='research' && key==='results')return '查看候选商品'
+  if (route==='work' && q?.prompt) return typeof q.prompt==='function'?q.prompt():q.prompt
   return template(route,steps().filter(canFill),q,canFill(q))
 }
 function composer(){
@@ -154,6 +161,24 @@ function resultCard(){
     </section>`
 }
 function handoff(){
+  const ctx=campaign()
+  if (ctx) {
+    const {products,methods,channels,page,current,editing}=ctx
+    const n=products.length
+    const prompts=[]
+    if (n && !editing && mode==='auto') {
+      if (!page) prompts.push('打开联合预览')
+      if (n>1) prompts.push('查看第'+n+'款')
+      if (current && channels.some(([id])=>id===current)) {
+        prompts.push(page.dataset.device==='mobile'?'切换到电脑':'切换到手机','查看原素材','查看方案明细')
+      } else {
+        prompts.push(...channels.slice(0,2).map(([,label])=>'查看'+label))
+      }
+    }
+    return `<section class="handoff"><strong>已选 ${n} 款商品 · ${methods.length} 种推广方式</strong>
+      <small>${editing?'请先在原页面应用或取消编辑。':!n?'先勾选商品，再选择推广方式。':prompts.length?'按勾选顺序定位商品。点击下方提示词可修改后发送。':'按勾选顺序核对商品，所有商品共用整体日预算。'}</small>
+      ${prompts.length?'<div class="row">'+prompts.map(s=>'<button data-campaign-prompt="'+esc(s)+'">'+esc(s)+'</button>').join('')+'</div>':''}</section>`
+  }
   const p=app.current()
   if(!p || !['research','cost','fc-listing','work','service','creators','fc-promotion','fc-materials'].includes(route))return ''
   if(route==='research' && retryResearch)return '<button class="outline" data-action="retry-research">重新查询候选</button>'
@@ -176,10 +201,10 @@ function handoff(){
 let shownSteps=''
 function render(){
   const list=steps(),q=question(),n=list.indexOf(q),count=list.length,manual=q&&(mode==='teach'||!canFill(q))
-  shownSteps=list.map(step=>step.key).join('|')
+  shownSteps=stepStamp(list)
   const name=routes[route]?.name||'选择流程'
   $('#flows').innerHTML=esc(name)+icon('down',16)
-  $('#modes').hidden=route!=='research' && route!=='home' && !list.some(canFill)
+  $('#modes').hidden=route!=='research' && route!=='home' && !campaign() && !list.some(canFill)
   ui.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))
   $('#steps').innerHTML=`<div class="progress"><span><b>${esc(q?.group||(count?'流程回顾':'操作指引'))}</b>　${count?Math.min(n<0?count:n+1,count)+' / '+count:''}</span><button data-action="steps">步骤目录 ${icon('layout',14)}</button></div><div class="track">${list.map((s,i)=>`<span class="${n===i?'now':checked[route]?.has(s.key)?'done':i<n?'past':''}"></span>`).join('')}</div>`
   const batch=receipt&&receipt.route===route?details(receipt):''
@@ -259,6 +284,10 @@ function move(q){
   if(q)point(q)
 }
 async function changeRoute(id,fromPage=false){
+  if(!fromPage && id!==route && campaign()?.editing){
+    $('#sheet').hidden=true
+    return feedback('请先在原页面应用或取消编辑，再切换流程。')
+  }
   stop()
   reviewing=false
   const token=seq
@@ -494,6 +523,24 @@ async function send(text){
       if(market&&platform)return showCandidates({market,platform},scheme,!listRequested(phrase))
     }
   }
+  if (route==='work' && app.engine==='flow' && mode==='auto') {
+    const request=campaignRequest(raw)
+    if (request) {
+      stop()
+      const before=draftKey()
+      const next=campaignNavigate(win,request)
+      drafts.delete(before)
+      if (app.route!==route || app.engine!=='flow') return
+      const list=steps()
+      select(list.find(q=>q.key===next)||list[0])
+      render()
+      if (request.index!=null && ['view','show'].includes(request.action)) {
+        const item=campaign()?.products[request.index]
+        if(item)feedback('已定位第'+(request.index+1)+'款 · '+short(item.sku || item.name,28))
+      }
+      return
+    }
+  }
   const review=reviewStep(steps(),raw,question())
   if(review){drafts.delete(draftKey());return move(review)}
   if(mode==='teach')throw Error('指引模式仅可查看步骤。要修改表单，请先切换为填写。')
@@ -565,6 +612,15 @@ function bind(){
     if(!el||el.disabled)return
     const {mode:m,option:i,route:r,key:k,action:a}=el.dataset
     try{
+      if(el.dataset.campaignPrompt && !busy && !opening){
+        const field=$('#answer')
+        field.value=el.dataset.campaignPrompt
+        drafts.set(draftKey(),field.value)
+        feedback()
+        field.focus()
+        field.select()
+        return
+      }
       if(m){
         stop()
         mode=m
@@ -648,7 +704,7 @@ try{
       timer=setTimeout(()=>{
         if(panel.hidden || busy || opening || app.route!==route) return
         const list=steps()
-        const stamp=list.map(step=>step.key).join('|')
+        const stamp=stepStamp(list)
         if(stamp===shownSteps) return
         if(!list.includes(question()) && (question() || !shownSteps)) select(list[0])
         render()
