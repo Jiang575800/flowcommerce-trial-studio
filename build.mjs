@@ -60,7 +60,7 @@ await Promise.all([
     const path = 'frontend/monitor/' + file;
     return copyFile(new URL(path, project), new URL(path, server));
   }),
-  ...['server/amazon-inspect.mjs','studio/amazon-inspection/parse.js'].map(name =>
+  ...['server/creator-search.mjs','server/creator-profiles.mjs','server/amazon-inspect.mjs','studio/amazon-inspection/parse.js'].map(name =>
     copyFile(new URL(name, project), new URL(name, server))),
   copyFile(new URL('server/monitor.mjs', project), new URL('server/monitor.mjs', server)),
   copyFile(new URL('server/demo-api/supplier-adapter.mjs', project), new URL('server/demo-api/supplier-adapter.mjs', server)),

@@ -29,13 +29,14 @@ const staticDemo = process.env.FLOW_PUBLIC_STATIC_DEMO === '1'
 if (!staticDemo) await import('./server/demo-api/selection-ranking.mjs');
 const html = staticDemo ? '' : (await composeMonitor(await readFile(new URL('index.html', import.meta.url), 'utf8')))
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
-const site = createSite(html);
 const compressedEntry = staticDemo ? null : gzipSync(html, {level: 3});
 const listingAsset = staticDemo ? null : createListingAssets();
 const studioAsset = createStudioAssets();
 const serveVideo = createVideoHttpHandler();
 const port = Number(process.env.PORT || 43220);
 const host = process.env.FLOW_LISTEN_HOST || '127.0.0.1';
+const localCreatorShop = ['127.0.0.1','localhost'].includes(host);
+const site = createSite(html,{localCreatorShop});
 
 function receiveBody(req, signal, limit) {
   return new Promise((resolve,reject)=>{
@@ -60,7 +61,8 @@ const server = http.createServer(async (req, res) => {
   try {requestPath=new URL(req.url, 'http://127.0.0.1').pathname;}
   catch {res.writeHead(400, {'Content-Type':'application/json'});res.end(JSON.stringify({error:'请求路径无效。'}));return;}
   const native=['/api/collect','/api/model','/api/model/status'].includes(requestPath);
-  const research=native || ['/api/selection/zhihu','/api/monitor/diagnose','/api/monitor/report','/api/monitor/amazon-inspect'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
+  const creators=['/api/creators/search','/api/creators/profiles'].includes(requestPath);
+  const research=native || creators || ['/api/selection/zhihu','/api/monitor/diagnose','/api/monitor/report','/api/monitor/amazon-inspect'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
   const rankingMethod=selectionRankingMethod(requestPath);
   const limitBody=research || Boolean(rankingMethod);
   const bodyLimit=requestPath==='/api/v1/compliance/screen'?1024*1024:65536;
@@ -78,6 +80,12 @@ const server = http.createServer(async (req, res) => {
     const boundPort = server.address().port;
     const requestHost = req.headers.host === `localhost:${boundPort}` ? req.headers.host : `${host}:${boundPort}`;
     const url = new URL(`http://${requestHost}${req.url}`);
+    if (creators && !localCreatorShop) {
+      // 托管服务在代理后接收 HTTP 请求，同源校验使用浏览器访问的主机与协议。
+      url.port = '';
+      url.host = req.headers.host || requestHost;
+      if (req.headers['x-forwarded-proto']?.split(',')[0].trim()==='https') url.protocol = 'https:';
+    }
     if (rankingMethod && !staticDemo && url.pathname === requestPath) {
       const started = performance.now();
       const result = await selectionRankingBuffer({url,method:req.method,origin:req.headers.origin,

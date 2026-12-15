@@ -1,3 +1,5 @@
+import {creatorSearch} from './server/creator-search.mjs';
+import {creatorProfiles} from './server/creator-profiles.mjs';
 import {amazonInspect} from './server/amazon-inspect.mjs';
 import {monitorFetch} from './server/monitor.mjs';
 import {request1688, supplierRows} from './server/demo-api/supplier-adapter.mjs';
@@ -12,10 +14,27 @@ try {
   if (!['ready', 'empty'].includes(result.status) || !rows) throw Error('upstream');
   return json({items:rows.slice(0,8).map(r=>({title:r.title,supplier:r.company||"",price:r.currentPrice,moq:r.quantityBegin,url:r.detailUrl||(/^\d+$/.test(String(r.itemId))?"https://detail.1688.com/offer/"+r.itemId+".html":"")}))});
 } catch {return json({error:"1688 未返回有效报价，请检查授权状态或稍后再试。"},502)}}
-export function createSite(html, {supplierLookup = request1688} = {}) {
+export function createSite(html, {supplierLookup = request1688, localCreatorShop = false} = {}) {
   return {
     async fetch(request, env = {}) {
       const url = new URL(request.url);
+      if (['/api/creators/search','/api/creators/profiles'].includes(url.pathname)) {
+        if (request.method !== 'POST') return json({code:'CREATOR_METHOD_NOT_ALLOWED'},405);
+        const headers = request.headers;
+        if ((headers.has('origin') && headers.get('origin')!==url.origin) ||
+            (headers.has('sec-fetch-site') && headers.get('sec-fetch-site')!=='same-origin')) {
+          return json({code:'CREATOR_INVALID_ORIGIN'},403);
+        }
+        if (headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json') {
+          return json({code:'CREATOR_INVALID_INPUT'},415);
+        }
+        if (url.pathname==='/api/creators/profiles') return creatorProfiles(request);
+        // 只有本机直接访问可使用单店铺凭据。公共部署与代理请求不继承这份授权。
+        const direct = localCreatorShop && ['127.0.0.1','localhost'].includes(url.hostname) &&
+          (!headers.has('host') || headers.get('host')===url.host) &&
+          !['forwarded','x-forwarded-for','x-forwarded-host','x-forwarded-proto'].some(h=>headers.has(h));
+        return creatorSearch(request,direct?env:{});
+      }
       if (url.pathname === '/api/monitor/amazon-inspect') {
         const origin = request.headers.get('Origin');
         if (origin && origin !== url.origin) return json({error: '来源无效。'}, 403);
