@@ -207,13 +207,25 @@
     return arrivals.sort((a,b)=>a.days-b.days);
   }
 
+  function scheduleFor({productionDays=0,air,sea,warning,urgent}) {
+    const known=Number.isInteger(productionDays) && productionDays>=0 && productionDays<=365;
+    return {
+      airDays:known ? productionDays+air : null,
+      seaDays:known ? productionDays+sea : null,
+      warningAt:known ? productionDays+warning : warning,
+      urgentAt:known ? productionDays+urgent : urgent
+    };
+  }
+
   function recommend(b,params,arrivals) {
-    const {units,window:days,warning,urgent,air,sea,target,moq}=params;
+    const {units,window:days,target,moq}=params;
+    const schedule=scheduleFor(params);
+    const {airDays,seaDays,warningAt,urgentAt}=schedule;
     const rate=units==null ? null : units/days;
     const cover=!b.known ? null : b.available===0 ? 0 : rate>0 ? b.available*days/units : null;
-    const alert=cover==null ? '' : cover===0 ? 'out' : cover<=urgent ? 'urgent' : cover<=warning ? 'warning' : '';
-    const base={rate,cover,alert};
-    if(!b.known || !rate || target==null)return base;
+    const alert=cover==null ? '' : cover===0 ? 'out' : cover<=urgentAt ? 'urgent' : cover<=warningAt ? 'warning' : '';
+    const base={rate,cover,alert,...schedule};
+    if(!b.known || !rate || target==null || seaDays==null)return base;
     const stock=b.available-b.backlog;
     // Measure the peak uncovered demand *before* each receipt. A late shipment
     // cannot cover an earlier interruption. Receipts on sea day reduce the target only.
@@ -227,21 +239,29 @@
       const net=Math.ceil(units*horizon/days)-stock-received;
       return {gap:Math.max(gap,net),net,received};
     }
-    const {gap,net,received}=gapUntil(sea);
+    // 只有新下单的货需要制作，原有采购单、调拨单沿用各自的预计到货日。
+    const {gap,net,received}=gapUntil(seaDays);
     const need=alert ? Math.max(gap,net+target,0) : 0;
     const total=need>0 ? Math.max(moq||1,need) : 0;
     const airUnits=Math.min(total,gap);
-    return {...base,received,total,airUnits,seaUnits:total-airUnits,earlyGap:gapUntil(air).gap};
+    return {...base,received,total,airUnits,seaUnits:total-airUnits,earlyGap:gapUntil(airDays).gap};
   }
 
   function scenario(m,v,w,b) {
     const key=pieces(v.id,w.id), policy=m.policies.get(key);
     const id=JSON.stringify([m.s.warehouseBook?.id||'own',v.productId,key]);
+    const configured=policy?.productionDays;
+    const hasCycle=configured!=null && configured!=='';
+    const simulated=!hasCycle && m.s.warehouseBook?.id==='trial' && v.sourceType==='simulation';
+    const productionDays=hasCycle ? Number(configured) : simulated ? (v.id==='W-FC-02-03' ? 3 : 0) : null;
+    const target=policy?.target??null;
     const saved=scenarios.get(id);
-    const params={...preview,target:policy?.target??null,...saved,moq:policy?.moq};
+    // 保存新的补货设置后，清掉基于旧设置的临时试算。
+    if(saved && (saved.productionDays!==productionDays || saved.target!==target))scenarios.delete(id);
+    const params={...preview,productionDays,target,...scenarios.get(id)?.values,moq:policy?.moq};
     if(params.source!=='manual')Object.assign(params,recentSales(m.s,v,w.id,params.window,m.today));
     const arrivals=b.arrivals;
-    return {params,id,arrivals,plan:recommend(b,params,arrivals)};
+    return {params,id,arrivals,productionDays,target,simulated,plan:recommend(b,params,arrivals)};
   }
 
   function model(s) {
@@ -562,6 +582,22 @@
     out:['已售罄','Out of stock'],urgent:['緊急補貨','Urgent'],warning:['售罄預警','Stockout alert']
   }[alert] || ['補貨試算','Plan stock']));
 
+  function productionField(days) {
+    const label=node('label','',L('商品製作週期（天）','Production time (days)'));
+    const input=node('input');
+    Object.assign(input,{type:'number',name:'productionDays',min:0,max:365,step:1,
+      defaultValue:days??'',placeholder:L('現貨填 0','0 if ready')});
+    label.append(input);
+    return label;
+  }
+
+  function addProductionSetting(details,days) {
+    const grid=details.querySelector('[data-ops-form=policy] .ops-grid');
+    grid.append(productionField(days));
+    grid.after(node('p','wh-production-note',L('現貨填 0。空海運到貨時間按製作週期加運輸天數計算，原補貨交期僅作記錄。',
+      'Enter 0 for ready stock. Air and sea estimates add production and transit times. The original lead time is kept for reference.')));
+  }
+
   function planningDialog(m,v,w,b,trial,product,location) {
     const {params,id,arrivals,plan}=trial;
     const dialog=node('dialog','wh-dialog wh-plan'),heading=title(L('補貨建議','Replenishment plan'),'trend');
@@ -580,10 +616,15 @@
     const form=node('form','wh-plan-form');
     const legend=node('strong','',L('試算參數','What-if settings'));
     const fields=node('div','wh-plan-fields'),inputs={};
+    const cycleField=productionField(params.productionDays);
+    inputs.productionDays=cycleField.querySelector('input');
+    inputs.productionDays.required=true;
+    fields.append(cycleField);
     for(const [key,zh,en,minimum] of [
+      ['air','空運天數','Air transit (days)',1],['sea','海運天數','Sea transit (days)',1],
+      ['target','到貨後目標（件）','Target on arrival',0],
       ['window','統計天數','Sales window (days)',1],['units','期間銷量（件）','Units sold',0],
-      ['target','到貨後目標（件）','Target on arrival',0],['air','空運天數','Air (days)',1],
-      ['sea','海運天數','Sea (days)',1],['warning','預警天數','Alert (days)',1],['urgent','緊急天數','Urgent (days)',1]
+      ['warning','基礎預警（天）','Base alert (days)',1],['urgent','基礎緊急（天）','Base urgent (days)',1]
     ]) {
       const label=node('label','',L(zh,en)),input=node('input');
       Object.assign(input,{type:'number',name:key,min:minimum,max:['units','target'].includes(key)?1e9:365,required:true,defaultValue:params[key]??''});
@@ -591,7 +632,8 @@
     }
     const actions=node('div','wh-plan-actions'),save=node('button','wh-button wh-primary',L('應用試算','Apply preview'));
     actions.append(action(L('還原','Reset'),null,()=>{scenarios.delete(id);finish();}),save);
-    const note=node('p','wh-plan-source',L('試算只在本頁生效，不改動庫存或訂單。','Previews stay on this page and leave inventory and orders unchanged.'));
+    const note=node('p','wh-plan-source',L('現貨填 0。試算僅本頁有效，長期使用請在「補貨設定」保存製作週期。',
+      'Enter 0 for ready stock. This preview is temporary. Save production time in Replenishment settings to keep it.'));
     form.append(legend,note,fields,actions);
     let source;
     function openPlan() {
@@ -611,8 +653,10 @@
     }
     function calculate() {
       const values=Object.fromEntries(Object.entries(inputs).map(([k,input])=>[k,input.valueAsNumber]));
-      const {window:days,units,air,sea,warning,urgent,target}=values;
-      const error=air>=sea ? L('空運天數應少於海運天數。','Air delivery must be faster than sea.') :
+      const {window:days,units,air,sea,warning,urgent,target,productionDays}=values;
+      const error=inputs.productionDays.validity.valueMissing ? L('暫無法估算。請填寫商品製作週期，現貨填 0。','Enter production time to estimate delivery. Use 0 for ready stock.') :
+        !inputs.productionDays.validity.valid ? L('製作週期請填 0 到 365 之間的整數。','Enter 0–365 whole production days.') :
+        air>=sea ? L('空運天數應少於海運天數。','Air delivery must be faster than sea.') :
         urgent>warning ? L('緊急天數不能高於預警天數。','Urgent days must not exceed alert days.') : '';
       const sourceText=L(...({
         example:['模擬銷量','Simulated sales'],
@@ -621,7 +665,24 @@
         sales:['分倉銷量記錄','Warehouse sales history'],
         missing:['缺少完整的分倉銷量','Incomplete warehouse sales history']
       }[source]));
-      result.replaceChildren(node('span','wh-plan-origin',sourceText));
+      const timing=scheduleFor(values);
+      const origin=node('div','wh-plan-line');
+      origin.append(node('span','wh-plan-origin',sourceText));
+      if(!error && ['productionDays','air','sea','warning','urgent'].every(k=>inputs[k].validity.valid)) {
+        origin.append(node('span','wh-plan-note',L('剩餘 '+timing.warningAt+' 天預警，'+timing.urgentAt+' 天緊急',
+          'Alert at '+timing.warningAt+' days · Urgent at '+timing.urgentAt+' days')));
+      }
+      result.replaceChildren(origin);
+      if(!error && ['productionDays','air','sea'].every(k=>inputs[k].validity.valid)) {
+        const timingLine=node('div','wh-plan-timing');
+        const productionLabel=trial.simulated && productionDays===trial.productionDays ?
+          L('模擬製作週期','Simulated production') : L('製作週期','Production');
+        timingLine.append(node('span','',productionLabel+' '+productionDays+L(' 天',' d')));
+        for(const [label,transit,total] of [[L('空運','Air'),air,timing.airDays],[L('海運','Sea'),sea,timing.seaDays]]) {
+          timingLine.append(node('span','',label+' '+productionDays+' + '+transit+' = '+total+L(' 天',' d')));
+        }
+        result.append(timingLine);
+      }
       save.disabled=!!error || !form.checkValidity() || !b.known;
       if(save.disabled) {
         result.append(node('p','wh-plan-note',!b.known ? L('請先核實在庫量。','Verify on-hand stock first.') :
@@ -639,10 +700,10 @@
         units+' sold in '+days+' days · '+number(calc.rate)+' per day · '+coverText(b,calc)+' of cover')));
       const metrics=node('div','wh-detail-metrics wh-split');
       metrics.append(fact(L('建議補貨（件）','Reorder units'),number(calc.total)),
-        fact(L('空運 · '+air+' 天','Air · '+air+' d'),number(calc.airUnits)),
-        fact(L('海運 · '+sea+' 天','Sea · '+sea+' d'),number(calc.seaUnits)));
+        fact(L('空運 · '+calc.airDays+' 天到貨','Air · in '+calc.airDays+' days'),number(calc.airUnits)),
+        fact(L('海運 · '+calc.seaDays+' 天到貨','Sea · in '+calc.seaDays+' days'),number(calc.seaUnits)));
       result.append(metrics);
-      const demand=Math.ceil(units*sea/days);
+      const demand=Math.ceil(units*calc.seaDays/days);
       let explanation;
       if(!calc.alert) {
         explanation=L('可售時長高於預警線，暫不補貨。','Cover exceeds the alert threshold. No order needed.');
@@ -652,10 +713,11 @@
           'Expected demand before sea delivery is '+number(demand)+' units. Send '+gap+' units by air. Target stock after sea delivery is '+number(target)+' units.');
       } else {
         explanation=L('海運到達前預計售出 '+number(demand)+' 件，另有 '+number(calc.received)+' 件預計到貨。空運補足期間缺口，其餘走海運，目標留存 '+number(target)+' 件。',
-          'Expect '+number(demand)+' sales and '+number(calc.received)+' inbound units by day '+sea+'. Air covers the interim gap. Ship the balance by sea to keep '+number(target)+' units on hand.');
+          'Expect '+number(demand)+' sales and '+number(calc.received)+' inbound units by day '+calc.seaDays+'. Air covers the interim gap. Ship the balance by sea to keep '+number(target)+' units on hand.');
       }
       result.append(node('p','wh-plan-note',explanation));
-      if(calc.earlyGap>0 && calc.alert)result.append(node('p','wh-plan-risk',L('空運到達前仍可能短缺 '+calc.earlyGap+' 件，建議先調撥現貨。','A shortfall of '+calc.earlyGap+' units may occur before air arrival. Consider a stock transfer.')));
+      if(calc.earlyGap>0 && calc.alert)result.append(node('p','wh-plan-risk',L('空運到達前仍可能短缺 '+calc.earlyGap+' 件，建議先調撥現貨。',
+        'You may be short by '+calc.earlyGap+(calc.earlyGap===1?' unit':' units')+' before air delivery. Consider a stock transfer.')));
       if(params.moq>1 && calc.total>0)result.append(node('small','wh-metadata',L('台帳最低起訂量 '+params.moq+' 件。','Minimum order from this book: '+params.moq+' units.')));
       return next;
     }
@@ -670,7 +732,7 @@
     form.addEventListener('submit',event=>{
       event.preventDefault();
       const values=calculate();
-      if(values){scenarios.set(id,values);finish();}
+      if(values){scenarios.set(id,{productionDays:trial.productionDays,target:trial.target,values});finish();}
     });
     body.append(summary,data,result,form);dialog.append(head,body);
     dialog.addEventListener('close',()=>trigger.focus({preventScroll:true}));
@@ -754,6 +816,7 @@
       switches.append(read,detailDialog);
       for(const d of cells.at(-1).querySelectorAll('details')) {
         const k=d.querySelector('form').dataset.opsForm;
+        if(k==='policy')addProductionSetting(d,trial.productionDays);
         const label=k==='policy'?L('補貨設定','Replenishment'):L('庫存作業','Adjust stock');
         const control=formControl(d,label,k==='policy'?'clock':'edit');
         const btn=control.querySelector('button');btn.classList.add('wh-stock-action');

@@ -298,6 +298,9 @@
 #ops-page .wh-plan {text-align:start}
 #ops-page .wh-plan-summary,#ops-page .wh-plan-form,#ops-page .wh-plan-result {display:grid;gap:8px}
 #ops-page .wh-plan-summary {gap:3px}
+#ops-page .wh-plan-line,#ops-page .wh-plan-timing {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}
+#ops-page .wh-plan-timing {font-size:13px;font-variant-numeric:tabular-nums;color:#334e60}
+#ops-page .wh-shell .wh-production-note {margin-top:10px;line-height:1.5;font-size:12px;color:var(--wh-muted)}
 #ops-page .wh-plan-origin {justify-self:start;padding:2px 7px;border-radius:5px;background:#f0eef6;color:#554c69;font-size:12px;font-weight:550}
 #ops-page .wh-plan-source,#ops-page .wh-plan-note,#ops-page .wh-plan-summary small {font-size:12px;color:#59615c;line-height:1.55}
 #ops-page .wh-plan-risk {font-size:13px;border-radius:8px;padding:8px 11px}
@@ -324,6 +327,7 @@
   #ops-page .wh-stock-row .wh-stock-action>span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 }
 @media (max-width:540px) {
+  #ops-page .wh-plan-timing span:first-child {flex-basis:100%}
   #ops-page .wh-plan {scroll-padding-block:66px}
   #ops-page .wh-plan .wh-read-body {gap:9px;padding:12px 14px 0}
   #ops-page .wh-plan-actions {position:sticky;bottom:0;background:white;border-top:1px solid var(--wh-line);padding:9px 0}
