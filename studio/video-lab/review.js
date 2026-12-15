@@ -20,7 +20,7 @@
   })[k]
   const button=(name,body,aria='')=>'<button type="button" class="fr-'+name+'" '+(aria?'aria-label="'+aria+'"':'')+'>'+body+'</button>'
   const toggle=name=>button(name,icon(name),label(name))
-  const multi=on=>on?t('完成选择','Done'):t('多选镜头','Select shots')
+  const multi=on=>on?t('完成选择','Done'):t('选择镜头','Select shots')
   const format=(s)=> (s.estimate?'≈ ':'')+s.start.toFixed(2)+'–'+s.end.toFixed(2)+' s'
   const links=indices=>indices.length>3?t('已选 '+indices.length+' 个镜头',indices.length+' shots selected'):
     t('镜头 ',indices.length===1?'Shot ':'Shots ')+indices.map(number).join(t('、',', '))
@@ -95,6 +95,7 @@
     const video=root.querySelector('video'),input=root.querySelector('textarea'),slider=q('range')
     const player=q('player'),reel=q('reel'),strip=q('shots')
     const draft=session(key)
+    if(draft.implicit){draft.ids=[];delete draft.implicit}
     let duration=film.duration, current=-1, time=0, multiMode=false, offset=0, count=0, animation=0, closed=false
     const rows=shots.map(shot=>({...shot}))
     const names=rows.map((s,i)=>R.title(film,s,i,t))
@@ -115,7 +116,6 @@
         const id=s.shot_id
         if(draft.ids.includes(id))draft.ids=draft.ids.filter(k=>k!==id)
         else draft.ids.push(id)
-        if(draft.ids.length===1)draft.anchor=rows.find(r=>r.shot_id===draft.ids[0]).start
         syncNotes()
       }
       strip.append(btn)
@@ -149,16 +149,16 @@
     function syncNotes() {
       if(!input)return
       const indices=selected()
-      q('linked').textContent=indices.length?links(indices):multiMode?t('请选择镜头','Select shots'):links([current])
+      q('linked').textContent=indices.length?links(indices):t('已选 0 个镜头','0 shots selected')
       q('tag').hidden=draft.mark==null
       q('tag').querySelector('span').textContent=draft.mark==null?'':clock(draft.mark)
-      q('clear').hidden=!indices.length||!!draft.implicit
+      q('clear').hidden=!indices.length
       q('multi').setAttribute('aria-pressed',String(multiMode))
       q('multi').querySelector('span').textContent=multi(multiMode)
       strip.classList.toggle('fr-choosing',multiMode)
       buttons.forEach((b,i)=>{
         const picked=indices.includes(i)
-        b.classList.toggle('fr-picked',picked&&!draft.implicit)
+        b.classList.toggle('fr-picked',picked)
         if(multiMode)b.setAttribute('aria-pressed',String(picked))
         else b.removeAttribute('aria-pressed')
       })
@@ -182,10 +182,9 @@
       current=i
       buttons[i].setAttribute('aria-current','true')
       q('name').textContent=number(i)+' · '+names[i]
-      q('name').title=names[i]
+      q('name').title=t('播放位置','Playback position')+' · '+names[i]
       q('length').textContent=format(rows[i])
       reveal(true)
-      if(input&&!draft.ids.length&&!multiMode)q('linked').textContent=links([current])
     }
     const togglePlay=()=>{
       if(!video.paused){video.pause();return}
@@ -237,60 +236,25 @@
       }catch{video.controls=true}
     }
     if(input) {
-      const pin=()=>{
-        if(draft.ids.length===0){draft.ids=[rows[current].shot_id];draft.anchor=time}
-      }
-      if(options.reviewPrompt&&!draft.text&&!draft.ids.length&&draft.mark==null&&!notes.length){
-        const seen='fc.review.prompt.'+film.id
-        try{
-          if(!localStorage.getItem(seen)){
-            draft.text=options.reviewPrompt
-            localStorage.setItem(seen,'1')
-            remember(key,draft)
-          }
-        }catch{/* Draft storage is optional. */}
-      }
       input.value=draft.text
       input.oninput=()=>{
         draft.text=input.value
         q('error').textContent=''
-        if(!draft.text.trim()&&draft.implicit){draft.ids=[];draft.anchor=null;draft.implicit=false;syncNotes()}
-        else if(draft.text.trim()&&!multiMode&&!draft.ids.length){pin();syncNotes()}
-        else remember(key,draft)
+        remember(key,draft)
       }
       q('mark').onclick=()=>{
-        video.pause();update(video.currentTime)
-        if(draft.singleMark&&!multiMode&&!draft.text.trim()){
-          draft.ids=[]
-          draft.anchor=null
-        }
-        draft.implicit=false
-        draft.singleMark=!draft.ids.length
-        draft.mark=time
-        if(!(options.exactTiming&&multiMode&&draft.ids.length)&&!draft.ids.includes(rows[current].shot_id))draft.ids.push(rows[current].shot_id)
-        draft.anchor??=time
-        syncNotes()
-      }
-      q('tag').onclick=()=>{draft.mark=null;draft.singleMark=false;syncNotes()}
-      q('clear').onclick=()=>{
-        draft.ids=[];draft.mark=null;draft.anchor=null;draft.singleMark=false;multiMode=false
-        // Keep typed feedback tied to this shot even when the explicit selection is cleared.
-        if(input.value.trim()){pin();draft.implicit=true}
-        syncNotes()
-      }
-      q('multi').onclick=()=>{
         video.pause()
-        multiMode=!multiMode
-        draft.singleMark=false;draft.implicit=false
-        if(!options.exactTiming&&(multiMode||draft.text.trim()))pin()
+        draft.mark=video.currentTime
         syncNotes()
       }
+      q('tag').onclick=()=>{draft.mark=null;syncNotes()}
+      q('clear').onclick=()=>{draft.ids=[];multiMode=false;syncNotes()}
+      q('multi').onclick=()=>{video.pause();multiMode=!multiMode;syncNotes()}
       q('save').onclick=async()=>{
         const text=input.value.trim()
         if(!text){q('error').textContent=t('请填写意见','Enter review notes.');input.focus();return}
-        if(multiMode&&!selected().length){q('error').textContent=t('请选择镜头','Select a shot.');return}
-        pin()
-        const note={text:options.exactTiming?input.value:text,atMs:Math.round((draft.mark??draft.anchor??time)*1000),shotIds:selected().map(i=>rows[i].shot_id)}
+        const note={text:input.value,shotIds:selected().map(i=>rows[i].shot_id)}
+        if(draft.mark!=null)note.atMs=Math.round(draft.mark*1000)
         video.pause()
         const toolbar=root.parentElement.querySelector('.fr-tools')
         if(toolbar)toolbar.inert=true
@@ -309,8 +273,9 @@
     for(const note of notes){
       const btn=document.createElement('button')
       btn.type='button'
-      btn.textContent=clock(note.atMs/1000)+'　'+note.text
-      btn.onclick=()=>jump(note.atMs/1000)
+      btn.textContent=[note.atMs==null?'':clock(note.atMs/1000),note.ids?.join(', '),note.text].filter(Boolean).join('　')
+      if(note.atMs!=null)btn.onclick=()=>jump(note.atMs/1000)
+      else btn.setAttribute('aria-disabled','true')
       q('history').append(btn)
     }
     let stopFrames

@@ -172,7 +172,9 @@
     if(v.standalone)v.host.dataset.mode=v.mode
     const rail=v.host.querySelector('.vl-rail')?.scrollLeft||0
     v.host.innerHTML=`<div class="vl-toast" role="status" hidden></div>
-      ${v.standalone?`<div class="vl-actions">${btn('goStory',t('视频分镜','Storyboard'),'',isStory?'dark':'')}${btn('goFilm',t('视频成片','Finished video'),'',isStory?'':'dark')}</div>`:''}
+      ${v.history?btn('current',t('返回当前制作','Back to current production')):v.state.hasHistory?btn('history',t('历史制作记录','Previous productions')):''}
+      ${v.legacy?btn('archive',t('历史草稿与成片','Saved drafts and videos')):''}
+      ${v.standalone||v.history?`<div class="vl-actions">${btn('goStory',t('视频分镜','Storyboard'),'',isStory?'dark':'')}${btn('goFilm',t('视频成片','Finished video'),'',isStory?'':'dark')}</div>`:''}
       ${isStory?operationNotice(v):''}
       ${isStory?L.board(v):L.finished(v)}
       <small class="vl-status" role="status">${isStory&&v.state.draft?t('草稿已恢复','Draft restored'):''}</small>`
@@ -221,6 +223,18 @@
     const d=v.edit
     switch(a){
       case 'close':v.host.querySelector('dialog')?.close();return
+      case 'history':case 'current':
+        await flush(v)
+        return mount(v.host.parentElement,v.ctx,v.initial,v.native,a==='history')
+      case 'archive':{
+        const data=v.legacy
+        const copy=board=>(board?.shots||[]).map(shot=>'<p>'+[shot.action,shot.caption].filter(Boolean).map(e).join(' · ')+'</p>').join('')
+        dialog(v,'<h3>'+t('历史草稿与成片','Saved drafts and videos')+'</h3><p>'+e(data.draft?.requirements)+'</p>'+copy(data.draft?.storyboard)+
+          data.versions.map(item=>'<article><b>'+e(item.createdAt)+(item.id===data.adoptedId?t(' · 已采用',' · Adopted'):'')+'</b>'+
+          (item.mediaUrl?'<video controls preload="metadata" style="width:100%" src="'+e(item.mediaUrl)+'"></video>':'')+copy(item.storyboard)+'</article>').join('')+
+          (data.adoptedId==='original'?'<p>'+t('已采用原始成片','Original adopted')+'</p>':''))
+        return
+      }
       case 'goStory':case 'goFilm':return v.go(a==='goStory'?'story':'film')
       case 'confirm':return approve(v)
       case 'save':
@@ -338,9 +352,12 @@
       if(delta>0)content.scrollBy({top:delta,behavior:'instant'})
     })
   }
-  function mount(container,ctx,mode,native){
+  // A previous workspace can be reopened only when it contains this owner's work.
+  // A new visit always starts on the current catalogue entry.
+  function mount(container,ctx,mode,native,history=false){
     const old=views.get(container)
     const scope=identity(ctx)
+    if(history)delete scope.listing
     if(old?.host.isConnected&&old.initial===mode&&old.native===native&&JSON.stringify(scope)===JSON.stringify(old.scope))return
     const previous=old?flush(old).catch(()=>{}):null
     old?.host.remove()
@@ -357,11 +374,11 @@
       parent.append(link)
     }
     const standalone=mode==='standalone'
-    const v={ctx,scope,host,native,standalone,initial:mode,mode:standalone?'story':mode,index:0,
+    const v={ctx,scope,host,native,standalone,history,initial:mode,mode:standalone?'story':mode,index:0,
       send:(action,body)=>request(scope,action,body),touch:()=>touches(v),
       go:async next=>{
         await flush(v)
-        if(standalone){v.mode=next;render(v)}
+        if(standalone||v.history){v.mode=next;render(v)}
         else root.querySelector('[data-step="'+(next==='story'?5:6)+'"]')?.click()
       }}
     views.set(container,v)
@@ -370,6 +387,11 @@
       await previous
       const film=L.film(ctx)
       v.state=await v.send('state',{film})
+      if(ctx.sample&&!history){
+        const path=[ctx.entry,ctx.platform,ctx.productId].map(encodeURIComponent).join('/')
+        const old=await fetch('/api/video-generation/'+path,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+        if(old?.draft||old?.versions?.length||old?.adoptedId)v.legacy=old
+      }
       v.original=v.state.archive.find(f=>f.id===v.state.current[0])
       v.photos=await L.album(ctx,v.state.preset,v.send)
       v.latest=L.input(ctx,v.state.preset,v.photos,v.state.exactTiming)
@@ -389,12 +411,20 @@
       if(pending){
         const {feedback,shot_ids,allowed_fields,video_id}=pending.scope
         Object.assign(v.edit,{note:feedback,range:shot_ids,fields:allowed_fields,video:video_id,feedback:pending.feedback_id})
+        const source=v.state.feedback.find(r=>r.feedback_id===pending.feedback_id)
+        if(source){
+          const film=v.state.videos.find(f=>f.id===source.video_id)
+          v.edit.review=[film?.version,source.at_ms==null?'':(source.at_ms/1000).toFixed(2)+' s',
+            source.shot_ids.join(', '),source.feedback].filter(Boolean).join(' · ')
+          v.edit.reviewSource={film:source.video_id,board:source.board_id,at:source.at_ms,shots:source.shot_ids}
+        }
         v.index=Math.max(0,v.edit.creative.shots.findIndex(s=>pending.changes.some(c=>c.shot_ids.includes(s.shot_id))))
         v.ai=false
       }
       if(v.state.exactTiming&&mode==='film'&&v.state.selected)v.filmId=v.state.selected
       wire(v)
       render(v)
+      if(pending&&v.mode==='story')v.host.querySelector('[data-comparison]')?.scrollIntoView({block:'center'})
       if(!standalone)avoidOverlap(v)
       if(!standalone&&ctx.entry==='promotion')promotionHeader(v)
     })().catch(()=>{
@@ -433,7 +463,13 @@
         video.querySelectorAll('track').forEach(el=>el.remove())
         video.load()
       }
-    }catch{/* Leave existing media intact if the service is unreachable. */}
+    }catch{
+      if(thumb&&video.dataset.vlPreview===token){
+        thumb.hidden=true
+        video.removeAttribute('src')
+        video.load()
+      }
+    }
     finally{if(thumb&&video.dataset.vlPreview===token)thumb.disabled=false}
   }
   document.addEventListener('toggle',ev=>{

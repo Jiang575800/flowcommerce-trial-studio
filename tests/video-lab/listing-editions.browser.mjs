@@ -1,4 +1,4 @@
-// Run against a localhost preview with both public listing and Video Lab enabled.
+// Run against an isolated local Node service or its production build.
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync,mkdirSync} from 'node:fs'
@@ -74,7 +74,7 @@ async function scenario(n){
    await page.locator('button[data-route="research"]:visible').first().click()
    await page.locator('[data-area=product-center]:visible').first().click()
    await page.locator('#subnav [data-route="fc-listing"]').click()
-   await page.waitForFunction(()=>window.FCHub?.visible&&FCHub.current?.n===1)
+   await page.waitForFunction(()=>window.FCHub?.visible&&FCHub.current?.n>0)
    await click('button[data-library]:visible')
    await click('[data-sample="12"]')
    await page.waitForFunction(()=>FCHub.current?.n===12&&FCHub.status?.stage===0)
@@ -97,9 +97,8 @@ async function scenario(n){
    await action('submit')
    await waitFilm(label)
  }
- const propose=async(ids,text)=>{
-   await note.fill(text)
-   await action('suggest')
+ const propose=async(ids,text,automatic=false)=>{
+   if(!automatic){await note.fill(text);await action('suggest')}
    await el('[data-comparison]').waitFor()
    const q=state.proposals.find(p=>p.status==='pending')
    assert.equal(q.scope.feedback,text)
@@ -180,16 +179,30 @@ async function scenario(n){
      console.log('PASS 5 concurrent tabs, saved draft, double-click, lost reply, cleared prompt')
      return
    }
-   const ids=[[],['S1'],['S6'],['S2','S4'],[]][n]
-   const text=['','开场亮一点','结尾多停一会儿','调整白盒入袋和俯拍的光线','字幕字重轻一些'][n]
+   const ids=[[],['S5'],['S2'],[],[]][n]
+   const text=['',data.revision.feedback,'小件放入网袋的动作再清楚一点','  整体光线更柔和  ','字幕字重轻一些'][n]
    if(n===4){
      await click('details[data-open=ai] summary')
      await propose(ids,text)
      await capture('11-direct-feedback')
    }else{
      await confirm('V1')
-     assert.equal(await notes.inputValue(),data.revision.feedback)
+     const blank=async()=>{
+       assert.equal(await notes.inputValue(),'')
+       assert.equal(await els('.fr-picked').count(),0)
+       assert.match(await el('.fr-linked').innerText(),/已选 0/)
+       assert.ok(await el('.fr-tag').isHidden())
+     }
+     await blank()
+     assert.ok(!JSON.stringify(state).includes(data.revision.feedback))
+     assert.ok(!JSON.stringify(state).includes('V2'))
      if(n===1){
+       await el('.fr-review').evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}))
+       await capture('03-v1-initial')
+       await notes.fill('  ')
+       await click('.fr-save')
+       assert.equal(calls.includes('feedback'),false)
+       await notes.fill('')
        const down=page.waitForEvent('download')
        await click('.fr-tools a[download]')
        assert.equal(hash(readFileSync(await (await down).path())),version('V1').film.sha256)
@@ -208,28 +221,47 @@ async function scenario(n){
        }
        await seek(15.9)
        await capture('03-v1-review')
-       await shot(1).click()
-       await seek(1.21)
-     }
-     if(n===2)await shot(6).click()
-     if(n===3){
+       await click('.fr-play')
+       await check(()=>film.evaluate(v=>v.currentTime>16.51),'played through shot five')
+       await click('.fr-play')
+       await blank()
+       await seek(5.10)
+       await blank()
        await click('.fr-multi')
        await shot(2).click()
-       await shot(4).click()
-       await seek(11.87)
+       await shot(2).click()
+       await blank()
+       await shot(5).click()
+       await click('.fr-multi')
+       await seek(14.82)
+       await click('.fr-mark')
+       await seek(6.5)
      }
-     await click('.fr-mark')
+     if(n===2){
+       await click('.fr-multi')
+       await shot(2).click()
+       await click('.fr-multi')
+       await seek(5.1)
+       await click('.fr-mark')
+     }
      await notes.fill(text)
-     if(n===1||n===3)await capture(n===1?'04-shot-1':'10-multiple')
+     if(n===3){
+       await page.reload()
+       await waitFilm('V1')
+       assert.equal(await notes.inputValue(),text)
+       assert.ok(await el('.fr-tag').isHidden())
+     }
+     assert.equal(await els('.fr-picked').count(),ids.length)
+     await capture('04-feedback-'+n)
      await click('.fr-save')
-     await note.waitFor()
-     assert.equal(await note.inputValue(),text)
-     assert.equal(state.proposals.length,0)
+     await propose(ids,text,true)
      const feedback=state.feedback[0]
      assert.equal(feedback.feedback,text)
      assert.deepEqual(feedback.shot_ids,ids)
-     assert.equal(feedback.at_ms,[0,1210,16500,11870][n])
-     await propose(ids,text+(n===1?'，开头保留暖光':''))
+     assert.equal(feedback.at_ms,[0,14820,5100,undefined][n])
+     assert.equal(feedback.video_id,state.videos[0].id)
+     assert.equal(calls.includes('suggest'),false)
+     console.log(JSON.stringify({scenario:n,version:state.videos[0].version,selected:ids,at:feedback.at_ms??null,feedback:text}))
      assert.equal(state.proposals[0].feedback_id,feedback.feedback_id)
      assert.equal(state.proposals[0].scope.at_ms,feedback.at_ms)
    }
@@ -242,7 +274,7 @@ async function scenario(n){
      await action('reject')
      await note.waitFor()
      await el('[data-comparison]').waitFor({state:'detached'})
-     assert.equal(await note.inputValue(),text+'，开头保留暖光')
+     assert.equal(await note.inputValue(),text)
      assert.equal(state.boards.length,1)
      assert.deepEqual(state.boards[0].creative,version('V1').source_storyboard)
      await propose(ids,'开场再亮些，其他都不动')
@@ -293,6 +325,7 @@ async function scenario(n){
      await action('adopt')
      await el('[data-v=adopt]:disabled').waitFor()
      assert.equal(state.adopted,two.id)
+     assert.equal(await page.evaluate(()=>FCHub.snapshot.video),two.src)
      await el('[data-v-select=version]').selectOption(one.id)
      await waitFilm('V1')
      assert.equal(state.adopted,two.id)
@@ -332,7 +365,30 @@ async function scenario(n){
      await waitBoard()
      assert.equal(await versions.inputValue(),first.board_id)
      assert.equal(state.adopted,two.id)
+     await goStep(6)
+     await el('[data-v-select=version]').selectOption(one.id)
+     await waitFilm('V1')
+     await action('adopt')
+     await el('[data-v=adopt]:disabled').waitFor()
+     assert.equal(state.adopted,one.id)
+     await goStep(7)
+     await click('[data-film-thumb]:enabled:visible')
+     await check(()=>el('.f31-buyer-player video').getAttribute('src').then(src=>src===one.src),'restored V1')
      console.log('both masters verified; accepted, reviewed, switched, adopted and restored')
+   }
+   if(n===2||n===3){
+     await action('accept')
+     await el('[data-comparison]').waitFor({state:'detached'})
+     assert.deepEqual(state.boards[0].creative,version('V2').source_storyboard)
+     await confirm('V2')
+     await click('.fr-play')
+     await check(()=>film.evaluate(v=>!v.paused&&v.currentTime>.2),'V2 playback')
+     await click('.fr-play')
+     await seek(16.04)
+     await capture('08-v2-session-'+n)
+     const down=page.waitForEvent('download')
+     await click('.fr-tools a[download]')
+     assert.equal(hash(readFileSync(await (await down).path())),version('V2').film.sha256)
    }
    if(n===4){
      await page.reload()
@@ -350,7 +406,7 @@ async function scenario(n){
      assert.ok(await el('[data-comparison]').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
    }
    assert.ok(!calls.some(name=>['generate','retry','reconcile'].includes(name)))
-   assert.equal(calls.filter(name=>name==='submit').length,n===1?2:n===4?0:1)
+   assert.equal(calls.filter(name=>name==='submit').length,n===4?0:2)
    assert.ok(!dialogs.some(msg=>/整秒|费用|计费/.test(msg)))
    assert.deepEqual(errors,[])
    console.log('PASS',n,calls.join(','))

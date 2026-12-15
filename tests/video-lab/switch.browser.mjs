@@ -12,16 +12,17 @@ page.on('response',r=>{if(r.status()>=400&&r.status()!=416)console.log(r.status(
 page.setDefaultTimeout(8000)
 return {page,c,b}}
 const {page,b}=await launch()
+page.on('dialog',d=>d.accept())
 try{
 
 const cp=require('node:child_process'),fs=require('node:fs'),path=require('node:path')
 const assert=require('node:assert/strict')
 fs.mkdirSync('.demo-data/tmp',{recursive:true})
 const folder=fs.mkdtempSync(path.resolve('.demo-data/tmp/switch-'))
-const env={...process.env,FLOW_LISTEN_HOST:'127.0.0.1',DEMO_DB_PATH:folder+'/catalog.sqlite',FLOW_VIDEO_DATA_DIR:folder+'/legacy',FC_VIDEO_LAB_DATA_DIR:folder+'/production',FLOW_PUBLIC_STATIC_DEMO:'1',NG_API_KEY:'',OPENROUTER_API_KEY:'',DEEPSEEK_API_KEY:'',NIGUANG_API_KEY:'',OPENAI_API_KEY:''}
+const env={...process.env,FLOW_LISTEN_HOST:'127.0.0.1',DEMO_DB_PATH:folder+'/catalog.sqlite',FLOW_VIDEO_DATA_DIR:folder+'/legacy',FC_VIDEO_LAB_DATA_DIR:folder+'/production',NG_API_KEY:'',OPENROUTER_API_KEY:'',DEEPSEEK_API_KEY:'',NIGUANG_API_KEY:'',OPENAI_API_KEY:''}
 let port='0',child
-const start=async (on,editions='0')=>{
- child=cp.spawn(process.execPath,['local.mjs'],{env:{...env,PORT:port,FC_VIDEO_LAB_ENABLED:on,FC_LISTING_EDITIONS_ENABLED:editions},stdio:['ignore','pipe','pipe']})
+const start=async mode=>{
+ child=cp.spawn(process.execPath,['local.mjs'],{env:{...env,PORT:port,FLOW_PUBLIC_STATIC_DEMO:mode},stdio:['ignore','pipe','pipe']})
  const line=await new Promise((resolve,reject)=>{child.stdout.once('data',s=>resolve(String(s).trim()));child.once('exit',n=>reject(Error(String(n))));child.stderr.on('data',s=>console.log(s.toString().slice(0,115)))})
  port=new URL(line).port
  return line
@@ -29,63 +30,41 @@ const start=async (on,editions='0')=>{
 const stop=async()=>{if(child&&child.exitCode===null&&child.signalCode===null)await new Promise(r=>{child.once('exit',r);child.kill('SIGTERM')})}
 const el=s=>page.locator('#fc-content '+s).first()
 const title='.vl [data-bind="shot.title"]'
-const h='/#studio/12/amazon/'
+let h='/#studio/12/tiktok/'
 const orders=[]
 page.on('request',r=>{if(/\/(submit|suggest|generate|retry|reconcile)$/.test(r.url()))orders.push(r.url())})
 const visit=async (site,step)=>{await page.goto(site+h+step,{waitUntil:'domcontentloaded'});await page.waitForTimeout(950)}
 try{
- const address=await start('1')
+ const address=await start()
  await visit(address,5)
  await el(title).fill('Version before restart')
  await el('[data-vl-save]').click()
- await el('.vl-toast').waitFor()
+ await el('.vl-toast:not([hidden])').waitFor()
+ assert.match(await el('.vl-toast').innerText(),/分镜已保存/)
  await el(title).fill('Draft before restart')
  await page.waitForTimeout(830)
  await visit(address,6)
  await el('[data-v=adopt]').click()
- await page.waitForTimeout(720)
- assert.equal(await el('[data-v=adopt]').isDisabled(),true)
- await stop()
- await page.goto('about:blank')
- await start('0')
- await visit(address,5)
- assert.equal(await page.evaluate(()=>!!window.FCVideoLab),false)
- assert.equal(await page.locator('#fc-content .vl').count(),0)
- console.log('flag=0', (await el('#body').innerText()).slice(0,37))
- await visit(address,6)
- const video=el('.f31-film')
- assert.equal(await video.evaluate(async v=>{await v.play();v.pause();return v.duration}),22.125)
- const download=page.waitForEvent('download')
- await el('#body a[download]').click()
- assert.ok(fs.statSync(await (await download).path()).size>1000000)
- await visit(address,7)
- await el('[data-film-thumb]').click()
- await page.waitForTimeout(420)
- assert.equal(await el('#body video').evaluate(v=>v.duration),22.125)
- await stop()
- await page.goto('about:blank')
- await start('1')
- await visit(address,5)
- assert.equal(await el(title).inputValue(),'Draft before restart')
- console.log('flag=1',await el(title).inputValue(),await el('.vl-status').innerText())
- await visit(address,6)
- assert.ok(await el('[data-v=adopt]').isDisabled())
- console.log('adopted after restart',await el('[data-v=adopt]').innerText())
- assert.deepEqual(orders,[])
- console.log('same port restart 1 -> 0 -> 1 passed. model / order calls = 0')
- // Both public sources use the same owner, store and database throughout.
- for(const enabled of ['1','0','1']){
+ await el('[data-v=adopt]:disabled').waitFor()
+ const original=await el('.fr-review video').getAttribute('src')
+ for(const mode of ['0','1',undefined]){
    await stop()
    await page.goto('about:blank')
-   await start('1',enabled)
+   await start(mode)
+   h='/#studio/12/tiktok/'
    await visit(address,5)
-   if(enabled==='0'){
-     assert.equal(await el(title).inputValue(),'Draft before restart')
-     await visit(address,6)
-     assert.ok(await el('[data-v=adopt]').isDisabled())
-   }else if(!orders.length){
-     assert.equal(await page.locator('#fc-content .vl-tile').count(),6)
-     page.on('dialog',d=>d.accept())
+   assert.equal(await el(title).inputValue(),'Draft before restart')
+   await visit(address,6)
+   await el('[data-v=adopt]:disabled').waitFor()
+   assert.equal(await el('.fr-review video').getAttribute('src'),original)
+   assert.ok(await el('.fr-review video').evaluate(async v=>{await v.play();v.pause();return v.duration>0}))
+   const download=page.waitForEvent('download')
+   await el('.fr-tools a[download]').click()
+   assert.ok(fs.statSync(await (await download).path()).size>1000000)
+   h='/#studio/12/amazon/'
+   await visit(address,5)
+   assert.equal(await page.locator('#fc-content .vl-tile').count(),6)
+   if(!orders.length){
      await el('#primary').click()
      await el('[data-v=plan]').click()
      await el('[data-v=submit]').click()
@@ -97,8 +76,13 @@ try{
      assert.equal(await el('.fr-review video').evaluate(v=>v.duration),20)
      assert.ok(await el('[data-v=adopt]').isDisabled())
    }
+   await visit(address,7)
+   await el('[data-film-thumb]').click()
+   await page.waitForTimeout(420)
+   assert.equal(await el('#body video').evaluate(v=>v.duration),20)
+   console.log('restored both platforms, data mode',mode)
  }
  assert.deepEqual(orders.map(url=>url.split('/').pop()),['submit'])
- console.log('public source restart 1 -> 0 -> 1 restored draft, adoption and single local job')
+ console.log('PASS restart, draft, adoption and single local job')
 }finally{await stop()}
 }finally{await b.close()}

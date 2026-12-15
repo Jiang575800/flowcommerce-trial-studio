@@ -119,9 +119,14 @@ function sync(st){
  const title=promo&&window.FCPlan?.profile(product)?window.FCPlan.profile(product).name(editorEnglish()):productName(product);
  const leaf=FCTree.active;
  buyerVideoObserver?.disconnect();
- if(window.FCVideoLab)$s('[data-vl-save]')?.remove();
+ $s('[data-vl-save]')?.remove();
  if(!promo && window.FCVideoIteration && st.stage>=5){
   const local=engine.videoContext();
+  if(!leaf&&!asset)local.onAdopt=film=>{
+    if(!visible||locationState!==st||I().route!=='fc-listing')return;
+    if(engine.adoptFilm(film))saveSummary();
+    else I().notify(FCStoreListings.text('成片已采用，请刷新以同步商品草稿。','Video adopted. Refresh to sync the listing draft.'));
+  };
   const ctx=FCVideoIterationModel.sampleContext(product,platform,(leaf||asset)?'promotion':'listing',local);
   // A curated intake album already includes the main image. Keep all nine slots available.
   if(local.listingPhotos?.length)ctx.images=local.listingPhotos;
@@ -138,7 +143,7 @@ function sync(st){
    const mode=st.stage===5?'story':'film', native=body.querySelector(':scope > :not(.vi-panel)');
    body.dataset.viStage=mode;
    FCVideoIteration.mount(body,ctx,mode,native);
-   if(window.FCVideoLab&&mode==='story'){
+   if(mode==='story'){
     const save=document.createElement('button');
     save.dataset.vlSave='';save.type='button';save.textContent=editorText('保存分镜','Save storyboard');
     save.onclick=()=>FCVideoLab.footer(body,'save');
@@ -146,7 +151,7 @@ function sync(st){
    }
    if(st.stage===5){
     for(const field of native?.querySelectorAll('[data-shot], [data-act="shotUp"], [data-act="shotDown"]')||[])field.disabled=true;
-    $s('#primary').textContent=window.FCVideoLab?editorText('确认分镜，下一步','Confirm and continue'):editorText('下一步 · 视频成片','Next · Finished video');
+    $s('#primary').textContent=editorText('确认分镜，下一步','Confirm and continue');
     $s('#intro').textContent=editorText('查看原片分镜，或按商品卖点与制作要求修改下一版。','Review the original storyboard or revise it using the product highlights and production requirements.');
    }else{
     $s('#intro').textContent=editorText('查看成片、反馈或采纳当前版本。','Watch the finished video, give feedback, or adopt this version.');
@@ -391,7 +396,7 @@ function handle(e){
   e.preventDefault();e.stopImmediatePropagation();return FCTree.active?FCTree.back():engine.go(7);
  }
  if(window.FCVideoIteration && visible && locationState?.area==='listing' && locationState.stage===5){
-  if(a.id==='primary'){e.preventDefault();e.stopImmediatePropagation();return window.FCVideoLab?FCVideoLab.footer($s('#body'),'confirm'):engine.go(6);}
+  if(a.id==='primary'){e.preventDefault();e.stopImmediatePropagation();return FCVideoLab.footer($s('#body'),'confirm');}
   if(a.matches('[data-f31="generate"],[data-f31="preset"],[data-act="resetStory"],[data-lc-settings]')){
    e.preventDefault();e.stopImmediatePropagation();
    const editor=$s('#body .vi-panel');editor?.querySelector('[data-vi-act="open"]')?.click();

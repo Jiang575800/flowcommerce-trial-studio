@@ -4,21 +4,9 @@
 
 使用 Node.js 24，本地已验证 24.21.0。依赖由根目录的 package-lock.json 固定。使用 Node 自带的 TypeScript 类型擦除和 node:sqlite。FFmpeg、ffprobe 供拼接和媒体检测使用。完整检出后若尚无依赖，先在这个检出目录执行 `npm ci --ignore-scripts --cache .demo-data/cache`。
 
-正常启动时只有 `FC_VIDEO_LAB_ENABLED=1` 才加载新界面与新服务。未设置或值为 0 时仍走原有 `studio/video-iteration.js` 和 `server/video-generation.mjs`。未设置时，共用审片组件也支持原有视频服务。显式设为 `0` 可同时恢复原播放器与原服务，设为 `1` 使用 Video Lab 和共用审片组件。切换后重启本地服务并刷新页面。直接打开本地离线 HTML 继续使用离线路径。公开模式与开发模式分别由 `FLOW_PUBLIC_STATIC_DEMO=1` 和 `0` 控制。开关变更后重启自己的 Node 进程并刷新页面。使用构建产物时，构建和运行进程要使用相同的开关，切换后需重新构建 HTML。
+运行 `npm start` 和生产构建的 Node 服务均使用视频分镜、制作计划和审片时间线。离线 HTML 无法连接制作服务。隔离验收可运行 `node scripts/video-lab-preview.mjs`，打开 http://127.0.0.1:43386/ 。该命令清空制作凭据，使用独立目录 `.demo-data/video-preview/`。
 
-在视频 Worktree 运行以下命令即可在 127.0.0.1 的 43386 端口验收。此专用启动器清空模型凭据，使用公开模式，数据存放于 `.demo-data/video-preview/`。无需启动独立 Video Lab。
-
-```sh
-FC_VIDEO_LAB_ENABLED=1 node scripts/video-lab-preview.mjs
-```
-
-切换时只停止该命令对应的进程。在同一目录运行以下命令可恢复原功能。
-
-```sh
-FC_VIDEO_LAB_ENABLED=0 node scripts/video-lab-preview.mjs
-```
-
-再运行第一条命令即可恢复视频分支中的制作记录。停服前完成当前草稿保存。两套存储分别位于 `legacy/` 和 `production/`，后者包含 `lab.sqlite`、素材与视频文件。目录中的 `catalog.sqlite` 是独立的商品数据副本。常规 Node 服务可分别配置 `FLOW_VIDEO_DATA_DIR`、`FC_VIDEO_LAB_DATA_DIR` 和 `DEMO_DB_PATH`。同一制作目录只运行一个队列进程。保留原浏览器配置文件、HttpOnly 工作区 Cookie、应用工作区及原域名。清除站点数据或更换浏览器会进入另一工作区。备份时停服，完整复制专用数据目录，包含可能存在的 SQLite WAL 和相应素材文件。生产环境如需跨设备访问，应把浏览器工作区绑定到受认证的服务端租户。
+停服前完成当前草稿保存。两套存储分别位于 `legacy/` 和 `production/`，后者包含 `lab.sqlite`、素材与视频文件。目录中的 `catalog.sqlite` 是独立的商品数据副本。常规 Node 服务可分别配置 `FLOW_VIDEO_DATA_DIR`、`FC_VIDEO_LAB_DATA_DIR` 和 `DEMO_DB_PATH`。同一制作目录只运行一个队列进程。保留原浏览器配置文件、HttpOnly 工作区 Cookie、应用工作区及原域名。清除站点数据或更换浏览器会进入另一工作区。备份时停服，完整复制专用数据目录，包含可能存在的 SQLite WAL 和相应素材文件。生产环境如需跨设备访问，应把浏览器工作区绑定到受认证的服务端租户。
 
 ## 业务路径与数据归属
 
@@ -43,9 +31,9 @@ FC_VIDEO_LAB_ENABLED=0 node scripts/video-lab-preview.mjs
 
 ## FC-12 美国站两轮制作
 
-在隔离预览中打开店铺管理 → 商品上架 → 切换商品 → FC-12 → Amazon → 视频分镜。首次审阅六镜 V1，确认后查看计划并提交制作。审片时可以改写或清空首次提供的提包建议。记录意见仅返回分镜，仍要获取建议、决定是否接受、再次确认并提交制作。切换成片只改变审片对象，点击采用才更新详情页。
+从商品中心 → 商品上架 → 切换商品 → FC-12 → Amazon → 视频分镜进入。首次审阅六镜 V1，确认后查看计划并提交制作。审片意见初始为空，选镜、时间标记和播放位置互相独立。提交有效意见后回到分镜查看候选，拒绝保留原稿，接受后须再次确认分镜和制作计划。浏览成片不改变采用结果。
 
-- `server/video-lab/editions.mjs` 仅在 `FLOW_PUBLIC_STATIC_DEMO=1` 与 `FC_VIDEO_LAB_ENABLED=1` 同时满足时启用本地来源。`materials/editions.json` 中的商品键、原 ASIN、SKU、平台、用途、市场必须逐项相同。`FC_LISTING_EDITIONS_ENABLED=0` 并重启可单独恢复通用 Video Lab。恢复开关后原工作区的两轮记录仍在。生产模式、推广、其他商品与 TikTok 继续使用原有流程。
+- `server/video-lab/editions.mjs` 根据稳定商品 ID、原 ASIN、平台、用途与市场匹配 `materials/editions.json`。修改卖家 SKU 不改变归属。只有原版 V1 分镜可使用配对修订，其他商品、渠道和推广沿用各自的工作区。
 - `server/video-lab/materials/fc12-us-listing/case.json` 用 `revision.from_version` 和 `to_version` 指定版本，用 `shot_id` 对齐 `source_storyboard`、`film.shots` 和 `suggested_thumb_ms`。同目录 `media/V1.mp4` 和 `media/V2.mp4` 保留原始音轨和画面。服务端核验 ffprobe 元数据、SHA-256、时长和分镜切点。浏览器只请求当前工作区已经成功制作的成片。不要把该目录加入静态资源映射。
 - 实际选镜、审片原文、时间与最终提交要求分开保存。按两份完整分镜计算差异，仅 S5 有变化。锁定会阻止应用。时间区间左闭右开，按媒体时间定位 13.50 至 16.50 秒，S4 和 S6 分别保持 2500 和 3500 毫秒。成片已含字幕和音乐，无需再合成。手动编辑的分镜可以保存，内容无法对应完整成片时会阻止错误绑定。
 - `revision` 参与项目隔离。替换时保留原目录与版本记录，新建独立目录和版本号，更新入口并校验每份分镜、成片摘要、切点、选帧与测试。相册和商品事实依旧来自商品上架与 `fc12.json`。恢复先前的入口即可使用对应的工作成果。已提交的本地任务按分镜去重，刷新时接续。文件缺失或不匹配时，修复来源再重试原任务，禁止改走外部生成服务。
@@ -57,7 +45,7 @@ node tests/video-lab/listing-editions.browser.mjs http://127.0.0.1:43386/
 node tests/video-lab/switch.browser.mjs
 ```
 
-第二条命令自行启动子进程，分别检查界面开关和来源开关，并复查旧草稿、采纳记录和任务计数。回归原始 11 镜成片的 `film-review.browser.mjs` 与 `film-frames.browser.mjs` 时，用 `FC_LISTING_EDITIONS_ENABLED=0` 启动对应的预览进程。
+第二条命令在独立端口重启服务，检查数据模式切换、草稿、采纳记录和任务计数。回退时保留数据库和素材，按反向顺序撤销相关 Git 提交。
 
 ## 回归与合并
 

@@ -24,10 +24,9 @@ const replacements = [
   [
     '<script src="studio/bridge.js"></script>',
     '<script src="studio/video-iteration-model.js"></script>' +
-    // Explicit rollback restores the entire archived player as well as its service.
-    (process.env.FC_VIDEO_LAB_ENABLED === '0' ? '' :
-      ['review-model','review-titles','review-frames','review'].map(name => '<script src="studio/video-lab/'+name+'.js"></script>').join('')) +
-    '<script src="studio/video-iteration.js"></script><script src="studio/bridge.js"></script>'
+    ['review-model','review-titles','review-frames','review','model','board','film','controller']
+      .map(name => '<script src="studio/video-lab/'+name+'.js"></script>').join('') +
+    '<script src="studio/bridge.js"></script>'
   ],
   [
     "bridge.a={\n sync(items)",
@@ -70,10 +69,6 @@ export async function composeStudio(html) {
   for (const [old, replacement] of replacements) {
     if (!html.includes(old) || html.indexOf(old)!==html.lastIndexOf(old)) throw Error('Cannot uniquely locate native selection view in the integrated HTML.');
     html=html.replace(old,()=>replacement);
-  }
-  if (process.env.FC_VIDEO_LAB_ENABLED === '1') {
-    const video = ['model','board','film','controller'].map(name => '<script src="studio/video-lab/'+name+'.js"></script>').join('');
-    html = html.replace('<script src="studio/video-iteration.js"></script>',video);
   }
   // The store-scoped dashboard only consumes UCI transactions on “View sales example”.
   return composeMonitor(connectListingRoute(connectHomeEntry(html)), {lazyRetail: true});

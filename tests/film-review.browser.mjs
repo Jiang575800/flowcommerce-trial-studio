@@ -18,6 +18,21 @@ await page.route('**/*', route => {
 });
 
 
+// Seed a genuine saved adoption in the pre-edition workspace of this test browser.
+async function restorePriorProduction(){
+  await part('.vl').waitFor()
+  await page.waitForFunction(()=>window.FCVideoLab && window.FCHub?.current?.n===12)
+  await page.evaluate(async()=>{
+    const product=FCHub.current
+    const ctx=FCVideoIterationModel.sampleContext(product,'amazon','listing')
+    const scope=FCVideoLab.identity(ctx)
+    delete scope.listing
+    const state=await FCVideoLab.request(scope,'state',{film:FCVideoLab.film(ctx)})
+    await FCVideoLab.request(scope,'adopt',{id:state.current[0],confirmed:true})
+  })
+  await page.reload()
+  await click('[data-v=history]')
+}
 const all = selector => page.locator('#fc-content '+selector)
 const part = selector => all(selector).first()
 const shot = n => part('.fr-shot:nth-child('+n+')')
@@ -32,6 +47,7 @@ const waitForVideo = async () => {
 try {
   for (const [platform,count,dimensions] of [['tiktok',10,[1080,1920]],['amazon',11,[1920,1080]]]) {
     await page.goto(base+'#studio/12/'+platform+'/6')
+    if(platform==='amazon')await restorePriorProduction()
     await part('.fr-shot:nth-child('+count+')').waitFor()
     await waitForVideo()
     await part('.fr-review').evaluate(e=>e.scrollIntoView({block:'center'}))
@@ -66,6 +82,7 @@ try {
   assert.equal(await text('.fr-now'),'00:12.00')
   await click('.fr-mark')
   await click('.fr-multi')
+  await shot(5).click()
   await shot(6).click()
   await click('.fr-multi')
   const note='拉近网袋和瓶口的画面，让收纳动作看得更清楚。'
@@ -81,10 +98,10 @@ try {
   assert.equal(await text('.fr-tag'),'00:12.00')
   assert.equal(await input.inputValue(),note)
   await click('.fr-save')
-  await page.waitForURL('**/#studio/12/amazon/5')
+  await part('[data-v=goFilm]').waitFor()
   await page.locator('#fc-content textarea[data-bind=note], #fc-content textarea[data-vi-field=feedback]').first().waitFor({state:'attached'})
   assert.ok(await all('textarea').evaluateAll((areas,n)=>areas.some(a=>a.value.includes(n)),note))
-  await click('[data-step="6"]')
+  await click('[data-v=goFilm]')
   await part('.fr-history button').waitFor()
   assert.ok((await text('.fr-history')).includes(note))
   await click('.fr-history button')
@@ -92,14 +109,16 @@ try {
   await click('.fr-mark')
   await click('.fr-tag')
   assert.ok(await part('.fr-tag').isHidden())
+  await click('.fr-multi')
+  await shot(1).click()
   await click('.fr-clear')
   await shot(1).click()
-  assert.equal(await text('.fr-linked'),'镜头 01')
+  assert.equal(await text('.fr-linked'),'已选 0 个镜头')
   await input.fill('调整开场')
   await shot(2).click()
-  assert.equal(await text('.fr-linked'),'镜头 01')
+  assert.equal(await text('.fr-linked'),'已选 0 个镜头')
   await input.fill('')
-  await click('.fr-clear')
+  assert.ok(await part('.fr-clear').isHidden())
   for (const width of [1280,750,640,390,320]) {
     await page.setViewportSize({width,height:844})
     await part('.fr-save').evaluate(e=>e.scrollIntoView({block:'end'}))

@@ -17,13 +17,11 @@ import {fileUrl,fail,project,snapshot,update} from './library.mjs'
 const index=new URL('./materials/editions.json',import.meta.url)
 const json=url=>JSON.parse(readFileSync(url,'utf8'))
 const catalog=json(index)
-const enabled=()=>process.env.FLOW_PUBLIC_STATIC_DEMO==='1'&&process.env.FC_VIDEO_LAB_ENABLED==='1'&&
-  process.env.FC_LISTING_EDITIONS_ENABLED!=='0'
 const fields=['product','platform','entry','sku','original_asin','market']
 export function editionFor(scope,listing){
-  if(!enabled()||!scope||!listing)return
+  if(!scope||!listing)return
   const identity={...scope,sku:listing.sku,original_asin:listing.original,market:listing.market}
-  const row=catalog.find(r=>fields.every(k=>r[k]===identity[k]))
+  const row=catalog.find(r=>fields.every(k=>k==='sku'||r[k]===identity[k]))
   if(!row)return
   return readEdition(row)
 }
@@ -63,7 +61,7 @@ function media(ed,v){
 }
 export function editionPath(p,video){
   const row=catalog.find(r=>r.revision===project(p).edition)
-  if(!row||!enabled())fail('NOT_FOUND',404)
+  if(!row)fail('NOT_FOUND',404)
   const ed=readEdition(row), version=[ed.first,ed.next].find(v=>v.version===video.version)
   if(!version||video.sha256!==version.film.sha256||get(p,'run',video.run_id).video_id!==video.video_id)fail('NOT_FOUND',404)
   return media(ed,version).path
@@ -74,7 +72,7 @@ const locked=(b,ids)=>ids.some(id=>b.locked_shot_ids.includes(id)||b.locked_fiel
 function checkInput(ed,input){
   const t=input.target
   if(t.market!==ed.scope.market||t.platform!==ed.scope.platform||t.purpose!==ed.scope.entry||
-     input.product_info.sku!==ed.scope.sku||input.product_info.asin!==ed.scope.original_asin)fail('SOURCE_MISMATCH')
+     input.product_info.asin!==ed.scope.original_asin)fail('SOURCE_MISMATCH')
 }
 export function saveCut(p,ed,d,activate){
   return atomic(()=>{
@@ -96,18 +94,25 @@ export function saveCut(p,ed,d,activate){
 }
 
 function candidate(ed,b){
-  // Preserve any unrelated manual edits when proposing the changed shots.
-  const creative=structuredClone(b.creative)
-  for(const id of ed.ids){
-    const shot=creative.shots.find(s=>s.shot_id===id)
-    const before=ed.first.source_storyboard.shots.find(s=>s.shot_id===id)
-    if(!same(shot,before))fail('CUT_MISMATCH')
-    Object.assign(shot,structuredClone(ed.next.source_storyboard.shots.find(s=>s.shot_id===id)))
-  }
+  // The cut is inseparable from its original storyboard. Never overlay it on a custom script.
+  if(versionOf(ed,b)!==ed.first)fail('CUT_MISMATCH')
+  const creative=structuredClone(ed.next.source_storyboard)
   const changes=differences(b.creative,creative)
   if(!same([...new Set(changes.flatMap(c=>c.shot_ids))],ed.ids))fail('SOURCE_MISMATCH')
   validateCut(creative,get(b.project_id,'input',b.input_id).input)
   return {creative,changes}
+}
+
+// A review records the merchant's scope verbatim. Only the catalogue determines the diff.
+export function reviewCut(p,ed,feedback){
+  const {board_id,video_id,feedback_id,shot_ids,at_ms}=feedback
+  const b=get(p,'board',board_id)
+  if(versionOf(ed,b)!==ed.first||get(p,'video',video_id).version!==ed.first.version)return
+  const row=project(p)
+  update(p,{active:board_id,draft:null,revision:row.revision+1,
+    ...(row.active===board_id?{}:{approved:null,lastPlan:null})})
+  suggestCut(p,ed,{board:board_id,hash:b.content_hash,feedback:feedback_id,key:feedback_id,
+    scopeEdit:{feedback:feedback.feedback,shot_ids,at_ms,video_id}})
 }
 
 export function suggestCut(p,ed,d){
@@ -260,8 +265,7 @@ export function cutState(p,ed,preset,boards){
   })
   const videos=all(p,'video').map(v=>({
     id:v.video_id,board:v.board_id,version:v.version,time:v.created_at,src:fileUrl(p,'movie',v.video_id),
-    duration:v.measured_ms/1000,shots:v.shots,w:v.w,h:v.h,fps:v.fps,sha256:v.sha256,audio:v.audio,
-    reviewPrompt:v.version===ed.first.version&&!all(p,'feedback',v.video_id).length?ed.edit.feedback:undefined
+    duration:v.measured_ms/1000,shots:v.shots,w:v.w,h:v.h,fps:v.fps,sha256:v.sha256,audio:v.audio
   }))
   const plan=pointer&&get(p,'plan',pointer.id)
   const summary=plan&&{plan_id:plan.plan_id,board_id:plan.board_id,version:plan.version,

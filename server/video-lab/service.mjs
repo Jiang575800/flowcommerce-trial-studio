@@ -1,6 +1,6 @@
 import {release} from './catalogue.mjs'
 import {validateCut} from './contracts/creative.ts'
-import {editionFor,editionPath,saveCut,suggestCut,acceptCut,planCut,submitCut,cutState} from './editions.mjs'
+import {editionFor,editionPath,reviewCut,saveCut,suggestCut,acceptCut,planCut,submitCut,cutState} from './editions.mjs'
 import {readListingImage} from '../listing-assets.mjs'
 import {randomBytes} from 'node:crypto'
 import {createReadStream,statSync} from 'node:fs'
@@ -13,7 +13,7 @@ import {startStory,recoverStories} from './core/workflow/storyOperations.ts'
 import {recover} from './core/workflow/queue.ts'
 import {review} from './core/workflow/review.ts'
 import {filePath} from './core/media/files.ts'
-import {workspace,owned,project,update,snapshot,inputs,materials,register,imageFile,fail,resource} from './library.mjs'
+import {workspace,hasHistory,owned,project,update,snapshot,inputs,materials,register,imageFile,fail,resource} from './library.mjs'
 import {approve,approved,production,compile,submit} from './production.mjs'
 
 recoverStories()
@@ -56,7 +56,7 @@ async function action(p,name,d,ed){
     if(board.source==='deepseek'&&!accepted.includes(board.board_id))accepted.push(board.board_id)
     update(p,{active:board.board_id,draft:null,revision,links,accepted})
   }
-  // The provider is chosen by trusted catalogue and environment, never by a
+  // The provider is chosen by trusted catalogue, never by a
   // model parameter. Fail closed: a missing master cannot place a paid order.
   if(ed){
     switch(name){
@@ -164,12 +164,15 @@ async function action(p,name,d,ed){
         if(adopting)update(p,{adopted_video_id:archive.id})
         else {
           const {at_ms,feedback,shot_ids}=d.body
-          if(!feedback?.trim()||!Number.isSafeInteger(at_ms)||at_ms<0||at_ms>Math.ceil(archive.duration*1000)+50||
+          if(!feedback?.trim()||(at_ms!==undefined&&(!Number.isSafeInteger(at_ms)||at_ms<0||at_ms>Math.ceil(archive.duration*1000)+50))||
              !shot_ids.every(id=>archive.shots.some(s=>s.shot_id===id)))fail('FEEDBACK_TIME')
           insert('feedback',{project_id:p,video_id:d.id,board_id:archive.id,at_ms,feedback,shot_ids,
             feedback_id:uid('feedback'),created_at:now()},d.id)
         }
-      }else await review(ctx,d.id,adopting?{confirmed:true}:d.body,adopting)
+      }else{
+        const result=await review(ctx,d.id,adopting?{confirmed:true}:d.body,adopting)
+        if(ed&&!adopting)reviewCut(p,ed,result)
+      }
       break
     }
     default:fail('UNKNOWN',404)
@@ -216,6 +219,7 @@ export async function handle(request) {
     const ed=editionFor(data.scope,data.listing)
     const scope=workspace(owner,data.scope,ed?.id)
     const result=await action(scope,name,data,ed)
+    if(ed&&name==='state')result.hasHistory=hasHistory(owner,data.scope)
     if(result.operations)result.dismissed=project(scope).dismissed||[]
     return Response.json(result,{headers})
   } catch(e) {

@@ -7,8 +7,6 @@ import {syncBuiltinESMExports} from 'node:module'
 import {cleanup} from './fixture.ts'
 import {validateCreative} from '../../server/video-lab/contracts/creative.ts'
 
-process.env.FC_VIDEO_LAB_ENABLED='1'
-process.env.FLOW_PUBLIC_STATIC_DEMO='1'
 const {handle}=await import('../../server/video-lab/service.mjs')
 const {all}=await import('../../server/video-lab/core/storage/db.ts')
 after(cleanup)
@@ -67,6 +65,12 @@ test('完整审片、两次确认、请求防重、拒绝与复用，不触发�
   assert.equal(c.s.runs.length,1)
   assert.equal(c.s.videos[0]?.version,'V1')
   const one=c.s.videos[0]
+  assert.ok(!JSON.stringify(c.s).includes('提包那一镜'))
+  await c.send('feedback',{id:one.id,body:{board_id:base.board,shot_ids:[],feedback:'  画面更自然  '}})
+  assert.equal(c.s.feedback[0].at_ms,undefined)
+  assert.deepEqual(c.s.proposals[0].scope.shot_ids,[])
+  assert.equal(c.s.proposals[0].scope.feedback,'  画面更自然  ')
+  assert.deepEqual(c.s.proposals[0].patch.target_shot_ids,['S5'])
   await c.send('adopt',{id:one.id,confirmed:true})
   for(const [at_ms,shot] of [[13490,'S4'],[13500,'S5'],[16490,'S5'],[16500,'S6']] as const){
     await c.send('feedback',{id:one.id,body:{board_id:base.board,at_ms,shot_ids:['S1'],feedback:'开场亮一点'}})
@@ -122,24 +126,30 @@ test('完整审片、两次确认、请求防重、拒绝与复用，不触发�
 
 test('来源与作用域隔离，已有通用草稿和旧版均保留',async()=>{
   const c=await client(),p=c.s.p
-  for(const extra of [{listing:{...listing,market:'JP'}},{listing:{...listing,sku:'FC-1'}},
+  assert.equal((await c.send('state',{listing:{...listing,sku:'My revised SKU'}})).p,p)
+  for(const extra of [{listing:{...listing,market:'JP'}},
     {listing:{...listing,original:'B08NC27SN'}},{scope:{...scope,product:'other'}},
     {scope:{...scope,platform:'tiktok'}},{scope:{...scope,entry:'promotion'}}]){
     assert.ok(!(await c.send('state',extra)).exactTiming)
   }
   for(const key of ['workspace','shop','variant'])assert.notEqual((await c.send('state',{scope:{...scope,[key]:'other'}})).p,p)
-  for(const key of ['FC_LISTING_EDITIONS_ENABLED','FLOW_PUBLIC_STATIC_DEMO','FC_VIDEO_LAB_ENABLED']){
-    process.env[key]='0'
-    try{
-      await c.send('state')
-      assert.equal(c.s.preset.creative.shots.length,3)
-      await c.send('draft',{draft:{note:'old'}})
-    }finally{process.env[key]='1'}
-    await c.send('state')
-    assert.equal(c.s.p,p)
-    assert.ok(!c.s.draft)
-    assert.equal((await c.send('state',{listing:null})).draft.note,'old')
-  }
+  await c.send('state',{listing:null})
+  assert.equal(c.s.preset.creative.shots.length,3)
+  await c.send('draft',{listing:null,draft:{note:'old'}})
+  await c.send('state')
+  assert.equal(c.s.p,p)
+  assert.ok(!c.s.draft)
+  assert.equal((await c.send('state',{listing:null})).draft.note,'old')
+})
+
+test('自由修改的分镜不能取得定稿候选或使用成片',async()=>{
+  const c=await client()
+  const creative=structuredClone(c.creative)
+  creative.shots[1].title='另一份镜头'
+  await c.save([],{creative})
+  assert.equal(c.s.canProduce,false)
+  await c.send('suggest',{...c.board(),authorized:true,key:randomUUID(),scopeEdit:{feedback:'调整'}},'CUT_MISMATCH')
+  assert.equal(c.s.proposals.length,0)
 })
 
 test('锁定仍能查看建议，禁止越过锁定和并发草稿检查',async()=>{

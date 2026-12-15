@@ -14,8 +14,13 @@ import {storeImage,localFile} from './core/media/assets.ts'
 const key=z.string().min(1).max(250)
 const Scope=z.strictObject({workspace:key,shop:key,product:key,variant:key,
   platform:z.enum(['amazon','tiktok']),entry:z.enum(['listing','promotion'])})
-export const root=fileURLToPath(new URL(existsSync(new URL('../../studio/',import.meta.url))?'../../':'../../../public/',import.meta.url))
+export const root=fileURLToPath(new URL(existsSync(new URL('../../studio/thumbs/',import.meta.url))?'../../':'../../../public/',import.meta.url))
 export const fail=(code,status=409)=>{throw new Problem(code,code,null,status)}
+export function hasHistory(owner,raw) {
+  const scope=parse(Scope,raw), p='project_'+hash({owner,scope,edition:undefined})
+  const [row]=all(p,'project')
+  return !!(row&&(row.active||row.draft||row.adopted_video_id||all(p,'feedback').length||all(p,'video').length))
+}
 export function workspace(owner,raw,edition) {
   const scope=parse(Scope,raw), p='project_'+hash({owner,scope,edition})
   if(!all(p,'project').length) insert('project',{project_id:p,scope,owner,edition,created_at:now(),

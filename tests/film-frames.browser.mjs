@@ -18,6 +18,21 @@ await page.route('**/*', route => {
 });
 
 
+// Seed a genuine saved adoption in the pre-edition workspace of this test browser.
+async function restorePriorProduction(){
+  await part('.vl').waitFor()
+  await page.waitForFunction(()=>window.FCVideoLab && window.FCHub?.current?.n===12)
+  await page.evaluate(async()=>{
+    const product=FCHub.current
+    const ctx=FCVideoIterationModel.sampleContext(product,'amazon','listing')
+    const scope=FCVideoLab.identity(ctx)
+    delete scope.listing
+    const state=await FCVideoLab.request(scope,'state',{film:FCVideoLab.film(ctx)})
+    await FCVideoLab.request(scope,'adopt',{id:state.current[0],confirmed:true})
+  })
+  await page.reload()
+  await click('[data-v=history]')
+}
 const all = selector => page.locator('#fc-content '+selector)
 const part = selector => all(selector).first()
 const shot = n => part('.fr-shot:nth-child('+n+')')
@@ -39,6 +54,7 @@ await page.route(/\/api\/video-generation\/(listing\/amazon\/[^/]+|lab\/state)$/
   const response=await route.fetch()
   const data=await response.json()
   lab=route.request().url().endsWith('/lab/state')
+  if(data.exactTiming)return route.fulfill({response,json:data})
   for(const [id,initial] of specs) {
     const platform=revision>1&&id==='first'?'TikTok':initial
     const src='成片与分镜/media/12-'+platform+'.mp4'
@@ -97,6 +113,7 @@ const waitFrames=async()=>{
 }
 const open=async()=>{
   await page.goto(base+'#studio/12/amazon/6')
+  await restorePriorProduction()
   await part('.fr-tools select option[value=first]').waitFor({state:'attached'})
   await waitForVideo()
   await part('.fr-review').evaluate(e=>e.scrollIntoView({block:'center'}))
@@ -131,11 +148,13 @@ try{
   assert.equal((await counters()).blobs,6)
   assert.ok((await counters()).revoke>=6)
   await page.reload()
+  await click('[data-v=history]')
   await choose('first')
   assert.deepEqual(await waitFrames(),sizes)
   assert.equal((await counters()).blobs,0)
   revision++
   await page.reload()
+  await click('[data-v=history]')
   await choose('first')
   assert.ok((await waitFrames()).every(([w,h])=>h===416&&w<h))
   assert.equal(await video.evaluate(v=>v.videoHeight),1920)
@@ -154,7 +173,8 @@ try{
   assert.equal(await all('.fr-picture img[src]').count(),0)
   await shot(2).click()
   await click('.fr-mark')
-  assert.equal(await text('.fr-linked'),'镜头 02')
+  assert.equal(await text('.fr-linked'),'已选 0 个镜头')
+  assert.equal(await text('.fr-tag'),await text('.fr-now'))
   await click('.fr-play')
   await page.waitForTimeout(220)
   assert.ok(await video.evaluate(v=>!v.paused))

@@ -74,7 +74,7 @@
 .fr-review .fr-picture.fr-unavailable:has(img:not([src])):before {content:"—"}
 .fr-review .fr-picture:after {content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #1515150c}
 .fr-review .fr-shot:hover .fr-picture {box-shadow:0 0 0 1.5px white,0 0 0 3px #dedee1}
-.fr-review .fr-sheet .fr-shot[aria-current] .fr-picture {box-shadow:0 0 0 1.5px white,0 0 0 3.5px #171717}
+.fr-review .fr-sheet .fr-shot[aria-current] .fr-picture {box-shadow:0 3px 0 #777}
 .fr-review .fr-sheet .fr-shot[aria-current] {font-weight:700;color:#171717}
 .fr-review .fr-check {display:none;position:absolute;right:3px;top:3px;width:16px;height:16px;background:white;box-shadow:0 0 0 1px #bcbcc0;border-radius:50%;align-items:center;justify-content:center}
 .fr-review :is(.fr-choosing,.fr-picked) .fr-check {display:flex}

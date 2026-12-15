@@ -45,7 +45,7 @@ await Promise.all([
     " let p;try {p = decodeURIComponent(new URL(request.url).pathname)} catch {return new Response(null,{status:400})}",
     " if(p.startsWith('/api/video-generation/')){",
     "   if(typeof process==='undefined' || !process.versions?.node) return Response.json({error:'视频生成需要 Node 服务。'},{status:503});",
-    "   if(process.env.FC_VIDEO_LAB_ENABLED==='1' && p.startsWith('/api/video-generation/lab/')) return (await import('./server/video-lab/service.mjs')).handle(request);",
+    "   if(p.startsWith('/api/video-generation/lab/')) return (await import('./server/video-lab/service.mjs')).handle(request);",
     "   serveVideo ??= (await import('./server/video-generation.mjs')).createVideoGenerationHandler();",
     "   return (await serveVideo(request,{...process.env,...env})) ?? new Response(null,{status:404});",
     " }",

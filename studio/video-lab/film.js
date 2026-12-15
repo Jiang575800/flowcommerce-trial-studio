@@ -54,7 +54,7 @@
       ${btn('retry',t('重试制作','Retry production'),s.runs.indexOf(run)+':assembly')}</div>`
     if(run?.status==='resolving')return header+`<p role="status">${t('正在核对画面、字幕与音轨…','Checking video, captions and audio…')}</p>`
     if(!plan||plan.board_id!==b.board_id)return header+`<div class="vl-line"><small>${t('分镜已确认，请核对本次制作内容。','Storyboard confirmed. Review your production details.')}</small>
-      ${btn('plan',t('查看生成计划','Preview plan'),'','dark')}</div>`
+      ${btn('plan',t('查看制作计划','Preview plan'),'','dark')}</div>`
     const list=plan.parts.map(part=>{
       const i=shots.findIndex(s=>s.shot_id===part.shots[0])
       return `<div class="vl-cut-item"><small>${pad(i)}</small><span>${e(shots[i].title)}</span>
@@ -83,7 +83,7 @@
       </div>
       ${!v.trial&&s.videos.some(f=>!f.trial)?`<details><summary>${t('指定需要重新制作的镜头','Force regeneration for selected shots')}</summary>
         <div class="vl-actions">${shots.map((s,i)=>check('force',i,v.force?.includes(s.shot_id),e(shotLabel(s,i)),b.locked_shot_ids.includes(s.shot_id))).join('')}</div></details>`:''}
-      <div class="vl-line"><small>${t('先核对可复用的片段。查看计划不收费。','Preview the plan and reusable clips at no cost.')}</small>${btn('plan',t('查看生成计划','Preview plan'))}</div>
+      <div class="vl-line"><small>${t('先核对可复用的片段。查看计划不收费。','Preview the plan and reusable clips at no cost.')}</small>${btn('plan',t('查看制作计划','Preview plan'))}</div>
       ${plan(v,b,model)}`
   }
   function collection(v){
@@ -131,7 +131,7 @@
       <textarea rows="2" data-review aria-label="${t('修改意见','Review notes')}" placeholder="${t('描述需要调整的画面或动作','Describe the changes needed')}">${e(v.comment)}</textarea>
       <div class="vl-line">
         ${btn('feedback',t('记录意见，返回分镜','Save feedback and revise'))}</div>`}
-      ${v.state.feedback.filter(r=>r.video_id===f.id).map(r=>`<p>${sec(r.at_ms)} s　${e(r.feedback)}</p>`).join('')}</section>`
+      ${v.state.feedback.filter(r=>r.video_id===f.id).map(r=>`<p>${r.at_ms==null?'':sec(r.at_ms)+' s　'}${e(r.feedback)}</p>`).join('')}</section>`
   }
   function listingTools(v,f) {
     const adopted=f.id===v.state.adopted
@@ -142,7 +142,7 @@
         ${btn('source',t('查看对应分镜','Source shots'))}
         ${btn(v.state.exactTiming?'editSource':'goStory',t('修改分镜','Edit storyboard'))}
         ${btn('make',v.state.exactTiming?t('查看制作计划','View production plan'):t('制作新版本','New version'))}
-        ${f.trial?'':btn('adopt',adopted?t('已采用','Adopted'):t('采用并在详情页展示','Use on product page'),'','dark',adopted)}
+        ${f.trial?'':btn('adopt',adopted?t('已采用','Adopted'):t('采用成片','Adopt video'),'','dark',adopted)}
       </div>
       <div class="fr-meta"><span data-review-info></span>${f.music?'<span>'+e(f.music)+'</span>':''}</div>`
   }
@@ -151,8 +151,8 @@
     const cues=f.board&&!f.shots?byId(v,f.board).creative.subtitles:[]
     const root=v.host.querySelector('[data-review-slot]')
     if(!shots.length||!media(f.src))return
-    R.mount(root,{film:f,shots,scope:v.scope,resume:v.seekTo,reviewPrompt:f.reviewPrompt,exactTiming:v.state.exactTiming,
-      notes:v.state.feedback.filter(n=>n.video_id===f.id).map(n=>({atMs:n.at_ms,text:n.feedback})),
+    R.mount(root,{film:f,shots,scope:v.scope,resume:v.seekTo,
+      notes:v.state.feedback.filter(n=>n.video_id===f.id).map(n=>({atMs:n.at_ms,ids:n.shot_ids,text:n.feedback})),
       onTime:time=>v.seekTo=time,
       metadata:video=>{
         const w=video.videoWidth,h=video.videoHeight
@@ -197,7 +197,7 @@
         <div class="vl-actions"><a href="${media(f.src)}" download="${e(v.ctx.product.sku||'video')}-${v.ctx.platform}.mp4">${t('下载 MP4','Download MP4')}</a>
           ${btn('source',t('查看对应分镜','Source shots'))}</div>
         <div class="vl-actions">${btn('goStory',t('修改分镜','Edit storyboard'))}${btn('make',t('制作新版本','New version'))}</div>
-        ${f.trial?'':btn('adopt',adopted?t('已采用','Adopted'):v.ctx.entry==='listing'?t('采用并在详情页展示','Use on product page'):t('采用为推广素材','Use for promotion'),'','dark',adopted)}
+        ${f.trial?'':btn('adopt',adopted?t('已采用','Adopted'):v.ctx.entry==='listing'?t('采用成片','Adopt video'):t('采用为推广素材','Use for promotion'),'','dark',adopted)}
       </div></section>${jobs(v)}${plan}${review(v,f)}`
   }
   function player(v){
@@ -231,15 +231,18 @@
   async function feedback(v,f,record){
     const comment=record?.text??v.comment
     if(!comment?.trim())throw Error('NO_REQUEST')
-    const time=record?.atMs??v.mark??Math.round(v.host.querySelector('video').currentTime*1000)
-    const body={board_id:f.board||f.id,at_ms:time,shot_ids:record?.shotIds||v.marked||[],feedback:v.state.exactTiming?comment:comment.trim()}
+    const time=record?record.atMs:v.mark??undefined
+    const body={board_id:f.board||f.id,at_ms:time,shot_ids:record?.shotIds||v.marked||[],feedback:comment}
     if(f.board&&v.state.draft&&!confirm(t('从此成片对应的分镜继续？当前草稿将被替换。','Continue from the source storyboard and replace the current draft?')))return false
     await L.change(v,'feedback',{body,id:f.id})
+    if(v.state.proposals.some(q=>q.status==='pending'&&q.feedback_id===v.state.feedback[0]?.feedback_id)){
+      return v.go('story')
+    }
     if(f.board)L.use(v,L.load(v,f.board))
     const d=v.edit
     const shots=source(v,f)
     const numbers=shots.flatMap((s,i)=>body.shot_ids.includes(s.shot_id)?[pad(i)]:[])
-    const note=version(v,f)+' · '+(listing(v)?listing(v).clock(time/1000):sec(time)+' s')+(numbers.length?' · '+t('镜头 ','Shots ')+numbers.join(', '):'')+'　'+body.feedback
+    const note=version(v,f)+(time==null?'':' · '+(listing(v)?listing(v).clock(time/1000):sec(time)+' s'))+(numbers.length?' · '+t('镜头 ','Shots ')+numbers.join(', '):'')+'　'+body.feedback
     d.review=note
     d.note=v.state.exactTiming?body.feedback:f.shots&&d.source!==f.id?t('以下意见针对所选成片。请按内容定位，镜头序号以来源视频为准。','Use the visual description to locate the change. Numbers refer to the source film.')+' '+note:note
     d.reviewSource={film:f.id,board:f.board||f.id,editing:d.board||v.state.preset.revision,at:time,shots:body.shot_ids}
@@ -283,14 +286,13 @@
         video.pause()
         v.mark=Math.round(video.currentTime*1000)
         v.host.querySelector('[data-mark]').textContent=sec(v.mark)+' s'
-        v.marked=source(v,f).filter(s=>position(s)<=video.currentTime&&position(s,true)>video.currentTime).map(s=>s.shot_id)
-        const checks=v.host.querySelectorAll('[data-v-check=markShot]')
-        checks.forEach((el,i)=>el.checked=v.marked.includes(source(v,f)[i].shot_id))
         return
       }
       case 'feedback':return feedback(v,f)
       case 'adopt':
         await L.change(v,'adopt',{id:f.id,confirmed:true})
+        if(!v.history&&v.host.isConnected&&v.ctx.entry==='listing'&&v.state.adopted===f.id)
+          v.ctx.intake?.onAdopt?.({id:f.id,src:f.src,version:f.version,shots:source(v,f).length})
         break
       case 'make':{
         const block=v.host.querySelector('[data-open=making]')

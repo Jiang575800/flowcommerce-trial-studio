@@ -5,7 +5,6 @@ import {createVideoGenerationHandler, videoGenerationBodyLimit} from './video-ge
 // Used by both Node entry points, including the public CloudBase demo.
 export function createVideoHttpHandler(options) {
   const handle = createVideoGenerationHandler(options);
-  const lab = process.env.FC_VIDEO_LAB_ENABLED==='1' ? import('./video-lab/service.mjs') : null;
   return async function serveVideo(req, res) {
     if (!req.url?.startsWith('/api/video-generation/')) return false;
     const controller = new AbortController();
@@ -17,7 +16,7 @@ export function createVideoHttpHandler(options) {
       return true;
     };
     try {
-      const useLab = lab && req.url.startsWith('/api/video-generation/lab/');
+      const useLab = req.url.startsWith('/api/video-generation/lab/');
       const limit = useLab ? 34*1024*1024 : videoGenerationBodyLimit(new URL(req.url, 'http://localhost').pathname);
       const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
       if (hasBody && Number(req.headers['content-length']) > limit) {
@@ -42,7 +41,7 @@ export function createVideoHttpHandler(options) {
         method: req.method, headers: req.headers, signal: controller.signal,
         body: hasBody ? Buffer.concat(chunks) : undefined,
       });
-      const response = useLab ? await (await lab).handle(request) : await handle(request, process.env);
+      const response = useLab ? await (await import('./video-lab/service.mjs')).handle(request) : await handle(request, process.env);
       if (!response) return fail(404, '视频接口不存在。');
       res.writeHead(response.status, Object.fromEntries(response.headers));
       if (response.body) await pipeline(Readable.fromWeb(response.body), res);

@@ -130,7 +130,7 @@
       <div class="vl-content">
         <div class="vl-line"><b>${t('镜头','Shot')} ${pad(i)}</b>
           <div class="vl-actions">${btn('lock',locked?t('解锁','Unlock'):t('锁定','Lock'))}
-            ${btn('ai',t('AI 修订','AI revision'),'','dark',locked&&!v.state.exactTiming)}</div></div>
+            ${btn('ai',v.state.exactTiming?t('修订分镜','Revise storyboard'):t('AI 修订','AI revision'),'','dark',locked&&!v.state.exactTiming)}</div></div>
         <fieldset ${locked?'disabled':''}>
           <div class="vl-pair">${field(t('镜头名称','Shot name'),'shot.title',clean(s.title))}
             ${number(t('时长（秒）','Seconds'),'length',s.duration_ms,1,v.state.exactTiming ? .001 :1)}</div>
@@ -164,8 +164,9 @@
       const i=c.shots.findIndex(s=>s.shot_id===id)
       const rows=q.changes.filter(row=>row.shot_ids.includes(id))
       const actions=rows.find(row=>row.path.endsWith('.beats'))
-      const details=rows.filter(r=>r!==actions)
-      const column=(side,label)=>`<div><b>${label}</b>
+      const title=rows.find(row=>row.path.endsWith('.title'))
+      const details=rows.filter(r=>r!==actions&&r!==title)
+      const column=(side,label)=>`<div><b>${label}</b><p>${e(title?.[side]||c.shots[i].title)}</p>
         ${actions?.[side].map(b=>`<div class="vl-compare-beat"><small>${sec(b.at_ms)} s</small><span>${e(b.action)}</span></div>`).join('')||''}</div>`
       return `<div class="vl-line"><strong>${t('镜头','Shot')} ${pad(i)} · ${e(c.shots[i].title)}</strong>
         <small>${t('其余镜头保持不变','Other shots unchanged')}</small></div>
@@ -199,7 +200,7 @@
   }
   function revision(v){
     const d=v.edit
-    return `<details class="vl-card" data-open="ai" ${v.ai?'open':''}><summary>${t('AI 分镜修订','Revise with AI')}</summary>
+    return `<details class="vl-card" data-open="ai" ${v.ai?'open':''}><summary>${v.state.exactTiming?t('分镜修订','Revise storyboard'):t('AI 分镜修订','Revise with AI')}</summary>
       <div class="vl-content">
       ${field(t('修改要求','Revision instructions'),'note',d.note,3)}
       <div class="vl-actions">${d.creative.shots.map((s,i)=>check('scope',i,d.range?.includes(s.shot_id),pad(i)+' '+e(s.title),d.locks.includes(s.shot_id))).join('')}</div>
