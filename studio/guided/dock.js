@@ -42,7 +42,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const same=(a,b)=>String(a)===String(b)
 const short=(s,n=22)=>String(s).length>n?String(s).slice(0,n)+'…':String(s)
-const groups=[['商品管理','research','cost','fc-listing','catalog'],['投流工作台','work','fc-promotion','fc-materials','creators','creative','plans','sources'],['数据洞察','monitor','service','data'],['店铺管理','stores','warehouse','risks']]
+const groups=[['商品管理','research','cost'],['商品中心','catalog','fc-listing'],['投流工作台','work','fc-promotion','fc-materials','creators','creative','plans','sources'],['数据洞察','monitor','service','data'],['店铺管理','stores','warehouse','risks']]
 const routeNames={cost:'货源与成本',monitor:'销量与流量监控',research:'选品研究'}
 const pointers={},checked={},drafts=new Map()
 let market,results,selected,retryResearch,reviewing=false,committing=false

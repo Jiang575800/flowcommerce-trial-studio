@@ -72,7 +72,7 @@ async function scenario(n){
  const entries=async()=>{
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'})
    await page.locator('button[data-route="research"]:visible').first().click()
-   await page.locator('[data-area=stores]:visible').first().click()
+   await page.locator('[data-area=product-center]:visible').first().click()
    await page.locator('#subnav [data-route="fc-listing"]').click()
    await page.waitForFunction(()=>window.FCHub?.visible&&FCHub.current?.n===1)
    await click('button[data-library]:visible')

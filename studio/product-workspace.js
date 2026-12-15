@@ -17,7 +17,6 @@
 
   const paths = {
     facts: 'M4 7l8-4 8 4-8 4-8-4Zm0 0v10l8 4 8-4V7m-8 4v10',
-    compare: 'M4 20V9h4v11zm6 0V4h4v16zm6 0v-8h4v8z',
     copy: 'M5 5h14M12 5v14m-4 0h8',
     gallery: 'M3 4h18v16H3zM4 16l5-5 4 4 3-3 5 5M15 8h.01',
     details: 'M4 4h16v16H4zM4 10h16M10 10v10',
@@ -32,19 +31,19 @@
   function toolbar(product, platform, state, platformsHTML) {
     const amazon = platform === 'amazon';
     const steps = [
-      ['facts', '商品信息', 'Product facts'], ['compare', '竞品分析', 'Competitors'],
-      ['copy', '商品文案', 'Listing copy'], ['gallery', '商品图片', 'Product photos'],
-      ['details', amazon ? 'A+ 图文' : '详情图文', amazon ? 'A+ content' : 'Rich content'],
-      ['storyboard', amazon ? '视频分镜' : '竖屏分镜', 'Storyboard'],
-      ['film', '视频成片', 'Finished video'], ['preview', '详情页预览', 'Buyer preview']
+      [0, 'facts', '商品信息', 'Product facts'],
+      [2, 'copy', '商品文案', 'Listing copy'], [3, 'gallery', '商品图片', 'Product photos'],
+      [4, 'details', amazon ? 'A+ 图文' : '详情图文', amazon ? 'A+ content' : 'Rich content'],
+      [5, 'storyboard', amazon ? '视频分镜' : '竖屏分镜', 'Storyboard'],
+      [6, 'film', '视频成片', 'Finished video'], [7, 'preview', '详情页预览', 'Buyer preview']
     ];
     const done = new Set(state.done);
     const productName = window.UII18n?.productName?.('flow:' + product.id, product.name) || product.name;
     const metadata = [product.brand, product.sku, translate('美国站 · 英文', 'US · English')].filter(Boolean);
-    const buttons = steps.map(([key, chinese, english], index) => {
-      const completed = done.has(index);
+    const buttons = steps.map(([stage, key, chinese, english]) => {
+      const completed = done.has(stage);
       const status = completed ? translate('已完成', 'Completed') : '';
-      return `<button type="button" data-step="${index}" class="pw-step pw-${key}" aria-current="${index === state.stage ? 'step' : 'false'}" ${state.busy ? 'disabled' : ''}>
+      return `<button type="button" data-step="${stage}" class="pw-step pw-${key}" aria-current="${stage === state.stage ? 'step' : 'false'}" ${state.busy ? 'disabled' : ''}>
         <span class="pw-mark">${icon(key)}</span><b>${translate(chinese, english)}</b>
         ${completed ? '<i class="pw-complete" aria-label="' + status + '" title="' + status + '">' + icon('complete') + '</i>' : ''}
       </button>`;

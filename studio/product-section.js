@@ -71,9 +71,9 @@
   }
 
   const navText = {
-    'zh-Hans': {section:'商品管理', context:'商品与市场', close:'关闭', pages:['选品研究','货源与成本','商品中心','商品上架','仓储管理']},
-    'zh-Hant': {section:'商品管理', context:'商品與市場', close:'關閉', pages:['選品研究','貨源與成本','商品中心','商品上架','倉儲管理']},
-    en: {section:'Product management', context:'Product and market', close:'Close', pages:['Research','Sourcing & costs','Product catalog','Product listing','Warehouse']}
+    'zh-Hans': {section:'商品管理', context:'商品与市场', close:'关闭', pages:['选品研究','货源与成本','商品列表','商品上架','仓储管理']},
+    'zh-Hant': {section:'商品管理', context:'商品與市場', close:'關閉', pages:['選品研究','貨源與成本','商品列表','商品上架','倉儲管理']},
+    en: {section:'Product management', context:'Product and market', close:'Close', pages:['Research','Sourcing & costs','Product list','Product listing','Warehouse']}
   };
   const paths = {
     menu:'m6 9 6 6 6-6', settings:'M3 7h5m4 0h9M3 17h11m4 0h3M8 4v6m6 4v6',
@@ -132,8 +132,8 @@
     const nav = document.querySelector('#subnav .area-navigation');
     const tabs = nav?.querySelector('.area-tabs');
     const text = copy();
-    const section = insight ? FCStoreListings.text('数据洞察','Insights') : campaign ? window.UII18n.translate('投流工作台') : window.Navigation?.group(route)?.id === 'stores'
-      ? FCStoreListings.text('店铺管理','Store management') : text.section;
+    const area = window.Navigation?.group(route);
+    const section = insight ? FCStoreListings.text('数据洞察','Insights') : area ? window.UII18n.translate(area.label) : text.section;
     const brand = document.querySelector('.site-header .brand');
     if (brand) {
       let crumb = brand.parentElement.querySelector('.pm-crumb');

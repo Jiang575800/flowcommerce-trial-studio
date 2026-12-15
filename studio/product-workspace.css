@@ -120,9 +120,8 @@
   border-color: #363636 !important;
 }
 :host([data-product-listing]) :focus-visible { outline-color: var(--pw-ink); }
-:host([data-product-listing]) .fc-canvas #main .refcard:has([data-ref]:checked) {
-  background: #f4f9fc;
-  border-color: #6c8492;
+@media (min-width: 681px) and (max-width: 1199px) {
+  .fc-head .pw-steps .pw-preview { grid-column: span 2; }
 }
 :host([data-product-listing]) .fc-canvas #main .c25-identifier {
   display: inline-flex;

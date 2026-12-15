@@ -209,7 +209,7 @@
   function skeleton() {
     return `<section class="fc-catalog" data-no-i18n data-pane="${visiblePane}">
       <header class="fcc-header"><div class="fcc-title">
-        <h1>${L('商品中心', 'Product library')}</h1><span class="fcc-source">${L('演示上架','Demo listings')}</span>
+        <h1>${L('商品列表', 'Product list')}</h1><span class="fcc-source">${L('演示上架','Demo listings')}</span>
         <div class="fcc-summary" data-fcc-summary></div></div><div class="fcc-actions">${action('list-product', L('去上架', 'List a product'), 'launch')}${action('import', L('导入商品', 'Import products'), 'upload')}${action('add', L('新增商品', 'Add product'), 'plus', '', true)}</div></header>
       <div class="fcc-view-switch" role="group" aria-label="${E(L('商品视图', 'Product view'))}">
         ${action('show-library', L('商品目录', 'Product library'), 'grid', 'aria-pressed="true"')}

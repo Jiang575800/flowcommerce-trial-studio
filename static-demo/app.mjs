@@ -419,6 +419,7 @@ function renderCost() {
   const area = root.querySelector('#app');
   const heading = area?.querySelector(':scope > .head');
   if (!heading) return;
+  if (selected && window.FCHub?.costTarget === selected.id) confirmedProductId = selected.id;
   // 从菜单重新进入时恢复清单。单独确认商品时只核算刚确认的这一款。
   const batch = window.Operations.activeBatch();
   if (batch?.productIds.length && !batch.productIds.includes(selected?.id) && selected?.id !== confirmedProductId) {

@@ -1,4 +1,5 @@
 import {costFromUnitPrice, quickCost, quickQuote} from './logic.mjs';
+import {mountPricing} from './competitor-pricing.mjs';
 
 const money = currency => new Intl.NumberFormat('zh-CN', {
   style:'currency', currency, minimumFractionDigits:2, maximumFractionDigits:2,
@@ -18,6 +19,7 @@ export function createCostDraft(project, stored, defaults = {}) {
       : existing != null && existing !== '' ? existing : defaults[key] ?? '';
   }
   draft.manualUnit = String(draft.manualUnit ?? '');
+  draft.promotion = stored?.promotion ?? 0;
   draft.selected = stored?.selected ?? '';
   if (!stored && draft.rebate === '') draft.rebate = '0';
   return draft;
@@ -26,7 +28,7 @@ export function createCostDraft(project, stored, defaults = {}) {
 function slider(key, label, min, max, step, text) {
   return `<div class="quick-slider">
     <label for="quick-${key}" data-cost-label="${key}">${label}</label>
-    <input type="number" min="${min}" step="${step}" data-cost-value="${key}" aria-label="${text(label + '精确值', 'Exact ' + label.toLowerCase())}">
+    <input type="number" min="${min}" step="${step}" data-cost-value="${key}"${key === 'promotion' ? ' required' : ''} aria-label="${text(label + '精确值', 'Exact ' + label.toLowerCase())}">
     <input type="range" id="quick-${key}" min="${min}" max="${max}" step="${step}" data-cost-range="${key}">
   </div>`;
 }
@@ -54,6 +56,7 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
         ${slider('retail', text(`售价（${currency}）`, `Selling price (${currency})`), 0.01, 60, 0.01, text)}
         ${slider('qty', text('首批数量（件）', 'First-batch quantity (units)'), 1, 1000, 1, text)}
         ${slider('freight', text('头程＋履约（元/件）', 'Shipping and fulfillment (CNY per unit)'), 0, 60, 0.01, text)}
+        ${slider('promotion', text('推广预算（元/件）', 'Promotion budget (CNY per unit)'), 0, 60, 0.01, text)}
         <details class="quick-assumptions"><summary>${text('更多假设', 'More assumptions')}</summary><div class="quick-assumption-fields">
           ${assumption('fx', text(`汇率（元/${currency}）`, `Exchange rate (CNY/${currency})`), 0.01)}
           ${assumption('pack', text('包装（元/件）', 'Packaging (CNY per unit)'))}
@@ -69,12 +72,13 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
         <div class="quick-hero" data-cost-hero>
           <span data-cost-unit-title>${text('每件推广余量', 'Margin before promotion per unit')}</span><strong data-cost-output="margin">—</strong>
           <small data-cost-output="context"></small>
+          <small data-cost-output="afterPromotion"></small>
         </div>
         <div data-cost-breakdown></div>
         <dl class="quick-metrics">
           ${metric('capital', text('首批备货资金', 'First-batch funding'))}
           ${metric('landed', text('单件到手成本', 'Landed cost per unit'))}
-          ${metric('breakEven', text('保本售价', 'Break-even selling price'))}
+          ${metric('breakEven', text('含推广保本价', 'Break-even incl. promotion'))}
           ${metric('unitPrice', text('当前档采购单价', 'Current purchase price'))}
         </dl>
         <p class="hint" data-cost-output="quote-note"></p>
@@ -93,9 +97,22 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
   const breakdown = view.querySelector('[data-cost-breakdown]');
   const saved = view.querySelector('[data-cost-saved]');
   const outputs = new Map([...view.querySelectorAll('[data-cost-output]')].map(el => [el.dataset.costOutput, el]));
-  const defaults = {retail:60, qty:1000, freight:60};
+  const defaults = {retail:60, qty:1000, freight:60, promotion:60};
   let offers = [];
   let active;
+  let pricing, snapshot;
+  // 每次切换竞品平台仅替换下方面板，使用同一份正在编辑的成本参数。
+  view.mountPricing = (panel, channel) => {
+    pricing = mountPricing(panel, {currency, draft, channel, text, localMoney, yuan,
+      edit(key,value) {
+        const field = view.querySelector('[data-cost-value="'+key+'"]');
+        field.value = value;
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+      },
+    });
+    pricing.update(snapshot);
+    return pricing.select;
+  };
 
   function update() {
     const qty = Number(draft.qty);
@@ -111,6 +128,8 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
     const freightLabel = text(`头程＋履约（元/${unit}）`, `Shipping and fulfillment (CNY per ${unit})`);
     const {unitPrice, estimated} = quickQuote(active, qty);
     const result = quickCost(unitPrice, draft);
+    snapshot = {unitPrice, unit:shortUnit, unitKey:active?.unit || '', estimated:estimated || !!active?.estimateNote, result};
+    pricing?.update(snapshot);
     for (const field of fieldInputs) {
       const key = field.dataset.costValue || field.dataset.costRange;
       if (field.type === 'range') {
@@ -128,6 +147,10 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
     view.querySelector('[data-cost-value="qty"]').setAttribute('aria-label', text(quantityLabel + '精确值', 'Exact ' + quantityLabel.toLowerCase()));
     view.querySelector('[data-cost-label="freight"]').textContent = freightLabel;
     view.querySelector('[data-cost-value="freight"]').setAttribute('aria-label', text(freightLabel + '精确值', 'Exact ' + freightLabel.toLowerCase()));
+    const budgetLabel = text(`推广预算（元/${unit}）`, `Promotion budget (CNY per ${unit})`);
+    view.querySelector('[data-cost-label="promotion"]').textContent = budgetLabel;
+    view.querySelector('[data-cost-range="promotion"]').setAttribute('aria-label', budgetLabel);
+    view.querySelector('[data-cost-value="promotion"]').setAttribute('aria-label',text(budgetLabel + '精确值', 'Exact ' + budgetLabel.toLowerCase()));
     for (const button of cards.querySelectorAll('[data-cost-offer]')) {
       button.setAttribute('aria-pressed', String(button.dataset.costOffer === draft.selected));
     }
@@ -145,7 +168,13 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
     set('capital', amount(result?.capital));
     set('landed', amount(result?.landed));
     outputs.get('landed').previousElementSibling.textContent = text(`每${shortUnit}到手成本`, `Landed cost per ${shortUnit}`);
-    set('breakEven', result && Number(draft.fee) === 100 ? text('无法保本', 'Cannot break even') : amount(result?.breakEven, localMoney));
+    set('breakEven', result && Number(draft.fee) === 100 ? text('无法保本', 'Cannot break even') : amount(result?.promotedBreakEven, localMoney));
+    const net = result?.afterPromotion;
+    const netRate = Number.isFinite(net) ? (net / result.revenue * 100).toFixed(1) + '%' : '';
+    set('afterPromotion', Number.isFinite(net)
+      ? text(`推广后利润 ${amount(net)} · ${netRate}`,`After promotion ${amount(net)} · ${netRate}`)
+      : text('推广后利润待核','Profit after promotion pending'));
+    outputs.get('afterPromotion').toggleAttribute('data-loss',net < 0);
     set('unitPrice', Number.isFinite(unitPrice) ? `${yuan.format(unitPrice)} / ${unit}` : text('待核', 'Pending verification'));
     outputs.get('unitPrice').previousElementSibling.textContent = custom ? text('自定试算单价', 'Custom unit cost') : estimated ? text('参考采购单价', 'Reference unit cost') : text('采购单价', 'Purchase price');
     view.querySelector('.quick-manual').classList.toggle('is-current',custom);
@@ -217,10 +246,20 @@ function costBreakdown(result, text) {
     return {key,label,amount:items.every(item => Number.isFinite(item.amount))
       ? items.reduce((sum,item) => sum + item.amount,0) : null};
   });
-  if (margin !== null) groups.push({key:'margin',label:margin < 0 ? text('亏损', 'Loss') : text('推广余量', 'Margin before promotion'),amount:margin});
+  const expenses = [...parts];
+  if (result.promotion > 0) {
+    expenses.push({key:'promotion',label:'推广预算',amount:result.promotion});
+    groups.push({key:'promotion',label:text('推广预算','Promotion budget'),amount:result.promotion});
+    if (result.afterPromotion !== null) {
+      const loss = result.afterPromotion < -1e-9;
+      groups.push({key:loss ? 'deficit' : 'profit',label:loss ? text('推广后亏损','Loss after promotion') : text('推广后利润','Profit after promotion'),amount:result.afterPromotion});
+    }
+  } else if (margin !== null) {
+    groups.push({key:'margin',label:margin < 0 ? text('亏损', 'Loss') : text('推广余量', 'Margin before promotion'),amount:margin});
+  }
   const total = groups.reduce((sum,item)=>sum+Math.max(0,item.amount ?? 0),0);
   const partLabels = {
-    purchase:'Purchasing', pack:'Packaging', tax:'Duties and taxes', rebate:'Tax rebate',
+    purchase:'Purchasing', pack:'Packaging', tax:'Duties and taxes', rebate:'Tax rebate', promotion:'Promotion budget',
     freight:'Shipping and fulfillment', platform:'Platform fee', loss:'After-sales reserve', fixed:'Allocated fixed costs',
   };
   const legend = entries => entries.map(({key,label,amount:value}) =>
@@ -229,6 +268,6 @@ function costBreakdown(result, text) {
     <div class="quick-bar" aria-hidden="true">${groups.filter(item=>item.amount>0).map(item=>
       `<span data-cost-part="${item.key}" style="flex-basis:${item.amount / total * 100}%"></span>`).join('')}</div>
     <ul class="quick-legend">${legend(groups)}</ul>
-    <details class="quick-breakdown-details"><summary>${text('费用明细', 'Cost details')}</summary><ul class="quick-legend">${legend(parts.filter(item => item.amount !== 0).map(item => ({...item, label:text(item.label, partLabels[item.key])})))}</ul></details>
+    <details class="quick-breakdown-details"><summary>${text('费用明细', 'Cost details')}</summary><ul class="quick-legend">${legend(expenses.filter(item => item.amount !== 0).map(item => ({...item, label:text(item.label, partLabels[item.key])})))}</ul></details>
   </figure>`;
 }

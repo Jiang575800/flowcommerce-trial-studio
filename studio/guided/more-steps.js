@@ -243,7 +243,7 @@ function moreSteps(frame) {
   ]
   const stores = [
     guide('accounts','账户状态','店铺核对','需要连接哪些商品或广告账户？','先核对平台支持范围。演示目录不代表已授权，助手不发起连接。',flow,'.store-grid .store-card:first-child'),
-    guide('storeCatalog','店铺商品','店铺核对','要查看哪家店铺？','找到对应店铺并打开商品中心，核对商品、平台和上架记录。',flow,'[data-store-catalog]'),
+    guide('storeCatalog','店铺商品','店铺核对','要查看哪家店铺？','找到对应店铺并打开商品列表，核对商品、平台和上架记录。',flow,'[data-store-catalog]'),
     guide('owned','商品归属','店铺核对','商品是否归在正确的店铺？','根据商品数量和数据状态检查店铺归属，再决定是否查看具体商品。',flow,'.section-card .table-wrap')
   ]
   const studio={querySelector:selector=>doc.querySelector('#fc-content')?.shadowRoot?.querySelector(selector)}
@@ -311,8 +311,16 @@ function moreSteps(frame) {
     ['search','查找商品','准备上架哪件商品？','按商品名称或 SKU 搜索，再点商品卡进入上架工作台。','#fc-search'],
     ['sample','选择商品','选择上架商品','点击商品卡打开上架资料。','[data-sample],[data-listing-owner]'],
     ['identity','当前商品','商品和 SKU 一致吗？','核对商品名、品牌和 SKU。需要切换时打开商品库。','[data-library]'],
-    ...['核对规格、价格和库存','比较竞品卖点与目标价格','检查标题和卖点是否有商品资料支撑','核对商品主图与规格','检查详情页图文','逐项复核分镜内容','检查成片是否符合发布要求','预览商品详情并核对平台'].map((hint,i)=>
-      ['listing'+i,['商品信息','竞品分析','商品文案','商品图片','详情图文','视频分镜','视频成片','详情页预览'][i],hint+'了吗？','点击高亮的步骤，'+hint+'。核对后再继续。','.fc-steps [data-step="'+i+'"]'])
+    ...[
+      [0,'商品信息','核对规格、价格和库存'],
+      [2,'商品文案','检查标题和卖点是否有商品资料支撑'],
+      [3,'商品图片','核对商品主图与规格'],
+      [4,'详情图文','检查详情页图文'],
+      [5,'视频分镜','逐项复核分镜内容'],
+      [6,'视频成片','检查成片是否符合发布要求'],
+      [7,'详情页预览','预览商品详情并核对平台']
+    ].map(([stage,label,hint])=>
+      ['listing'+stage,label,hint+'了吗？','点击高亮的步骤，'+hint+'。核对后再继续。','.fc-steps [data-step="'+stage+'"]'])
   ].map(([key,label,question,hint,selector])=>guide(key,label,'商品上架',question,hint,studio,selector))
   listing.push(
     ...checks(studio,'视频制作',videoChecks),
@@ -343,7 +351,7 @@ function moreSteps(frame) {
     section('fc-listing','商品上架','flow',listing),
     section('fc-materials','商品素材','flow',materials), section('fc-promotion','商品推广','flow',promotion),
     section('creative','素材创作工作区','trial',creative), section('data','数据与备份','trial',backup),
-    section('catalog','商品中心','flow',catalog), section('warehouse','仓储管理','trial',warehouse),
+    section('catalog','商品列表','flow',catalog), section('warehouse','仓储管理','trial',warehouse),
     section('work','投流配置','trial',campaign), section('creators','达人合作','trial',creators),
     section('plans','我的方案','flow',plans), section('sources','平台策略','flow',sources),
     section('service','客服反馈','trial',service), section('stores','店铺与账户','flow',stores),
