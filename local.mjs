@@ -1,3 +1,4 @@
+import {service} from './server/creation/service.mjs';
 import {createListingAssets} from './server/listing-assets.mjs';
 import {gzipSync} from 'node:zlib';
 import {composeStudio as composeMonitor} from './frontend/monitor/compose-studio.mjs';
@@ -33,6 +34,7 @@ const site = createSite(html);
 const compressedEntry = staticDemo ? null : gzipSync(html, {level: 3});
 const listingAsset = staticDemo ? null : createListingAssets();
 const studioAsset = createStudioAssets();
+const creation = service(process.env);
 const serveVideo = createVideoHttpHandler();
 const port = Number(process.env.PORT || 43220);
 const host = process.env.FLOW_LISTEN_HOST || '127.0.0.1';
@@ -62,8 +64,9 @@ const server = http.createServer(async (req, res) => {
   const native=['/api/collect','/api/model','/api/model/status'].includes(requestPath);
   const research=native || ['/api/selection/zhihu','/api/monitor/diagnose','/api/monitor/report','/api/monitor/amazon-inspect'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
   const rankingMethod=selectionRankingMethod(requestPath);
-  const limitBody=research || Boolean(rankingMethod);
-  const bodyLimit=requestPath==='/api/v1/compliance/screen'?1024*1024:65536;
+  const creating=requestPath.startsWith('/api/creation/v1/');
+  const limitBody=creating || research || Boolean(rankingMethod);
+  const bodyLimit=creating?18000000:requestPath==='/api/v1/compliance/screen'?1024*1024:65536;
   const controller=new AbortController();
   const deadline=limitBody?setTimeout(()=>controller.abort(),120000):null;
   req.once('aborted',()=>controller.abort());
@@ -100,7 +103,7 @@ const server = http.createServer(async (req, res) => {
       res.end(req.method==='HEAD' ? null : compressedEntry);
       return;
     }
-    const asset = (await staticDemo?.(request)) ?? (await listingAsset?.(request)) ?? await studioAsset(request);
+    const asset = creating ? await creation.handle(request) : (await staticDemo?.(request)) ?? (await listingAsset?.(request)) ?? await studioAsset(request);
     if(asset){
       res.writeHead(asset.status,Object.fromEntries(asset.headers));
       if(asset.body)await pipeline(Readable.fromWeb(asset.body),res);

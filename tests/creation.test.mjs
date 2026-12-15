@@ -1,0 +1,130 @@
+import {test} from 'node:test'
+import a from 'node:assert/strict'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import sharp from 'sharp'
+import {createService} from '../server/creation/service.mjs'
+import {localPublisher} from '../server/creation/access.mjs'
+import {sha,uuid,applyChanges,parseModel} from '../server/creation/domain.mjs'
+import {planFilm,masters} from '../server/creation/film.mjs'
+import {payload} from '../server/creation/provider.mjs'
+
+const account={available:100000000,allowed:['text','image','video','vision']}
+const key={shop:'mine',product:'soap',platform:'amazon',variant:'default',market:'US',locale:'en',purpose:'listing',campaign:'primary'}
+const snap={name:'Soap tray',facts:{color:'blue'},sources:[],ratio:'16:9'}
+const blocks=['title','B1','B2'].map(id=>({id,label:id,section:'copy',kind:'copy',fields:{text:'A blue tray'},locked:id==='B2'?['text']:[]}))
+const change={op:'set',block_id:'B1',field:'text',value:'Blue soap tray',fact_ids:['color'],reason:'明确颜色'}
+const output={status:'patch',changes:[change]}
+const api={account:async()=>account,submit:async()=>({output,upstream:'order_1'})}
+const setup=(t,transport=api)=>{
+  const env={FC_CREATION_DIR:mkdtempSync(join(tmpdir(),'fc-test-')),FC_CREATION_BUDGET_CNY:'100'}
+  const instances=[]
+  const open=()=>{const s=createService(env,{api:transport,manual:true});instances.push(s);return s}
+  const s=open()
+  t.after(async()=>{for(const app of instances)await app.close();rmSync(env.FC_CREATION_DIR,{recursive:true,force:true})})
+  let cookie=''
+  async function req(path,input,status=200,anonymous=false){
+    const res=await s.handle(new Request('http://localhost/api/creation/v1/'+path,{method:input?'POST':'GET',
+      headers:{cookie:anonymous?'':cookie,'content-type':'application/json'},body:input&&JSON.stringify({operationId:uuid(),...input})}))
+    if(!cookie)cookie=res.headers.get('set-cookie').split(';')[0]
+    const data=await res.json()
+    a.equal(res.status,status,path+' '+data.error)
+    return data
+  }
+  return {...s,open,req}
+}
+test('patch rejects invalid evidence, invented IDs, HTML, invalid JSON and locks',()=>{
+  const spec={ids:[],section:'copy'}
+  for(const bad of [{fact_ids:['weight']},{block_id:'B2'},{block_id:'ghost'},{field:'price'},{reason:''},{value:'<b>html'},{value:'Guaranteed waterproof'}])
+    a.throws(()=>applyChanges(blocks,snap,spec,{...output,changes:[{...change,...bad}]}))
+  a.throws(()=>parseModel('{'))
+  a.deepEqual(applyChanges(blocks,snap,spec,output).changed,['B1'])
+  a.equal(applyChanges(blocks,snap,spec,{status:'clarify',question:'哪条？'}).status,'clarify')
+})
+test('session, persistent idempotency, close page, stale branch, restore and adoption',async t=>{
+  const {worker,req,db}=setup(t)
+  const {scope,head}=await req('resolve',{key,snap,blocks}),p='scopes/'+scope+'/'
+  await req(p+'book',null,404,true)
+  const spec={revision:head,mode:'edit',instruction:'只改第一条',section:'copy'}
+  const plan=await req(p+'plans',{spec})
+  const op={operationId:uuid(),plan:plan.id}
+  const job=await req(p+'jobs',op)
+  a.equal((await req(p+'jobs',op)).id,job.id)
+  a.equal((await req(p+'jobs',{plan:(await req(p+'plans',{spec})).id})).id,job.id)
+  const edit={revision:head,change:{id:'title',fields:{text:'Bath tray'}}}
+  const saved=await req(p+'editions',edit)
+  await req(p+'editions',edit,409)
+  await worker.execute(worker.claim());await worker.execute(worker.claim())
+  a.equal(db.list('order').length,1)
+  const prop=await req(p+'proposals/'+job.id)
+  a.deepEqual(prop.changed,['B1'])
+  await req(p+'proposals/'+job.id+'/decisions',{},409)
+  const branch=await req(p+'proposals/'+job.id+'/decisions',{branch:true})
+  a.equal((await req(p+'book')).head.id,saved.id)
+  const restored=await req(p+'restore',{revision:saved.id,from:branch.id})
+  await req(p+'adoptions',{revision:restored.id,section:'copy'})
+  a.equal((await req(p+'book')).adopted.copy,restored.id)
+})
+test('two worker connections share global cap, classes, throttle and dependencies',async t=>{
+  const {worker,open,db}=setup(t)
+  const other=open(),owner='merchant'
+  const entry=(kind,n,after=[])=>({kind,id:kind+n,after,duration:3})
+  for(const kind of ['video','image','text','vision']){
+    const job={owner,scope:kind,product:'test',id:kind,account:'test'}
+    worker.enqueue(job,Array.from({length:10},(_,i)=>entry(kind,i,i===9?[kind+0]:[])),100000000,account)
+  }
+  const seen=[]
+  for(let i=0;i<15;i++){
+    const o=(i%2?worker:other.worker).claim()
+    if(o)seen.push(o)
+  }
+  a.equal(seen.length,12)
+  for(const kind of ['video','image'])a.ok(seen.filter(o=>o.kind===kind).length<=6)
+  a.ok(seen.filter(o=>['text','vision'].includes(o.kind)).length<=4)
+  a.equal(seen.some(o=>o.after.length),false)
+  db.put('order',{...seen[0],state:'pending',lease:null,next:Date.now()+20000})
+  a.equal(worker.claim(),undefined)
+  db.put('order',{...seen[0],state:'submitting',lease:1})
+  other.worker.claim()
+  a.equal(db.get('order',seen[0].id).state,'unknown')
+})
+test('definitive rate limit reduces the shared channel and never automatically pays again',async t=>{
+  const {worker,db}=setup(t,{...api,async submit(){throw Object.assign(Error(),{http:429,wait:42000})}})
+  worker.enqueue({id:'A',scope:'A',owner:'A'},[{kind:'text',prompt:'x',id:'A'}],1000000,account)
+  await worker.execute(worker.claim())
+  a.equal(db.get('limit','text').n,2)
+  a.ok(db.get('limit','text').until-Date.now()>39000)
+  a.equal(worker.claim(),undefined)
+})
+test('jpeg in vision and image; private revocable per-consumer access for video',async()=>{
+  const buf=await sharp({create:{width:32,height:32,channels:3,background:'red'}}).jpeg().toBuffer()
+  const vision=await payload({kind:'vision'},[buf]),image=await payload({kind:'image'},[buf])
+  a.equal(vision.messages[0].content[1].image_url.url,image.images[0])
+  let closed=0
+  const pub=localPublisher('fixture',async origin=>({origin,close(){closed++}}))
+  try{
+    const one=await pub.grant([buf]),two=await pub.grant([buf])
+    a.equal(sha(Buffer.from(await (await fetch(one.urls[0])).arrayBuffer())),sha(buf))
+    await one.release()
+    a.equal((await fetch(one.urls[0])).status,404)
+    a.equal((await fetch(two.urls[0],{method:'HEAD'})).status,200)
+    a.equal((await fetch(new URL('/',two.urls[0]))).status,404)
+    a.equal(closed,0);await two.release();a.equal(closed,1)
+  }finally{await pub.close()}
+})
+test('S1 revision respects verified boundary; S4+S5 share a single visual fingerprint',()=>{
+  const [archive]=masters({...key,product:'demo-B08JTPNQP1'})
+  const rows=structuredClone(archive.shots),input={...snap,sources:['core']}
+  const asset=id=>({id,digest:'hash',revision:1})
+  rows[0].fields.action='Pan down'
+  const cuts=planFilm(rows,input,asset,[],archive)
+  a.deepEqual(cuts.map(u=>u.range),[[1,1],[2,6]])
+  rows.forEach((b,i)=>{b.fields.seconds='3';b.fields.join=i===3?'must':i===2||i===4?'break':'free'})
+  const orig=planFilm(rows,input,asset).map((u,i)=>({...u,file:'f'+i,order:'o'+i}))
+  rows[4].fields.subtitle='New subtitle'
+  a.ok(planFilm(rows,input,asset,orig).every(u=>u.file))
+  rows[4].fields.action='Lift the strap'
+  a.deepEqual(planFilm(rows,input,asset,orig).filter(u=>!u.file).map(u=>u.range),[[4,5]])
+  a.ok(planFilm(rows,{...input,sources:['new']},asset,orig).every(u=>!u.file))
+})
