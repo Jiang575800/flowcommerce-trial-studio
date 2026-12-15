@@ -1,3 +1,4 @@
+import {discoverCreators} from './server/socialcrawl.mjs';
 import {creatorSearch} from './server/creator-search.mjs';
 import {creatorProfiles} from './server/creator-profiles.mjs';
 import {amazonInspect} from './server/amazon-inspect.mjs';
@@ -18,7 +19,7 @@ export function createSite(html, {supplierLookup = request1688, localCreatorShop
   return {
     async fetch(request, env = {}) {
       const url = new URL(request.url);
-      if (['/api/creators/search','/api/creators/profiles'].includes(url.pathname)) {
+      if (['/api/creators/search','/api/creators/profiles','/api/creators/discover'].includes(url.pathname)) {
         if (request.method !== 'POST') return json({code:'CREATOR_METHOD_NOT_ALLOWED'},405);
         const headers = request.headers;
         if ((headers.has('origin') && headers.get('origin')!==url.origin) ||
@@ -29,11 +30,12 @@ export function createSite(html, {supplierLookup = request1688, localCreatorShop
           return json({code:'CREATOR_INVALID_INPUT'},415);
         }
         if (url.pathname==='/api/creators/profiles') return creatorProfiles(request);
-        // 只有本机直接访问可使用单店铺凭据。公共部署与代理请求不继承这份授权。
+        // 只有本机直接访问可使用店铺或付费检索凭据。公共部署与代理请求不继承这份授权。
         const direct = localCreatorShop && ['127.0.0.1','localhost'].includes(url.hostname) &&
           (!headers.has('host') || headers.get('host')===url.host) &&
           !['forwarded','x-forwarded-for','x-forwarded-host','x-forwarded-proto'].some(h=>headers.has(h));
-        return creatorSearch(request,direct?env:{});
+        const handler = url.pathname==='/api/creators/discover' ? discoverCreators : creatorSearch;
+        return handler(request,direct?env:{});
       }
       if (url.pathname === '/api/monitor/amazon-inspect') {
         const origin = request.headers.get('Origin');

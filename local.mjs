@@ -8,6 +8,7 @@ import {createStudioAssets} from './server/studio-assets.mjs';
 import {createVideoHttpHandler} from './server/video-http.mjs';
 import {createHash, webcrypto} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
+import {parseEnv} from 'node:util';
 import {createSite} from './routes.js';
 import {demoFetch} from './server/demo-api/http.mjs';
 import {nativeFetch} from './server/demo-api/native-compat.mjs';
@@ -38,6 +39,18 @@ const host = process.env.FLOW_LISTEN_HOST || '127.0.0.1';
 const localCreatorShop = ['127.0.0.1','localhost'].includes(host);
 const site = createSite(html,{localCreatorShop});
 
+// 只有本机的选人接口需要这个配置。独立密钥文件可在服务运行时更新。
+async function creatorEnv() {
+  let key = process.env.SOCIALCRAWL_API_KEY?.trim();
+  if (!key && localCreatorShop) {
+    try {
+      const config = await readFile(new URL('.env.socialcrawl',import.meta.url),'utf8');
+      key = parseEnv(config).SOCIALCRAWL_API_KEY;
+    } catch { /* 无本机配置时仍可使用公开名单。 */ }
+  }
+  return {SOCIALCRAWL_API_KEY:key};
+}
+
 function receiveBody(req, signal, limit) {
   return new Promise((resolve,reject)=>{
     const chunks=[];let length=0;
@@ -61,7 +74,7 @@ const server = http.createServer(async (req, res) => {
   try {requestPath=new URL(req.url, 'http://127.0.0.1').pathname;}
   catch {res.writeHead(400, {'Content-Type':'application/json'});res.end(JSON.stringify({error:'请求路径无效。'}));return;}
   const native=['/api/collect','/api/model','/api/model/status'].includes(requestPath);
-  const creators=['/api/creators/search','/api/creators/profiles'].includes(requestPath);
+  const creators=['/api/creators/search','/api/creators/profiles','/api/creators/discover'].includes(requestPath);
   const research=native || creators || ['/api/selection/zhihu','/api/monitor/diagnose','/api/monitor/report','/api/monitor/amazon-inspect'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
   const rankingMethod=selectionRankingMethod(requestPath);
   const limitBody=research || Boolean(rankingMethod);
@@ -115,7 +128,9 @@ const server = http.createServer(async (req, res) => {
       else res.end();
       return;
     }
-    const response = (await nativeFetch(request, process.env)) ?? (await demoFetch(request)) ?? await site.fetch(request, process.env);
+    const response = requestPath==='/api/creators/discover'
+      ? await site.fetch(request,await creatorEnv())
+      : (await nativeFetch(request, process.env)) ?? (await demoFetch(request)) ?? await site.fetch(request, process.env);
     const body = Buffer.from(await response.arrayBuffer());
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(body);
