@@ -131,3 +131,14 @@ test('provider wire contract, strict JSON, throttling and aggregate ETA',async()
   assert.ok(estimate([order,{...order,id:'b',after:['v']}])>840)
   assert.ok(estimate(Array.from({length:7},(_,i)=>({kind:'image',id:i})))>360)
 })
+test('an expiring grant cannot trigger an upstream video submission',async t=>{
+  const f=await fixture(t)
+  let closed=0
+  const publisher={async grant(){return {urls:['https://example.com/ref.jpg'],expires:Date.now()+2000,release:async()=>{closed++}}}}
+  const worker=queue(f.db,f.api,publisher,async()=>{})
+  f.add([{...f.order('clip'),kind:'video',ratio:'16:9',duration:3}])
+  await worker.execute(worker.claim())
+  assert.equal(f.row('clip').state,'failed')
+  assert.equal(closed,1)
+  assert.equal(f.log.length,0)
+})

@@ -73,5 +73,5 @@ export function localPublisher(token,open=openEndpoint,verify=fetch) {
       }catch(e){await clear();throw e}
     })
   }
-  return {grant,size:()=>images.size,close:()=>exclusive(()=>{images.clear();return stop()})}
+  return {grant,maxTtl:900000,size:()=>images.size,close:()=>exclusive(()=>{images.clear();return stop()})}
 }

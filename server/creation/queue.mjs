@@ -28,6 +28,8 @@ export function estimate(orders,all=[],caps=defaults,history=[]){
   }
   return Math.ceil(max*1.08+(orders.some(o=>o.kind==='video')?35:8))
 }
+// References are granted when the order is ready, excluding prior queue time.
+export const grantWindow=(o,history=[])=>1000*estimate([{...o,started:null}],[],defaults,history)
 const bucket=o=>[o.kind,o.section,o.duration||0,o.ratio,o.long].join('/')
 const nextCheck=wait=>Date.now()+Math.max(wait||0,5000+Math.random()*5000)
 export function queue(db,api,publisher,finish,cap=defaults,accountId){
@@ -54,8 +56,8 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId){
       const reserved=reserve(orders)
       const spent=all.filter(o=>o.attempted&&!active.has(o.state)&&o.account===job.account).reduce((s,o)=>s+(o.cost??rate(o)),0)
       check(orders.every(o=>account.allowed.includes(o.kind)),'当前账户不支持所选操作')
-      check(!account.expires||account.expires>Date.now()+120000,'服务授权即将到期')
-      check(reserved+reserve(held)<=Math.min(budget-spent,account.available),'当前可用额度不足，请稍后再试')
+      check(!orders.length||!account.expires||account.expires>Date.now()+120000,'服务授权即将到期')
+      check(!orders.length||reserved+reserve(held)<=Math.min(budget-spent,account.available),'当前可用额度不足，请稍后再试')
       const eta=estimate(orders,held,cap,list('timing'))
       for(const o of orders)put('order',{...o,owner:job.owner,scope:job.scope,job:job.id,account:job.account,
         reserve:rate(o),state:'waiting',created:Date.now(),product:job.product})
@@ -151,9 +153,15 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId){
     try{
       if(o.state==='preparing'){
         const refs=await Promise.all((o.refs||[]).map(id=>jpeg(db.read(db.asset(o.owner,o.product,id)),o.kind==='vision')))
-        const lease=o.kind==='video'?await publisher.grant(refs):null
-        if(lease)grants.set(o.id,lease)
+        if(o.kind==='video'){
+          const needed=grantWindow(o,list('timing')),ttl=Math.max(900000,needed+120000)
+          check(!publisher.maxTtl||needed<publisher.maxTtl,'参考图有效期无法覆盖制作时间')
+          const grant=await publisher.grant(refs,Math.min(publisher.maxTtl||ttl,ttl))
+          grants.set(o.id,grant)
+        }
+        const lease=grants.get(o.id)
         const body=await payload(o,refs,lease?.urls)
+        if(lease)check(lease.expires-Date.now()>=grantWindow(o,list('timing')),'参考图有效期不足')
         write({state:'submitting',lease:Date.now()+335000,attempted:true,submitted:Date.now()})
         const result=await api.submit(o,body)
         if(result.output)write({...result,state:'done',ended:Date.now()})

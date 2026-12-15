@@ -8,7 +8,7 @@ import {masters} from './film.mjs'
 import {localPublisher} from './access.mjs'
 import {provider,jpeg} from './provider.mjs'
 import {store} from './store.mjs'
-import {queue,limits,estimate} from './queue.mjs'
+import {queue,limits,estimate,grantWindow} from './queue.mjs'
 
 const emptyAccount={allowed:[],available:0}
 const records=z.strictObject({type:z.enum(['rights','receipt','budget','review','contact','sample','status','performance']),
@@ -145,12 +145,14 @@ export function createService(env=process.env,inject={}){
       })
     }
     if(action==='plans'){
-      const spec=requestSchema.parse(input.spec),base=edition(spec.revision)
+      const spec=requestSchema.parse(input.spec)
       if(spec.parent){
         const p=scoped('proposal',spec.parent);check(p.state==='clarify'&&spec.answer)
         Object.assign(spec,p.spec,{answer:spec.answer,parent:p.id})
       }
-      const result=plan(scope,base,spec)
+      const base=edition(spec.revision),result=plan(scope,base,spec)
+      if(publisher.maxTtl)check(result.orders.every(o=>o.kind!=='video'||grantWindow(o,list('timing'))<publisher.maxTtl),
+        '参考图有效期不足，请缩短连续镜头或使用更长的授权期限')
       check(!result.orders.length||paid,'暂未配置生成服务，仍可编辑与导出',503)
       check(video||!result.orders.some(o=>o.kind==='video'),'请先配置参考图访问服务')
       return once(()=>{
@@ -158,6 +160,8 @@ export function createService(env=process.env,inject={}){
         const changed=row.units.filter(u=>!u.file&&!u.master).map(u=>u.range)
         return {id:row.id,revision:base.id,eta:estimate(row.orders,list('order',undefined,null,true),cap,list('timing')),
           ranges:changed,baked:row.baked,full:row.full,images:row.orders.filter(o=>o.kind==='image').map(o=>o.block),
+          targets:[...new Set(row.orders.flatMap(o=>o.ids||[]))],
+          references:[...new Set(row.orders.flatMap(o=>o.refs||[]))],
           reference:row.orders.some(o=>o.refs?.length),local:row.orders.length===0,expires:row.expires}
       })
     }
@@ -210,6 +214,11 @@ export function createService(env=process.env,inject={}){
       }
       if(action==='records'){
         const record=records.parse(input.record)
+        check(['current','ads','calendar','creators'].includes(record.target)||head.blocks.some(b=>b.id===record.target),'请选择本方案的内容')
+        if(record.type==='budget'){
+          check(Object.keys(record.numbers).every(k=>['price','cost','profit','daily','days','shareBp','rateBp','cvrBp','target','samples','fee'].includes(k)))
+          check(record.numbers.days==null||record.numbers.days>=1&&record.numbers.days<=365,'预算周期应为 1 至 365 天')
+        }
         check(!Object.entries(record.numbers).some(([k,v])=>/Bp$/.test(k)&&v>10000))
         if(record.type==='performance'){
           check(record.window&&record.note,'请填写归因窗口和数据来源')
@@ -219,7 +228,7 @@ export function createService(env=process.env,inject={}){
             return prior
           }
         }
-        return put('record',{...record,id:uuid(),owner,scope:sid,created:Date.now()})
+        return put('record',{...record,revision:head.id,budget:list('record',owner,sid).find(r=>r.type==='budget')?.id,id:uuid(),owner,scope:sid,created:Date.now()})
       }
       if(action==='references'){
         const r=reference.parse(input.reference)
@@ -229,7 +238,7 @@ export function createService(env=process.env,inject={}){
         check(e.scope===source.id)
         const items=r.ids.map(k=>e.blocks.find(b=>b.id===k))
         check(items.every(b=>b&&source.adopted[b.section]===e.id),'请先采用所引用版本')
-        return put('reference',{...r,id:uuid(),owner,scope:sid,created:Date.now(),blocks:items})
+        return put('reference',{...r,master:e.master,id:uuid(),owner,scope:sid,created:Date.now(),blocks:items})
       }
       if(action==='exports')return publicEdition(edition(input.revision))
       if(action==='adoptions'){
@@ -249,6 +258,10 @@ export function createService(env=process.env,inject={}){
       if(!input.branch)validHead()
       const base=edition(input.revision)
       if(action==='editions'){
+        if(input.change?.operation==='remove'){
+          const linked=list('record',owner,sid).some(r=>r.target===input.change.id)
+          check(!linked,'此内容已有执行记录，请保留原条目')
+        }
         const rows=revise(base.blocks,scope.snap,input.change,k=>asset(k).ext==='jpg')
         check(sha(rows)!==sha(base.blocks),'内容没有变化')
         const e=derive(scope,base,rows,'手动编辑',{},!input.branch)

@@ -128,3 +128,41 @@ test('S1 revision respects verified boundary; S4+S5 share a single visual finger
   a.deepEqual(planFilm(rows,input,asset,orig).filter(u=>!u.file).map(u=>u.range),[[4,5]])
   a.ok(planFilm(rows,{...input,sources:['new']},asset,orig).every(u=>!u.file))
 })
+test('media locks, records, version references and budget guard',async t=>{
+  const {req}=setup(t)
+  const asset={id:'G1',section:'gallery',label:'Hero',kind:'gallery',fields:{role:'hero',prompt:'daylight'},locked:['role','prompt']}
+  const rows=[asset,{...asset,id:'G2',locked:[]},...blocks]
+  const {scope,head}=await req('resolve',{key,snap,blocks:rows}),p='scopes/'+scope+'/'
+  for(const change of [{id:'G1',refs:[]},{id:'G1',operation:'remove'},{id:'G2',operation:'move',direction:-1}]){
+    await req(p+'editions',{revision:head,change},422)
+  }
+  await req(p+'records',{record:{type:'budget',target:'current',numbers:{days:0}}},422)
+  await req(p+'records',{record:{type:'performance',target:'invalid'}},422)
+  const budget=await req(p+'records',{record:{type:'budget',target:'current',numbers:{days:7}}})
+  const record={type:'performance',target:'G2',window:'7 days',note:'import',numbers:{spend:250}}
+  const r=await req(p+'records',{record})
+  a.equal(r.budget,budget.id)
+  a.equal((await req(p+'records',{record})).id,r.id)
+  await req(p+'editions',{revision:head,change:{id:'G2',operation:'remove'}},422)
+  await req(p+'adoptions',{revision:head,section:'copy'})
+  await req(p+'references',{reference:{source:scope,revision:head,ids:['B1']}})
+  const next=await req(p+'editions',{revision:head,change:{id:'B1',fields:{text:'new copy'}}})
+  await req(p+'adoptions',{revision:next.id,section:'copy',expected:head})
+  const book=await req(p+'book')
+  a.equal(book.references[0].stale,true)
+  a.equal(book.references[0].blocks[0].fields.text,blocks[1].fields.text)
+  a.equal(book.records.length,2)
+})
+test('clarification cannot broaden the authorized fields or switch the base edition',async t=>{
+  const {req,worker,db}=setup(t,{...api,submit:async()=>({output:{status:'clarify',question:'Please clarify'}})})
+  const {scope,head}=await req('resolve',{key,snap,blocks}),p='scopes/'+scope+'/'
+  const spec={revision:head,mode:'edit',ids:['B1'],field:'text',instruction:'改一下',section:'copy'}
+  const plan=await req(p+'plans',{spec})
+  const job=await req(p+'jobs',{plan:plan.id})
+  await worker.execute(worker.claim());await worker.execute(worker.claim())
+  const next=await req(p+'editions',{revision:head,change:{id:'title',fields:{text:'New tray'}}})
+  const updated=await req(p+'plans',{spec:{...spec,revision:next.id,ids:[],parent:job.id,answer:'简短一些'}})
+  a.equal(updated.revision,head)
+  a.deepEqual(updated.targets,['B1'])
+  a.equal(db.get('plan',updated.id).spec.answer,'简短一些')
+})

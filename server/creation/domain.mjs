@@ -51,7 +51,7 @@ export function parseModel(str,vision=false) {
 }
 export function targets(base,spec) {
   return base.filter(b=>b.section===spec.section&&(!spec.ids.length||spec.ids.includes(b.id))).map(b=>({
-    id:b.id,label:b.label,fields:Object.fromEntries(Object.entries(b.fields).filter(([k,v])=>
+    id:b.id,label:b.label,day:b.day,kind:b.kind,fields:Object.fromEntries(Object.entries(b.fields).filter(([k,v])=>
       !b.locked.includes(k)&&(!spec.field||spec.field===k)&&(spec.mode!=='fill'||!v)))
   })).filter(b=>Object.keys(b.fields).length)
 }
@@ -65,10 +65,11 @@ export function compileText(base,snap,spec,observations=[]) {
     'Target only requested fields of authorized ids. Infer the smallest unique target from the instruction. Never include unchanged values. fill only blanks, regenerate only selected content.',
     'Use existing fact keys as evidence. Photos only suggest visible features. No invented claims, numbers, credentials, performance, certifications, authorizations, prices or external actions. Never include URLs.',
     'Write US customer copy, invitations, creator followups, captions and production prompts in natural English unless a different audience locale is specified. Explanations and strategy in Chinese.',
+    'Use day as the calendar day. Keep shot seconds a positive numeric string and join one of free, must, prefer or break. Use English for post body, hook, caption, tags, ending, creator invitation, brief and all outreach. No fake testimonials. If filling multiple items, write distinct scenes tied to the product and channel.',
     'For a shot preserve duration unless explicitly changed. Include a concrete subject, motion, continuity, composition and final frame. Keep lettering and sound out of the visual prompt. For posts give a complete executable script. For creators supply a shoot list, rights limits, delivery and followup.',
     JSON.stringify({platform:spec.platform,purpose:spec.purpose,locale:spec.locale,section:spec.section,
       facts:{...snap.facts,name:snap.name},observations,ratio:snap.ratio,authorized:selected,mode:spec.mode,instruction:spec.instruction,answer:spec.answer,
-      context:base.filter(b=>b.section==='copy'||b.id===spec.contextId).map(b=>[b.id,b.fields])})
+      context:base.filter(b=>b.section==='copy'||b.id===spec.contextId||spec.mode==='fill'&&selected.some(x=>x.id===b.id)||spec.section==='calendar'&&b.section==='home').map(b=>[b.id,b.fields])})
   ]
   return instructions.join('\n')
 }
@@ -105,9 +106,14 @@ export function applyChanges(base,snap,spec,result,ai=true) {
 export function revise(base,snap,input,assetExists) {
   const rows=structuredClone(base),b=rows.find(x=>x.id===input.id)
   check(b,'未找到原稿')
+  const locked='请先解锁要调整的内容'
+  if(input.operation!=='lock'&&input.operation!=='insert'){
+    if(input.asset||input.refs||input.replace||input.operation)check(!b.locked.length,locked)
+  }
   if(input.operation==='move'){
     const peers=rows.filter(x=>x.section===b.section),other=peers[peers.indexOf(b)+input.direction]
     check(other&&[-1,1].includes(input.direction))
+    check(!other.locked.length,locked)
     const a=rows.indexOf(b),i=rows.indexOf(other)
     ;[rows[a],rows[i]]=[other,b]
   }else if(input.operation==='lock'){
@@ -115,14 +121,14 @@ export function revise(base,snap,input,assetExists) {
   }else if(input.operation==='insert'){
     check(['gallery','shot','post','offer'].includes(b.kind))
     const fresh={...b,id:'extra-'+uuid(),locked:[],fields:Object.fromEntries(Object.entries(b.fields).map(([k,v])=>[k,['seconds','join'].includes(k)?v:'']))}
-    delete fresh.asset
+    delete fresh.asset;fresh.refs=[];delete fresh.baked
     rows.splice(rows.indexOf(b)+1,0,fresh)
   }else if(input.operation==='remove'){
     check(['gallery','shot','post','offer'].includes(b.kind)&&rows.filter(x=>x.section===b.section).length>1)
     rows.splice(rows.indexOf(b),1)
   }else {
     check(!b.baked||input.replace,'原图文字已合并，请先确认重新排版')
-    if(input.replace)b.baked=false
+    if(input.asset)b.baked=false
     if(input.refs){check(['gallery','rich','shot'].includes(b.kind)&&input.refs.every(assetExists));b.refs=input.refs}
     if(input.asset){check(['gallery','rich'].includes(b.kind)&&assetExists(input.asset));b.asset=input.asset}
     const changes=Object.entries(input.fields||{}).map(([field,value])=>({block_id:b.id,field,value:plain.parse(value)}))
