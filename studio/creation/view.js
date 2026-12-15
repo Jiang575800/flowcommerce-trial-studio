@@ -55,7 +55,7 @@ window.FCCreationView=(()=>{
   function content(s,b,e,preview=false){
     const url=file(s,b,e),image=['gallery','rich'].includes(b.kind)
     let media=''
-    if(image&&url)media='<img loading="lazy" src="'+h(url)+'" alt="'+h(b.label)+'">'
+    if(image&&url)media='<img loading="lazy" '+(!b.asset&&s.source.layout?'data-fc-layout="'+h(b.id)+'" ':'')+'src="'+h(url)+'" alt="'+h(b.label)+'">'
     if(b.kind==='film'&&url)media='<video controls playsinline preload="metadata" src="'+h(url)+'"></video>'
     let body=''
     for(const [k,v] of Object.entries(b.fields)){
@@ -71,7 +71,7 @@ window.FCCreationView=(()=>{
         const url=file(s,src,r)
         body+='<aside class="fc-linked"><small>'+t('关联素材 ','Linked material ')+h(src.label)+' · '+h(name(s,{id:r.revision}))+
           (r.stale?' · '+t('有新版可引用','New version available'):'')+'</small>'+
-          (src.kind==='copy'?'<p>'+h(src.fields.text)+'</p>':url?(preview?'<p>'+h(src.label)+'</p>':src.kind==='film'?'<video src="'+h(url)+'" controls preload="metadata"></video>':'<img loading="lazy" src="'+h(url)+'" alt="'+h(src.label)+'">'):'')+'</aside>'
+          (src.kind==='copy'?'<p>'+h(src.fields.text)+'</p>':url?(preview?'<p>'+h(src.label)+'</p>':src.kind==='film'?'<video src="'+h(url)+'" controls preload="metadata"></video>':'<img loading="lazy" '+(!src.asset?'data-fc-layout="'+h(src.id)+'" ':'')+'src="'+h(url)+'" alt="'+h(src.label)+'">'):'')+'</aside>'
       }
     }
     if(preview)return media+body

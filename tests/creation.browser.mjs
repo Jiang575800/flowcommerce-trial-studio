@@ -29,7 +29,9 @@ try{
   const photo=async name=>{
     if(process.env.ACCEPTANCE_DIR)await p.screenshot({path:process.env.ACCEPTANCE_DIR+'/'+name+'.png'})
   }
-  await p.goto(new URL('#studio/12/amazon/6',url).href)
+  await p.goto(new URL('#studio/12/amazon/5',url).href)
+  await el('[data-fc-block=S1]').waitFor()
+  await hit('jump','film')
   await el('video').evaluate(async v=>{await v.play();v.pause()})
   const original=masters({product:'demo-B08JTPNQP1',market:'US',purpose:'listing',platform:'amazon'})
   for(const [i,m] of original.entries()){
@@ -49,6 +51,10 @@ try{
   assert.equal(await el('textarea[name=instruction]').inputValue(),'')
   assert.equal(await p.locator('.fc-paper input[name=shots]:checked').count(),0)
   await hit('cancel')
+  await hit('jump','gallery')
+  const gallery=await download('download','G2')
+  assert.equal(gallery[0],255)
+  assert.equal(gallery[1],216)
   await hit('jump','copy')
   const originalTitle=await el('[data-fc-block=title] p').textContent()
   await hit('adopt')

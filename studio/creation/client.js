@@ -9,6 +9,21 @@ window.FCCreation=(()=>{
   const assetUrl=(s,id)=>api+path(s,'assets/'+id+'/revisions/1/content')
   const file=(s,b,edition=s.current)=>b.asset?assetUrl(s,b.asset):b.kind==='film'?
     edition.master?api+path(s,'masters/'+edition.master):s.source.film:s.media[b.id]
+  async function layout(s,b,e){
+    const src=file(s,b,e)
+    if(!s.source.layout||b.asset||!['gallery','rich'].includes(b.kind)||!/^[GA][0-9]+$/.test(b.id))return src
+    s.renders??=new Map()
+    if(!s.renders.has(b.id)){
+      const image=s.source.layout(b.id).then(blob=>!blob?src:new Promise((resolve,reject)=>{
+        const reader=new FileReader()
+        reader.onload=()=>resolve(reader.result)
+        reader.onerror=reject
+        reader.readAsDataURL(blob)
+      })).catch(()=>src)
+      s.renders.set(b.id,image)
+    }
+    return s.renders.get(b.id)
+  }
   const local=location.protocol!=='file:'
   let session,latest=[],active,pending,notification=false
   const age=s=>s<60?Math.max(0,Math.floor(s))+t(' 秒',' s'):Math.ceil(s/60)+t(' 分钟',' min')
@@ -117,6 +132,10 @@ window.FCCreation=(()=>{
     if(!s.node.isConnected)return
     s.node.parentElement.classList.toggle('fc-book-open',s.expanded)
     s.node.innerHTML=FCCreationView.render(s)
+    for(const img of s.node.querySelectorAll('img[data-fc-layout]')){
+      const b=s.blocks.find(row=>row.id===img.dataset.fcLayout)
+      if(b)layout(s,b).then(src=>{if(src&&img.isConnected)img.src=src})
+    }
     s.node.querySelectorAll('textarea').forEach(resize)
     updateProgress(s)
   }
@@ -179,6 +198,6 @@ window.FCCreation=(()=>{
     document.addEventListener('ui-language-change',attach)
   }
   document.addEventListener('DOMContentLoaded',init)
-  return {h,btn,path,send,start,call,mount,merchant,progress,poll,refresh,draw,assetUrl,file,age,notify,tasks:()=>taskButton.click(),
+  return {h,btn,path,send,start,call,mount,merchant,progress,poll,refresh,draw,assetUrl,file,layout,age,notify,tasks:()=>taskButton.click(),
     task:(s,id)=>openTask(s,latest.find(j=>j.id===id)),areaOf}
 })()

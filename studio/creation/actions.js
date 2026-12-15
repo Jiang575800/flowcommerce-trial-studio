@@ -86,7 +86,7 @@ window.FCCreationActions=(()=>{
     for(const [b,e] of rows){
       if(previous!==b.section){html+='<h2>'+h(label(b.section))+'</h2>';previous=b.section}
       let content=FCCreationView.content(s,b,e,true)
-      const src=file(s,b,e)
+      const src=await FCCreation.layout(s,b,e)
       if(src){
         const response=await fetch(src)
         if(!response.ok)throw Error(t('素材读取失败','Asset unavailable'))
@@ -94,7 +94,7 @@ window.FCCreationActions=(()=>{
         const data=await new Promise((resolve,reject)=>{
           const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)
         })
-        content=content.replace(h(src),()=>data)
+        content=content.replace(h(file(s,b,e)),()=>data).replace(/ data-fc-layout="[^"]+"/g,'')
       }
       const date=b.date||b.day&&s.source.plan?.calendar?.entries?.find(x=>x.day===b.day)?.date
       html+='<article><h2>'+h(b.label)+(date?' · '+h(date):'')+'</h2>'+content+'</article>'
@@ -112,7 +112,7 @@ window.FCCreationActions=(()=>{
     for(const [i,panel] of panels.entries()){
       const cv=document.createElement('canvas'),cx=cv.getContext('2d')
       const w=1500/panel.length
-      const imgs=await Promise.all(panel.map(async b=>{const im=new Image();im.src=file(s,b);await im.decode();return im}))
+      const imgs=await Promise.all(panel.map(async b=>{const im=new Image();im.src=await FCCreation.layout(s,b);await im.decode();return im}))
       const wrap=(text,size)=>{
         cx.font=size+'px sans-serif'
         const result=['']
@@ -154,7 +154,7 @@ window.FCCreationActions=(()=>{
       return notify(t('已复制','Copied'))
     }
     if(action==='download'){
-      const res=await fetch(file(s,row));if(!res.ok)throw Error(t('素材不可用','Asset unavailable'))
+      const res=await fetch(await FCCreation.layout(s,row));if(!res.ok)throw Error(t('素材不可用','Asset unavailable'))
       const blob=await res.blob()
       return download(blob,s.key.product+'-'+row.id+'.'+(blob.type.split('/')[1]||'jpg'))
     }

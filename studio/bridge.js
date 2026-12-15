@@ -121,7 +121,7 @@ function sync(st){
  if(window.FCCreation)queueMicrotask(()=>{
   if(!visible||st!==locationState||!product||!engine)return;
   const body=$s('#body');
-  if(!body||body.querySelector('.fp-editor')||product.n!==26&&body.querySelector('.lc-editing,.lc-settings')){
+  if(!body||body.querySelector('.fp-editor')||!promo&&[2,3,4].includes(st.stage)&&product.n!==26&&body.querySelector('.lc-editing,.lc-settings:not([hidden])')){
     body?.classList.remove('fc-book-open');
     return;
   }
@@ -142,6 +142,7 @@ function sync(st){
   const body=$s('#body');
   if(st.stage===7){
    const useVersion=el=>{
+    if(el.closest?.('.fc-paper'))return;
     if(el.matches?.('video'))FCVideoIteration.preview(el,ctx);
     else el.querySelectorAll?.('video').forEach(v=>FCVideoIteration.preview(v,ctx));
    };
@@ -154,7 +155,7 @@ function sync(st){
    FCVideoIteration.mount(body,ctx,mode,native);
    if(mode==='story'){
     const save=document.createElement('button');
-    save.dataset.vlSave='';save.type='button';save.textContent=editorText('保存分镜','Save storyboard');
+    save.dataset.vlSave='';save.hidden=!!window.FCCreation;save.type='button';save.textContent=editorText('保存分镜','Save storyboard');
     save.onclick=()=>FCVideoLab.footer(body,'save');
     $s('#primary').before(save);
    }
@@ -404,7 +405,10 @@ function handle(e){
  const edition=$s('#body.fc-book-open > .fc-paper')?.state;
  if(edition&&(a.id==='primary'||a.id==='back')){
    e.preventDefault();e.stopImmediatePropagation();
-   const order=['vision','copy','gallery','rich','story','film','preview'];
+   const order=FCBook.tabs;
+   if(edition.section==='story'&&a.id==='primary'&&!edition.current.confirmed){
+     return edition.node.querySelector('[data-fc-action="confirm"]')?.click();
+   }
    const current=order.indexOf(edition.section);
    const step=order[current+(a.id==='primary'?1:-1)];
    if(step)return edition.node.querySelector('[data-fc-action="jump"][data-key="'+step+'"]')?.click();
