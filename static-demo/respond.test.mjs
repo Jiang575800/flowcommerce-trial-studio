@@ -14,6 +14,32 @@ async function script(path) {
   return context.window;
 }
 
+test('按反馈从选品路由检索知乎，查询使用服务端预设内容，结果不改原有资料', async () => {
+  const calls = [];
+  const serve = await createStaticDemoResponse({adapter:async (stage,{query})=>{
+    calls.push([stage,query]);
+    return {status:'ready',response:{Code:0,Data:{Items:[{
+      Title:'背包的测试记录',ContentText:'把提手的受力端加固。',
+      Url:'https://zhuanlan.zhihu.com/p/123',
+    }]}}};
+  }});
+  const base = 'http://localhost';
+  const getData = async ()=>(await serve(new Request(base+'/static-demo/evidence.json'))).text();
+  const before = await getData();
+  const post = id=>serve(new Request(base+'/api/selection/zhihu',{
+    method:'POST', headers:{origin:base, 'X-Feedback-Id':id},
+  }));
+  assert.equal((await post('fc-26-99')).status,400);
+  assert.deepEqual(calls,[]);
+  const response = await post('fc-26-1');
+  assert.equal(response.status,200);
+  const data = await response.json();
+  assert.equal(data.id,'fc-26-1');
+  assert.equal(data.items[0].excerpt,'把提手的受力端加固。');
+  assert.deepEqual(calls,[['zhihu_search','双肩包 提手 加固 车线']]);
+  assert.equal(await getData(),before);
+});
+
 test('展示证据只提供样品依据、演示分和已有来源', async () => {
   const response = await request('/static-demo/evidence.json');
   const data = await response.json();
@@ -25,7 +51,12 @@ test('展示证据只提供样品依据、演示分和已有来源', async () =>
   assert.equal(data.snapshot, undefined);
   for (const item of Object.values(data.products)) {
     assert.ok(item.buyerFeedback.length >= 2);
-    assert.ok(item.zhihu.length >= 2);
+    assert.ok(item.buyerFeedback.every(review=>review.improvement?.id));
+    assert.equal(new Set(item.zhihu.map(ref=>ref.feedbackId)).size,item.zhihu.length);
+    for (const ref of item.zhihu) {
+      assert.ok(item.buyerFeedback.some(review=>review.improvement.id===ref.feedbackId));
+      assert.match(new URL(ref.url).hostname,/(?:^|\.)zhihu\.com$/);
+    }
     for (const field of ['priceUsd', 'stars', 'reviews', 'purchaseSignal', 'sampleHistory']) {
       assert.equal(item[field], undefined);
     }
@@ -43,7 +74,15 @@ test('选品依据提供买家反馈、知乎建议与政策说明的英文版�
   const reviews = products.flatMap(item => item.buyerFeedback);
   const suggestions = products.flatMap(item => item.zhihu);
   const policies = [...data.exportSupport, ...Object.values(data.destinationMarkets).flatMap(market => market.policies)];
-  assert.deepEqual([reviews.length, suggestions.length, policies.length], [57, 52, 12]);
+  assert.deepEqual([reviews.length, suggestions.length, policies.length], [57, 48, 12]);
+  assert.equal(new Set(reviews.map(r=>r.improvement.id)).size,57);
+  for (const {improvement} of reviews) {
+    for (const field of ['issue','action','check']) {
+      assert.ok(improvement[field].trim() && improvement.en[field].trim());
+      assert.doesNotMatch(improvement.en[field], /\p{Script=Han}/u);
+    }
+    for (const field of ['subject','focus','query','reference']) assert.equal(improvement[field],undefined);
+  }
 
   for (const item of [...reviews, ...suggestions, ...policies]) {
     assert.equal(new URL(item.url).protocol, 'https:');

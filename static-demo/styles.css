@@ -24,7 +24,58 @@
   overflow-wrap: anywhere;
 }
 [data-static-demo] .static-evidence-reviews { background: #fbf7f2; }
-[data-static-demo] .static-evidence-community { background: #f2f6fb; }
+[data-static-demo] .static-evidence-columns > .static-evidence-community {
+  container:feedback / inline-size;
+  min-width:0; border:0; padding:0; background:transparent;
+}
+[data-static-demo] .feedback-pairs {list-style:none;display:grid;gap:14px;margin:14px 0 0;padding:0}
+[data-static-demo] .feedback-pairs>li {
+  display:grid;grid-template-columns:minmax(0, 35fr) minmax(0, 65fr);
+  border:1px solid var(--rw-line,#e5e2eb);border-radius:12px;overflow:hidden;
+  background:white;line-height:1.65;font-size:14px;scroll-margin-top:140px;
+}
+[data-static-demo] .feedback-pairs>li:focus-visible {outline:2px solid #7455bb;outline-offset:2px}
+[data-static-demo] .feedback-review {padding:18px 20px;background:#f7f6fa;border-right:1px solid #ebe9f0}
+[data-static-demo] .feedback-review h4 {margin:0 0 9px;display:flex;align-items:baseline;gap:9px;font-size:15px;line-height:1.45}
+[data-static-demo] .feedback-review h4 span {font-size:12px;letter-spacing:.03em;color:#6740bb;font-variant-numeric:tabular-nums}
+[data-static-demo] .feedback-review p {color:#504e5b;margin-bottom:9px}
+[data-static-demo] .feedback-plan {padding:18px 22px;display:grid;gap:11px;min-width:0;align-content:start}
+[data-static-demo] :is(.feedback-action,.feedback-check) {display:grid;grid-template-columns:5em 1fr;gap:8px}
+[data-static-demo] :is(.feedback-action,.feedback-check):where(:lang(en)) {grid-template-columns:8.5em 1fr}
+[data-static-demo] .feedback-plan p {margin:0}
+[data-static-demo] .feedback-action strong {color:#603dab}
+[data-static-demo] .feedback-notes,[data-static-demo] .feedback-links {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+[data-static-demo] .feedback-notes {border-top:1px solid #eeecf2;padding-top:10px;color:#615e6a;font-size:13px}
+[data-static-demo] .feedback-notes>:first-child {flex:1 1 225px;min-width:0}
+[data-static-demo] .feedback-notes .static-evidence-source,[data-static-demo] .feedback-review .static-evidence-source {
+  font-size:12px;line-height:1.55;display:inline-block;color:#6948ac;white-space:normal;overflow-wrap:anywhere
+}
+[data-static-demo] :is([data-zhihu-search],[data-show-improvement]) {
+  margin:0;min-height:34px;padding:6px 12px;font-family:inherit;font-size:13px;font-weight:550;line-height:1.5;
+  border-radius:7px;color:#5932aa;background:#f6f3fc;border:1px solid #ded5f2;cursor:pointer;
+}
+[data-static-demo] :is([data-zhihu-search],[data-show-improvement]):hover {background:#ece6f9}
+[data-static-demo] [data-zhihu-results]:not([hidden]) {
+  grid-column:1/-1;min-width:0;
+  border-top:1px solid #ebe9f0;background:#faf9fc;padding:15px 20px;color:#55515e;font-size:13px
+}
+[data-static-demo] [data-zhihu-results] article {min-width:0;padding-top:10px;border-top:1px solid #e7e4ee}
+[data-static-demo] [data-zhihu-results] article p {margin:6px 0 0}
+[data-static-demo] .feedback-result-title {font-weight:600;margin-bottom:12px}
+[data-static-demo] .feedback-result-items {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px 20px;
+}
+[data-static-demo] .feedback-link {display:block;font-weight:550;color:#5237a0;white-space:normal;overflow-wrap:anywhere}
+@container feedback (max-width:760px) {
+  [data-static-demo] .feedback-pairs>li {grid-template-columns:minmax(0,1fr)}
+  [data-static-demo] .feedback-review {border-right:0;border-bottom:1px solid #ebe9f0}
+  [data-static-demo] :is(.feedback-review,.feedback-plan) {padding:14px}
+  [data-static-demo] :is(.feedback-action,.feedback-check) {grid-template-columns:1fr;gap:2px}
+  [data-static-demo] .feedback-notes {align-items:start}
+  [data-static-demo] [data-zhihu-search] {min-height:40px}
+}
 [data-static-demo] .static-evidence-columns h3 { margin: 0 0 8px; font-size: 0.95rem; }
 [data-static-demo] .static-evidence-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 [data-static-demo] .static-evidence-items li + li { border-top: 1px solid #e4e2dd; padding-top: 8px; }

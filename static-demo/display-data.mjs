@@ -1,7 +1,15 @@
 export function displayEvidence(source) {
   const {weightLabels, exportSupport, destinationMarkets, products} = JSON.parse(source);
   const items = Object.entries(products).map(([id, item]) => {
-    const {relation, factors, buyerFeedback, zhihu, importTraits, risk, reason, displayReason, en} = item;
+    const {relation, factors, importTraits, risk, reason, displayReason, en} = item;
+    // 原有按品类整理的文章保留在资料库，页面只接收核对到具体反馈的出处。
+    const zhihu = [];
+    const buyerFeedback = item.buyerFeedback.map(({improvement, ...review}) => {
+      if (!improvement) return review;
+      const {id, issue, action, check, en, reference} = improvement;
+      if (reference) zhihu.push({feedbackId:id, ...reference});
+      return {...review, improvement:{id, issue, action, check, en}};
+    });
     return [id, {relation, factors, buyerFeedback, zhihu, importTraits, risk, reason:displayReason ?? reason, en}];
   });
   return JSON.stringify({weightLabels, exportSupport, destinationMarkets, products:Object.fromEntries(items)});

@@ -1,7 +1,7 @@
 import http from 'node:http';
 import {pipeline} from 'node:stream';
 
-const researchPath = /^\/api\/(?:monitor\/amazon-inspect|suppliers|v1\/research\/contexts\/[^/]+\/(?:community|suppliers)|v1\/compliance\/(?:research|import-bans\/screen))\/?$/;
+const researchPath = /^\/api\/(?:selection\/zhihu|monitor\/amazon-inspect|suppliers|v1\/research\/contexts\/[^/]+\/(?:community|suppliers)|v1\/compliance\/(?:research|import-bans\/screen))\/?$/;
 const hopHeaders = ['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade'];
 
 function relayHeaders(headers) {

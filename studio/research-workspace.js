@@ -368,6 +368,14 @@
     else if(target.dataset.rwView){view=target.dataset.rwView;render();}
     else if(target.hasAttribute('data-rw-topic')){topic=Number(target.dataset.rwTopic);render();}
     else if(target.dataset.rwPolicy){policyView=target.dataset.rwPolicy;render();}
+    else if(target.dataset.showImprovement){
+      detailView='community';
+      render();
+      const id=target.dataset.showImprovement;
+      const item=app.querySelector('[data-static-evidence] li[data-feedback-id="'+CSS.escape(id)+'"]');
+      item?.focus({preventScroll:true});
+      revealAfterPaint(()=>item);
+    }
     else if(target.dataset.rwEvidence && target.dataset.rwEvidence!==detailView){
       detailView=target.dataset.rwEvidence;render();
       revealSection(app.querySelector('[data-static-evidence] :is(details,.static-evidence-policy):not(.rw-inactive)'));

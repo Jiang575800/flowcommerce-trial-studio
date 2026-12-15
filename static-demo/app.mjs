@@ -1,5 +1,6 @@
 import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
 import {costUnit, createCostDraft, mountQuickCost} from './quick-cost.mjs';
+import {createFeedbackView} from './feedback.mjs';
 
 const format = new Intl.NumberFormat('zh-CN');
 const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
@@ -13,7 +14,7 @@ function link(url, label, className = '') {
   try {
     const safe = new URL(url);
     if (safe.protocol === 'https:' && !safe.username && !safe.password) {
-      return `<a class="${className}" href="${esc(safe.href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+      return `<a class="${className}" href="${esc(safe.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}&nbsp;↗</a>`;
     }
   } catch {}
   return '';
@@ -138,21 +139,14 @@ function evidenceItems(items) {
   }).join('')}</ul>`;
 }
 
+const feedbackView = createFeedbackView(root, {text, esc, link});
+
 function selectionResearch(entry, destination) {
   const outgoing = evidence.exportSupport ?? [];
   const incoming = importPolicies(destination, entry);
   const market = destination ? destinationName(destination) : '';
   return `<div class="static-selection-research">
-    <div class="static-evidence-columns">
-      <section class="static-evidence-reviews">
-        <h3>${text('差评与负面反馈', 'Negative buyer feedback')}${entry.buyerFeedback?.length ? ` · ${entry.buyerFeedback.length}${text(' 条', '')}` : ''}</h3>
-        ${entry.buyerFeedback?.length ? evidenceItems(entry.buyerFeedback) : `<p class="hint">${text('暂未核实可引用的公开买家反馈。', 'No verified public buyer feedback is available.')}</p>`}
-      </section>
-      <section class="static-evidence-community">
-        <h3>${text('知乎改进建议', 'Improvement suggestions from Zhihu')}${entry.zhihu?.length ? ` · ${entry.zhihu.length}${text(' 条', '')}` : ''}</h3>
-        ${entry.zhihu?.length ? evidenceItems(entry.zhihu) : `<p class="hint">${text('暂未核实与这款商品相关的知乎建议。', 'No verified Zhihu suggestions are available for this product.')}</p>`}
-      </section>
-    </div>
+    ${feedbackView(entry)}
     ${incoming.length || outgoing.length ? `<details class="static-evidence-policy">
       <summary>${text('政策支持', 'Policy references')} · ${incoming.length ? esc(text(market + '进口', 'Imports to ' + market)) : text('中国出口', 'Exports from China')}</summary>
       ${incoming.length ? `<h3>${esc(text(market + '进口核查', 'Import checks for ' + market))}</h3>${evidenceItems(incoming)}` : ''}
