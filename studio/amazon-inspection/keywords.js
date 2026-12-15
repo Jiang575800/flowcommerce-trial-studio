@@ -85,7 +85,7 @@ function heading(text,brand) {
   return phrase.slice(words.at(-3)?.index ?? words[0].index);
 }
 
-function extract(text,brand,phrase) {
+function extract(text,brand,phrase,vocabulary=concepts) {
   const normalized = fold(text);
   const candidates = [];
   function add(start,raw,kind,key) {
@@ -94,7 +94,7 @@ function extract(text,brand,phrase) {
         (edge.test(raw.at(-1)) && edge.test(normalized[end]||''))) return;
     candidates.push({kind,key,start,end,term:text.slice(start,end)});
   }
-  for (const [kind,patterns] of Object.entries(concepts)) {
+  for (const [kind,patterns] of Object.entries(vocabulary)) {
     for (const pattern of patterns) {
       for (const found of normalized.matchAll(pattern)) add(found.index,found[0],kind,pattern.source);
     }
@@ -180,6 +180,63 @@ function primary(text,brand) {
 
 export function extractTitleTerms(title,brand='') {
   return primary(clean(title),clean(brand)).filter(item=>item.kind!=='brand').map(item=>item.term);
+}
+
+// 只在查询当前详情时扩展展示词，不改变风险记录使用的属性和判定规则。
+const listingConcepts={
+  ...concepts,
+  material:[...concepts.material,/vinyl|乙烯基|乙烯樹脂|ビニール/gi,/aluminium|aluminum|铝合金|鋁合金|アルミ/gi],
+  feature:[...concepts.feature,/static[ -]cling|静电吸附|靜電吸附/gi,/non[ -]adhesive|无胶|無膠/gi,
+    /reusable|可重复使用|可重複使用/gi,/UV[ -](?:blocking|protection)|防紫外线|防紫外線/gi,
+    /heat control|隔热|隔熱/gi,/adjustable|可调节|可調節/gi,/removable|可拆卸/gi]
+};
+
+export function listingKeywords({title,brand,bullets=[],description}={}) {
+  title=clean(title);
+  brand=clean(brand);
+  const result=[],seen=new Set();
+  const add=({term,key,kind})=>{
+    const id=kind+':'+key;
+    if(!term||term.length>42||result.length>=10||seen.has(id)||fold(term)===fold(brand))return;
+    if(result.some(existing=>fold(existing).includes(fold(term))))return;
+    seen.add(id);
+    result.push(term);
+  };
+  const read=value=>extract(clean(value),brand,'',listingConcepts);
+  const terms=read(title);
+  const direct=terms.filter(item=>!item.indirect&&item.kind!=='brand');
+  // 保留标题中的商品短语，跳过开头的品牌、容量和结尾的规格，不切掉 3D 等型号。
+  let start=0;
+  for(const item of terms){
+    if(title.slice(start,item.start).trim()||item.kind in listingConcepts)break;
+    start=item.end;
+  }
+  const dimension=terms.find(item=>item.start>=start&&!(item.kind in listingConcepts));
+  const [first,extra]=title.slice(start,dimension?.start).split(/[,，;；|•。!?、\n]|\s+[-–—]\s+/);
+  const lead=first.split(/\s+(?:with|for|by|includes?|compatible|available|without|and)\s+/i)[0].trim();
+  const phrase=lead.split(/\s+/).length<=4?lead:heading(lead,brand);
+  const usable=value=>/\p{L}{2}/u.test(value)&&!qualifier.test(fold(value))&&
+    !/\b(?:strap|holder|accessory|liner|pocket|compatible|available)s?\b/i.test(value)&&!read(value).some(t=>t.indirect);
+  const category=direct.find(item=>item.kind==='category');
+  // “Shoe Rack” 等短语中，已知单词 Shoe 只是修饰词，保留完整名称。
+  const compound=category&&phrase.startsWith(category.term+' ')&&read(phrase).length===1;
+  if((!category||compound)&&usable(phrase)){
+    add({term:phrase,kind:'phrase',key:fold(phrase)});
+  }else if(category)add(category);
+  const secondary=clean(extra);
+  if(secondary&&/\s/.test(secondary)&&usable(secondary)&&!read(secondary).length){
+    add({term:secondary,kind:'phrase',key:fold(secondary)});
+  }
+  for(const item of direct)if(item.kind!=='category')add(item);
+  // 正文可能同时介绍多个规格，仅补充直接描述的功能和未在标题中明确的材质。
+  const hasMaterial=direct.some(item=>item.kind==='material');
+  for(const field of [...[bullets].flat(),description]){
+    if(result.length>=10)break;
+    for(const item of read(field)){
+      if(!item.indirect&&(item.kind==='feature'||(!hasMaterial&&item.kind==='material')))add(item);
+    }
+  }
+  return result;
 }
 
 export function reviewKeywords({title,bullets=[],description='',brand='',reference='',locale='zh-Hans'}={}) {

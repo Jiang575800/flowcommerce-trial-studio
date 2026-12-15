@@ -42,19 +42,22 @@ page.setDefaultTimeout(15000);
 page.on('pageerror', error => errors.push(error.stack));
 
 try {
-  // 拦截商品读取，完全隔离真实 Amazon 和外网，确保首次检查与复查可重放。
+  // 拦截商品读取，用不同链接验证数据隔离、无变体和读取失败等情况。
   await page.route('**/*', route => {
     const request = route.request(), target = new URL(request.url());
     if (target.origin !== base.origin) return route.abort();
     if (target.pathname !== '/api/monitor/amazon-inspect') return route.continue();
     const input = request.postDataJSON();
     requests.push({method:request.method(), ...input});
-    const asin = input.url === url(current) ? current : other;
-    const family = asin === current ? parent : 'B0PARENT02';
-    const title = asin === current ? 'Static cling window film ' + requests.length : '20L Nylon Travel Backpack';
-    return route.fulfill({json:{asin, market:'amazon.com', url:url(asin), title, source:'catalog',
-      observedAt:new Date().toISOString(), complete:true, parentAsin:family, familyAsin:family,
-      children:[{asin}], bullets:[], description:'', childObservations:[]}});
+    const asin = input.url.split('/').at(-1);
+    if (asin==='B0BLOCK001') return route.fulfill({status:422,json:{code:'NO_PRODUCT'}});
+    const family=asin===current ? parent : null;
+    const title=asin===current ? 'Static cling window film 17.5 inch' : '20L Nylon Travel Backpack';
+    const children=family?[{asin:'B0CHILD001',label:'Black / S'},{asin,label:'Clear / M'},
+      {asin:'B0CHILD002',label:'Black / L'},{asin:'B0CHILD003',label:'Gray / M'}]:[];
+    return route.fulfill({json:{asin,market:'amazon.com',url:url(asin),title,source:'public',
+      observedAt:new Date().toISOString(),complete:false,parentAsin:family,familyAsin:family,
+      children,bullets:[],description:''}});
   });
   await page.goto(new URL('#flow/monitor', base).href, {waitUntil:'domcontentloaded'});
   await card.locator('[data-fc-inspect]').waitFor();
@@ -106,30 +109,48 @@ try {
 
   await card.locator('[data-fc-inspect]').click();
   assert.equal(await dialog.locator('#fc-check-url').inputValue(), url(current));
-  await inspect('Static cling window film 1');
-  assert.match(await result.innerText(), /暂无历史对照/);
+  const input=dialog.locator('#fc-check-url');
+  const message=dialog.locator('.lr-message');
+  const noExtras=async()=>{
+    assert.equal(await dialog.locator('input,textarea').count(),1);
+    assert.doesNotMatch(await dialog.innerText(),/手动录入|对照|历史|导入网页|拆分|一致性|销量|保存|上次/);
+  };
+  await noExtras();
+  await inspect('Static cling window film');
+  await noExtras();
+  assert.equal(await result.locator('.lr-parent .lr-asin').innerText(),parent);
+  assert.match(await result.innerText(),/当前父子关系/);
+  assert.match(await result.innerText(),/商品关键词/);
+  assert.match(await result.locator('.lr-terms').innerText(),/window film/i);
+  assert.equal(await result.locator('.lr-child[aria-current=true] a').innerText(),current);
+  assert.match(await result.locator('.lr-child').first().innerText(),/Clear \/ M/);
+  assert.equal(await result.locator('.lr-child:visible').count(),3);
+  await result.locator('summary').click();
+  assert.equal(await result.locator('.lr-child:visible').count(),4);
   await narrow();
-  await dialog.locator('[data-fc-save-check]').click();
-  await close();
-  await card.locator('[data-fc-inspect]').click();
-  await inspect('Static cling window film 2');
-  assert.doesNotMatch(await result.innerText(), /暂无历史对照/);
-  assert.equal(requests[1].baselineParentAsin, parent);
-  assert.deepEqual(requests[1].baselineAsins, [current]);
-  await dialog.locator('#fc-check-url').fill(url(other));
-  await inspect('20L Nylon Travel Backpack');
-  assert.match(await result.innerText(), /暂无历史对照/);
-  assert.match(await result.innerText(), /独立检查/);
-  assert.deepEqual(requests[2].baselineAsins || [], []);
-  assert.deepEqual(requests.map(r => [r.method,r.url]), [current,current,other].map(asin => ['POST',url(asin)]));
-  await dialog.locator('#fc-check-url').fill('https://example.com/dp/'+other);
+  await input.fill(url(other)+'?ref=track');
+  assert.equal(await result.innerText(),'');
+  await input.press('Enter');
+  await result.filter({hasText:'20L Nylon Travel Backpack'}).waitFor();
+  await noExtras();
+  assert.match(await result.innerText(),/未提供可识别的父子关系/);
+  assert.doesNotMatch(await result.innerText(),/Clear|Static cling|B0PARENT01|贴膜/);
+  assert.match(await result.locator('.lr-terms').innerText(),/Nylon/);
+  await narrow();
+  assert.deepEqual(requests,[{method:'POST',url:url(current)},{method:'POST',url:url(other)}]);
+  await input.fill(url('B0BLOCK001'));
   await dialog.locator('#fc-check-go').click();
-  await dialog.locator('.lr-message').filter({hasText:'亚马逊商品'}).waitFor();
+  await message.filter({hasText:'未能读取'}).waitFor();
+  assert.equal(await result.innerText(),'');
+  await noExtras();
+  await input.fill('https://example.com/dp/'+other);
+  await dialog.locator('#fc-check-go').click();
+  await message.filter({hasText:'亚马逊商品'}).waitFor();
   assert.equal(requests.length,3);
   await close();
   await count();
   assert.deepEqual(errors, []);
-  console.log('监控页通过子链接销量联动、关键词核对、链接弹窗复查、跨商品隔离与窄屏检查。');
+  console.log('监控页通过子链接销量联动、关键词核对、仅凭链接展示当前规格与关键词、切换链接、错误处理与窄屏检查。');
 } finally {
   await browser.close();
 }

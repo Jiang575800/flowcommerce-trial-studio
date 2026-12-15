@@ -426,7 +426,7 @@ window.FlowMonitorSurface = (() => {
     const product=D()?.catalog().find(p=>p.id===pid());
     if(!product)return;
     const scope=variantScope(),site=listingScope();
-    const title=check?L('亚马逊链接检查','Amazon listing check'):L('风险记录','Risk records');
+    const title=check?L('亚马逊链接分析','Amazon listing analysis'):L('风险记录','Risk records');
     const dialog=dataModal(title,`<div class="fc-listing-view" role="region" aria-label="${title}">${L('正在加载…','Loading…')}</div>`,from);
     const root=dialog.querySelector('.fc-listing-view');
     const active=()=>dialog.open && root.isConnected && scope===variantScope() && site===listingScope() && I().route==='monitor';
@@ -436,17 +436,20 @@ window.FlowMonitorSurface = (() => {
       const original=window.FCproducts?.find(item=>item.id===product.flowId || 'flow:'+item.id===product.id);
       const facts=original?.facts||{};
       const asin=original?.markets?.includes('US') && /^[A-Z0-9]{10}$/.test(original.original)?original.original:'';
-      const ctx={locale:locale(),name:productName(product),productId:product.id,store:listing()?.storeKey?.()||product.storeId||product.store,
+      if(check){
+        module.renderCheck(root,{locale:locale(),asin,active,
+          back:kind?()=>showListingDialog(from,false,kind):null});
+        return;
+      }
+      const ctx={locale:locale(),name:productName(product),productId:product.id,
         storeName:listing()?.currentStore()||product.store,sku:original?.sku||product.sku,asin,thumb:original?.image,
         reference:[original?.name,facts.en,facts.spec,facts.material].filter(Boolean).join(' · '),
         canCheck:isAmazon(),active,rows:riskRows().map(r=>({...r,kind:riskKind(r)})),variants:productRows('variants'),
         hasSales:v=>D().variantTrend(report(),v).daily.some(day=>value(day.units)),
         share:id=>D().variantShare(report(),id),charts:window.FlowMonitorCharts,
         impact:event=>{if(active()){dialog.close();showImpact(event);}},
-        inspect:group=>showListingDialog(from,true,group),
-        back:check&&kind?()=>showListingDialog(from,false,kind):null};
-      if(check)module.renderCheck(root,ctx);
-      else module.renderRecords(root,ctx,kind);
+        inspect:group=>showListingDialog(from,true,group)};
+      module.renderRecords(root,ctx,kind);
     } catch(err) {
       if(active())root.textContent=L('记录加载失败，请关闭后重试。','Unable to load records. Close and retry.');
       console.error(err);

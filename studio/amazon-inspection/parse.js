@@ -1,4 +1,4 @@
-// 共享只读解析。保存的商品页可能包含账号信息，不挂载 DOM、不执行脚本、不加载任何资源。
+// 只读解析商品页，不挂载 DOM、不执行脚本、不加载任何资源。
 const markets = new Set(('com ca com.mx com.br co.uk ie de fr it es nl se com.be pl com.tr in ae sa eg co.za sg com.au co.jp').split(' ').map(t => 'amazon.' + t));
 const shortDomains = new Set(['a.co', 'amzn.to', 'amzn.eu', 'amzn.asia', 'amzn.in']);
 const asinOf = value => typeof value === 'string' && /^[a-z0-9]{10}$/i.test(value.trim()) ? value.trim().toUpperCase() : null;
@@ -104,7 +104,8 @@ function idsAndLabels(html, body) {
   const results = new Map();
   const add = (key, label) => {
     const id=asinOf(key);
-    if (id && results.size<500 && !results.has(id)) results.set(id, {asin:id,label:plain(label,160)});
+    if (!id || results.get(id)?.label || (results.size>=500 && !results.has(id))) return;
+    results.set(id, {asin:id,label:plain(label,160)});
   };
   const dimensions = jsonObjectAfter(html,'dimensionValuesDisplayData');
   const combinations = jsonObjectAfter(html,'asinVariationValues');
@@ -119,10 +120,12 @@ function idsAndLabels(html, body) {
   }
   const swatches = section(body,'twister') || section(body,'twisterPlus') ||
     ['variation_color_name','variation_size_name','variation_style_name'].map(k=>section(body,k)).join(' ');
+  const hasDimensions = results.size>0;
   for (const [tag] of swatches.matchAll(/<(?:li|option|button)\b[^<>]*>/gi)) {
-    add(attr(tag,'data-defaultasin') || attr(tag,'data-asin') || attr(tag,'value').split(',').pop(),attr(tag,'title') || attr(tag,'aria-label'));
+    const id=asinOf(attr(tag,'data-defaultasin') || attr(tag,'data-asin') || attr(tag,'value').split(',').pop());
+    // 有明确的规格表时，选择器只补充缺失的名称，避免将推荐商品混入同组。
+    if (!hasDimensions || results.has(id)) add(id,attr(tag,'title') || attr(tag,'aria-label'));
   }
-  // 当前 ASIN 本身若没有关联信息，不能推断它是独立商品。
   return [...results.values()];
 }
 
@@ -141,18 +144,23 @@ export function parseAmazonHtml(html, url) {
   }
   const schema=productJson(html);
   const declared=canonical || meta['og:url'] || schema.url;
-  const source = url || declared || html.match(/<!--\s*saved from url=\(\d+\)(https:\/\/[^\s]+?)\s*-->/i)?.[1];
-  const link = parseAmazonUrl(source);
+  const link = parseAmazonUrl(url || declared);
   if (link.short) throw error('SHORT_LINK','请用浏览器地址栏中的完整商品链接。');
   const pageLink=declared && /^https?:\/\//i.test(declared) ? parseAmazonUrl(declared) : null;
   if (pageLink && pageLink.market!==link.market) throw error('MARKET_CHANGED','商品页面与提交的链接站点不一致，请核对商品地址。',422);
-  let pageAsin, parent;
+  const parents=new Set(), current=new Set();
   for (const [tag] of body.matchAll(/<input\b[^<>]*>/gi)) {
     const key=attr(tag,'id') || attr(tag,'name');
-    if (key==='ASIN') pageAsin ||= asinOf(attr(tag,'value'));
-    if (/^parent[_-]?asin$/i.test(key)) parent ||= asinOf(attr(tag,'value'));
+    const id=asinOf(attr(tag,'value'));
+    if (!id) continue;
+    if (key==='ASIN') current.add(id);
+    if (/^parent[_-]?asin$/i.test(key)) parents.add(id);
   }
-  const asin=pageAsin || asinOf(schema.asin) || pageLink?.asin || link.asin;
+  for (const m of html.matchAll(/["'](parent|current)_?asin["']\s*:\s*["']([A-Z0-9]{10})["']/gi)) {
+    (m[1].toLowerCase()==='parent' ? parents : current).add(asinOf(m[2]));
+    if (parents.size>1 && current.size>1) break;
+  }
+  const asin=(current.size===1 && current.values().next().value) || asinOf(schema.asin) || pageLink?.asin || link.asin;
   const title=plain(section(body,'productTitle') || schema.name || meta['og:title'],700);
   if (!title) throw error('NO_PRODUCT','页面没有可核实的商品标题，请确认链接指向可访问的商品详情页。',422);
   const bullets=[];
@@ -165,17 +173,17 @@ export function parseAmazonHtml(html, url) {
   const byline=plain(section(body,'bylineInfo'),180).replace(/^Visit the (.+) Store$/i,'$1').replace(/^Brand:\s*/i,'');
   const brand=plain(schema.brand?.name || schema.brand || meta['og:brand'] || byline,160);
   // 同一页面有时出现推荐商品的父编号，存在冲突时不猜测。
-  const parents=new Set();
-  if (parent) parents.add(parent);
-  for (const m of html.matchAll(/["']parent_?asin["']\s*:\s*["']([A-Z0-9]{10})["']/gi)) {
-    parents.add(asinOf(m[1]));
-    if (parents.size>1) break;
+  const relationshipConflict=parents.size>1 || current.size>1;
+  const parent=relationshipConflict ? null : parents.values().next().value;
+  const children=relationshipConflict ? [] : idsAndLabels(html,body).filter(child=>child.asin!==parent);
+  const parentAsin=parent && parent!==asin ? parent : null;
+  const familyAsin=parent===asin && children.length ? asin : parentAsin;
+  const selected=children.find(child=>child.asin===asin);
+  // 明确读到了父编号，当前子 ASIN 即使没有出现在选择器中也属于该组。
+  if (parentAsin && !selected) {
+    children.unshift({asin,label:''});
+    if (children.length>500) children.pop();
   }
-  if (!parent && parents.size===1) parent=[...parents][0];
-  const relationshipConflict=parents.size>1;
-  const parentAsin=parent && parent!==asin && !relationshipConflict ? parent : null;
-  const children=idsAndLabels(html,body).filter(child=>child.asin!==parentAsin);
-  const familyAsin=parent===asin && !relationshipConflict && children.some(c=>c.asin!==asin) ? asin : parentAsin;
   return {asin,market:link.market,url:'https://www.'+link.market+'/dp/'+asin,title,bullets,description,brand,
-    parentAsin,familyAsin,relationshipConflict,children,observedAt:new Date().toISOString(),source:'public',complete:false};
+    parentAsin,familyAsin,relationshipConflict,children,label:selected?.label||'',observedAt:new Date().toISOString(),source:'public',complete:false};
 }
