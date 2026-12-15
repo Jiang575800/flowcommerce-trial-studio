@@ -17,7 +17,8 @@
 
 ## 操作与凭据
 
-- **演练**　在 Actions 选择此工作流，点击 Run workflow，分支选 `main`，保持 `dry_run` 勾选。演练执行检查、测试、构建和云端只读验证。取消勾选等同一次正式定时检查。
+- **演练**　在 Actions 选择此工作流，点击 Run workflow，分支选 `main`，保持 `dry_run` 勾选。演练执行检查、测试、构建和云端只读验证。
+- **仅发布当前主线**　在手动运行时将当前 `main` 的完整 40 位提交 SHA 填入 `main_sha`，取消勾选 `dry_run`。流程跳过所有待审 PR，沿用现有测试、部署和验收步骤。指定提交与当前主线不一致时停止。勾选演练也可验证该路径。留空 `main_sha` 则沿用原有的 PR 检查和合并规则。定时运行不受影响。
 - **暂停和恢复**　将仓库 Actions 变量 `FLOWCOMMERCE_ACTIONS` 改为 `paused` 可阻止新的正式检查，恢复时设为 `enabled`。已有运行需在 Actions 查看进度，云端已提交的发布可能仍会继续。
 - **凭据轮换**　GitHub 环境 `flowcommerce-production` 仅允许 `main` 分支使用。环境变量 `CLOUDBASE_ENV_ID` 指定云开发环境。加密密钥 `CLOUDBASE_API_KEY` 是此环境的管理凭据。轮换时先设置新密钥并演练，通过后在腾讯云撤销旧密钥。密钥不得进入源码、构建目录或工作流输出。
 - **自检**　在仓库根目录运行 `python3 -B -m unittest discover -s .github/automation`。模拟测试不会合并或部署。
