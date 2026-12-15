@@ -1,6 +1,7 @@
 """本地模拟 GitHub 响应。测试不需要凭据，也不发起网络请求。"""
 import io
 import os
+from pathlib import Path
 import unittest
 from unittest.mock import mock_open, patch
 from urllib.error import HTTPError
@@ -9,6 +10,16 @@ import merge
 
 HEAD, BASE = "1" * 40, "2" * 40
 OWNER = {"id": 1, "type": "User", "login": "owner"}
+
+
+class WorkflowInputs(unittest.TestCase):
+    def test_main_sha_is_a_separate_dispatch_input(self):
+        workflow = Path(__file__).resolve().parents[1] / "workflows" / "flowcommerce.yml"
+        text = workflow.read_text(encoding="utf-8")
+        dispatch = text.split("  workflow_dispatch:\n    inputs:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertRegex(dispatch, r"(?m)^      dry_run:$")
+        self.assertRegex(dispatch, r"(?m)^      main_sha:$")
+        self.assertIn("MAIN_ONLY_SHA: ${{ inputs.main_sha }}", text)
 
 
 class TestMerge(unittest.TestCase):

@@ -9,11 +9,11 @@ on:
         type: boolean
         default: true
         required: true
-        main_sha:
-          description: 仅发布当前 main（填入完整提交 SHA 跳过所有 PR，留空沿用原流程）
-          type: string
-          required: false
-          default: ''
+      main_sha:
+        description: 仅发布当前 main（填入完整提交 SHA 跳过所有 PR，留空沿用原流程）
+        type: string
+        required: false
+        default: ''
 
 permissions: {}
 concurrency:
@@ -44,7 +44,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          sparse-checkout: /.github/automation/
+          sparse-checkout: |
+            /.github/automation/
+            /.github/workflows/flowcommerce.yml
           sparse-checkout-cone-mode: false
       - name: 自检自动化脚本
         run: python3 -m unittest discover -s .github/automation
