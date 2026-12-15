@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {parseAmazonHtml,parseAmazonUrl} from '../studio/amazon-inspection/parse.js';
 import {amazonInspect} from '../server/amazon-inspect.mjs';
-import {checkFamily,snapshot} from '../studio/amazon-inspection/family.js';
 
 const endpoint='https://example.org/api/monitor/amazon-inspect';
 const asin='B0TEST1234', parent='B0PARENT01', sibling='B0TEST1235', third='B0TEST1236';
@@ -48,27 +47,33 @@ test('拒绝任意主机、用户名、端口、非商品路径、畸形编号�
   assert.equal((await amazonInspect(request({url},{headers:{'content-type':'text/plain'}}))).status,415);
   assert.equal((await amazonInspect(request({url},{headers:{'content-type':'application/json','sec-fetch-site':'cross-site'}}))).status,403);
   assert.equal((await amazonInspect(request({url},{body:'{'}))).status,400);
-  assert.equal((await amazonInspect(request({url,baselineAsins:['../../foo']}))).status,400);
-  assert.equal((await amazonInspect(request({url,baselineParentAsin:'invalid'}))).status,400);
+  assert.equal((await amazonInspect(request({url,baselineAsins:[sibling]}))).status,400);
+  assert.equal((await amazonInspect(request({url,baselineParentAsin:parent}))).status,400);
   assert.equal((await amazonInspect(request({url,data:'x'.repeat(8200)}))).status,413);
   assert.equal(network.mock.callCount(),0);
 });
 
-test('保存的商品页只读解析可见文字和变体，缺少父体时保留未知，冲突时拒绝猜测',()=>{
+test('公开商品页只读解析可见文字和变体，缺少父体时保留未知，冲突时拒绝猜测',()=>{
   const result=parseAmazonHtml(html);
   assert.deepEqual([result.title,result.description,result.brand],['旅行 & 收纳','轻便 耐磨','Sample']);
   assert.deepEqual(result.bullets,['可水洗','双层 设计']);
   assert.deepEqual(result.children,[{asin,label:'红 / S'},{asin:sibling,label:'蓝 / M'}]);
+  assert.equal(result.label,'红 / S');
   assert.equal(result.parentAsin,parent);
   assert.equal(result.familyAsin,parent);
   const root=parseAmazonHtml(html.replaceAll(asin,parent));
   assert.equal(root.familyAsin,parent);
   assert.equal(root.parentAsin,null);
+  assert.deepEqual(root.children,[{asin:sibling,label:'蓝 / M'}]);
   assert.equal(result.complete,false);
   assert.equal(result.source,'public');
   const conflicting=parseAmazonHtml(html+'<script>{"parentASIN":"'+third+'"}</script>');
   assert.equal(conflicting.parentAsin,null);
   assert.equal(conflicting.relationshipConflict,true);
+  assert.deepEqual(conflicting.children,[]);
+  const hidden=parseAmazonHtml('<input id="parentASIN" value="'+parent+'"><input name="parent_asin" value="'+third+'">'+html);
+  assert.equal(hidden.relationshipConflict,true);
+  assert.equal(hidden.familyAsin,null);
   const plain=parseAmazonHtml('<meta property="og:url" content="'+url+'"><meta property="og:title" content="商品">');
   assert.equal(plain.parentAsin,null);
   assert.deepEqual(plain.children,[]);
@@ -88,6 +93,22 @@ test('另一种规格索引、结构化商品描述、实际选中 ASIN',()=>{
   assert.deepEqual(result.children,[{asin:sibling,label:'蓝色'}]);
 });
 
+test('公开页面上的当前子件保留在列表中，规格标签可从选择器补充，推荐商品不会串入',()=>{
+  const base='<span id="productTitle">收纳包</span><script>{"parentAsin":"'+parent+'","currentAsin":"'+sibling+'"}</script>';
+  const page=parseAmazonHtml(base,url);
+  assert.equal(page.asin,sibling);
+  assert.equal(page.familyAsin,parent);
+  assert.deepEqual(page.children,[{asin:sibling,label:''}]);
+  const selectable=parseAmazonHtml(base+'<script>{"dimensionValuesDisplayData":{"'+asin+'":["黑色"],"'+sibling+'":[]}}</script>'+
+    '<div id="twister"><li data-asin="'+sibling+'" title="蓝色"></li><li data-asin="'+third+'" title="无关"></li></div>',url);
+  assert.equal(selectable.label,'蓝色');
+  assert.deepEqual(selectable.children,[{asin,label:'黑色'},{asin:sibling,label:'蓝色'}]);
+  const uncertain=parseAmazonHtml(base+'<input id="ASIN" value="'+third+'">',url);
+  assert.equal(uncertain.relationshipConflict,true);
+  assert.equal(uncertain.familyAsin,null);
+  assert.deepEqual(uncertain.children,[]);
+});
+
 test('仅允许短链接跳转到合规商品地址，逐跳清除跟踪参数和浏览器请求信息',async t=>{
   const calls=[];
   t.mock.method(globalThis,'fetch',async (target,options)=>{
@@ -101,7 +122,11 @@ test('仅允许短链接跳转到合规商品地址，逐跳清除跟踪参数�
   const r=await amazonInspect(request({url:'https://a.co/d/abcdef?ref=123'},{headers:{'content-type':'application/json',cookie:'private=1'}}));
   assert.equal(r.status,200);
   assert.deepEqual(calls,['https://a.co/d/abcdef',url]);
-  assert.equal((await r.json()).asin,asin);
+  const result=await r.json();
+  assert.equal(result.asin,asin);
+  assert.equal(result.label,'红 / S');
+  assert.equal('childObservations' in result,false);
+  assert.equal('previousGroup' in result,false);
 });
 
 test('跳转绕行、跨站点、循环或不合规协议均不发第二次请求',async t=>{
@@ -129,7 +154,7 @@ test('体积限制、验证页、访问限制和超时均不生成商品',async 
   assert.equal((await amazonInspect(request({url},{signal:AbortSignal.abort()}))).status,504);
 });
 
-test('授权目录按站点读商品，追查父件，缺失子件只根据指定市场明确返回的关系判断',async t=>{
+test('授权目录仅读取当前子商品和父商品，保留当前规格及同组子 ASIN',async t=>{
   const ids=[];
   t.mock.method(globalThis,'fetch',async (target,options)=>{
     const dest=new URL(target), id=dest.pathname.split('/').pop();
@@ -139,56 +164,54 @@ test('授权目录按站点读商品，追查父件，缺失子件只根据指�
     assert.equal(options.headers['x-amz-access-token'],credentials.AMAZON_SP_API_ACCESS_TOKEN);
     assert.equal(options.redirect,'manual');
     if (id===asin) return item(asin,child());
-    if (id===parent) return item(parent,family([asin]));
-    if (id===sibling) return item(sibling,[]);
-    if (id===third) return item(third,[],'A1VC38T7YXB528');
-    return item(id,undefined);
+    if (id===parent) return item(parent,family());
+    throw Error('不应回查其他规格');
   });
-  const r=await amazonInspect(request({url,baselineAsins:[asin,sibling,third,'B0TEST1237','B0TEST1238']}),credentials);
+  const r=await amazonInspect(request({url}),credentials);
   assert.equal(r.status,200);
   const data=await r.json();
   assert.equal(data.complete,true);
-  assert.deepEqual(data.children,[{asin,label:'红 / S'}]);
+  assert.deepEqual(data.children,[{asin,label:'红 / S'},{asin:sibling,label:''}]);
+  assert.equal(data.label,'红 / S');
   assert.equal(data.familyAsin,parent);
   assert.equal(data.parentAsin,parent);
   assert.equal(data.description,'详情');
   assert.deepEqual(data.bullets,['A']);
-  assert.deepEqual(data.childObservations.map(c=>c.noVariationObserved),[true,false,false]);
-  assert.ok(data.childObservations.every(c=>!c.verifiedStandalone));
-  assert.deepEqual(ids,[asin,parent,sibling,third,'B0TEST1237']);
+  assert.deepEqual(ids,[asin,parent]);
 });
 
-test('父商品直接使用自身编号，子商品关系冲突或已变更时分开记录',async t=>{
-  t.mock.method(globalThis,'fetch',async target=>{
+test('授权目录直接读取父商品，关系冲突时保留未知，不推断其他站点的归属',async t=>{
+  const f=t.mock.method(globalThis,'fetch',async target=>{
     const id=new URL(target).pathname.split('/').pop();
     if (id===parent) return item(parent,family([asin]));
     if (id===sibling) return item(sibling,child([parent,third]));
-    return item(third,child(['B0PARENT02']));
+    if (id===third) return item(third,child(),'A1VC38T7YXB528');
+    return item(asin,[]);
   });
-  const r=await amazonInspect(request({url:url.replace(asin,parent),baselineAsins:[sibling,third]}),credentials);
-  const data=await r.json();
+  const read=async id=>(await amazonInspect(request({url:url.replace(asin,id)}),credentials)).json();
+  const data=await read(parent);
   assert.equal(data.familyAsin,parent);
   assert.equal(data.parentAsin,null);
-  assert.equal(data.childObservations[0].relationshipConflict,true);
-  assert.equal(data.childObservations[0].parentAsin,null);
-  assert.equal(data.childObservations[1].parentAsin,'B0PARENT02');
+  assert.deepEqual(data.children,[{asin,label:''}]);
+  const conflict=await read(sibling);
+  assert.equal(conflict.relationshipConflict,true);
+  assert.equal(conflict.parentAsin,null);
+  assert.deepEqual(conflict.children,[]);
+  const unknown=await read(third);
+  assert.equal(unknown.parentAsin,null);
+  assert.equal(unknown.noVariationObserved,false);
+  assert.equal((await read(asin)).noVariationObserved,true);
+  assert.equal(f.mock.callCount(),4);
 });
 
-test('原子链接已无变体关系时回查旧父清单，旧组中仍列有该子项则报告冲突',async t=>{
-  const base={market,source:'catalog',asin,parentAsin:parent,complete:true,children:[{asin},{asin:sibling}]};
-  let stillListed=false;
-  t.mock.method(globalThis,'fetch',async target=>{
-    const id=new URL(target).pathname.split('/').pop();
-    return id===parent ? item(parent,family(stillListed?[asin,sibling]:[sibling])) : item(id,[]);
-  });
-  const read=async()=> (await amazonInspect(request({url,baselineParentAsin:parent,baselineAsins:[asin,sibling]}),credentials)).json();
-  const result=await read();
-  assert.equal(checkFamily(result,base).state,'split');
-  assert.equal(checkFamily(result,base).count('same'),1);
-  assert.equal(snapshot(result).parentAsin,null);
-  assert.deepEqual(snapshot(result).children,[]);
-  stillListed=true;
-  assert.equal(checkFamily(await read(),base).state,'incompatible');
+test('父商品暂不可用时只列出已知的当前子件，不重复请求',async t=>{
+  const f=t.mock.method(globalThis,'fetch',async target=>new URL(target).pathname.endsWith(asin)
+    ? item(asin,child()) : new Response(null,{status:429}));
+  const data=await (await amazonInspect(request({url}),credentials)).json();
+  assert.equal(data.parentAsin,parent);
+  assert.equal(data.complete,false);
+  assert.deepEqual(data.children,[{asin,label:'红 / S'}]);
+  assert.equal(f.mock.callCount(),2);
 });
 
 test('目录主从结果冲突保留未知，不将目录授权令牌转发到短链或跳转地址',async t=>{
@@ -197,6 +220,9 @@ test('目录主从结果冲突保留未知，不将目录授权令牌转发到�
   const r=await amazonInspect(request({url:'https://amzn.to/xyz'}),credentials);
   const data=await r.json();
   assert.equal(data.relationshipConflict,true);
+  assert.equal(data.parentAsin,null);
+  assert.equal(data.familyAsin,null);
+  assert.deepEqual(data.children,[]);
   assert.equal(data.complete,false);
   assert.equal(f.mock.calls[0].arguments[1].headers['x-amz-access-token'],undefined);
   f.mock.restore();

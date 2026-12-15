@@ -1,11 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reviewKeywords,extractTitleTerms} from '../studio/amazon-inspection/keywords.js';
+import {reviewKeywords,extractTitleTerms,listingKeywords} from '../studio/amazon-inspection/keywords.js';
 
 const reference = 'Northbay 20L Travel Backpack • Nylon • Black • Laptop compartment';
 const title = 'Northbay 20L Travel Backpack, Black, Water-Resistant Nylon';
 const bullet = '40L capacity with a genuine leather exterior.';
 const find = (result, term) => result.items.find(item => item.term === term);
+
+test('链接查询按品类、标题属性和正文特征提取原文，不重复显示等价单位、品牌与其他规格',()=>{
+  const terms=listingKeywords({
+    title:title+', 20000 mL',brand:'Northbay',
+    bullets:['Water-resistant nylon. Foldable. Also available in 40L, Blue.',
+      'Compatible with 2L water bottles. Not waterproof. Leather straps available.'],
+    description:'Lightweight. FOLDABLE. Other backpacks available in genuine leather.'
+  });
+  assert.deepEqual(terms,['Travel Backpack','20L','Black','Water-Resistant','Nylon','Foldable','Lightweight']);
+});
+
+test('商品词保留完整短语和组合尺寸，不展示配件或未确认的卖点',()=>{
+  const terms=listingKeywords({brand:'rabbitgoo',
+    title:'rabbitgoo Rainbow Window Privacy Film, Stained Glass Cling, 17.5" x 78.7"',
+    bullets:['Made of premium vinyl. This window film uses static cling.'],
+    description:'Non-Adhesive Reusable Window Tint, Heat Control UV Blocking Coverings'});
+  assert.match(terms[0],/Window Privacy Film/);
+  for(const term of ['Stained Glass Cling','17.5" x 78.7"','vinyl','static cling'])assert.ok(terms.includes(term),term);
+  assert.ok(!terms.includes('window film'));
+  assert.deepEqual(listingKeywords({title:'背包 ２０Ｌ',bullets:['适配 2 升水瓶，非真皮，带红色肩带。','可折叠']}),['背包','２０Ｌ','可折叠']);
+});
+
+test('未收录的中外文品类保留原始商品短语，忽略容量前缀、兼容对象和冗长词条',()=>{
+  for(const [title,term] of [['Northpine Ceramic Dog Bowl with Silicone Base','Ceramic Dog Bowl'],
+    ['Northpine 20L Bamboo Desk Organizer','Bamboo Desk Organizer'],
+    ['Northpine 3D Printer, 100W','3D Printer'],
+    ['Northpine Shoe Rack, Metal Organizer','Shoe Rack'],
+    ['Northpine 竹製デスクオーガナイザー','竹製デスクオーガナイザー'],
+    ['Northpine 园艺修枝剪，黑色','园艺修枝剪']]){
+    assert.equal(listingKeywords({title,brand:'Northpine'})[0],term);
+  }
+  assert.deepEqual(listingKeywords({title:'Compatible with water bottles'}),[]);
+  assert.deepEqual(listingKeywords({title:'Northpine',brand:'Northpine'}),[]);
+  assert.deepEqual(listingKeywords({title:'字'.repeat(100)}),[]);
+  assert.deepEqual(listingKeywords(),[]);
+  const many=listingKeywords({title:'Black nylon travel backpack 20L, 700g, foldable, lightweight, waterproof, RFID, laptop compartment, canvas, 2 pack'});
+  assert.equal(many.length,10);
+  assert.ok(many.every(t=>typeof t==='string'&&t.length<=42));
+});
 
 test('商品资料与标题、要点和描述逐项对照，保留原文与冲突依据', () => {
   const description = 'Includes a padded laptop compartment.';

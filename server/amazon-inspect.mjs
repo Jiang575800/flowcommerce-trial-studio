@@ -46,7 +46,7 @@ function checkStatus(response, catalog=false) {
   if (catalog && [401,403].includes(response.status)) fail('CATALOG_AUTH','亚马逊目录授权无效或已过期，请检查服务端授权。',502);
   if (response.status===404) fail('AMAZON_NOT_FOUND','该站点未找到这件商品，请检查链接或站点。',404);
   if (response.status===429) fail('AMAZON_LIMIT','亚马逊暂时限制了读取频率，请稍后重试。',429);
-  if (!catalog && [401,403,503].includes(response.status)) fail('AMAZON_BLOCKED','亚马逊暂时未提供可读取的商品页面，可改用已保存的商品网页。',502);
+  if (!catalog && [401,403,503].includes(response.status)) fail('AMAZON_BLOCKED','亚马逊暂时未提供可读取的商品页面，请稍后再试。',502);
   fail('AMAZON_UNAVAILABLE','亚马逊暂时无法提供商品信息，请稍后重试。',502);
 }
 
@@ -124,51 +124,37 @@ async function catalogItem(link, token, signal) {
   const label=[summary?.color,summary?.size,summary?.style].map(v=>clean(v,50)).filter(Boolean).join(' / ');
   return {asin,market,url,title,brand:clean(summary?.brand,160)||values('brand',160)[0]||'',
     description:values('product_description',6000)[0]||'',bullets:values('bullet_point').slice(0,10),
-    parentAsin,familyAsin:parentAsin || (complete ? asin : null),relationshipConflict,noVariationObserved,
-    children:children.filter(id=>valid(id)&&id!==asin).slice(0,500).map(id=>({asin:id,label:''})),
+    parentAsin,familyAsin:parentAsin || (!relationshipConflict && children.length ? asin : null),relationshipConflict,noVariationObserved,
+    children:relationshipConflict ? [] : children.slice(0,500).map(id=>({asin:id,label:''})),
     complete,
     observedAt:new Date().toISOString(),source:'catalog',label};
 }
 
-async function inspect(link, baseline, previousParent, token, signal) {
-  if (link.short && token) link=await publicItem(link,signal,true);
-  const item=token ? await catalogItem(link,token,signal) : await publicItem(link,signal);
-  const observations=[];
-  const related=id=>parseAmazonUrl('https://www.'+item.market+'/dp/'+id);
-  const optional=async id=>{
-    if (signal.aborted) return null;
-    try {
-      const response=token ? await catalogItem(related(id),token,signal) : await publicItem(related(id),signal);
-      return response.asin===id ? response : null;
-    } catch { return null; } // 未读取到某个子件，不能据此断言它已拆分。
-  };
-  // 子 ASIN 目录通常只标父项；回查父项才能知道其余变体。
-  if (token && item.parentAsin) {
-    const family=await optional(item.parentAsin);
-    if (family && !family.relationshipConflict && family.children.some(c=>c.asin===item.asin)) {
-      item.children=family.children.map(c=>c.asin===item.asin ? {...c,label:item.label} : c);
-      item.complete=family.complete;
-    } else if (family && (family.complete || family.parentAsin || family.noVariationObserved || family.relationshipConflict)) {
-      item.relationshipConflict=true;
-    }
-  } else if (token && previousParent && previousParent!==item.asin && item.noVariationObserved && !item.relationshipConflict) {
-    // 原子链接现在没有变体关系。另查原父项，不能把旧组误写成当前商品的父项。
-    const prior=await optional(previousParent);
-    if (prior?.complete && !prior.relationshipConflict) {
-      if (prior.children.some(c=>c.asin===item.asin)) item.relationshipConflict=true;
-      else item.previousGroup={asin:prior.asin,children:prior.children};
-    }
+async function inspect(link, token, signal) {
+  if (!token) return publicItem(link,signal);
+  if (link.short) link=await publicItem(link,signal,true);
+  const item=await catalogItem(link,token,signal);
+  if (!item.parentAsin) return item;
+
+  // 子 ASIN 的目录条目通常只有父编号。仅回查该父商品，获取同一站点的规格清单。
+  const selected={asin:item.asin,label:item.label};
+  item.children=[selected];
+  const parent=parseAmazonUrl('https://www.'+item.market+'/dp/'+item.parentAsin);
+  let family;
+  try {
+    family=await catalogItem(parent,token,signal);
+  } catch {
+    // 父件暂时不可读时仍可展示子件明确提供的归属。
+    signal.throwIfAborted();
+    return item;
   }
-  delete item.label;
-  const seen=new Set([item.asin,item.parentAsin,...(item.previousGroup?.children||item.children).map(c=>c.asin)]);
-  for (const id of baseline.filter(id=>!seen.has(id)).slice(0,3)) {
-    const observation=await optional(id);
-    if (observation) {
-      const {asin,market,parentAsin,source,observedAt,relationshipConflict,noVariationObserved,familyAsin}=observation;
-      observations.push({asin,market,parentAsin,source,observedAt,relationshipConflict,noVariationObserved,familyAsin,verifiedStandalone:false});
-    }
+  if (family.relationshipConflict || family.parentAsin || family.noVariationObserved ||
+      (family.complete && !family.children.some(c=>c.asin===item.asin))) {
+    return {...item,relationshipConflict:true,parentAsin:null,familyAsin:null,children:[]};
   }
-  return {...item,childObservations:observations};
+  item.children=[selected,...family.children.filter(c=>c.asin!==item.asin)].slice(0,500);
+  item.complete=family.complete;
+  return item;
 }
 
 export async function amazonInspect(request, env={}) {
@@ -182,17 +168,11 @@ export async function amazonInspect(request, env={}) {
     let input;
     try { input=JSON.parse(text); } catch { fail('INVALID_JSON','商品链接的请求格式有误。'); }
     const link=parseAmazonUrl(input?.url);
-    const baseline=input.baselineAsins ?? [];
-    const previousParent=input.baselineParentAsin;
-    if (!Array.isArray(baseline) || baseline.length>500 || !baseline.every(valid) ||
-        (previousParent!=null && !valid(previousParent))) {
-      fail('INVALID_ASINS','请核对需要复查的子商品编号。');
-    }
-    const result=await inspect(link,[...new Set(baseline)],previousParent,env.AMAZON_SP_API_ACCESS_TOKEN?.trim(),signal);
-    return reply(result);
+    if (Object.keys(input).length!==1) fail('INVALID_INPUT','只需提交一个商品链接。');
+    return reply(await inspect(link,env.AMAZON_SP_API_ACCESS_TOKEN?.trim(),signal));
   } catch (e) {
     if (signal.aborted) return reply({code:'AMAZON_TIMEOUT',error:'读取商品超时，请稍后重试。'},504);
     if (Number.isInteger(e.status) && e.code) return reply({code:e.code,error:e.message},e.status);
-    return reply({code:'AMAZON_UNAVAILABLE',error:'连接亚马逊失败，请稍后重试或导入已保存的商品网页。'},502);
+    return reply({code:'AMAZON_UNAVAILABLE',error:'连接亚马逊失败，请稍后重试。'},502);
   }
 }
