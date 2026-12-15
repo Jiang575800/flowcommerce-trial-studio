@@ -35,10 +35,10 @@
       ASSET_PUBLIC_URL_REQUIRED:['所选服务要求公开图片链接，请更换图片或选择支持本地图片的服务。','Choose public images or a service that accepts local files.'],
       EXPLICIT_REDO_REQUIRED:['请明确选择重新制作的镜头。','Select the shots to regenerate.']}
     return `<div class="vl-line"><b>${plan.trial?t('单镜试片','Single shot'):t('完整视频','Full video')}</b>
-      <span>${t('生成','Create')} ${count-reuse} · ${t('复用','Reuse')} ${reuse} · ${t('预计调用','Estimated calls')} ${plan.model_calls}</span></div>
-      ${plan.parts.map((part,i)=>`<div class="vl-line"><span>${t('片段','Clip')} ${pad(i)} · ${sec(part.duration)} s　${t('镜头','Shots')} ${part.shots.map(s=>pad(ids.indexOf(s))).join(' / ')}</span>
-        <b>${part.reuse?t('复用','Reuse'):part.shots.length>1?t('整组生成','Generate entire group'):t('生成','Generate')}</b></div>`).join('')}
-      ${plan.parts.some(p=>!p.reuse&&p.shots.length>1)?`<small>${t('同组镜头将一起制作，修改其中一个镜头会重新生成整组画面。','Changing a shot regenerates the entire group shown above.')}</small>`:''}
+      <span>${t('生成','Create')} ${count-reuse} · ${t('复用','Reuse')} ${reuse}</span></div>
+      ${plan.parts.map((part,i)=>`<div class="vl-line"><span>${sec(part.duration)} s　${t('镜头','Shots')} ${part.shots.map(s=>pad(ids.indexOf(s))).join(' / ')}</span>
+        <b>${part.reuse?t('复用','Reuse'):t('生成','Generate')}</b></div>`).join('')}
+      ${plan.parts.some(p=>!p.reuse&&p.shots.length>1)?`<small>${t('画面连续的相邻镜头会一起重新制作。','Linked adjacent shots will be remade together.')}</small>`:''}
       ${plan.blocked.map(k=>`<div class="vl-note">${warnings[k]?t(...warnings[k]):L.error(Error(k))}</div>`).join('')}
       ${plan.submitted?`<small>${t('已提交，请查看制作进度。','Submitted. See progress.')}</small>`:!plan.blocked.length?
         (!model.enabled&&plan.model_calls?`<small>${L.error(Error('CONFIG_MISSING'))}</small>`:
@@ -77,13 +77,12 @@
     return `<div class="vl-line"><h3>${t('制作计划','Production plan')}</h3>
       <span>${shots.length} ${t('镜','shots')} · ${sec(target.duration_ms)} s · ${target.aspect_ratio}</span></div>
       <div class="vl-grid">
-        ${box(t('制作服务','Service'),select('model',s.models.map(m=>[m.id,m.label]),model.id))}
         ${box(t('清晰度','Resolution'),select('res',model.resolutions.map(r=>[r,r]),v.res))}
         ${box(t('制作范围','Scope'),select('trial',[[ '',t('完整视频','Full video')],...eligible.map(([k,label])=>[k,t('试片 ','Trial ')+label])],v.trial||''))}
       </div>
       ${!v.trial&&s.videos.some(f=>!f.trial)?`<details><summary>${t('指定需要重新制作的镜头','Force regeneration for selected shots')}</summary>
         <div class="vl-actions">${shots.map((s,i)=>check('force',i,v.force?.includes(s.shot_id),e(shotLabel(s,i)),b.locked_shot_ids.includes(s.shot_id))).join('')}</div></details>`:''}
-      <div class="vl-line"><small>${t('先核对可复用的片段。查看计划不收费。','Preview the plan and reusable clips at no cost.')}</small>${btn('plan',t('查看制作计划','Preview plan'))}</div>
+      <div class="vl-line"><small>${t('确认制作前，请核对镜头范围。','Review the shots before confirming production.')}</small>${btn('plan',t('查看制作计划','Preview plan'))}</div>
       ${plan(v,b,model)}`
   }
   function collection(v){

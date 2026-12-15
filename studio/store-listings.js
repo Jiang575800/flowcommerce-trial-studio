@@ -132,7 +132,7 @@
     return true;
   }
   function actionTitle(id) {
-    return isListed(id) ? text('已上架 · 配置投流','Listed · Set up campaign') : text('一键上架（演示）','List product (demo)');
+    return isListed(id) ? text('已上架 · 配置投流','Listed · Set up campaign') : text('登记上架状态','Record listing status');
   }
   function listAndPromote(id, key) {
     const api = app();

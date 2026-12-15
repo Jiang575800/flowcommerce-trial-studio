@@ -4396,7 +4396,26 @@ function summary({forHandoff=false}={}){
  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,facts:summaryFacts(),copyRevision:D().w130?.copyRevision,title:d.copy.title,highlight:d.copy.highlight||'',bullets:[...d.copy.bullets],desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().adoptedFilm?.shots??D().film31?.rows?.length??0,include:!!D().adoptedFilm||D().film31?.include!==false,video:D().adoptedFilm?.src||F31.film()?.file};
 }
 closeNavigation();refreshProducts();
-return {savePlan:()=>P140.commit(),adoptFilm(film){D().adoptedFilm=film;return save()},promotionArt:{file:V130.file,byID:V130.byID,getDB},supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,videoContext,chooseChannel,
+function creationSource(){
+ const p=api.product(),d=D(),local=videoContext(),x=V130.byID[S.catalog25],data=x?W130.data():d;
+ const resolve=r=>{
+  const k=typeof r==='number'?x?.photos[r]?.[0]:r;
+  return C130.pix[k]||src(k)||'';
+ };
+ const gallery=(data.gallery||[]).map((r,i)=>({image:resolve(r?.p??r),role:r.t||'',prompt:r.b||''}));
+ const rich=(data.rich?.rows||d.aplus||[]).map(r=>({headline:r.t??r.title,body:r.b??r.body,image:resolve(r.p??r.image)}));
+ const photos=(local.listingPhotos||local.album||local.images).map(r=>r.url).filter(Boolean);
+ const film=local.film||{},rows=x?d.film31?.rows:d.story;
+ const shots=(rows||film.shots||[]).map((row,i)=>{
+  const s=film.shots?.find(k=>k.id===row.id)||film.shots?.[i]||{};
+  return {title:row.name||s.type||'',action:row.action||s.action||'',camera:row.camera||s.camera||'',
+   subtitle:row.caption||s.caption||'',prompt:row.prompt||'',voice:row.voice||'',
+   seconds:row.seconds||s.seconds||((row.frames||s.end-s.start)/film.fps)||3};
+ });
+ const plan=window.FCPlan.prepare(p,isTikTok(),{draft:structuredClone(d),price:offer().price,brand:S.f.brand,sku:S.f.sku});
+ return {p,platform:S.channel,facts:summaryFacts(),copy:data.copy||{},gallery,rich,photos,shots,film:film.file,price:offer().price,plan};
+}
+return {creationSource,savePlan:()=>P140.commit(),adoptFilm(film){D().adoptedFilm=film;return save()},promotionArt:{file:V130.file,byID:V130.byID,getDB},supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,videoContext,chooseChannel,
  summary(options){
   const snapshot=summary(options);
   // The existing product/platform handoff can locate this draft without duplicating content.

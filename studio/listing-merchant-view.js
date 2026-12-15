@@ -328,7 +328,11 @@
     shortButton(panel,'preview','买家预览','Buyer preview');shortButton(panel,'export','导出','Export');
     shortButton(panel,'confirm','确认版本','Confirm version');
     painters[active](body,d);
-    if(window.FCVideoIteration && (active==='video'||active==='promotion')){
+    if(window.FCCreation&&!['receipt'].includes(active)){
+      const area=({facts:'vision',copy:'copy',images:'gallery',details:'rich',video:'story',promotion:'home',report:'reports'})[active];
+      FCCreation.mount(body,FCCreation.merchant(p,d,imageFor),area);
+    }
+    if(!window.FCCreation && window.FCVideoIteration && (active==='video'||active==='promotion')){
       const ctx=FCVideoIterationModel.merchantContext(p,d,active==='video'?'listing':'promotion',imageFor);
       if(window.FCVideoLab&&active==='video'){
         const saved=body.querySelector('video');
@@ -356,9 +360,9 @@
   }
   async function open(){
     const p=window.Integration?.current();
-    if(!p||!isMerchant(p)||window.Integration.route!=='fc-listing')return;
+    if(!p||!isMerchant(p)||!['fc-listing','fc-promotion'].includes(window.Integration.route))return;
     if(!window.FlowListing)return;
-    await window.FlowListing.open('facts');
+    await window.FlowListing.open(window.Integration.route==='fc-promotion'?'promotion':'facts');
     watch();
   }
   window.FCListingMerchantView=Object.freeze({isMerchant,open,imageFor,costCompetitors});
