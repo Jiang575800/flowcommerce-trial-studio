@@ -3875,7 +3875,7 @@ function staleInvite(p){return (p.invite!==null||p.brief!==null||p.ccDraft!=null
 function perPerson(i){
  const p=state(),a=p.people[i],r=ideas()[i],key='people.'+i+'.',tag=tt()?'带商品链接的短视频':'站外原创内容';
  return '<article class="p14-person"><header><h3 data-user-content>'+h(name(i))+'</h3><span class="p14-meta">'+tag+'　·　'+h(statusNames[+a.stage])+'</span></header>'+note(listingEnglish()?r.brief:tt()?r.shoot:r.amazonShot)+
- grid([ctrl(key+'handle','称呼或账号',{ph:'@'}),ctrl(key+'stage','跟进状态',{options:statusNames})])+
+ grid([ctrl(key+'handle','称呼或账号',{ph:'@',attrs:a.creator?'readonly':''}),ctrl(key+'stage','跟进状态',{options:statusNames})])+
  '<div class="p14-stale">'+(staleInvite(a)?warn('合作条件已改，请核对手动修改的内容。'):'')+'</div>'+
  ctrl(key+'invite','英文邀约',{rows:7,val:outreach(i,'invite')})+
  box('拍摄任务与使用范围',ctrl(key+'brief','英文拍摄任务书',{rows:8,val:outreach(i,'brief')})+'<p class="p14-note" data-user-content>'+h(campaignValue('rights',p.rights))+'</p>')+
@@ -3884,14 +3884,12 @@ function perPerson(i){
 }
 function creators(){
  const p=state(),cc=isCC();
- const pick=ideas().map((r,i)=>'<label class="p14-candidate"><input type="checkbox" data-c140="people.'+i+'.chosen" '+(p.people[i].chosen?'checked':'')+'><span><b data-user-content>'+h(name(i))+'</b><span>'+h(listingEnglish()?r.brief:r.topic)+'</span><small>'+h(tt()?r.tt:r.am)+'</small></span></label>').join('');
  let input=tt()?[pct('rate','成交佣金（%）')]:[money('fee','每位约稿费（USD）')];
  let cond=cc?grid([money('cap','佣金预算上限（USD）'),pct('rate','奖励佣金（%）'),money('period','活动天数',{attrs:'min="30" max="365" step="1"'}),date('ccStart','活动开始日')]):grid([...input,money('sample','每人寄样数',{attrs:'min="0" step="1"'}),date('due','期望交稿日')],3);
  return titleLine()+block('合作方式',tt()?'<b>TikTok Shop Affiliate · 定向合作</b>'+note('在联盟中心按受众、同类带货内容和成交记录筛人。确认样品和交稿方式后，再向选中的达人发出邀请。'):ctrl('route','选择合作方式',{options:[['fee','站外定向约稿 · 按条付费'],['cc','Creator Connections · 按成交奖励']]}),docs(tt()?'collab':'affiliate',tt()?'联盟合作说明':'美国站品牌合作说明'))+
- (!cc?block('选择合作方向','<div class="p14-candidates">'+pick+'</div>'+note('按内容方向选择达人，在邀约中填写称呼或账号。')):'')+
  block(cc?'活动条件':'合作条件',cond+'<div id="p14-terms" aria-live="polite">'+terms()+'</div>'+box('商家要求和授权范围',ctrl('goal','拍摄重点',{rows:2})+ctrl('rights','使用范围',{rows:2})+ctrl('creatorNotes','补充说明',{rows:2})),tt()?docs('rights','查看广告授权'):'')+
  (cc?block('英文活动说明',note('在广告后台创建 Affiliate+ 活动，再选品牌和已上架的 ASIN。这里准备面向符合条件创作者的公开说明。')+ctrl('ccDraft','给创作者的消息',{rows:8,val:p.ccDraft??ccText()})+(p.ccDraft!==null?btn('resetCC','按当前条件恢复底稿','plain'):'')+'<div id="p14-ccwarn">'+(p.ccDraft!==null&&p.ccSign!==signature()?warn('合作条件有变动，请复核活动说明。'):'')+'</div>'):
- block('邀约与跟进',chosen().map(perPerson).join('')||note('选择上面的内容方向，即可编辑对应邀约、拍摄要求和交付记录。')))
+ (chosen().length?block('邀约与跟进',chosen().map(perPerson).join('')):''))
 }
 function goalList(){
  const p=state();
@@ -4019,9 +4017,46 @@ function header(){
  $('#sideDraft').textContent=product();$('#count').textContent=pName+(innerWidth<510?' / 商品推广':' 美国站　/　商品推广');
  $('#modeLabel').textContent='';
 }
-function begin(){
+function startEdit(){
  working={draft:D(),slot:promotionSlot(),price:offer().price,plan:structuredClone(state()),url:location.href};
- render();
+}
+function begin(){startEdit();render()}
+function mountCreators(host){
+ const c=context(),p=c.p;
+ if(c.cc)return;
+ const panel=document.createElement('div'),current=c.selected[0];
+ const nav=host.querySelector('.fp-nav');
+ if(current!=null){
+  const fold=document.createElement('details'),label=document.createElement('summary');
+  fold.className='cp-switch';
+  label.textContent=c.t('更换达人或拍摄方向','Change creator or content angle')+' · '+name(current);
+  fold.append(label,panel);nav.after(fold);
+ }else nav.after(panel);
+ const angles=ideas().map((r,i)=>c.custom?c.custom.creators().niches(c)[i]:
+   c.t(r.niche,window.FCCampaignSamples?.[c.product.n-1]?.niches?.[i]||r.brief));
+ const records=window.FCPlan.creatorRecords(p);
+ const saved=records.filter(r=>r.person.creator).map(({person,index})=>({...person.creator,angle:index}));
+ function editCreator(index,apply){
+  if(!panel.isConnected||state()!==p||activePromoTab()!=='creators')return;
+  if(!editForDraft())startEdit();
+  apply(working.plan);
+  render();
+  const invite=$('[data-f140="people.'+index+'.invite"]');
+  invite?.focus({preventScroll:true});
+  invite?.closest('.p14-block')?.scrollIntoView({block:'start'});
+ }
+ window.FCCreatorPicker.mount(panel,{
+   product:product(),shopEnabled:tt(),angles,angle:current??0,selected:p.people[current]?.handle,saved,
+   onGenerate:(person,index)=>editCreator(index,plan=>window.FCPlan.selectCreator(plan,person,index))
+ });
+ records.forEach(({person,index},position)=>{
+  if(person.creator||person.chosen)return;
+  const restore=document.createElement('button');
+  restore.type='button';
+  restore.textContent=[c.t('恢复手填稿','Restore draft'),person.handle,angles[index]].filter(Boolean).join(' · ');
+  restore.onclick=()=>editCreator(index,plan=>window.FCPlan.restoreCreator(plan,position));
+  panel.append(restore);
+ });
 }
 function changed(){
  return working&&(working.price!==offer().price||JSON.stringify(working.plan)!==JSON.stringify(working.draft[working.slot]));
@@ -4068,6 +4103,7 @@ function display(){
  const host=$('#body .p14');
  const finish=()=>{render();focusWorkspace()};
  window.FCPlanView.mount(host,context(),tab,begin,working?()=>{if(commit())finish()}:null,()=>{working=null;finish()});
+ if(tab==='creators')mountCreators(host);
  const cv=$('#body [data-hero140]');if(cv&&!case25())cv.outerHTML=pic(api.product().image,'p14-fallback',product());
  else if(cv)V130.paint(cv,item(),tt(),'g',0,W130.data()).catch(()=>{if(cv.isConnected)cv.outerHTML=pic(case25().thumb,'p14-fallback',product())})
 }
@@ -4107,7 +4143,7 @@ document.addEventListener('input',ev=>{
    const i=+key.split('.')[1],a=state().people[i];a.sign=signature();
    const acts=el.closest('article').querySelector('.p14-row');if(!acts.querySelector('[data-p140=resetInvite]'))acts.insertAdjacentHTML('beforeend',btn('resetInvite','恢复按条件生成的底稿','plain',i));
  }
- if(/^people\.\d+\.handle$/.test(key)){const i=+key.split('.')[1];el.closest('article').querySelector('h3').textContent=name(i);document.querySelectorAll('.p14-candidate b')[i].textContent=name(i)}
+ if(/^people\.\d+\.handle$/.test(key)){const i=+key.split('.')[1];el.closest('article').querySelector('h3').textContent=name(i);}
  if(key==='ccDraft'){state().ccSign=signature();if(!$('[data-p140=resetCC]'))el.closest('label').insertAdjacentHTML('afterend',btn('resetCC','按当前条件恢复底稿','plain'))}
  if(key.startsWith('calendar.entries.')){
   const art=el.closest('article'),k=key.split('.')[3],sel={topic:'h3',hook:'.p14-line',shot:'.p14-line+p',end:'.p14-end',date:'.p14-stamp small',format:'.p14-stamp b'}[k];

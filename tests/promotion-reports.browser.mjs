@@ -150,9 +150,16 @@ try {
         ];
         const topics = ['早上先拿到牙膏', '小瓶放进三个网袋', '酒店小台面，打开后还剩多少空间'];
         const creators = async () => {
+          assert.equal(await p.locator(ed + '.fp-copy').count(), 0);
+          assert.ok(await l(ed + '.cp-generate').isDisabled());
+          await click(ed + '.cp-row:nth-child(2) input');
+          assert.equal(await p.locator(ed + '.fp-copy').count(), 0);
+          await click(ed + '.cp-generate');
+          await vis(ed + '.fp-editor');
+          await save();
           const content = await book();
-          check(content, '短途旅行', '极简收纳', '酒店商务', '男士护理', '健身', '初邀后未回复');
-          assert.equal(await p.locator(ed + '.fp-copy').count(), 15);
+          check(content, 'Hi @pictureperfectwrld,', '短途旅行', '极简收纳', '酒店商务', '男士护理', '健身', '初邀后未回复');
+          assert.equal(await p.locator(ed + '.fp-copy').count(), 7);
           await clean();
         };
         const cal = async () => {
@@ -277,15 +284,16 @@ try {
         check(tt, ...ttWords, ...topics, '12%');
         assert.ok(!tt.includes('kit trace'));
         await tab('creators');
-        await edit();
-        await fill('people.0.handle', 'Rae');
+        await click(ed + '.cp-switch summary');
+        await click(ed + '.cp-row:first-child input');
+        await click(ed + '.cp-generate');
         await fill('rate', '18');
         await fill('due', '2028-01-13');
-        check(await f('people.0.invite').inputValue(), 'Rae', '18%', 'January 13, 2028');
-        await fill('people.0.invite', 'Hello Rae, my own invitation.');
+        check(await f('people.0.invite').inputValue(), '@thewandercoach', '18%', 'January 13, 2028');
+        await fill('people.0.invite', 'Hello @thewandercoach, my own invitation.');
         await fill('rate', '17');
         await fill('due', '2028-01-14');
-        assert.equal(await f('people.0.invite').inputValue(), 'Hello Rae, my own invitation.');
+        assert.equal(await f('people.0.invite').inputValue(), 'Hello @thewandercoach, my own invitation.');
         check(await f('people.0.brief').inputValue(), 'January 14, 2028');
         await f('people.0.stage').selectOption('4');
         await fill('people.0.url', 'https://www.tiktok.com/@rae/video/1248');
@@ -293,7 +301,7 @@ try {
         await fill('people.0.expiry', '2020-03-01');
         await save();
         await reload();
-        check(await book(), 'Hello Rae, my own invitation.', '17%', 'January 14, 2028', '已失效');
+        check(await book(), 'Hello @thewandercoach, my own invitation.', '17%', 'January 14, 2028', '已失效');
         await shot('13-renew');
         await tab('calendar');
         await edit();
@@ -353,7 +361,7 @@ try {
         await click('.cs-switch summary');
         await click('[data-method-key=tt-creator]');
         await vis('.cr-spread [data-plan-section=creators]');
-        check((await pair())[0], 'Hello Rae, my own invitation.', '17%');
+        check((await pair())[0], 'Hello @thewandercoach, my own invitation.', '17%');
         await click('.cs-switch summary');
         await click('[data-method-key=am-aplus]');
         await vis('.cr-spread .cs-store');
@@ -397,6 +405,7 @@ try {
               plan.adName = (tt ? 'GMV' : 'SP') + ' · DEMO-12 · ' + product.name;
               plan.roi = tt ? '4.5' : plan.roi;
               if (edited) {
+                plan.people[0].chosen = true;
                 plan.people[0].invite = 'Keep my invitation';
                 plan.adName = 'Campaign Aurora';
                 plan.daily = '28';

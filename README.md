@@ -31,6 +31,16 @@
 
 在「投流工作台 → 投流配置」打开商品和推广方式。广告、达人合作、账号运营和复盘可直接通读。选择「编辑」进入表单，保存后导图和多商品的「方案明细」随之更新。可单独复制英文素材，也可下载完整 Markdown。组合预算与单品计划分开保存。复盘使用商家导入的 CSV，投放前需核对商品与素材授权。
 
+在「TikTok → 达人投放 → 配置」中，按商品类型查看候选，选中一位达人和拍摄方向，点击「生成邀约方案」。核对佣金、寄样和交期，按需编辑英文邀约与任务书，再点「保存」。同一商品和平台可从「更换达人或拍摄方向 → 历史人选」找回对应草稿。当前流程不会发送消息、申请样品或发布广告。Amazon 站外定向约稿可用公开名单或手动录入，Creator Connections 仍为独立的公开活动。
+
+| 入口 | 可用数据与范围 |
+| --- | --- |
+| 公开名单 | 9 类共 36 个公开账号，供美国受众选人参考。粉丝和均播为 [Modash](https://www.modash.io/find-influencers/tiktok/united-states/travel) 与 [Creator River](https://www.creatorriver.com/influencers/tiktok/tech/us) 榜单的历史约数，分类页链接和日期随名单显示。建议场景用于构思脚本，联系前需确认近期作品、可邀资格和合作意向。 |
+| 输入账号、核对主页 | 服务端 `POST /api/creators/profiles` 接受 `handles` 数组，一次 1 至 6 个 @账号。通过 [TikTok oEmbed](https://developers.tiktok.com/docs/en/embed-creator-profiles/) 核对已知账号和昵称，成功结果缓存 15 分钟。未返回的主页标为待核对，手动账号不会补造粉丝量。 |
+| 达人广场 | 美国站 TikTok Shop 本机服务使用 `POST /api/creators/search`，按账号或昵称检索，留空浏览，每页 12 个账号。带货视频均播来自[官方达人广场](https://partner.tiktokshop.com/docv2/page/search-creators-in-creator-marketplace-202608)近 30 天数据，和公开榜单的视频均播分开显示。 |
+
+使用达人广场需为 TikTok Shop 应用开通 `seller.creator_marketplace.read` 并取得美国站卖家授权。在本机服务环境中配置 `TIKTOK_SHOP_APP_KEY`、`TIKTOK_SHOP_APP_SECRET`、`TIKTOK_SHOP_ACCESS_TOKEN`、`TIKTOK_SHOP_CIPHER`，重启 `npm start`。仅本机回环地址直连可使用这组凭据。访问令牌过期后需更新。公开部署与离线 HTML 不读取店铺授权，离线仍可浏览名单并手动填写账号。请勿将凭据写入前端或版本库。
+
 浏览器回归使用独立的本机服务、Playwright 和 Chromium。将 `ACCEPTANCE_DIR` 设为仓库外的证据目录，执行 `node tests/promotion-reports.browser.mjs http://127.0.0.1:44121/`，端口换成实际服务端口。可通过 `PLAYWRIGHT_MODULE` 和 `VIDEO_LAB_CHROMIUM` 指定本机依赖。
 
 ### 启动开发服务

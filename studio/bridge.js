@@ -371,7 +371,7 @@ function attach(){
   script('listing-competitor-ui.js'),script('listing-competitor-view.js'),script('listing-competitor-details.js')
  ]).then(()=>script('listing-merchant-view.js'));
  const styles=Promise.all([
-  css('base.css'),css('theme.css'),css('promotion/plan.css'),css('product-workspace.css'),css('listing-research-view.css'),
+  css('base.css'),css('theme.css'),css('promotion/plan.css'),css('promotion/creator-picker.css'),css('product-workspace.css'),css('listing-research-view.css'),
   css('listing-content-view.css'),css('listing-competitor-view.css'),css('listing/copy.css'),
   script('product-workspace.js'),script('listing-locale.js'),script('campaign-locale.js'),script('listing-picker.js'),
   merchantModules,script('listing-research-view.js'),script('listing-content-view.js')

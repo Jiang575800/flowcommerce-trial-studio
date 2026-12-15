@@ -1,0 +1,50 @@
+.cp-picker,.cp-picker *{box-sizing:border-box;min-width:0}
+section.cp-picker{container:cp/inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:13px;border:1px solid #dedfdb;border-radius:18px;background:#fff;padding:clamp(14px,2.2vw,24px);margin:0 0 18px;color:#202321;font:inherit;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.cp-picker :is(.cp-toolbar,.cp-tabs,.cp-tools,.cp-details,.cp-footer,.cp-footer label){display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0}
+.cp-picker .cp-toolbar{justify-content:space-between}
+.cp-picker .cp-toolbar h3{margin:0;color:inherit;font-size:17px;line-height:1.45;font-weight:650}
+.cp-picker .cp-tabs{background:#f0f1ed;border-radius:24px;gap:2px;padding:4px}
+.cp-picker :is(button,select,input.cp-input){appearance:auto;max-width:100%;width:auto;min-height:36px;height:auto;background:#fff;color:#272926;border:1px solid #d9dad7;padding:7px 13px;border-radius:10px;box-shadow:none;font:inherit;font-size:13px;line-height:1.45;margin:0;cursor:pointer}
+.cp-picker input.cp-input{flex:1 1 235px;cursor:text}
+.cp-picker .cp-tabs button{border:0;border-radius:20px;background:transparent;min-height:31px;padding:6px 12px}
+.cp-picker .cp-tabs button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #191e1414;font-weight:630}
+.cp-picker button:not(:disabled):hover{background:#f2f5ed;color:#171916}
+.cp-picker button:disabled{opacity:.45;cursor:default}
+.cp-picker .cp-tools>button{margin-left:auto}
+.cp-picker .cp-status,.cp-picker .cp-details{font-size:12px;color:#636662}
+.cp-picker :empty:is(.cp-status,.cp-list,.cp-details,.cp-tools){display:none}
+.cp-picker .cp-list{display:grid;gap:6px;max-height:355px;overflow-y:auto}
+.cp-picker .cp-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,1.4fr) auto;align-items:center;gap:12px;padding:10px 15px;border-radius:12px;border:1px solid #e6e7e3;line-height:1.4;cursor:pointer}
+.cp-picker .cp-row:hover{background:#f8faf6}
+.cp-picker .cp-row.cp-chosen{background:#f2f8e6;border-color:#738850}
+.cp-picker .cp-identity{display:flex;align-items:center;gap:12px;margin:0;cursor:pointer}
+.cp-picker input[type=radio]{appearance:auto;accent-color:#303b24;flex:none;width:17px;height:17px;padding:0;margin:0;min-height:0}
+.cp-picker .cp-name,.cp-picker .cp-metrics span{display:grid;gap:2px;font-size:12px;color:#646962}
+.cp-picker .cp-metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.cp-picker .cp-metrics:has(span:nth-child(3)){grid-template-columns:1.4fr 1fr 1fr}
+.cp-picker .cp-metrics span:only-child{grid-column:1/-1}
+.cp-picker b,.cp-picker .cp-footer strong{color:#171918;font-size:14px;font-weight:620;font-variant-numeric:tabular-nums}
+.cp-picker a{font-size:13px;color:#385337;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.cp-picker .cp-footer{border-top:1px solid #e5e6e3;padding-top:14px}
+.cp-picker .cp-footer strong{margin-right:auto}
+.cp-picker .cp-footer label{font-size:13px;gap:8px}
+.cp-picker button.cp-generate{background:#181918;color:white;border-color:#181918;min-height:40px;border-radius:24px;padding-inline:20px;font-weight:600}
+.cp-picker button.cp-generate:not(:disabled):hover{background:#384431;color:white}
+@container cp (max-width:560px){
+ .cp-picker .cp-row{grid-template-columns:1fr auto;gap:5px 8px;padding:10px 12px}
+ .cp-picker .cp-row a{grid-area:1/2}
+ .cp-picker .cp-metrics{grid-column:1/-1;margin-left:29px;display:flex;flex-wrap:wrap;gap:4px 14px}
+ .cp-picker .cp-metrics span{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+ .cp-picker .cp-metrics:has(span:nth-child(3)) span:first-child{flex:1 1 100%}
+ .cp-picker .cp-tools{gap:6px}
+ .cp-picker :is(button,select){padding:6px 8px;font-size:12px}
+ .cp-picker .cp-tabs button{padding:6px 9px}
+ .cp-picker .cp-tabs{border-radius:14px}
+ .cp-picker .cp-footer label{flex:1 1 100%}
+ .cp-picker .cp-footer label select{flex:1}
+ .cp-picker .cp-footer button{width:100%}
+}
+.p14 details.cp-switch{min-width:0;margin:0 0 16px;border-radius:15px;overflow-wrap:anywhere}
+.p14 details.cp-switch summary{cursor:pointer;font-weight:600;font-size:14px;padding:12px 16px;border-radius:12px;background:#eff1ec}
+.p14 details.cp-switch[open] summary{margin-bottom:10px}
+.p14 .p14-block:has(.p14-person){scroll-margin-top:128px}
