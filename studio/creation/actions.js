@@ -141,6 +141,7 @@ window.FCCreationActions=(()=>{
   }
   async function act(s,action,id,b){
     const row=target(s,id),revision=s.current.id
+    if(action==='top')return goTop(s)
     if(action==='tasks')return FCCreation.tasks()
     if(action==='proposal')return FCCreation.task(s,id)
     if(action==='scroll')return s.node.querySelector('[data-fc-block="'+id+'"]').scrollIntoView({block:'start'})

@@ -219,6 +219,10 @@ window.FCCreationView=(()=>{
           rows.map(b=>'<article><h3>'+h(displayLabel(s,b))+(b.date?' · '+h(b.date):'')+'</h3>'+content(s,b,s.current,true)+'</article>').join('')+'</section>'
       }
     }
+    const i=tabs.indexOf(a),prev=tabs[i-1],next=tabs[i+1]
+    html+='<div class="fc-reading-nav">'+(prev?btn('jump',t('上一章 · ','Previous · ')+label(prev),prev):'')+
+      btn('top',t('返回目录','Back to contents'))+
+      (next?btn('jump',t('下一章 · ','Next · ')+label(next),next,'dark'):'')+'</div>'
     return html
   }
   return {render,content,names,measure}

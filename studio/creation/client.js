@@ -131,6 +131,14 @@ window.FCCreation=(()=>{
   function draw(s){
     if(!s.node.isConnected)return
     s.node.parentElement.classList.toggle('fc-book-open',s.expanded)
+    const root=s.node.getRootNode()
+    if(root.host){
+      const tab=s.expanded?s.section:s.entry
+      const stage=['vision','','copy','gallery','rich','story','film','preview'].indexOf(tab)
+      for(const el of root.querySelectorAll('.fc-head nav.fc-steps [data-step]')){
+        el.setAttribute('aria-current',el.dataset.step===String(stage<0?tab:stage)?'step':'false')
+      }
+    }
     s.node.innerHTML=FCCreationView.render(s)
     for(const img of s.node.querySelectorAll('img[data-fc-layout]')){
       const b=s.blocks.find(row=>row.id===img.dataset.fcLayout)
@@ -150,7 +158,7 @@ window.FCCreation=(()=>{
     node.className='fc-paper';node.dataset.noI18n=''
     let data
     try{data=build(source,purpose,pending?.key.locale)}catch(e){console.error('Creation view',e.name,e.message.slice(0,120));return}
-    const s=active=node.state={...data,node,section,route,expanded:!!(source.merchant&&section!=='vision'||['film','story'].includes(section)||pending)}
+    const s=active=node.state={...data,node,section,entry:section,route,expanded:!!(source.merchant&&section!=='vision'||['film','story'].includes(section)||pending)}
     parent.classList.remove('fc-book-open')
     parent.prepend(node)
     node.addEventListener('click',async e=>{

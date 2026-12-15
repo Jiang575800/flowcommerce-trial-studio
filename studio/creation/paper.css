@@ -58,3 +58,7 @@
 .fc-linked img{max-height:160px;margin-left:0}
 .fc-paper article[data-fc-block]{scroll-margin-top:96px}
 @media(min-width:980px){.fc-paper>.fc-chapters:first-child{position:sticky;top:0;z-index:3}}
+/* A chapter may differ from the legacy tab where the book was opened. */
+#main:has(> #work > #body.fc-book-open > .fc-paper) > footer.actions,
+#work:has(> #body.fc-book-open > .fc-paper) > .stage-head{display:none!important}
+.fc-reading-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:20px 0;margin-top:24px;border-top:1px solid #e8e8ed}
