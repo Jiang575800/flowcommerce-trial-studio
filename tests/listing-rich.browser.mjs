@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 const url = new URL(process.argv[2] || 'http://127.0.0.1:43220/');
 assert.ok(['localhost','127.0.0.1'].includes(url.hostname));
-const browser = await chromium.launch({channel:'chrome'});
+const browser = await chromium.launch({channel:'chrome',args:['--disable-crashpad-for-testing']});
 const context = await browser.newContext({viewport:{width:1440,height:1024},acceptDownloads:true});
 const page = await context.newPage(), errors = [];
 page.setDefaultTimeout(12000);
@@ -28,18 +28,32 @@ const settings = async () => {
 };
 const hidden = /样稿|存档|离线演示|模拟拍摄|原详情图|材质记录|同款演示|Video Lab|AI 白底/;
 
+async function compare(platform) {
+  await page.evaluate(p=>FCHub.open(12,p,1),platform);
+  await page.waitForFunction(()=>Integration.route==='cost' && location.hash==='#flow/cost' &&
+    Integration.current()?.sku==='FC-12');
+  const card=page.locator('#trial-host [data-cost-competitors][data-sku="FC-12"][data-platform='+platform+'] .cmp-card').first();
+  await card.waitFor();
+  return card;
+}
+async function backToRich(platform,selected) {
+  await page.evaluate(p=>FCHub.open(12,p,4),platform);
+  await page.waitForFunction(([p,count])=>Integration.route==='fc-listing' &&
+    location.hash==='#studio/12/'+p+'/4' && FCHub.status?.selected===count,[platform,selected]);
+  await ready();
+  await settings();
+}
 async function references(platform) {
   await page.goto(url.href+'#studio/12/'+platform+'/4',{waitUntil:'domcontentloaded'});
   await ready();
   assert.equal(await find('.lc-source-note').count(),0);
   await settings();
   assert.equal(await find('.v130-proof').count(),0);
-  await step(1);
-  const card = find('.cmp-card').first();
+  assert.equal(await find('button[data-step="1"]').count(),0);
+  const card = await compare(platform);
   const href = await card.locator('.cmp-actions a').evaluate(a => a.href);
   await card.locator('.cmp-check').check();
-  await step(4);
-  await settings();
+  await backToRich(platform,1);
   await find('.v130-proof summary').click();
   assert.deepEqual(await find('.v130-proof a').evaluateAll(links => links.map(a=>a.href)),[href]);
   await act('edit-visual');
@@ -48,10 +62,11 @@ async function references(platform) {
   await ready();
   await settings();
   assert.deepEqual(await find('.v130-proof a').evaluateAll(links => links.map(a=>a.href)),[href]);
-  await step(1);
-  await card.locator('.cmp-check').uncheck();
-  await step(4);
-  await settings();
+  const saved = await compare(platform);
+  assert.equal(await saved.locator('.cmp-check').isChecked(),true);
+  assert.equal(await saved.locator('.cmp-actions a').evaluate(a=>a.href),href);
+  await saved.locator('.cmp-check').uncheck();
+  await backToRich(platform,0);
   assert.equal(await find('.v130-proof').count(),0);
 }
 
@@ -168,7 +183,7 @@ async function checkContent(platform) {
   assert.equal(await picker.inputValue(),expected[0]);
 }
 
-// A photo is added in product information, then selected in step five.
+// 商品信息中新添加的照片应当可用于详情图文。
 async function checkPhotoHandoff() {
   await step(0);
   const photos = find('.c25-photoarea .thumbs122 button');

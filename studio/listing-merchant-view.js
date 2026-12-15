@@ -7,7 +7,6 @@
   document.head.append(sheet);
   const text = (cn,en) => window.UII18n?.locale === 'en' ? en : window.UII18n?.locale === 'zh-Hant' ? window.UII18n.toT(cn) : cn;
   const symbols = {
-    compare:'M4 20V10h4v10zm6 0V4h4v16zm6 0V8h4v12z',
     facts:'M4 7l8-4 8 4-8 4zM4 7v10l8 4 8-4V7M12 11v10', copy:'M5 5h14M5 10h14M5 15h10M5 20h7',
     images:'M3 4h18v16H3zM4 16l5-5 4 4 3-3 4 4M15.5 8h.1', details:'M3 4h18v16H3zM3 10h18M10 10v10',
     video:'M3 5h18v14H3zM10 8l5 4-5 4z', promotion:'M4 10l15-6v15L4 14zm3 5 2 5 3-1-2-4',
@@ -252,59 +251,23 @@
     if(!d.versions.length){const restore=body.querySelector('[data-listing="restore-listing"]');if(restore){restore.disabled=true;restore.title=text('确认首个版本后可恢复','Available after the first confirmation');}}
   }
   // FlowListing has its own product/variant/market drafts. Never use the sample catalogue here.
-  let comparingProduct;
-  function competitorTab(panel,body,editor) {
-    const tabs=panel.querySelector('.listing-tabs');
-    const entry=create('button');
-    entry.type='button';
-    entry.dataset.tab='competitors';
-    entry.setAttribute('aria-pressed','false');
-    entry.append(icon('compare'),create('span','',text('竞品分析','Competitors')));
-    tabs.querySelector('[data-tab=facts]').after(entry);
-    tabs.addEventListener('click',event=>{
-      if(event.target.closest('[data-listing=tab]'))comparingProduct=null;
+  async function costCompetitors(container,item,platform,current){
+    const editor=window.FlowListing;
+    if(!editor)throw Error('Listing editor not ready');
+    await editor.flush();
+    if(!current())return;
+    editor.mount();
+    const scope={...editor.scope};
+    if(scope.productId!==item.id||scope.platform!==platform)throw Error('Listing scope changed');
+    const draft=editor.getDraft().competitors||{};
+    window.FCCompetitorView.mount(container,{
+      ...scope,refs:draft.refs,selected:draft.selected,src:()=>'',
+      notify:message=>window.Integration.notify(message),
+      async save(refs,selected){
+        if(!current())throw Error('Listing scope changed');
+        await editor.save({competitors:{refs,selected}},undefined,scope);
+      }
     });
-    function show(){
-      const scope={...editor.scope};
-      const draft=editor.getDraft().competitors || {};
-      comparingProduct=scope.productId;
-      for(const button of tabs.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button===entry));
-      panel.querySelector('.listing-footer').hidden=true;
-      body.querySelectorAll('video').forEach(v=>v.pause());
-      const host=create('div','lm-competitors');
-      const root=host.attachShadow({mode:'open'});
-      const style=create('link');
-      style.rel='stylesheet';
-      style.href=new URL('listing-competitor-view.css',sheet.href).href;
-      const main=create('div');
-      const footer=create('footer','cmp-footer');
-      const footstep=create('span');
-      const back=create('button','',text('上一步','Previous'));
-      const next=create('button','cmp-primary',text('下一步 · 商品文案','Next · Listing copy'));
-      back.type=next.type='button';
-      back.onclick=()=>tabs.querySelector('[data-tab=facts]').click();
-      next.onclick=()=>tabs.querySelector('[data-tab=copy]').click();
-      footer.append(back,footstep,next);
-      root.append(style,create('h2','cmp-heading',text('竞品分析','Competitors')),main,footer);
-      body.replaceChildren(host);
-      window.FCCompetitorView.mount(main,{
-        ...scope,refs:draft.refs,selected:draft.selected,src:()=>'',steps:tabs.children.length,footstep,
-        notify:message=>window.Integration.notify(message),
-        async save(refs,selected){
-          if(!host.isConnected || editor.scope.productId!==scope.productId)throw Error();
-          await editor.save({competitors:{refs,selected}},undefined,scope);
-        }
-      });
-    }
-    entry.onclick=async()=>{
-      if(entry.getAttribute('aria-pressed')==='true')return;
-      try {
-        await editor.flush();
-        if(entry.isConnected && !panel.hidden)show();
-      } catch(error){window.Integration.notify(error.message);}
-    };
-    if(comparingProduct===editor.scope.productId){show();return true;}
-    return false;
   }
   function referenceNotes(body,{competitors}){
     const refs=competitors?.refs?.filter(r=>competitors.selected?.includes(r.id));
@@ -364,7 +327,6 @@
     }
     shortButton(panel,'preview','买家预览','Buyer preview');shortButton(panel,'export','导出','Export');
     shortButton(panel,'confirm','确认版本','Confirm version');
-    if(competitorTab(panel,body,editor))return;
     painters[active](body,d);
     if(window.FCVideoIteration && (active==='video'||active==='promotion')){
       const ctx=FCVideoIterationModel.merchantContext(p,d,active==='video'?'listing':'promotion',imageFor);
@@ -396,11 +358,10 @@
     const p=window.Integration?.current();
     if(!p||!isMerchant(p)||window.Integration.route!=='fc-listing')return;
     if(!window.FlowListing)return;
-    comparingProduct=null;
     await window.FlowListing.open('facts');
     watch();
   }
-  window.FCListingMerchantView=Object.freeze({isMerchant,open,imageFor});
+  window.FCListingMerchantView=Object.freeze({isMerchant,open,imageFor,costCompetitors});
   for(const event of ['DOMContentLoaded','flow-basic-ready','integration-route-change','ui-language-change'])document.addEventListener(event,watch);
   watch();
 })();

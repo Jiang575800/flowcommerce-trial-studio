@@ -7,8 +7,11 @@ import {readFile} from 'node:fs/promises';
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = new URL(process.argv[2] || 'http://127.0.0.1:43220/');
 assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
-const browser = await chromium.launch(process.env.VIDEO_LAB_CHROMIUM
-  ? {executablePath:process.env.VIDEO_LAB_CHROMIUM} : {channel:process.env.CHROME_CHANNEL || 'chrome'});
+const browser = await chromium.launch({
+  ...(process.env.VIDEO_LAB_CHROMIUM
+    ? {executablePath:process.env.VIDEO_LAB_CHROMIUM} : {channel:process.env.CHROME_CHANNEL || 'chrome'}),
+  args:['--disable-crashpad-for-testing']
+});
 const page = await browser.newPage({viewport:{width:1440,height:960},locale:'zh-CN',acceptDownloads:true});
 page.setDefaultTimeout(12000);
 const errors = [];
@@ -155,11 +158,18 @@ try {
   assert.notDeepEqual(amazon.edited,tiktok.edited);
   await visit('amazon');
   assert.deepEqual(await hashes(), amazon.edited);
-  await find('button[data-step="1"]').click();
-  const url = await find('.cmp-actions a').first().getAttribute('href');
-  await find('.cmp-check').first().check();
-  await find('button[data-step="3"]').click();
+  assert.equal(await find('button[data-step="1"]').count(),0);
+  await page.evaluate(()=>FCHub.open(12,'amazon',1));
+  await page.waitForFunction(()=>Integration.route==='cost' && location.hash==='#flow/cost' &&
+    Integration.current()?.sku==='FC-12');
+  const card=page.locator('#trial-host [data-cost-competitors][data-sku="FC-12"][data-platform=amazon] .cmp-card').first();
+  const url = await card.locator('.cmp-actions a').getAttribute('href');
+  await card.locator('.cmp-check').check();
+  await page.evaluate(()=>FCHub.open(12,'amazon',3));
+  await page.waitForFunction(()=>Integration.route==='fc-listing' && location.hash==='#studio/12/amazon/3' &&
+    FCHub.status?.selected===1);
   await paint();
+  assert.deepEqual(await hashes(),amazon.edited);
   await click('visual-settings');
   assert.equal(await find('.lc-settings .v130-proof a').getAttribute('href'), url);
   await click('regen');

@@ -4,26 +4,62 @@ import assert from 'node:assert/strict';
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = new URL(process.argv[2] || 'http://127.0.0.1:43220/');
 assert.ok(['localhost','127.0.0.1'].includes(base.hostname));
-const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chrome'});
+const browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || 'chrome',args:['--disable-crashpad-for-testing']});
 const errors = [];
 const page = await browser.newPage({viewport:{width:1440,height:980},locale:'zh-CN'});
 page.on('pageerror',error=>errors.push(error.stack));
 page.setDefaultTimeout(10000);
-const find = selector=>page.locator('#fc-content '+selector);
+const cost = p=>p.locator('#trial-host [data-cost-competitors]');
+const find = selector=>cost(page).locator(selector);
+const studio = selector=>page.locator('#fc-content').locator(selector);
 const first = selector=>find(selector).first();
 const click = selector=>first(selector).click();
 const key = name=>page.keyboard.press(name);
-const route = async (n,platform,step=1)=>{
+const route = async (n,platform,step)=>{
   await page.waitForFunction(([n,platform,step])=>{
     const current = window.FCHub?.status;
-    return current?.i===n && current.platform===platform && current.stage===step &&
+    return Integration.route==='fc-listing' && current?.i===n && current.platform===platform && current.stage===step &&
       location.hash==='#studio/'+n+'/'+platform+'/'+step;
   },[n,platform,step]);
 };
+async function costRoute(n,platform) {
+  await page.waitForFunction(([n,platform])=>{
+    const app=window.Integration, item=window.FCproducts?.find(p=>p.n===n);
+    const panel=app?.roots['trial-host']?.querySelector('[data-cost-competitors]');
+    return app?.route==='cost' && location.hash==='#flow/cost' && item &&
+      app.current()?.id==='flow:'+item.id && panel?.dataset.sku===item.sku &&
+      panel.dataset.platform===platform && !!panel.shadowRoot?.querySelector('.cmp-view');
+  },[n,platform]);
+  await first('.cmp-view').waitFor();
+  assert.equal(await find('#footstep').count(),0);
+}
+async function listing(p) {
+  const next=p.locator('#trial-host [data-cost-next]');
+  if (await p.evaluate(()=>!!window.FCStaticDemo)) {
+    const above=await next.evaluate(button=>{
+      const host=Integration.roots['trial-host'].querySelector('[data-cost-competitors]');
+      return button.getBoundingClientRect().bottom<=host.getBoundingClientRect().top+1;
+    });
+    assert.ok(above,'competitor analysis should follow the cost actions');
+    await next.click();
+  } else await p.evaluate(()=>Integration.show('fc-listing','flow'));
+}
+async function facts(n,platform,selected) {
+  const before=await page.evaluate(()=>Integration.current().id);
+  await listing(page);
+  await route(n,platform,0);
+  assert.equal(await page.evaluate(()=>Integration.current().id),before);
+  assert.deepEqual(await studio('.pw-steps button[data-step]').evaluateAll(buttons=>buttons.map(b=>Number(b.dataset.step))),[0,2,3,4,5,6,7]);
+  assert.equal(await page.evaluate(()=>FCHub.status.selected),selected);
+}
+async function copy(n,platform,selected) {
+  await facts(n,platform,selected);
+  await studio('#primary').click();
+  await route(n,platform,2);
+}
 async function visit(n=12,platform='amazon') {
   await page.goto(base.href+'#studio/'+n+'/'+platform+'/1',{waitUntil:'domcontentloaded'});
-  await route(n,platform);
-  await first('.cmp-view').waitFor();
+  await costRoute(n,platform);
 }
 async function locale(value) {
   await page.evaluate(async value=>{
@@ -31,25 +67,25 @@ async function locale(value) {
     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
   },value);
 }
-const geometry = ()=>page.evaluate(()=>[document.querySelector('#content').scrollTop,
-  ...[...document.querySelector('#fc-content').shadowRoot.querySelectorAll('.cmp-card')].map(c=>
+const geometry = ()=>find('.cmp-card').evaluateAll(cards=>[document.querySelector('#content').scrollTop,
+  ...cards.map(c=>
     [c.offsetLeft,c.offsetTop,c.offsetWidth,c.offsetHeight])]);
 const checked = async count=>{
   assert.equal(await find('[data-ref]:checked').count(),count);
-  assert.equal(await page.evaluate(()=>FCHub.status.selected),count);
+  assert.equal(await page.evaluate(()=>FCHub.snapshot.references),count);
   assert.match(await first('.cmp-filter button+button').textContent(),new RegExp('\\D'+count+'\\D'));
-  assert.match(await first('#footstep').textContent(),new RegExp('\\D'+count+'\\D'));
 };
 
 async function matrix() {
   await visit();
   let cases=0;
   for (const platform of ['amazon','tiktok']) {
-    await click('button[data-channel='+platform+']');
-    await route(12,platform);
+    await click('[data-cost-platform='+platform+']');
+    await costRoute(12,platform);
     for (const lang of ['zh-Hans','zh-Hant','en']) {
       await locale(lang);
-      const contents = await first('#body').innerText();
+      await costRoute(12,platform);
+      const contents = await first('.cmp-view').innerText();
       assert.doesNotMatch(contents,/检索|檢索|资料来源|素材与依据|新增参考|新增參考|示例|快照|存档|本地参考|Search criteria|Reload candidates|Assets and sources/);
       assert.equal(await find('[data-prompt=research]').count(),0);
       if (lang==='en') assert.doesNotMatch(contents,/\p{Script=Han}/u);
@@ -105,10 +141,10 @@ async function interactions(platform,manualURL) {
   assert.equal(await find('.cmp-card:visible').count(),1);
   assert.equal(await first('.cmp-filter button+button').getAttribute('aria-pressed'),'true');
   await click('.cmp-filter button');
-  await page.evaluate(()=>document.querySelector('#content').scrollTop=240);
-  const before=await geometry();
   const trigger=find('.cmp-details').nth(1);
+  await trigger.scrollIntoViewIfNeeded();
   await trigger.focus();
+  const before=await geometry();
   await key('Enter');
   await first('.cmp-drawer').waitFor();
   assert.deepEqual(await geometry(),before);
@@ -145,6 +181,7 @@ async function interactions(platform,manualURL) {
   // Verify the actual new tab and target without depending on a live storefront.
   await page.context().route(originalLink,route=>route.fulfill({status:200,body:'Product'}));
   const [popup]=await Promise.all([page.waitForEvent('popup'),click('.cmp-actions a')]);
+  await popup.waitForURL(originalLink,{waitUntil:'domcontentloaded'});
   assert.equal(popup.url(),originalLink);
   await popup.close();
   await checked(1);
@@ -167,29 +204,30 @@ async function interactions(platform,manualURL) {
   const sizes = await geometry();
   assert.equal(sizes.length,12);
   assert.ok(sizes.slice(1).every(row=>row[3]===sizes[1][3]));
-  await page.reload();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await costRoute(12,platform);
   await first('.cmp-missing').waitFor();
   await checked(2);
   await find('.cmp-details').last().click();
   assert.match(await first('.cmp-drawer').textContent(),/Notes & <original>/);
   assert.equal(await find('.cmp-drawer .cmp-stage').count(),0);
   await key('Escape');
-  await click('#primary');
-  await route(12,platform,2);
+  await copy(12,platform,2);
   for (const step of [2,3,5]) {
-    await click('button[data-step="'+step+'"]');
+    await studio('button[data-step="'+step+'"]').click();
     await route(12,platform,step);
-    if (step===2) await click('[data-copy-action="settings"]');
-    if (step===3) await click('[data-w130=visual-settings]');
+    if (step===2) await studio('[data-copy-action="settings"]').click();
+    if (step===3) await studio('[data-w130=visual-settings]').click();
     const proof=step===5?'.f31-refs':'.v130-proof';
-    assert.ok((await find(proof).allTextContents()).join('').includes(id),'missing selection on step '+step);
+    assert.ok((await studio(proof).allTextContents()).join('').includes(id),'missing selection on step '+step);
   }
-  await click('button[data-step="1"]');
-  await click('#back');
+  await studio('button[data-step="2"]').click();
+  await route(12,platform,2);
+  await studio('#back').click();
   await route(12,platform,0);
-  await first('.lr-intake').waitFor();
-  await click('button[data-step="1"]');
-  await route(12,platform);
+  await studio('.lr-intake').waitFor();
+  await page.evaluate(platform=>FCHub.open(12,platform,1),platform);
+  await costRoute(12,platform);
   await checked(2);
   console.log(platform+' selection, modal, drawer, persistence, links and downstream references verified');
 }
@@ -205,18 +243,18 @@ async function legacy() {
     draft.catalogRevision=120;
     localStorage[key]=JSON.stringify(state);
   });
-  await page.reload();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await costRoute(12,'amazon');
   await first('.cmp-missing').waitFor();
   assert.equal(await find('.cmp-card').count(),11);
   await checked(2);
-  await click('button[data-channel=tiktok]');
-  await route(12,'tiktok');
+  await click('[data-cost-platform=tiktok]');
+  await costRoute(12,'tiktok');
   await checked(2);
   assert.match(await find('.cmp-name').last().textContent(),/Manual tiktok/);
   await visit(2);
   await checked(0);
-  await click('#primary');
-  await route(2,'amazon',2);
+  await copy(2,'amazon',0);
   await visit(26,'tiktok');
   assert.ok(await find('.cmp-card').count()>0);
   // The legacy product only hands deliberate selections to its listing copy.
@@ -226,12 +264,11 @@ async function legacy() {
   await box.uncheck();
   await box.check();
   const copyReferences = async()=>{
-    await click('#primary');
-    await route(26,'tiktok',2);
-    const settings = first('[data-copy-action="settings"]');
+    await copy(26,'tiktok',await find('.cmp-check:checked').count());
+    const settings = studio('[data-copy-action="settings"]');
     if (await settings.getAttribute('aria-expanded')!=='true') await settings.click();
-    await first('#lc-copy-settings').waitFor();
-    return find('#lc-copy-settings .v130-proof a').evaluateAll(links=>links.map(a=>a.href));
+    await studio('#lc-copy-settings').waitFor();
+    return studio('#lc-copy-settings .v130-proof a').evaluateAll(links=>links.map(a=>a.href));
   };
   assert.ok((await copyReferences()).includes(href));
   await visit(26,'tiktok');
@@ -240,7 +277,8 @@ async function legacy() {
   await visit(12);
   await checked(2);
   const selected = await page.evaluate(()=>Integration.current().id);
-  await click('[data-fc-list-product]');
+  await facts(12,'amazon',2);
+  await studio('[data-fc-list-product]').click();
   await page.waitForURL('**/#tree/12');
   const handoff = await page.evaluate(()=>({
     id: Integration.current().id,
@@ -255,6 +293,17 @@ async function merchant() {
   const p=await browser.newPage({viewport:{width:1440,height:980},locale:'zh-CN'});
   p.on('pageerror',error=>errors.push(error.stack));
   const q=s=>p.locator('#listing-panel '+s).first();
+  const cmp=s=>cost(p).locator(s).first();
+  const scope=async platform=>{
+    await p.waitForFunction(platform=>{
+      const app=window.Integration, editor=window.FlowListing;
+      const host=app?.roots['trial-host']?.querySelector('[data-cost-competitors]');
+      return app?.route==='cost' && app.current()?.sku==='CMP-M001' &&
+        editor?.scope?.productId===app.current().id && editor.scope.platform===platform &&
+        host?.dataset.platform===platform && !!host.shadowRoot?.querySelector('.cmp-view');
+    },platform);
+    await cmp('.cmp-view').waitFor();
+  };
   await p.goto(base.href+'#flow/catalog',{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>window.FCHub?.ready && window.FCCatalog?.ready);
   await p.evaluate(()=>Integration.bridge.b.modal('import'));
@@ -266,29 +315,41 @@ async function merchant() {
   await p.waitForFunction(()=>Integration.catalog().some(row=>row.sku==='CMP-M001'));
   await p.evaluate(()=>{
     Integration.select(Integration.catalog().find(row=>row.sku==='CMP-M001').id);
-    Integration.show('fc-listing','flow');
+    Integration.show('cost','trial');
   });
-  await q('[data-tab=competitors]').click();
-  await q('[data-cmp-add]').click();
-  await q('#manualRefName').fill('Personal reference');
-  await q('#manualRefUrl').fill('https://www.amazon.com/dp/B000000008');
-  await q('#manualRefNote').fill('Short packaging');
-  await q('.cmp-add [type=submit]').click();
-  await q('.cmp-details').click();
-  assert.match(await q('.cmp-drawer').innerText(),/Short packaging/);
+  await scope('amazon');
+  await cmp('.cmp-empty').waitFor();
+  await cmp('[data-cmp-add]').click();
+  await cmp('#manualRefName').fill('Personal reference');
+  await cmp('#manualRefUrl').fill('https://www.amazon.com/dp/B000000008');
+  await cmp('#manualRefNote').fill('Short packaging');
+  await cmp('.cmp-add [type=submit]').click();
+  await cmp('.cmp-details').click();
+  assert.match(await cmp('.cmp-drawer').innerText(),/Short packaging/);
   await p.keyboard.press('Escape');
-  await q('.cmp-footer .cmp-primary').click();
-  assert.match(await q('.lm-reference-notes').textContent(),/Personal reference/);
-  await q('[data-tab=competitors]').click();
-  await q('.cmp-card').waitFor();
-  await q('[name=scope-platform]').selectOption('tiktok');
-  await q('.cmp-empty').waitFor();
-  assert.equal(await p.locator('#listing-panel .cmp-card').count(),0);
-  await q('[name=scope-platform]').selectOption('amazon');
-  await q('.cmp-card').waitFor();
-  await p.reload();
-  await q('[data-tab=competitors]').click();
-  await q('.cmp-check:checked').waitFor();
+  await cmp('.cmp-drawer').waitFor({state:'detached'});
+  await listing(p);
+  await q('[data-tab=facts][aria-pressed=true]').waitFor();
+  assert.equal(await p.locator('#listing-panel [data-tab=competitors]').count(),0);
+  for (const tab of ['copy','images','video']) {
+    await q('[data-tab='+tab+']').click();
+    await q('[data-tab='+tab+'][aria-pressed=true]').waitFor();
+    assert.match(await q('.lm-reference-notes').textContent(),/Personal reference/);
+  }
+  await p.evaluate(()=>Integration.show('cost','trial'));
+  await scope('amazon');
+  await cmp('.cmp-check:checked').waitFor();
+  await cmp('[data-cost-platform=tiktok]').click();
+  await scope('tiktok');
+  await cmp('.cmp-empty').waitFor();
+  assert.equal(await cost(p).locator('.cmp-card').count(),0);
+  await cmp('[data-cost-platform=amazon]').click();
+  await scope('amazon');
+  await cmp('.cmp-check:checked').waitFor();
+  await p.reload({waitUntil:'domcontentloaded'});
+  await scope('amazon');
+  await cmp('.cmp-check:checked').waitFor();
+  assert.equal(await p.evaluate(()=>FlowListing.getDraft().competitors.selected.length),1);
   await p.close();
   console.log('merchant draft, copy, platform change and reload verified');
 }

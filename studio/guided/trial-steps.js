@@ -329,6 +329,7 @@ function trialSteps(frame) {
     ...quickNumbers,
     manual('estimate','查看试算结果','测算复核','[data-quick-cost] [data-cost-hero]',win.FCStoreListings?'核对每件推广余量和首批备货资金。':'查看单件可用金额与首批备货资金。')
   ]
+  if(win.FCHub?.costCompetitors)quickCost.push(manual('competitors','竞品分析','货源比价','[data-cost-competitors]','按平台查看竞品详情，勾选要在上架时参考的商品。'))
   if(win.FCStoreListings)quickCost.push(manual('listing','前往商品上架','测算复核','[data-quick-cost] [data-cost-next]','核价后，手动点击「下一步 · 商品上架」。核对上架资料并完成演示上架，再配置投流。'))
   return {
     research: [...facts, ...(win.FCStaticDemo ? staticResearch : [market, platform, category, budget, scheme, ...weights, candidate, review, ...history])],

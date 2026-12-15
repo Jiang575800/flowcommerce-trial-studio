@@ -1,4 +1,4 @@
-// A single listing step for all catalogues and the merchant editor. The host owns persistence.
+// 货源与成本统一展示样品和自有商品的竞品，选择沿用各自的上架草稿。
 (() => {
   'use strict';
   const ui = () => window.FCCompetitorUI;
@@ -103,7 +103,7 @@
 
   function mount(container,scope) {
     const {make,t,button,add} = ui();
-    const {platform,market='US',src,records=[],footstep} = scope;
+    const {platform,market='US',src,records=[]} = scope;
     const tt = platform==='tiktok';
     const archive = new Map(records.map(r=>[r.id,r]));
     const present = ref=>window.FCCompetitorModel.read(ref,archive.get(ref.catalogItem),platform);
@@ -134,6 +134,7 @@
         selected.add(ref.id);
         appendCard(item);
         filter(onlySelected);
+        reportSelection();
         scope.notify(t('已添加并选中竞品','Competitor added and selected'));
       }});
     });
@@ -144,6 +145,12 @@
     empty.setAttribute('role','status');
     const cards = [];
     let onlySelected = false;
+    function reportSelection() {
+      const rows = items.filter(item=>selected.has(item.ref.id)).map(item=>({
+        id:item.ref.id, name:nameOf(item), price:item.price
+      }));
+      container.dispatchEvent(new CustomEvent('fc-competitor-selection',{detail:{market,platform,rows}}));
+    }
     function filter(value) {
       onlySelected = value;
       all.setAttribute('aria-pressed',String(!value));
@@ -154,7 +161,6 @@
       for (const {card,box} of cards) card.hidden = value && !box.checked;
       empty.hidden = value ? count>0 : cards.length>0;
       empty.textContent = value ? t('尚未选择竞品','No competitors selected') : t('暂无竞品，可添加商品链接或直接进入下一步。','Add a product link or continue to the next step.');
-      footstep.textContent = t('第 2 步，共 '+scope.steps+' 步　已选 '+count+' 款','Step 2 of '+scope.steps+' · '+count+' selected');
     }
     function appendCard(item) {
       const {ref} = item;
@@ -176,20 +182,30 @@
       card.append(label,metrics(item,tt,max),actions);
       grid.append(card);
       cards.push({card,box});
-      box.addEventListener('change',()=>{
+      box.addEventListener('change',async()=>{
+        const before=selected.has(ref.id);
         if (box.checked) selected.add(ref.id);
         else selected.delete(ref.id);
         filter(onlySelected);
+        reportSelection();
         if (card.hidden && !root.querySelector('dialog[open]')) picked.focus({preventScroll:true});
-        scope.save(items.map(i=>i.ref),[...selected]).catch(()=>{
+        box.disabled=true;
+        try { await scope.save(items.map(i=>i.ref),[...selected]); }
+        catch {
+          if (before) selected.add(ref.id);
+          else selected.delete(ref.id);
+          box.checked=before;
+          filter(onlySelected);
+          reportSelection();
           scope.notify(t('未能保存选择，请检查当前草稿。','Could not save your selection. Check the current draft.'));
-        });
+        } finally {box.disabled=false;}
       });
     }
     items.forEach(appendCard);
     filter(false);
     root.append(toolbar,grid,empty);
     container.replaceChildren(root);
+    reportSelection();
   }
   window.FCCompetitorView = Object.freeze({mount,link});
 })();

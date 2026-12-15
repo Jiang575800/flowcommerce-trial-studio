@@ -97,7 +97,6 @@ function decorateListing(){
  if(!body||state?.i!==product.n||state.area!=='listing')return;
  listingObserver?.disconnect();
  try{
-  if(state.stage===1)return; // Competitors mount directly from the active draft.
   const view=state.stage===0?window.FCListingResearchView:window.FCListingContentView;
   view?.render(body,{product,platform,state});
  }catch(error){console.error('Listing view:',error);}
@@ -115,8 +114,8 @@ function sync(st){
  else returnTo.set(key(),st.stage);
  if(I().route!==want){lock=true;try{I().show(want,'flow')}finally{lock=false}}
  const sel=promo?st.tab:st.stage;
- const labels=promo?['推广设置','达人合作','广告投放',platform==='tiktok'?'自营账号运营':'站外账号运营','数据复盘']:['商品信息','竞品分析','商品文案','商品图片',platform==='amazon'?'A+ 图文':'详情图文',platform==='amazon'?'视频分镜':'竖屏分镜','视频成片','详情页预览'];
- const items=promo?promos:asset?[2,3,4,5,6,7]:[0,1,2,3,4,5,6,7];
+ const labels=promo?['推广设置','达人合作','广告投放',platform==='tiktok'?'自营账号运营':'站外账号运营','数据复盘']:['商品信息',null,'商品文案','商品图片',platform==='amazon'?'A+ 图文':'详情图文',platform==='amazon'?'视频分镜':'竖屏分镜','视频成片','详情页预览'];
+ const items=promo?promos:asset?[2,3,4,5,6,7]:[0,2,3,4,5,6,7];
  const title=productName(product);
  const leaf=FCTree.active;
  buyerVideoObserver?.disconnect();
@@ -199,6 +198,39 @@ async function ensureEngine(){
  engine=window.FCmount(isolate(),window.FCsampleData,{product:()=>product,top:focusEditor,materials,sync,listingEnglish:editorEnglish});
  const primary=$s('#primary');if(primary)new MutationObserver(()=>{if(FCTree.active&&visible)updateLeafFooter()}).observe(primary,{characterData:true,childList:true,subtree:true});
 }
+async function withSample(p,m,current,action){
+  await Promise.all([ensureEngine(),ensurePack(p.n)]);
+  if(!current())return;
+  // Register product overrides after the catalogue and rich-content module load.
+  if(p.original==='B08NC27SNG'){
+   await Promise.all([
+    script('listing/fc12.js',()=>!!window.FCsampleData.cat.items.find(row=>row.n===12)?.listing),
+    script('listing/fc12-copy.js'),script('listing/fc12-rich.js')
+   ]);
+  }
+  if(!current())return;
+  // The existing editor has one mutable draft. Serialize draft restoration only,
+  // while the script requests and the product picker stay independent.
+  const job=enterQueue.then(async()=>{
+   if(!current())return;
+   if(p.n!==26)engine.supply(p.n,packs.get(p.n));
+   product=p;platform=m;
+   await action();
+  });
+  enterQueue=job.catch(()=>{});
+  await job;
+}
+let costTarget=null;
+async function costCompetitors(container,item,channel){
+ const current=()=>container.isConnected&&I().route==='cost'&&I().current()?.id===item.id&&FCStoreListings.editorPlatform()===channel;
+ const sample=match(item);
+ if(!current())return;
+ if(sample){
+  await withSample(sample,channel,current,()=>engine.costCompetitors(sample,channel,container,message=>I().notify(message)));
+ }else{
+  await window.FCListingMerchantView.costCompetitors(container,item,channel,current);
+ }
+}
 async function activate(p,m,step){
  document.body.classList.remove('fc-merchant-listing');
  if(!p)return showLibrary(step);
@@ -216,26 +248,7 @@ async function activate(p,m,step){
   const did=I().current()?.flowId===p.id&&I().db().context?.market==='US'||I().select('flow:'+p.id,'US');
   if(!did)throw Error('无法选中这件商品，请返回样品库重试。');
   I().refreshStudioContext();
-  await Promise.all([ensureEngine(),ensurePack(p.n)]);
-  if(ticket!==seq)return;
-  // Register product overrides after the catalogue and rich-content module load.
-  if(p.original==='B08NC27SNG'){
-   await Promise.all([
-    script('listing/fc12.js',()=>!!window.FCsampleData.cat.items.find(row=>row.n===12)?.listing),
-    script('listing/fc12-copy.js'),script('listing/fc12-rich.js')
-   ]);
-  }
-  if(ticket!==seq)return;
-  // The existing editor has one mutable draft. Serialize draft restoration only,
-  // while the script requests and the product picker stay independent.
-  const job=enterQueue.then(async()=>{
-   if(ticket!==seq)return;
-   if(p.n!==26)engine.supply(p.n,packs.get(p.n));
-   product=p;platform=m;
-   await engine.enter(p,m,step);
-  });
-  enterQueue=job.catch(()=>{});
-  await job;
+  await withSample(p,m,()=>ticket===seq,()=>engine.enter(p,m,step));
   if(ticket!==seq)return;
   panel.hidden=false;
   visible=true;entering=false;engine.sync();focusEditor();
@@ -251,6 +264,14 @@ async function activate(p,m,step){
 function open(n,m=FCStoreListings.editorPlatform(),step=0,area,fromTree=false){
  if(m==='all')m=FCStoreListings.editorPlatform();
  if(!fromTree)FCTree.clear();
+ // 旧竞品链接仍指向这款商品及平台，保留其他步骤的原有编号。
+ if(Number(step)===1&&byN(n)){
+  const id='flow:'+byN(n).id;
+  if(!I().select(id,'US',false)||!FCStoreListings.switchPlatform(m,null))return;
+  costTarget=id;
+  I().show('cost','trial');
+  return;
+ }
  const dest=promos.includes(step)?'fc-promotion':area==='fc-materials'&&step>=2?'fc-materials':'fc-listing';
  pending={p:byN(n),m,step};I().show(dest,'flow');
 }
@@ -275,6 +296,7 @@ async function listingLibrary(){
 }
 function navigate(){
  if(!ready)return;
+ if(I().route!=='cost'||I().current()?.id!==costTarget)costTarget=null;
  document.body.classList.toggle('fc-edit',inStudio());host.hidden=!inStudio();
  const listing=I().route==='fc-listing';
  host.toggleAttribute('data-product-listing',listing);
@@ -340,6 +362,7 @@ function attach(){
  shadow.addEventListener('click',handle,true);
  styles.then(()=>{
   ready=true;
+  document.dispatchEvent(new CustomEvent('fc-studio-ready'));
   if(originalHash && location.hash===originalHash && I().route==='home')deepLink(originalHash);
   else if(inStudio()||I().route==='work')navigate();
  }).catch(console.error)
@@ -454,7 +477,8 @@ function focusEditor(library=false){
   if(delta<0)$('#content')?.scrollBy({top:delta,behavior:'instant'})
  }
 }
-window.FCHub={open,listingLibrary,get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return inStudio()?platform:FCStoreListings.editorPlatform()},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
+window.FCHub={open,listingLibrary,costCompetitors,get costTarget(){return costTarget;},
+ get current(){return product},get status(){return locationState},get ready(){return ready},get visible(){return visible},get active(){return inStudio()?platform:FCStoreListings.editorPlatform()},get snapshot(){return engine?.summary()},library:()=>open(0,platform)};
 for(const [base, modules] of [
  ['product-section.js', ['research-workspace.js','campaign-workspace.js','campaign-plans.js']],
  ['product-operations.js', ['sourcing-workspace.js','warehouse-workspace.js']]

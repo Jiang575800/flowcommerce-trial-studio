@@ -110,10 +110,19 @@ export function quickCost(unitPrice, assumptions) {
   const margin = base !== null && platform !== null ? revenue - platform - base : null;
   const breakEven = base !== null && fx !== null && fee !== null && fee < 100
     ? Math.max(0, base) / (fx * (1 - fee / 100)) : null;
+  // 推广预算按采购计价单位以人民币分摊。原来的推广余量、资金和费用构成保持推广前口径。
+  const promotion = costNumber(assumptions.promotion ?? 0);
+  const afterPromotion = margin !== null && promotion !== null ? margin - promotion : null;
+  const floor = breakEven !== null && promotion !== null
+    ? Math.max(0, base + promotion) / (fx * (1 - fee / 100)) : null;
+  // 保本价向上取到当地货币的分，避免显示的售价仍导致亏损。
+  const floorCents = floor === null ? null : floor * 100;
+  const promotedBreakEven = floorCents === null ? null
+    : Math.ceil(floorCents - 4 * Number.EPSILON * floorCents) / 100;
   const parts = [
     ['purchase', '采购', unitPrice], ['pack', '包装', pack], ['tax', '税费', tax],
     ['rebate', '退税抵扣', rebate ? -rebate : rebate], ['freight', '头程履约', freight],
     ['platform', '平台费', platform], ['loss', '售后预留', loss], ['fixed', '固定支出分摊', overhead],
   ].map(([key, label, amount]) => ({key, label, amount}));
-  return {unitPrice, landed, capital, revenue, margin, breakEven, parts};
+  return {unitPrice, landed, capital, revenue, margin, breakEven, promotion, afterPromotion, promotedBreakEven, parts};
 }

@@ -275,7 +275,7 @@
     new MutationObserver(sourceLinks).observe(quotes,{childList:true});
     sourceLinks();
     // Price edits, manual switches, and newly loaded quotes all update aria-valuetext.
-    // Observe those three controls rather than listening to every input in the workspace.
+    // Observe the range controls rather than listening to every input in the workspace.
     const ranges = [...controls.querySelectorAll('[data-cost-range]')];
     function paintRanges() {
       for (const range of ranges) {
@@ -446,6 +446,80 @@
     }
     if (previousTab) board.querySelector('[data-sc-tab="' + previousTab + '"]')?.focus({preventScroll:true});
   }
+  // 竞品使用独立容器。调价、切换报价、保存试算都不应重建竞品卡或关闭详情。
+  function costCompetitors(trial,I) {
+    const hub = window.FCHub, item = I.current();
+    const area = trial.querySelector('#app');
+    if (!hub?.ready || !area || !item || I.engine !== 'trial') return;
+    const quick = area.querySelector('[data-quick-cost]');
+    if (window.FCStaticDemo && !quick) return;
+    const channel = FCStoreListings.editorPlatform();
+    const key = JSON.stringify([item.id,channel,window.UII18n?.locale,I.db().context?.market]);
+    const old = area.querySelector('[data-cost-competitors]');
+    if (old?.dataset.costCompetitors === key && old.costView === quick) {
+      if (quick && quick.nextElementSibling !== old) quick.after(old);
+      return;
+    }
+    const section = document.createElement('section');
+    section.costView = quick;
+    section.dataset.costCompetitors = key;
+    section.dataset.platform = channel;
+    section.dataset.sku = item.sku;
+    section.dataset.noI18n = '';
+    const {make,t,button} = window.FCCompetitorUI;
+    const title = t('竞品分析','Competitor analysis');
+    section.setAttribute('aria-label',title);
+    const root = section.attachShadow({mode:'open'});
+    const css = make('link');
+    css.rel = 'stylesheet';
+    css.href = new URL('listing-competitor-view.css',cssURL).href;
+    const head = make('header','cmp-cost-head');
+    const tabs = make('div','cmp-platforms');
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label',t('竞品平台','Competitor platform'));
+    for (const [code,label] of [['amazon','Amazon'],['tiktok','TikTok Shop']]) {
+      const tab = button('',label,()=>{
+        if (code === channel || !FCStoreListings.switchPlatform(code,null)) return;
+        costCompetitors(trial,I);
+        area.querySelector('[data-cost-competitors]')?.shadowRoot
+          .querySelector('[data-cost-platform="'+code+'"]')?.focus({preventScroll:true});
+      });
+      tab.dataset.costPlatform = code;
+      tab.setAttribute('aria-pressed',String(channel === code));
+      tabs.append(tab);
+    }
+    head.append(make('h2','cmp-heading',title),tabs);
+    const container = make('div','cmp-cost-body');
+    root.append(css,head);
+    if (quick?.mountPricing) {
+      const pricing = make('section','cmp-pricing');
+      pricing.dataset.pricingPanel = '';
+      root.append(pricing);
+      const select = quick.mountPricing(pricing,channel);
+      container.addEventListener('fc-competitor-selection', event => select(event.detail));
+    }
+    root.append(container);
+    old?.remove();
+    if (quick) quick.after(section);
+    else area.append(section);
+    async function load() {
+      const status = make('p','cmp-status',t('正在读取竞品…','Loading competitors…'));
+      status.setAttribute('role','status');
+      container.replaceChildren(status);
+      try {
+        await hub.costCompetitors(container,item,channel);
+        if (!old && hub.costTarget === item.id && section.isConnected) {
+          section.scrollIntoView({block:'start',behavior:'instant'});
+        }
+      } catch (error) {
+        if (!section.isConnected) return;
+        console.warn('Competitors:',error.message);
+        status.textContent = t('暂时无法读取竞品。','Competitors are unavailable. ');
+        status.append(button('cmp-retry',t('重试','Retry'),load));
+      }
+    }
+    load();
+  }
   function refresh() {
     const I = window.Integration;
     if (!I || I.route !== 'cost' || !I.roots) return;
@@ -487,9 +561,11 @@
       }
       if (window.FCStaticDemo) {
         quickDashboard(trial);
+        costCompetitors(trial,I);
         return;
       }
       paintSingle(trial,I);
+      costCompetitors(trial,I);
     }
     const panel = document.querySelector('#ops-panel');
     // Locale updates can reinsert the batch panel ahead of the live search.
@@ -517,7 +593,7 @@
       refresh();schedule();
     }
   }
-  ['DOMContentLoaded','integration-route-change','flow-basic-ready','ui-language-change'].forEach(name => document.addEventListener(name,onRoute));
+  ['DOMContentLoaded','integration-route-change','flow-basic-ready','fc-studio-ready','ui-language-change'].forEach(name => document.addEventListener(name,onRoute));
   document.addEventListener('input',event => {
     if (event.target.matches?.('[data-source-qty],[data-source-fee]')) schedule();
   });
