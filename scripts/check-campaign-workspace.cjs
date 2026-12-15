@@ -95,6 +95,11 @@ async function checkWorkspace(page,url,viewport) {
   ]) {
     const input = field(editor+selector), value = 'Test · '+platform+' '+key;
     await enter(platform,key);
+    if (selector.includes('f140')) {
+      await wait(editor+'.fp-book');
+      assert.equal(await input.count(),0);
+      await click(editor+'[data-plan-edit]');
+    }
     await input.fill(value);
     await language('en');
     assert.equal(await input.inputValue(),value);
@@ -102,6 +107,10 @@ async function checkWorkspace(page,url,viewport) {
     await back(platform,key,true);
     await language('zh-Hans');
     await enter(platform,key);
+    if (selector.includes('f140')) {
+      assert.ok((await field(editor+'.fp-book').innerText()).includes(value));
+      await click(editor+'[data-plan-edit]');
+    }
     assert.equal(await input.inputValue(),value);
     await back(platform,key,false);
   }
@@ -111,7 +120,12 @@ async function checkWorkspace(page,url,viewport) {
       await click(editor+'.fc-steps [data-step="6"]');
       await wait(editor+'.fc-steps [data-step="6"][aria-current=step]');
       await width(platform+' finished video');
-    } else await wait(editor+'.p14-block');
+    } else {
+      await wait(editor+'.fp-book .fp-chapter');
+      await click(editor+'[data-plan-edit]');
+      await wait(editor+'.p14-block');
+      await click(editor+'[data-plan-cancel]');
+    }
     await back(platform,key,false);
   }
   console.log(viewport.width,'eight editor entries checked');

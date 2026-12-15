@@ -90,11 +90,11 @@ window.FCPromotionPreview = (() => {
       const edit=button(t('查看分镜与视频版本','Edit storyboard and video versions'));
       edit.onclick=()=>window.FCTree.openVideo(s.root,'tiktok');s.panel.append(edit);return;
     }
+    const product=s.context().product;
+    if (m!=='images' && m!=='detail' && m!=='video')return plan(s.panel,product,p,m);
     if (!data) {
       s.panel.append(el('p','fc-result-empty',t('该商品暂无已保存的推广内容。','No saved promotion content for this product.'))); return;
     }
-    const product=s.context().product;
-    if (m!=='images' && m!=='detail' && m!=='video')return plan(s.panel,product,p,m);
     s.panel.append(el('h4','fc-result-title',platforms[p]+' · '+t(...methods[p][m])));
     if (m==='video') return film(s.panel,data.film,data.name);
     s.clearMedia=window.FCPromotionMedia.show({panel:s.panel,data,product,tt:p==='TikTok',viewer:media(),state:s,readError});

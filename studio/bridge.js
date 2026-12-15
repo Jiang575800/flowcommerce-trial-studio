@@ -166,11 +166,11 @@ function sync(st){
   const method=window.UII18n?.translate(leaf.title)||leaf.title;
   const videoTabs=playing?`<nav class="fc-steps" aria-label="${editorText('视频生产','Video production')}">${leaf.steps.map(x=>
    `<button data-step="${x}" aria-current="${x===sel?'step':'false'}">${x===5?editorText('视频分镜','Storyboard'):editorText('视频成片','Finished video')}</button>`).join('')}</nav>`:'';
-  const promoTabs=promo&&leaf.steps.includes('home')?['home',leaf.steps[0],'reports']:[];
+  const promoTabs=promo&&leaf.steps.includes('home')?promos:[];
   const planTabs=promoTabs.length?'<nav class="fc-steps" aria-label="'+editorText('推广步骤','Campaign steps')+'">'+promoTabs.map(x=>
-   '<button type="button" data-step="'+x+'" aria-current="'+(sel===x?'step':'false')+'">'+esc(labels[promos.indexOf(x)])+'</button>').join('')+'</nav>':'';
+   '<button type="button" data-step="'+x+'" aria-current="'+(sel===x?'step':'false')+'">'+esc(window.FCPlan?.language(labels[promos.indexOf(x)],({home:'Overview',ads:'Ads',calendar:'Owned content',creators:'Creators',reports:'Reports'})[x])||labels[promos.indexOf(x)])+'</button>').join('')+'</nav>':'';
    const saveButton=playing?'':`<button type="button" data-tree-save ${st.busy?'disabled':''}>${FCStoreListings.text('保存草稿并返回','Save draft and return')}</button>`;
-  const toolbar=`<div class="fc-leaf-head"><button type="button" data-tree-back>← ${leaf.fromMulti?FCStoreListings.text('返回多商品配置','Back to multi-product setup'):editorText('返回推广方式导图','Back to promotion map')}</button><div><img src="${esc(FCCardImage(product.image))}" alt=""><span><strong>${esc(title)}</strong><small>${esc(product.sku)} · ${tag} · ${esc(method)}</small></span></div>${saveButton}</div>${videoTabs}${planTabs}`;
+  const toolbar=`<div class="fc-leaf-head"><button type="button" data-tree-back>← ${leaf.fromMulti?FCStoreListings.text('返回多商品配置','Back to multi-product setup'):editorText('返回推广方式导图','Back to promotion map')}</button><div><img src="${esc(FCCardImage(product.image))}" alt=""><span><strong>${esc(title)}</strong><small>${esc(window.FCPlan?.safeSku(st.sku,product)||product.sku)} · ${tag} · ${esc(method)}</small></span></div>${saveButton}</div>${videoTabs}${planTabs}`;
   if(hero._html!==toolbar||!hero.querySelector('[data-tree-back]')){hero.innerHTML=toolbar;hero._html=toolbar}
   panel.dataset.leafStep=String(sel);
   if(leaf.steps.includes(sel))saveUrl(FCTree.leafURL(leaf,sel));updateLeafFooter();saveSummary();return
@@ -193,7 +193,7 @@ function ensurePack(n){
  return script(archive+'packs/'+n+'.js',()=>packs.has(n));
 }
 async function preparePromotion(p){
- if(!p||p.n>25)return;
+ if(!p||p.n>26)return;
  const data=[script('promotion/catalog.js'),script('campaign-locale.js'),script('promotion/media.js')];
  data.push(script('promotion/model.js').then(()=>Promise.all([script('promotion/book.js'),script('promotion/view.js')])));
  if(p.n===12)data.push(...['fc12-ads','fc12-creators','fc12-calendar'].map(name=>script('promotion/'+name+'.js')));
@@ -406,7 +406,7 @@ function handle(e){
  if('treeSave' in d && FCTree.active){
   e.preventDefault();e.stopImmediatePropagation();
   if(!visible||engine.isBusy())return;
-  if(!engine.save())return I().notify(FCStoreListings.text('无法保存，请检查本机存储或其他窗口的改动。','Could not save. Check storage or changes in another window.'));
+  if(!engine.savePlan()||!engine.save())return I().notify(FCStoreListings.text('无法保存，请检查本机存储或其他窗口的改动。','Could not save. Check storage or changes in another window.'));
   saveSummary();
   I().notify(FCStoreListings.text('已保存当前商品的平台草稿。','Platform draft saved for this product.'));
   return FCTree.back()

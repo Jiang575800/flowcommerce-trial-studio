@@ -161,6 +161,7 @@ window.FCCampaignMaterials = (() => {
       values.goal = options[tiktok ? 'trafficObjective' : 'objective'];
       values.daily = options[tiktok ? 'trafficBudget' : 'adBudget'];
     }
+    if(row.reports?.[localModules[id]])values.sections=row.reports[localModules[id]];
     if (Object.values(values).some(Boolean)) return {...values, currency:row.currency};
   }
 
@@ -215,7 +216,15 @@ window.FCCampaignMaterials = (() => {
       if (String(raw).trim()) copy(box, label + ' · ' + raw + suffix);
     };
     if (settings.local) {
-      const {angle, voice, goal, creator, daily, currency} = settings.local;
+      const {angle, voice, goal, creator, daily, currency, sections} = settings.local;
+      if (Array.isArray(sections)) {
+        for(const item of sections){
+          copy(box,item.title,true);
+          lines(box,item.lines);
+          copy(box,item.notes);
+        }
+        return;
+      }
       const angles = {spec:t('尺寸与材质','Dimensions and materials'), issue:t('回答买家疑问','Buyer questions'), scene:t('生活场景','Everyday use')};
       const voices = {daily:t('日常分享','Daily life'), test:t('样品实测','Product tests'), guide:t('选购教程','Buying guides')};
       const goals = {visit:t('商品页访问','Product page visits'), sale:t('商品成交','Product sales')};
@@ -291,10 +300,35 @@ window.FCCampaignMaterials = (() => {
       t('已编辑的单品草稿 · 未发布', 'Edited product draft · Unpublished')));
   }
 
-  function render(container, {product, catalogId, method, assets = [], settings}) {
+  function render(container, {product, catalogId, method, assets = [], settings, onMedia}) {
     container.replaceChildren();
     if (product && Object.hasOwn(methods, method?.id)) {
       const [platform, formats, key] = methods[method.id];
+      const section = {partners:'creators',incubation:'calendar',ads:'ads'}[key];
+      if (section && market()==='US' && (matches(product)||product.n===26&&product.id==='demo-fieldwork') && window.FCPlanView) {
+        const c = window.FCPlan.preview(product,platform==='TikTok');
+        window.FCPlanView.render(container,c,section,{preview:true});
+        if (section==='ads') container.prepend(element('p','cm-source',t('单品预算独立于组合预算。','Individual and shared budgets are separate.')));
+        return () => {};
+      }
+      if (['aplus','cards'].includes(key) && market()==='US' && matches(product) &&
+          window.FCPromotionMedia && window.FCPlan?.read(product,key==='cards').draft.w130?.res?.rich) {
+        const display=(box,current)=>{
+          const content=element('section','cm-material');
+          for(const [i,frame] of current[key].entries()){
+            media(content,'img',frame.src,product.name+' · '+platform+' '+(i+1));
+            lines(content,frame.copy);
+          }
+          if(key==='cards')copy(content,current.caption);
+          box.replaceChildren(content);
+          onMedia?.(content,current);
+        };
+        return window.FCPromotionMedia.show({
+          panel:container,product,tt:key==='cards',data:window.FCPromotionExamples[product.id],
+          viewer:{cards:display,aplus:display},
+          readError:()=>element('p','cm-empty',t('请在商品上架中检查所选图片。','Check the selected images in the listing.'))
+        })||(()=>{});
+      }
       const entries = formats.map(format => catalogId && Array.isArray(assets) && assets.find(a =>
         a?.productId === catalogId && a.platform === platform && a.format === format)).filter(Boolean);
       if (settings && settings.id === product.id && settings.method === method.id && settings.market === market() &&
@@ -321,6 +355,10 @@ window.FCCampaignMaterials = (() => {
     }
     if (!container.childElementCount) container.append(empty());
     const videos = container.querySelectorAll('video');
+    if (product && market()==='US' && matches(product) && window.FCVideoIteration && videos.length) {
+      const ctx=window.FCVideoIterationModel.sampleContext(product,method.channel,'promotion');
+      for (const video of videos) window.FCVideoIteration.preview(video,ctx);
+    }
     return () => {
       for (const video of videos) {
         video.pause();

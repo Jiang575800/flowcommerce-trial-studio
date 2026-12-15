@@ -1430,14 +1430,15 @@ const promoDocs={
  ai:'https://seller-us.tiktok.com/university/essay?knowledge_id=491489038501663'
 };
 let fcPromoting=false;const inPromotion=()=>fcPromoting;
-const promoReady=()=>!!case25()||readyCategory()&&Boolean(S.f.name.trim());
+const usesPlan=()=>!!case25()||S.sample&&api.product()?.n===26;
+const promoReady=()=>usesPlan()||readyCategory()&&Boolean(S.f.name.trim());
 function promoDate(offset=0,base=''){
  const d=base?new Date(base+'T12:00:00'):new Date();
  d.setDate(d.getDate()+offset);
  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 }
 function promotionState(){
- if(case25())return P140.state();
+ if(usesPlan())return P140.state();
  const d=D();
  if(d.promotion)return d.promotion;
  const sample=sameProduct(),tt=isTikTok(),start=promoDate();
@@ -1456,7 +1457,7 @@ function promoLabel(){return [S.f.brand,S.f.name].filter(Boolean).join(' · ')}
 function promoClipPhoto(){return [...D().gallery,...(sameProduct()?['p02']:[]),...S.photos].find(id=>src(id))||''}
 function promoLinkDoc(key,label){return link(promoDocs[key],label)}
 function setPromoWorkspace(on){fcPromoting=!!on}
-const promotionSlot=()=>window.FCStaticDemo&&S.catalog25?'presentationPromotion':'promotion';
+const promotionSlot=()=>window.FCPlan?.slot(api.product())||'promotion';
 const currentPromotion=()=>D()[promotionSlot()];
 function activePromoTab(){return currentPromotion()?.tab||D().promotionTab||'home'}
 function setPromoTab(tab){
@@ -1930,7 +1931,7 @@ function pmAdAction(act){
 }
 
 function pmReportColumns(kind){
- if(case25())return P140.columns(kind);
+ if(usesPlan())return P140.columns(kind);
  const content=kind==='content',tt=isTikTok();
  return [
   ['label',content?'内容标题':tt?'商品名称':'搜索词',true],
@@ -2001,7 +2002,7 @@ function pmParseReport(text,kind){
 async function pmReadReport(file){
  if(file.size>3*1024*1024){pmError('请按日期或活动筛选到 3 MB 以内再导入。');return}
  const p=promotionState(),kind=p.reports.kind;
- try{const rows=pmParseReport(await file.text(),kind);p.reports.sets[kind]={rows,source:'CSV · '+file.name};flash='';save();promoRender()}
+ try{const rows=pmParseReport(await file.text(),kind);p.reports.sets[kind]={rows,source:'CSV · '+file.name};flash='';if(!usesPlan())save();promoRender()}
  catch(e){pmError(e.message||'无法读取文件。')}
 }
 const pmLedgerLabels={receipts:'这批订单的商品实收（退款前）',refunds:'已退款金额',commission:'达人佣金',fixed:'固定合作费与寄样成本',costs:'货品、履约、平台费及其他成本'};
@@ -2041,7 +2042,7 @@ function pmReports(){
  return input+pmSection('表现明细',pmSummary(stats)+table+(tt&&!content?pmLedger(set,sums.spend):''),'<span class="small">'+h(set.source)+'</span>');
 }
 function pmReportAction(act,el){
- if(case25())return P140.reportAction(act,el);
+ if(usesPlan())return P140.reportAction(act,el);
  const p=promotionState(),r=p.reports,kind=r.kind;
  if(act==='pm-rp-template'){const cols=pmReportColumns(kind);pmDownload('\uFEFF'+cols.map(c=>c[1]).join(',')+'\r\n',platformName()+'-'+(kind==='ads'?'广告':'内容')+'报表模板.csv','text/csv;charset=utf-8')}
  if(act==='pm-rp-topic'){const topic=r.sets.content?.rows[Number(el.dataset.i)]?.label;if(topic){p.calendar.focus=topic;p.calendar.view='setup';p.calendar.start=promoDate(7,p.calendar.entries?.[0]?.date||promoDate());promoGo('calendar')}}
@@ -2145,7 +2146,7 @@ function nav(){
   thumb.innerHTML=photo?pic(photo,'','当前商品',true):'';
  }
  renderIndex();
- if(promoting){promotionNav();if(case25())P140.header();return}
+ if(promoting){promotionNav();if(usesPlan())P140.header();return}
  $('#heading').textContent=steps[d.stage][0];
  $('#intro').textContent=steps[d.stage][1];
  $('#back').disabled=d.stage===0||busy;
@@ -2201,6 +2202,7 @@ function prepareCompetitors(){
 function render(){
  if(D().stage===1)D().stage=0;
  queueMicrotask(fcSync);document.body.classList.toggle('is-catalog',!!case25());if(case25())return render25();
+ if(inPromotion()&&usesPlan())return P140.display();
  const d=D(),promotion=inPromotion(),st=d.stage;
  nav();
  $('#pageTools').replaceChildren();
@@ -2247,6 +2249,7 @@ function seedExampleChannel(channel){
  D().imgRef='p03';
 }
 async function prepareExamplePromotion(){
+ if(usesPlan()){P140.state();return}
  const p=promotionState();
  if(pmIsNamed(p.creators.type)){
   p.creators.usage='拟在店铺广告中使用 30 天，剪辑权另行确认。';
@@ -3777,13 +3780,24 @@ const copyEditor=window.FCListingCopyView.create({
 
 /* Listing Studio · campaign editor. The preview and export share the plan model. */
 const P140=(()=>{
-const item=()=>V130.byID[S.catalog25],plan=()=>window.FCPromotionCatalog[item().n],tt=()=>isTikTok(),price=()=>num(offer().price),usd=promoMoney,when=promoDate;
-const num=v=>{let n=promoNum(v);return n!==null&&n>=0?n:null},rd=n=>Math.round((n+Number.EPSILON)*100)/100;
-const list=pmTokens,full=()=>W130.data().copy.title||item().name;
+// The working copy never participates in auto-save, handoff, previews or export.
+let working=null;
+const editForDraft=()=>working?.draft===D()&&working.slot===promotionSlot()?working:null;
+const currentPrice=()=>editForDraft()?.price??offer().price;
+const item=()=>V130.byID[S.catalog25]||api.product(),plan=()=>window.FCPromotionCatalog[item().n],tt=()=>isTikTok(),price=()=>num(currentPrice()),usd=promoMoney,when=promoDate;
+const num=v=>window.FCPlan.number(v),rd=n=>Math.round((n+Number.EPSILON)*100)/100;
+const list=pmTokens,full=()=>case25()?W130.data().copy.title||item().name:S.f.name||item().name;
 const product=()=>item().name;
 const custom=()=>window.FCPlan.profile(api.product());
 const source=()=>({draft:D(),price:price(),sku:S.f.sku,brand:S.f.brand});
-const context=()=>window.FCPlan.context(api.product(),tt(),source(),state());
+const context=()=>{
+ const sourceData=source();
+ if(case25()){
+  const data=W130.data();
+  sourceData.listing={title:data.copy.title,qty:data.gallery.length};
+ }
+ return window.FCPlan.context(api.product(),tt(),sourceData,state());
+};
 const ideas=()=>custom()?.creators().ideas()||plan().ideas;
 const campaignProduct=()=>context().name;
 const asUser=value=>'<span data-user-content>'+h(value)+'</span>';
@@ -3801,16 +3815,19 @@ const block=(head,body,extra='')=>'<section class="p14-block"><header><h2>'+h(he
 const stat=(a)=>'<dl class="p14-stats">'+a.map(([key,v])=>'<div><dt>'+h(key)+'</dt><dd>'+h(v)+'</dd></div>').join('')+'</dl>';
 const statusNames=['待沟通','已沟通','已确认合作','已寄样','已交付'],permissions=['未授权','已核验广告授权','已到期或撤销'];
 const docs=(key,lbl)=>promoLinkDoc(key,lbl+' ↗');
-const asins=()=>{const seen=new Set([item().asin,api.product().asin]),output=[];for(let r of [...pickedRefs(),...item().ref.amazon]){let id=pmAsin(r.url)||(/^[A-Z0-9]{10}$/.test(r.id)?r.id:'');if(id&&!seen.has(id)){seen.add(id);output.push({id,name:referenceTitle(r)||r.indexTitle||id,url:'https://www.amazon.com/dp/'+id})}}return output};
+const asins=()=>{if(!case25())return [];const seen=new Set([item().asin,api.product().asin]),output=[];for(let r of [...pickedRefs(),...item().ref.amazon]){let id=pmAsin(r.url)||(/^[A-Z0-9]{10}$/.test(r.id)?r.id:'');if(id&&!seen.has(id)){seen.add(id);output.push({id,name:referenceTitle(r)||r.indexTitle||id,url:'https://www.amazon.com/dp/'+id})}}return output};
 const name=i=>window.FCPlanBook.person(context(),i);
 const isCC=()=>!tt()&&state().route==='cc';
+const hydrated=new WeakMap();
 function state(){
+ if(editForDraft())return working.plan;
  const d=D(),slot=promotionSlot();
- if(d[slot]?.planRevision>=window.FCPlan.revision(api.product()))return d[slot];
- return d[slot]=window.FCPlan.prepare(api.product(),tt(),{...source(),targets:[asins()[0]?.id].filter(Boolean)});
+ if(hydrated.has(d[slot])&&hydrated.get(d[slot])===S.f.sku)return d[slot];
+ d[slot]=window.FCPlan.prepare(api.product(),tt(),{...source(),targets:[asins()[0]?.id].filter(Boolean)});
+ hydrated.set(d[slot],S.f.sku);return d[slot];
 }
-function get(path){if(path==='price')return offer().price;return path.split('.').reduce((a,k)=>a[k],state())}
-function put(path,v){if(path==='price'){offer().price=v;return}let a=path.split('.'),k=a.pop(),obj=a.reduce((o,part)=>o[part],state());obj[k]=v}
+function get(path){if(path==='price')return currentPrice();return path.split('.').reduce((a,k)=>a[k],state())}
+function put(path,v){if(path==='price'){working.price=v;return}let a=path.split('.'),k=a.pop(),obj=a.reduce((o,part)=>o[part],state());obj[k]=v}
 function ctrl(key,title,o={}){
  const attrs='data-f140="'+h(key)+'" '+(o.attrs||''),val=campaignValue(key,(o.val??get(key))??''),type=o.type||'text',ch=o.options;
  const el=ch?'<select '+attrs+'>'+ch.map((r,i)=>{const [v,t]=Array.isArray(r)?r:[String(i),r];return option(String(v),t,String(val))}).join('')+'</select>':o.rows?area(attrs,val,o.rows):input(attrs,val,o.ph||'',type);
@@ -3884,7 +3901,7 @@ function goalList(){
  return [...new Set([...p.targets,...list(p.custom.toUpperCase()).filter(x=>/^[A-Z0-9]{10}$/.test(x))])].join(' / ')
 }
 function adFigures(){
- const p=state(),m=calc(),d=num(p.daily),days=num(p.days),bid=num(p.bid),roi=num(p.roi),test=d&&days&&Number.isInteger(days)?rd(days*d):null;
+ const p=state(),m=calc(),{days,bid,roi,budget:test}=context();
  const extra=tt()?[['目标 ROI',fmt(roi,2,'×')],['达到目标所需成交额',usd(roi&&test?rd(roi*test):null)]]:[['预估可承受 CPC',usd(m.cpc)],['起始竞价',usd(bid)]];
  let alerts=[];if(boundary())alerts.push(boundary());
  if(!test||days>365||!p.start)alerts.push('请填开始日、正数日预算和 1 至 365 天的整数观察期。');
@@ -3899,7 +3916,7 @@ function adFigures(){
   if(p.mode==='product'&&!goalList())alerts.push('请勾选目标商品或填入同类 ASIN。');
   if(p.mode==='product'&&list(p.custom).some(x=>!/^[A-Z0-9]{10}$/i.test(x)))alerts.push('格式不符的 ASIN 已排除。');
  }
- if(!isActive(p.productId))alerts.push('待补充有效的'+pinned()+'，可先下载策划稿。');
+ if(p.productId&&!isActive(p.productId))alerts.push(listingEnglish()?'Check the product ID.':'请检查'+pinned()+'格式。');
  const period=endDate()?(listingEnglish()?p.start+' to '+endDate()+'. ':p.start+' 至 '+endDate()+'。'):'';
  const budgetHint=listingCopy('日预算乘观察天数仅用于规划，不代表平台实际扣款上限。');
  const estimateHint=listingCopy(tt()?'上方成交额按预算用满计算，含自然成交。':'可承受 CPC 按每单可用广告费乘预估点击转化率估算，向下取整到美分。');
@@ -3988,11 +4005,11 @@ function queue(i){
  markCampaignTab('calendar');
  let t=p.calendar.next;if(!t.some(e=>e.topic===a.label)){let own=p.calendar.entries.find(v=>v.topic===a.label);
  t.push({topic:a.label,date:when((custom()?30:7)+t.length*2,p.calendar.start||when()),shot:own?'保留原场景，换一个开头再测试。原拍法为'+own.shot:'保留原商品与受众，只换开头，对照两次的点击率和订单。'})}
- save();nextMode='edit';
+ if(!commit())return;
  if(window.FCTree?.active&&!window.FCTree.active.steps.includes('calendar')){
   window.FCHub.open(api.product().n,tt()?'tiktok':'amazon','calendar');return
  }
- promoGo('calendar');$('#body .p14-queue')?.scrollIntoView({block:'center'})
+ promoGo('calendar')
 }
 function header(){
  const tab=activePromoTab(),pName=identity();
@@ -4002,18 +4019,57 @@ function header(){
  $('#sideDraft').textContent=product();$('#count').textContent=pName+(innerWidth<510?' / 商品推广':' 美国站　/　商品推广');
  $('#modeLabel').textContent='';
 }
-let viewKey='',viewMode='plan',nextMode='';
+function begin(){
+ working={draft:D(),slot:promotionSlot(),price:offer().price,plan:structuredClone(state()),url:location.href};
+ render();
+}
+function changed(){
+ return working&&(working.price!==offer().price||JSON.stringify(working.plan)!==JSON.stringify(working.draft[working.slot]));
+}
+function commit(){
+ const edit=editForDraft();
+ if(!edit)return !working;
+ const {draft,slot,plan,price}=edit,old=draft[slot],original=offer().price;
+ working=null;draft[slot]=plan;offer().price=price;
+ if(save())return true;
+ draft[slot]=old;offer().price=original;working=edit;
+ toast(window.FCPlan.language('未能保存，请检查浏览器存储或其他窗口的改动。','Could not save. Check storage and changes in other tabs.'));
+ return false;
+}
+function leaveEditor(){
+ if(changed()&&!confirm(window.FCPlan.language('放弃尚未保存的修改？','Discard unsaved changes?')))return false;
+ working=null;
+ return true;
+}
+window.addEventListener('beforeunload',event=>{
+ if(changed()){event.preventDefault();event.returnValue=''}
+});
+window.addEventListener('popstate',event=>{
+ if(!working)return;
+ const {url}=working;
+ if(!leaveEditor()){event.stopImmediatePropagation();history.pushState(history.state,'',url)}
+},true);
+window.addEventListener('click',event=>{
+ if(!working)return;
+ const target=event.composedPath()[0]?.closest?.('button,a,[data-route]');
+ if(!target||target.closest('.fp-nav')||target.matches('[data-tree-save]'))return;
+ if(target.closest('.fp-editor')&&!target.matches('[data-act="nav"],[data-p140="adsReport"],[data-p140="contentReport"]'))return;
+ if(!target.matches('[data-step],[data-tree-back],[data-route],[data-engine],[data-area],[data-library],[data-channel],[data-switch],[data-restart],[data-act="nav"],[data-p140="adsReport"],[data-p140="contentReport"]'))return;
+ if(!leaveEditor()){event.preventDefault();event.stopImmediatePropagation()}
+},true);
 function display(){
  const tab=activePromoTab();
  nav();$('.actions').hidden=true;
  $('#pageTools').innerHTML='';
  $('#notice').innerHTML=flash?'<div class="notice warn" role="alert">'+h(flash)+'</div>':'';
- const key=item().n+'/'+identity()+'/'+tab;
- if(viewKey!==key){viewMode=nextMode||'plan';viewKey=key;nextMode=''}
- $('#body').innerHTML='<div class="p14" data-tab="'+h(tab)+'"><div class="fp-editor">'+({home,creators,ads,calendar,reports}[tab]||home)()+'</div></div>';
+ if(!editForDraft())working=null;
+ const fields=working?'<div class="fp-editor">'+({home,creators,ads,calendar,reports}[tab]||home)()+'</div>':'';
+ $('#body').innerHTML='<div class="p14" data-tab="'+h(tab)+'">'+fields+'</div>';
  const host=$('#body .p14');
- window.FCPlanView.mount(host,host.querySelector('.fp-editor'),context,tab,viewMode,mode=>{viewMode=mode});
- const cv=$('#body [data-hero140]');if(cv)V130.paint(cv,item(),tt(),'g',0,W130.data()).catch(()=>{if(cv.isConnected)cv.outerHTML=pic(case25().thumb,'p14-fallback',product())})
+ const finish=()=>{render();focusWorkspace()};
+ window.FCPlanView.mount(host,context(),tab,begin,working?()=>{if(commit())finish()}:null,()=>{working=null;finish()});
+ const cv=$('#body [data-hero140]');if(cv&&!case25())cv.outerHTML=pic(api.product().image,'p14-fallback',product());
+ else if(cv)V130.paint(cv,item(),tt(),'g',0,W130.data()).catch(()=>{if(cv.isConnected)cv.outerHTML=pic(case25().thumb,'p14-fallback',product())})
 }
 function replaceIf(id,fn){const el=$(id);if(el)el.innerHTML=fn()}
 function update(){
@@ -4031,8 +4087,8 @@ function update(){
  replaceIf('#p14-ccwarn',()=>p.ccDraft!==null&&p.ccSign!==signature()?warn('条件已变动，请核对活动说明。'):'')
  }
 }
-function focusRefresh(){const y=window.scrollY;save();render();window.scrollTo(0,y)}
-function active(){return !!case25()&&inPromotion()}
+function focusRefresh(){const y=window.scrollY;render();window.scrollTo(0,y)}
+function active(){return usesPlan()&&inPromotion()}
 // Merely entering the editor seeds all tabs. Only identify sections the merchant touched.
 function markCampaignTab(tab=activePromoTab()){
  if(['ads','creators','calendar'].includes(tab))(state().editedTabs??={})[tab]=true;
@@ -4042,7 +4098,7 @@ document.addEventListener('input',ev=>{
  const el=ev.target,key=el.dataset.f140,ledger=el.dataset.ledger140;
  if(ledger&&Object.hasOwn(pmLedgerLabels,ledger)){
   const m=state().reports.sets;if(!m.ads||m.ads.demo)return;m.ads.ledger??={};m.ads.ledger[ledger]=el.value;
-  const a=dataSet('ads');$('#p14-profit').textContent=pmLedgerTotal(a.ledger,sum(a.rows).spend);soon();return
+  const a=dataSet('ads');$('#p14-profit').textContent=pmLedgerTotal(a.ledger,sum(a.rows).spend);return
  }
  if(!key||el.tagName==='SELECT')return;
  markCampaignTab();
@@ -4059,7 +4115,7 @@ document.addEventListener('input',ev=>{
  }
  if(/^people\.\d+\.(url|expiry)$/.test(key)){const a=state().people[+key.split('.')[1]];if(!mediaOK(a))a.use=false}
  if(key==='days'||key==='start')for(let a of state().people)if(!mediaOK(a))a.use=false;
- soon();update()
+ update()
 });
 document.addEventListener('change',ev=>{
  if(!active())return;let el=ev.target,key=el.dataset.f140,c=el.dataset.c140;
@@ -4068,8 +4124,8 @@ document.addEventListener('change',ev=>{
   if(c==='targets'||c==='media'){const p=state(),v=c==='media'?Number(el.value):el.value;p[c]=pmChangeSet(p[c],v,el.checked)}
   else put(c,el.checked);
   if(c.endsWith('.chosen')&&!el.checked)state().people[+c.split('.')[1]].use=false;
-  if(c.endsWith('.published')){const x=$('#body .p14-block:nth-of-type(2) header .p14-meta');if(x)x.textContent=scheduleCount();save();return}
-  if(c==='targets'||c==='media'||c.endsWith('.use')){save();update();return}
+  if(c.endsWith('.published')){const x=$('#body .p14-block:nth-of-type(2) header .p14-meta');if(x)x.textContent=scheduleCount();return}
+  if(c==='targets'||c==='media'||c.endsWith('.use')){update();return}
   focusRefresh();return
  }
  if(!key)return;
@@ -4094,7 +4150,7 @@ document.addEventListener('click',async ev=>{
  if(a==='queue')return queue(i);
  if(a==='unqueue'){p.calendar.next.splice(i,1);focusRefresh();return}
 });
-return {state,display,header,columns,reportAction,calc,goalList,mediaOK,dataSet,asins,reportLabel}
+return {state,display,header,commit,columns,reportAction,calc,goalList,mediaOK,dataSet,asins,reportLabel}
 })();
 
 const F31=(()=>{
@@ -4248,7 +4304,7 @@ function fcSync(){
   $('#footstep').textContent='素材 '+(D().stage-1)+' / 6'; $('#back').disabled=busy||D().stage===2;
  }
  const d=D(),promo=inPromotion(),st=d.stage;
- api.sync({platform:S.channel,stage:st,area:promo?'promotion':'listing',tab:activePromoTab(),i:case25()?.n||26,selected:d.selected?.length||0,done:d.done||[],busy});
+ api.sync({sku:S.f.sku,platform:S.channel,stage:st,area:promo?'promotion':'listing',tab:activePromoTab(),i:case25()?.n||26,selected:d.selected?.length||0,done:d.done||[],busy});
 }
 function supply(n,pack){
  Object.assign(B.assets,pack.assets);Object.assign(C25.assets,pack.assets);
@@ -4332,19 +4388,19 @@ function summary({forHandoff=false}={}){
  }
  if(!case25()){
   if(!S.sample)return null;
-  const p=api.product(),d=D(),ad=d.promotion||{};
+  const p=api.product(),d=D(),ad=currentPromotion()||d.promotion||{};
   return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,facts:summaryFacts(),title:d.copy?.title||p.name,highlight:isTikTok()?'':d.copy?.highlight||'',bullets:d.copy?.bullets.map(b=>b.text)||[],desc:d.copy?.description,keywords:d.copy?.search,price:offer().price,qty:d.gallery?.length||0,
-   promoted:inPromotion()||!!ad.ads?.result,budget:ad.ads?.daily||'',shots:d.story?.length||0,include:d.video==='use'};
+   promoted:inPromotion()||!!ad.ads?.result,budget:ad.daily??ad.ads?.daily??'',shots:d.story?.length||0,include:d.video==='use'};
  }
  const d=W130.data(),p=api.product(),ad=currentPromotion();
  return {n:p.n,id:p.id,sku:S.f.sku,platform:S.channel,facts:summaryFacts(),copyRevision:D().w130?.copyRevision,title:d.copy.title,highlight:d.copy.highlight||'',bullets:[...d.copy.bullets],desc:d.copy.desc,keywords:d.copy.keywords,price:offer().price,brand:S.f.brand,qty:d.gallery.length,rich:d.rich.rows.map(v=>[v.t,v.b]),position:ad?.position||"",schedule:ad?.calendar?.entries||[],references:D().selected?.length||0,goal:ad?.goal||'',audience:ad?.audience||'',budget:ad?.daily||'',promoted:ad?.edition===140,days:ad?.days||'',adName:ad?.adName||'',people:ad?.people?.filter(v=>v.chosen).length||0,shots:D().adoptedFilm?.shots??D().film31?.rows?.length??0,include:!!D().adoptedFilm||D().film31?.include!==false,video:D().adoptedFilm?.src||F31.film()?.file};
 }
 closeNavigation();refreshProducts();
-return {adoptFilm(film){D().adoptedFilm=film;return save()},promotionArt:{file:V130.file,byID:V130.byID,getDB},supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,videoContext,chooseChannel,
+return {savePlan:()=>P140.commit(),adoptFilm(film){D().adoptedFilm=film;return save()},promotionArt:{file:V130.file,byID:V130.byID,getDB},supply,enter,leave,save,refresh:render,sync:fcSync,go,promoGo,videoContext,chooseChannel,
  summary(options){
   const snapshot=summary(options);
   // The existing product/platform handoff can locate this draft without duplicating content.
-  if(snapshot&&S.catalog25&&activeDraftKey){
+  if(snapshot&&(S.catalog25||S.sample)&&activeDraftKey){
    snapshot.studioDraftKey=activeDraftKey;
    snapshot.studioDraftScope=keyOf();
   }

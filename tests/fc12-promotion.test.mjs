@@ -67,7 +67,11 @@ test('5 个方向、6 个沟通环节、英文任务书和单独的品牌活动�
   assert.equal(c.people.length,5);
   assert.equal(new Set(c.people.map((_,i)=>FCPlanBook.auto(c,i,'invite'))).size,5);
   const copies=FCPlanBook.build(c,'creators').sections.flatMap(s=>s.copies||[]);
-  assert.equal(copies.length,7);
+  assert.equal(copies.length,15);
+  for(const label of ['英文邀约','拍摄任务书']){
+    const material=copies.filter(p=>p.label===label);
+    assert.equal(new Set(material.map(p=>p.text)).size,5);
+  }
   assert.match(FCPlanBook.auto(c,0,'invite'),/12%/);
   assert.match(FCPlanBook.auto(c,0,'brief'),/20–25 seconds/);
   person.handle='@roadkit';person.invite='An edited invitation';c.p.rate='18';c.p.due='2027-01-13';
@@ -126,4 +130,29 @@ test('洗漱包双平台英文下载完整，缺失成本或无效预算时不�
     assert.equal(updated.available,null);
     assert.doesNotMatch(FCPlanView.markdown(updated),/NaN|undefined|Infinity/);
   }
+});
+
+test('更换市场、名称或 SKU 不会把美国站成稿套到其他商品',()=>{
+  const {FCPlan,product,FCproducts}=studio();
+  assert.equal(FCPlan.preview({...product,market:'GB'},false).custom,null);
+  assert.equal(FCPlan.preview({...FCproducts[0],name:product.name,sku:product.sku},true).custom,null);
+  assert.ok(FCPlan.preview({...product,sku:'BAG-A'},true).custom);
+});
+
+test('同一版本下的残缺草稿只补缺项，带链接的未勾选内容也不改日期',()=>{
+  const {FCPlan,product,FCPlanView}=studio();
+  const p=FCPlan.preview(product,true).p;
+  p.daily='';p.adName='Seller campaign';p.calendar.entries[1].link='https://www.tiktok.com/@pack/video/456';
+  const date=p.calendar.entries[1].date;
+  p.calendar.entries.splice(5);delete p.reports;delete p.people[0].memo;
+  const source={draft:{presentationPromotion:p,w130:{res:{copy:{title:'Current listing'},gallery:[{},{}]}},
+    adoptedFilm:{id:'adopted',src:'/video/owned',version:'V2'}},price:14.99,sku:'NEW-01'};
+  const c=FCPlan.context(product,true,source);
+  assert.equal(c.entries.length,14);assert.equal(c.people[0].memo,'');
+  assert.equal(c.budget,null);assert.equal(c.adName,'Seller campaign');
+  c.p.calendar.start='2028-01-01';FCPlan.reschedule(c.p.calendar);
+  assert.equal(c.p.calendar.entries[1].date,date);
+  const doc=FCPlanView.markdown(c,['home','reports']);
+  assert.match(doc,/Current listing/);assert.match(doc,/已选商品图 [|] 2/);assert.match(doc,/上架已采用成片 [|] V2/);
+  assert.match(doc,/尚未导入报表/);
 });

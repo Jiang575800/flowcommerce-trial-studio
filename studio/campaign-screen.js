@@ -28,7 +28,9 @@ window.FCCampaignScreen = (() => {
     const example = us && product.original && Number.isInteger(product.n) &&
       sample?.n === product.n && sample.original === product.original ? sample : null;
     const entry = info.placements?.[method.id] || {};
-    const price = Number(info.price || product.price);
+    const saved = us && (example || product.id==='demo-fieldwork') && window.FCPlan?.read(product,method.channel==='tiktok');
+    const price = Number(info.price || (saved?.stored ? saved.price : product.price));
+    const listing = saved?.draft?.w130?.res?.copy;
     const plan = settings?.plan;
     // Only public text belongs on the simulated screen. Do not surface a
     // campaign name, cost, confidential notes, invitations or audience brief.
@@ -36,10 +38,10 @@ window.FCCampaignScreen = (() => {
     const caption = entry.copy || settings?.shots?.find(s=>s?.caption)?.caption ||
       settings?.rows?.find(r=>r?.t)?.t || post?.hook || info.headline ||
       example?.caption || product.facts?.hook || '';
-    const title = entry.title || example?.post?.shortTitle || product.facts?.en || product.name;
+    const title = entry.title || listing?.title || example?.post?.shortTitle || product.facts?.en || product.name;
     const creator = method.id==='tt-creator' && plan?.people?.find?.(p=>p?.chosen)?.handle;
     return {
-      title,caption,fullTitle:entry.title || example?.post?.fullTitle || title,
+      title,caption,fullTitle:entry.title || listing?.title || example?.post?.fullTitle || title,
       image:window.FCCardImage(window.Integration.bridge.b.image(product)),
       publisher:creator || product.brand || window.FCStoreListings.currentStore(),
       price:price>0 && Number.isFinite(price) ? '$'+price.toFixed(2) : '',
@@ -200,24 +202,25 @@ window.FCCampaignScreen = (() => {
     // A sample clip illustrates the placement only, never a creator endorsement.
     const useVideo = ['tt-own','tt-ads','tt-creator'].includes(method.id);
     const source = el('div');
+    const show=(asset,current)=>{
+      const media = [...asset?.querySelectorAll('.cm-media') || []];
+      const data = shopper(product,info,method,settings,media);
+      if (current?.caption&&!info.placements?.[method.id]?.copy) data.caption=current.caption;
+      const note = !media.length && useVideo ? t('仅商品图，暂无成品','Product image only · No finished creative') : '';
+      const placement = isFeed ? (useVideo?t('信息流示意','Illustrative feed'):t('信息流','Feed'))
+        : method.id==='am-ads'?t('搜索结果','Search results'):t('商品详情','Product page');
+      const status = [placement,info.placements?.[method.id] && t('已修改文案','Edited copy')].filter(Boolean);
+      panel.replaceChildren();
+      if (isFeed) feed(panel,data,method);
+      else storefront(panel,data,method,current?undefined:settings);
+      const sourceNote=el('small','cs-source');
+      sourceNote.append(el('span','cs-mock-note',status.join(' · ')),el('span','cs-asset-note',note));
+      panel.append(sourceNote);
+    };
     const cleanup = window.FCCampaignMaterials.render(source,useVideo
-      ? {...opts,method:{id:'tt-video'},settings:undefined} : opts);
+      ? {...opts,method:{id:'tt-video'},settings:undefined} : {...opts,onMedia:show});
     const asset = [...source.querySelectorAll('section.cm-material')].find(s=>s.querySelector('.cm-media'));
-    const media = [...asset?.querySelectorAll('.cm-media') || []];
-    const data = shopper(product,info,method,settings,media);
-    const provenance = asset?.querySelector('.cm-source')?.textContent;
-    const note = method.id==='am-ads'?t('商品图与展示文案','Product image and copy')
-      : media.length ? provenance : t('仅商品图，暂无成品','Product image only · No finished creative');
-    const placement = isFeed ? (useVideo?t('信息流示意','Illustrative feed'):t('信息流','Feed'))
-      : method.id==='am-ads'?t('搜索结果','Search results'):t('商品详情','Product page');
-    const status = [t('模拟展示','Simulation'),placement, note, settings && t('含单品草稿','Product draft'),info.placements?.[method.id] && t('已修改文案','Edited copy')].filter(Boolean);
-    panel.replaceChildren();
-    if (isFeed) feed(panel,data,method);
-    else storefront(panel,data,method,settings);
-    const sourceNote=el('small','cs-source');
-    sourceNote.append(el('span','cs-mock-note',status.join(' · ')),
-      el('span','cs-asset-note',provenance || t('商品图','Product image')));
-    panel.append(sourceNote);
+    show(asset);
     return cleanup;
   }
   return {render};

@@ -17,7 +17,7 @@ test('两平台共用同一份推广、预览和 Markdown 数据，旧演示标�
   const {FCproducts,FCPlan,FCPlanView,UII18n}=studio();
   for(const locale of ['zh-Hans','en']){
     UII18n.locale=locale;
-    for(const product of FCproducts.filter(p=>p.n<=25))for(const tt of [true,false]){
+    for(const product of FCproducts)for(const tt of [true,false]){
       const c=FCPlan.preview(product,tt);
       assert.equal(c.entries.length,3);
       assert.equal(c.people.length,3);
@@ -108,4 +108,30 @@ test('编辑页与下载使用相同的有效授权区间与报表列，CSV 重�
   assert.equal(people[0].label,'Jo, Pat');
   assert.equal(people[0].spend,30);
   assert.throws(()=>parse('内容标题,观看量,商品点击,订单\nWeekend,-12,3,2','content'),/数值/);
+});
+
+test('空值、超限金额和不完整授权不得参与预算和投放计算',()=>{
+  const {FCPlan,FCproducts,FCPlanView}=studio();
+  const product=FCproducts[0],c=FCPlan.preview(product,true);
+  const end=FCPlan.date(5);
+  for(const bad of ['','  ',null,undefined,'-1','Infinity','1e309','1e100','n/a']){
+    c.p.daily=bad;
+    const next=FCPlan.context(product,true,{price:bad},c.p);
+    assert.equal(next.budget,null);assert.equal(next.available,null);
+    assert.doesNotMatch(FCPlanView.markdown(next),/NaN|Infinity|undefined/);
+  }
+  const person={chosen:true,stage:4,license:1,url:'https://www.tiktok.com/@x/video/42'};
+  for(const expiry of ['bad','2100-02-31','2099-14-01',''])
+    assert.equal(FCPlan.eligibleMedia({...person,expiry},end),false);
+});
+
+test('双肩包读取自己的旧方案，保留旧结构及其他商品的存储',()=>{
+  const {FCPlan,FCproducts,localStorage}=studio();
+  const product=FCproducts.find(p=>p.n===26);
+  const draft={promotion:{shared:{audience:'Custom audience'},ads:{daily:'43'},creators:{rate:'7'}}};
+  const key='flowcommerce.studio.local.v1.draft.backpack';
+  localStorage[key]=JSON.stringify({sample:true,f:{sku:'PACK'},drafts:{'US/en-US':draft},offers:{US:{price:'35'}}});
+  const c=FCPlan.preview(product,false);
+  assert.equal(c.daily,43);assert.equal(c.rate,7);assert.equal(c.price,35);assert.equal(c.audience,'Custom audience');
+  assert.equal(c.sku,'PACK');assert.ok(!JSON.parse(localStorage[key]).drafts['US/en-US'].samplePromotion);
 });

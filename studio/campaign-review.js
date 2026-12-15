@@ -209,10 +209,17 @@
   function overview(p,draft,catalogId) {
     const details = draft.productDetails?.[p.id]||{};
     const listed = window.FCStoreListings.onPlatforms(catalogId).map(x=>x==='tiktok'?'TikTok':'Amazon');
+    const individual = p.n && app().bridge.a.current().market==='US' && window.FCPlan;
+    const price = tt => {
+      const current=individual.read(p,tt);
+      const value=current.price;
+      return value==null?t('待补充','Not provided'):money(value,true);
+    };
     const value = Number(details.price)>0 ? details.price : p.price;
     return `<div class="cr-photo">${img(p)}</div>
       <dl class="cr-data"><div><dt>${details.price?t('本次售价','Campaign price'):t('商品售价','Catalogue price')}</dt>
-      <dd>${value==null?t('待补充','Not provided'):money(value,true)}</dd></div>
+      <dd>${individual&&!details.price?'Amazon '+price(false)+' · TikTok Shop '+price(true):
+        value==null?t('待补充','Not provided'):money(value,true)}</dd></div>
       <div><dt>${esc(window.FCStoreListings.currentStore())}</dt><dd>${listed.join(' · ')||t('未上架','Not listed')}</dd></div>
       ${Object.entries(fields()).map(([key,label])=>`<div><dt>${label}</dt><dd>${esc(details[key]||'—')}</dd></div>`).join('')}</dl>`;
   }
@@ -247,7 +254,16 @@
   let current;
   function open(root,trigger,returning) {
     if (current) return;
-    const draft = flow().draft(), items = selection(draft), methods = selectedMethods(draft);
+    const draft = flow().draft(), items = selection(draft).map(product=>({...product})), methods = selectedMethods(draft);
+    const catalogueItems=items.filter(p=>p.n&&(p.original||p.id==='demo-fieldwork'));
+    const inUS=app().bridge.a.current().market==='US';
+    const updateLabels=()=>{
+      for(const product of catalogueItems){
+        const source=window.FCPlan.read(product,false);
+        product.sku=window.FCPlan.safeSku(source.sku,product);
+      }
+    };
+    if(inUS&&window.FCPlan)updateLabels();
     if (!items.length) return;
     const catalogue = new Map(app().catalog().map(p=>[p.flowId,p.id]));
     const content = document.getElementById('content');
@@ -262,7 +278,8 @@
     dialog.setAttribute('aria-labelledby','cr-title');
     const pending = new Map();
     let active = methods.find(m=>m.id===returning?.id)?.id || '';
-    let screen = returning?.comparison?.screen ?? true;
+    const defaultScreen = key => !['tt-creator','tt-own','tt-ads','am-ads'].includes(key);
+    let screen = returning?.comparison?.screen ?? defaultScreen(active);
     // Viewing a mock-up must never change ad targeting or the saved plan.
     const devices = new Map(returning?.comparison?.devices);
     let wide = !!returning?.comparison?.wide;
@@ -368,7 +385,9 @@
       const generation = rendered;
       try {
         if (screen) addStyle('promotion-preview.css');
+        addStyle('promotion/plan.css');
         await Promise.all([load('campaign-materials.js','FCCampaignMaterials'),
+          ...batch.filter(p=>p.n&&(p.original||p.id==='demo-fieldwork')).map(p=>window.FCHub?.preparePromotion?.(p)),
           screen && load('campaign-screen.js','FCCampaignScreen'),
           screen && method.channel==='tiktok' && load('promotion-gallery.js','FCPromotionGallery'),
           batch.some(p=>p.n && p.original) ? load('promotion-previews/examples.js','FCPromotionExamples') : null]);
@@ -738,6 +757,7 @@
           return focus(active?'.cs-switch summary':'[data-method-key=""]');
         }
         active = methodKey;
+        screen = defaultScreen(active);
         find('[data-method-key][aria-pressed=true]')?.setAttribute('aria-pressed','false');
         b.setAttribute('aria-pressed','true');
         columns();
@@ -766,6 +786,13 @@
       }
     });
     current = {close,focusProduct,refresh:()=>{if (page.isConnected && !dialog.open) showOverview();}};
+    if(inUS&&!window.FCPlan&&catalogueItems.length){
+      window.FCHub?.preparePromotion?.(catalogueItems.find(p=>p.n===12)||catalogueItems[0]).then(()=>{
+        if(!page.isConnected||active||dialog.open)return;
+        updateLabels();
+        columns();
+      }).catch(()=>{ /* A placement can retry loading its own editor. */ });
+    }
     if (trigger.dataset.edit!=null) showEditor(Number(trigger.dataset.edit));
     else {
       showOverview();

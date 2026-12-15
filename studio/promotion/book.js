@@ -56,7 +56,10 @@ window.FCPlanBook=(()=>{
     return [
       {title:t('目标受众与执行要求','Audience and direction'),paragraphs:nonempty([c.audience,c.goal,c.position]),
        headers:[t('商品与成本','Product & costs'),t('当前设置','Campaign value')],
-       rows:[[tt?'TikTok Shop ID':'ASIN',p.productId||'—'],[t('商品链接','Listing'),p.landing||'—'],[t('预留利润 / 件','Retained profit per item'),m(c.profit)],
+       rows:[...(c.listing.title?[[t('上架标题','Listing title'),c.listing.title]]:[]),
+        [t('已选商品图','Selected photos'),count(c.listing.photos)],
+        [t('上架已采用成片','Adopted listing video'),c.listing.film?(String(c.listing.film).startsWith('V')?'':'V')+c.listing.film:'—'],
+        [tt?'TikTok Shop ID':'ASIN',p.productId||'—'],[t('商品链接','Listing'),p.landing||'—'],[t('预留利润 / 件','Retained profit per item'),m(c.profit)],
         [t('计佣订单占比','Commissionable share'),pct(c.share)],[t('平均佣金 / 件','Average commission per item'),m(c.commission)]]},
       ...(c.custom?c.custom.overview(c):[]),
       {title:t('投入边界与复盘','Cost guardrails'),
@@ -111,7 +114,8 @@ window.FCPlanBook=(()=>{
       return [person(c,i),stage,license];
     });
     const signature=model.signature(p,c.brand,c.q);
-    const changed=c.cc?p.ccDraft!=null&&p.ccSign!==signature:selected.some(i=>{
+    const directions=c.custom?c.people.slice(0,5).map((_,i)=>i):selected;
+    const changed=c.cc?p.ccDraft!=null&&p.ccSign!==signature:directions.some(i=>{
       const r=c.people[i];
       return (r.invite!==null||r.brief!==null)&&r.sign!==signature;
     });
@@ -119,7 +123,7 @@ window.FCPlanBook=(()=>{
     const result=[{title:t('合作条件与进度','Terms and status'),paragraphs:nonempty([c.goal,c.rights,p.creatorNotes,check]),
       ...(!c.cc&&rows.length?{headers:[t('合作对象或方向','Creator or niche'),t('合作进度','Status'),t('广告授权','Ad rights')],rows}:{})}];
     if(c.cc)result.push({title:t('品牌合作活动','Creator Connections'),copies:[{label:t('英文活动说明','Campaign invitation'),text:p.ccDraft??activity(c)}]});
-    else for(const i of selected){
+    else for(const i of directions){
       const r=c.people[i];
       result.push({title:person(c,i),paragraphs:nonempty([r.url,r.memo]),copies:[
         {label:t('英文邀约','Invitation'),text:r.invite??auto(c,i,'invite')},

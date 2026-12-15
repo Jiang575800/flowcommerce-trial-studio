@@ -2444,10 +2444,32 @@ return headline("哪款商品值得试卖？","按市场、平台、品类和预
 function supply(){const p=sellingProduct(),j=project(),c=calc(),os=offers();return headline(`${p.name} · 货源与成本`,"按同款规格、采购量和阶梯价比较。页面报价仍需向供应商确认。")+`<div class="grid"><section class="panel"><h2>供应商报价</h2><p>${h(p.spec)}</p><div class="buttons">${buttons("live","重新搜索 1688")} ${link("https://s.1688.com/selloffer/offer_search.htm?keywords="+encodeURIComponent(p.key),"打开 1688 搜索")}</div><div id="liveinfo" class="hint spaced" role="status">${h(j.searchNote||"可比较样例阶梯价，也可以录入工厂的实际报价。")}</div>${(j.results||[]).map((r,i)=>`<div class="item"><strong>${h(r.supplier||"供应商待核实")}</strong><p>${link(r.url,r.title)}</p><small>挂牌 ${h(r.price??"待询")} 元 · 起订 ${h(r.moq??"待询")} · 工厂身份待核实</small>${Number(r.price)>0&&Number.isInteger(Number(r.moq))&&Number(r.moq)>0&&Number(r.moq)<=j.qty?`<div class="buttons"><button data-live-offer="${i}">按当前数量试算</button></div>`:""}</div>`).join("")}
 ${os.map((o,i)=>`<div class="item"><div class="across"><div><strong>${h(o.name)}</strong><br><small>${h(o.source)}${ext(o)}</small></div><button data-offer="${i}" class="${i===j.offer?"active":""}">${i===j.offer?"已选报价":"用于估算"}</button></div><p>${o.onlyQty?o.onlyQty+" 件查询价":o.moq+" 件起"} ${money(o.low)}/件${o.bulk?`，满 ${o.bulk} 件 ${money(o.high)}/件`:""}</p></div>`).join("")}<details id="quoteform"><summary>录入已核实的供应商报价</summary><form id="quote"><div class="fields">${field("vendor","供应商或工厂名称","","text","required maxlength=100")}${field("qurl","报价来源链接","","url","required")}${number("moq","起订件数",1,1,1)}${number("price","该档采购单价（元）","",.01)}</div><button>保存报价并测算</button></form></details></section>
 <section class="panel"><h2>首批试销测算</h2><div class="fields">${number("qty","首批采购件数",j.qty,1,1)}${number("retail",`零售价（${mk().currency}）`,j.retail,.01)}${number("fx",`假设汇率（元/${mk().currency}）`,j.fx,.01)}${number("freight","头程＋履约（元/件）",j.freight)}${number("pack","包装（元/件）",j.pack)}${number("customs","预估税费（元/件）",j.customs)}${number("rebate","预估退税（元/件）",j.rebate||0)}${number("fee","平台费用占售价（%）",j.fee)}${number("loss","预计售后损失（元/件）",j.loss)}${number("fixed","其他首批固定支出（元）",j.fixed)}</div><p class="hint">所有初始费用和汇率均为演示假设，可改为卖家实际数据。</p>${c.cost===null?'<p class="alert">该采购量没有适用报价。请检查起订量，或重新查询当前数量的价格。</p>':`<div class="metrics"><div><span>当前档采购单价</span><strong>${money(c.cost)}</strong></div><div><span>首批备货资金</span><strong>${money(c.capital)}</strong></div></div><div class="box">未含运费的单件备货成本 <b>${money(c.landed-j.freight)}</b>（采购＋包装＋税费−退税）。加上填入的预估运费 ${money(j.freight)} 后为 <b>${money(c.landed)}</b>。<br>每件零售价 ${h(j.retail)} ${mk().currency} × ${h(j.fx)} = ${money(c.rev)}。扣去备货成本、平台费 ${money(c.rev*j.fee/100)}、售后预留 ${money(j.loss)}、固定支出分摊 ${money(j.fixed/j.qty)} 后，可用于营销 <b>${money(c.margin)}</b>。${c.margin<0?"该假设下每单亏损。":""}</div>${S.budget!==""?`<p class="${c.capital>+S.budget?"warn":"ok"}">${c.capital>+S.budget?"高于预算":"在预算内"} · 预算 ${money(S.budget)}</p>`:""}`}<div class="buttons">${buttons("toListing","前往商品上架",true)}</div></section></div>`}
-function matches(){return [...(S.creators||[]).filter(x=>x.markets.includes(S.market)),...people].sort((a,b)=>Number(b.tag===prod().tag)-Number(a.tag===prod().tag))}
+function matches(){return [...(S.creators||[]).filter(x=>x.markets.includes(S.market)),...people.map(p=>({...p,name:p.style}))].sort((a,b)=>Number(b.tag===prod().tag)-Number(a.tag===prod().tag))}
 function currentK(){let j=project(),who=matches().find(x=>x.id===j.creator)||matches()[0];let deal=j.kol[who.id]??={stage:stages[0],rate:who.rate,fixed:0,orders:0,views:0};return {who,deal}}
-function kolCopy(){const {who,deal}=currentK(),p=prod();return `Hi ${who.name.split(" · ")[0]},\nWould you like to review our ${p.en.toLowerCase()} for your audience? We can offer a sample and propose a commission of ${deal.rate}% per order. Please let us know your availability, proposed fee and preferred creative format.`}
-function kols(){let p=sellingProduct(),c=calc(),{who,deal}=currentK(),con=c.margin===null?null:c.margin-c.rev*deal.rate/100;return `<div class="backrow"><button data-work="backToPartners">返回 TikTok 达人合作</button></div>`+headline(`${p.name} · 达人合作`,"从达人名单筛选合适的人，核算合作空间，再把拍摄任务和结果放回商品档案。")+`<div class="grid"><section class="panel"><h2>候选达人</h2><p class="hint">${mk().label} · 英语 · 示例和商家添加的档案</p>${matches().map(i=>`<div class="item"><div class="across"><strong>${h(i.name)}</strong><button data-person="${i.id}" class="${i.id===who.id?"active":""}">${i.id===who.id?"已选择":"选择达人"}</button></div><p>${h(i.audience)} · ${h(i.style)}</p><small>${i.tag===p.tag?"内容品类与商品匹配":"品类不同，需确认受众兴趣"} · ${i.url?link(i.url,"达人资料"):"模拟档案"} · 拟议佣金 ${i.rate}%</small></div>`).join("")}<div class="item">${creatorForm()}<h3 class="spaced">外部达人合作邀约</h3><div class="box">${h(kolCopy())}</div><p>本次合作可讨论「${h(topics()[0].title)}」，具体表现形式由达人决定。</p><div class="buttons">${buttons("brief","下载合作邀约")}</div></div></section><section class="panel"><h2>${h(who.name.split(" · ")[0])} 的合作记录</h2><label>合作进度<select id="kolstage">${options(stages.map(x=>[x,x]),deal.stage)}</select></label><div class="fields">${number("rate","佣金占售价（%）",deal.rate)}${number("dealFixed","样品及固定合作费（元）",deal.fixed)}${number("views","回填播放量",deal.views,0,1)}${number("orders","回填归因订单数",deal.orders,0,1)}</div>${con===null?"<p class='alert'>先在货源页确认有效采购档位，再核算合作空间。</p>":`<div class="box">扣除达人佣金后的单件空间 <b>${money(con)}</b>。${con>0?`覆盖本次固定合作费需要 ${Math.ceil(deal.fixed/con)} 单。`:"当前假设下无法通过增加订单覆盖固定费。"}<br>按已回填订单估算，本次贡献 ${money(con*deal.orders-deal.fixed)}。</div>`}<div class="buttons">${buttons("toService","查看客服与反馈")}</div></section></div>`}
+function kolCopy(){const {who,deal}=currentK(),p=prod();return `Hi ${who.url?who.name.split(" · ")[0]:"there"},\nWould you like to review our ${p.en.toLowerCase()} for your audience? We can offer a sample and propose a commission of ${deal.rate}% per order. Please let us know your availability, proposed fee and preferred creative format.`}
+let editingTerms=null;
+function cooperationFields(who,deal){
+ if(editingTerms?.scope===key()&&editingTerms.id===who.id)return `<div data-cooperation><label>合作进度<select id="kolstage">${options(stages.map(x=>[x,x]),deal.stage)}</select></label><div class="fields">${number("rate","佣金占售价（%）",deal.rate)}${number("dealFixed","样品及固定合作费（元）",deal.fixed)}${number("views","回填播放量",deal.views,0,1)}${number("orders","回填归因订单数",deal.orders,0,1)}</div>
+ <div class="buttons"><button data-terms="cancel">取消</button><button data-terms="save" class="primary">保存</button></div></div>`;
+ return `<p>${h(deal.stage)} · 拟议佣金 ${h(deal.rate)}%</p>
+ <p>样品及固定合作费（元） ${h(deal.fixed)}</p>
+ <p>播放量 ${deal.views||"—"}　归因订单 ${deal.orders||"—"}</p>
+ <button data-terms="edit">编辑</button>`;
+}
+window.addEventListener("beforeunload",e=>{if(editingTerms?.dirty){e.preventDefault();e.returnValue=""}});
+window.addEventListener("click",e=>{
+ if(!editingTerms)return;
+ const b=e.composedPath()[0]?.closest?.("button,a");
+ if(!b||!b.matches("[data-work],[data-area],[data-route],[data-engine],[data-tab],[data-person],[data-act]"))return;
+ if(editingTerms.dirty&&!confirm(planLanguage("放弃尚未保存的修改？","Discard unsaved changes?"))){
+  e.preventDefault();e.stopImmediatePropagation();return;
+ }
+ editingTerms=null;
+},true);
+document.addEventListener("input",e=>{
+ if(editingTerms&&e.target.closest("[data-cooperation]"))editingTerms.dirty=true;
+});
+function kols(){let p=sellingProduct(),c=calc(),{who,deal}=currentK(),con=c.margin===null?null:c.margin-c.rev*deal.rate/100;return `<div class="backrow"><button data-work="backToPartners">返回 TikTok 达人合作</button></div>`+headline(`${p.name} · 达人合作`,"从达人名单筛选合适的人，核算合作空间，再把拍摄任务和结果放回商品档案。")+`<div class="grid"><section class="panel"><h2>合作方向与达人</h2><p class="hint">${mk().label} · 英语</p>${matches().map(i=>`<div class="item"><div class="across"><strong>${h(i.name)}</strong><button data-person="${i.id}" class="${i.id===who.id?"active":""}">${i.id===who.id?"已选择":"选择达人"}</button></div><p>${h(i.audience)} · ${h(i.style)}</p><small>${i.tag===p.tag?"内容品类与商品匹配":"品类不同，需确认受众兴趣"} · ${i.url?link(i.url,"达人资料"):"合作方向"} · 拟议佣金 ${i.rate}%</small></div>`).join("")}<div class="item">${creatorForm()}<h3 class="spaced">外部达人合作邀约</h3><div class="box">${h(kolCopy())}</div><p>本次合作可讨论「${h(topics()[0].title)}」，具体表现形式由达人决定。</p><div class="buttons">${buttons("brief","下载合作邀约")}</div></div></section><section class="panel"><h2>${h(who.name.split(" · ")[0])} 的合作记录</h2>${cooperationFields(who,deal)}${con===null?"<p class='alert'>先在货源页确认有效采购档位，再核算合作空间。</p>":`<div class="box">扣除达人佣金后的单件空间 <b>${money(con)}</b>。${con>0?`覆盖本次固定合作费需要 ${Math.ceil(deal.fixed/con)} 单。`:"当前假设下无法通过增加订单覆盖固定费。"}<br>按已回填订单估算，本次贡献 ${money(con*deal.orders-deal.fixed)}。</div>`}<div class="buttons">${buttons("toService","查看客服与反馈")}</div></section></div>`}
 function service(){let j=project(),p=prod();return headline(`${p.name} · 客服与反馈`,"根据当前商品档案起草中英文回复，把需要核实的问题交给卖家。")+`<div class="grid"><section class="panel"><h2>买家提问</h2><form id="ask"><label>输入中文或英文问题<textarea id="query" required maxlength="1200" placeholder="${h(p.question)}">${h(j.query)}</textarea></label><div class="buttons"><button class="primary">生成回复草稿</button><button type="button" data-act="sampleQ">试一个问题</button></div></form>${j.reply?`<div class="item" aria-live="polite"><h3>回复草稿</h3><div class="box" data-user-content>${h(j.reply)}</div><p class="hint">${h(j.basis||"商品档案")} · 商家审核后发送</p>${buttons("addFeedback","记入选品反馈")}</div>`:""}</section><section class="panel"><h2>客服可引用的商品资料</h2><p>${h(p.en)} · ${h(p.dims)} · ${h(p.materialZh)}</p><p class="hint">样例商品卡提供外部尺寸、材质。适配性、订单、退款或未验证的质量承诺交由人工核实。</p><div class="item"><h3>回流到选品的反馈</h3>${j.feedback.length?j.feedback.map(f=>`<p class="feedback">${h(f)}</p>`).join(""):"<p class='hint'>尚无记录。</p>"}</div>${buttons("back","查看选品依据")}</section></div>`}
 
 function reviewTag(text,id){
@@ -2500,6 +2522,23 @@ if(b.dataset.tab!==undefined){nav(+b.dataset.tab);return}
 if(b.dataset.prod){S.id=b.dataset.prod;save();render();return}
 if(b.dataset.offer!==undefined){project().offer=+b.dataset.offer;save();render();return}
 if(b.dataset.liveOffer!==undefined){let j=project(),r=j.results[+b.dataset.liveOffer];if(!r||j.searchQty!==j.qty||!(Number(r.price)>0)||!(Number(r.moq)>0))return;j.quotes.push({name:r.supplier||r.title,moq:Number(r.moq),low:Number(r.price),onlyQty:j.qty,source:"1688 实时挂牌 · "+new Date().toLocaleDateString("zh-CN"),url:urlSafe(r.url)});j.offer=offers().length-1;save();render();return}
+if(b.dataset.terms){
+ const {who,deal}=currentK();
+ if(b.dataset.terms==="edit")editingTerms={scope:key(),id:who.id};
+ else{
+  if(b.dataset.terms==="save"&&editingTerms?.scope===key()&&editingTerms.id===who.id){
+   const values={stage:$("kolstage").value};
+   for(const id of ["rate","dealFixed","views","orders"]){
+    const el=$(id);
+    if(el.value===""||!el.checkValidity()||id==="rate"&&+el.value>100){say("请填有效数字，佣金率应在 0 到 100 之间。");el.focus();return}
+    values[id==="dealFixed"?"fixed":id]=+el.value;
+   }
+   Object.assign(deal,values);save();
+  }
+  editingTerms=null;
+ }
+ render();return
+}
 if(b.dataset.person){project().creator=b.dataset.person;save();render();return}
 let j=project(),p=prod();
 switch(b.dataset.act){
@@ -2518,7 +2557,7 @@ if(e.target.id==="creatorForm"){let url=urlSafe($("creatorLink").value),rate=+$(
 if(e.target.id==="quote"){let url=urlSafe($("qurl").value);if(!url){say("请填写 http 或 https 来源链接。");return}j.quotes.push({name:$("vendor").value.trim(),moq:+$("moq").value,low:+$("price").value,source:"商家录入 · "+new Date().toLocaleDateString("zh-CN"),url});j.offer=offers().length-1;save();render();say("已用该供应商报价更新成本。")}
 if(e.target.id==="ask"){const q=$("query").value.trim();if(!q)return;const btn=e.target.querySelector("button");btn.disabled=true;btn.textContent="正在匹配商品资料…";const deviceIntent=await classifyWithDevice(q);const r=supportReply(q,deviceIntent);if(deviceIntent)r.basis="设备端 AI 意图识别 · "+r.basis;j.query=q;j.reply=r.text;j.basis=r.basis;save();render()}
 });
-document.addEventListener("change",async e=>{let el=e.target,id=el.id;if(el.closest("#monitorForm"))return;let j=project();
+document.addEventListener("change",async e=>{let el=e.target,id=el.id;if(el.closest("#monitorForm,[data-cooperation]"))return;let j=project();
 if(id==="import"&&el.files[0]){try{if(el.files[0].size>1500000)throw Error("文件过大。");importSnapshot(JSON.parse(await el.files[0].text()))}catch(err){say(err.message);el.value=""}return}
 if(["qty","retail","fx","freight","pack","customs","rebate","fee","loss","fixed","rate","dealFixed","views","orders"].includes(id)){
 if(!el.validity.valid||(["fee","rate"].includes(id)&&+el.value>100)){say("请填写有效数值；比例应在 0 至 100 之间。");el.value=(["rate","dealFixed","views","orders"].includes(id)?currentK().deal[id==="dealFixed"?"fixed":id]:j[id]);return}
@@ -2559,20 +2598,22 @@ function campaignPhoto(){return project().photo||mediaImg(S.id)}
 function photoStamp(photo){if(!photo)return "";let hash=2166136261;for(let i=0;i<photo.length;i++)hash=Math.imul(hash^photo.charCodeAt(i),16777619);return photo.length+":"+hash}
 function referenceSignature(){let c=campaign(),p=sellingProduct();return JSON.stringify(["modules-v1",activeFormats(c),c.angles,c.moduleOptions||{},...(c.channels.includes("TikTok")&&c.choices.TikTok.includes("partner")?[currentK().who.id,currentK().deal.rate]:[]),prod().name,p.hook,p.feature,photoStamp(project().photo)])}
 function makeAsset(k,id){
- const c=campaign(),p=sellingProduct(),profile=artDirection[S.market],scene=profile.situation[S.id],size=marketSize(p),angle=moduleAngle(k,id),fact=`${size} · ${p.material}`,greeting=angle==="scene"?scene:angle==="issue"?p.hook:p.en;
+ const c=campaign(),p=sellingProduct(),profile=artDirection[S.market],scene=profile.situation[S.id]||p.hook||p.en,size=marketSize(p),angle=moduleAngle(k,id),fact=`${size} · ${p.material}`,greeting=angle==="scene"?scene:angle==="issue"?p.hook:p.en;
  const apparel=S.id==="shirt";
  const opener=angle==="issue"?p.hook:angle==="scene"?scene:`A closer look at the ${p.en.toLowerCase()}`;
  const shot=`${p.feature}. Compare the sample with a ruler.`;
- let a={platform:k,id,type:formatLabel(k,id),product:p.en,region:mk().label,photoLabel:project().photo?"商家图片":"示例商品图",aspect:k==="Amazon"?"横版":"竖版",title:greeting,lines:[],notes:""};
+ let a={platform:k,id,type:formatLabel(k,id),product:p.en,region:mk().label,photoLabel:project().photo?"商家图片":"商品图",aspect:k==="Amazon"?"横版":"竖版",title:greeting,lines:[],notes:""};
  switch(id){
  case "aplus":Object.assign(a,{title:greeting,lines:[[p.en,`${scene}. ${p.action}.`],[apparel?"Size M · flat width × length":"Dimensions & material",fact],["Before you buy",`${p.feature}. ${p.action}.`]],notes:`规格配图用${profile.measure}标注。${p.test}`});break;
  case "carousel":Object.assign(a,{title:opener,lines:[[opener,p.en],[apparel?"Style it with cream trousers":p.hook,apparel?"Pair the loose tee with straight-leg trousers and a canvas tote.":`${p.feature} · ${size}`],[apparel?"Try it with denim":p.action,apparel?`Blue jeans, white trainers and the same tee. Size M, laid flat: ${size}.`:`${p.material} · Save this for your next shop.`]],notes:`${profile.label}。首图放使用场景，第二页${topics()[0]?"回应「"+topics()[0].title+"」":"展示商品细节"}，最后一页给出挑选提示。`});break;
  case "clip":case "demo":{let sequence=id==="demo"?[greeting,apparel?`Size M, flat: ${size}`:`Outer dimensions: ${size}`,`Main material: ${p.material}`]:[opener,p.feature,p.action];Object.assign(a,{title:sequence[0],lines:sequence.map((v,i)=>[["0–3 秒","3–6 秒","6–9 秒"][i],v]),notes:`${profile.label}。${p.test}`});break}
  case "growth":Object.assign(a,growthPlan(p,opener));break;
- case "script":Object.assign(a,{title:`${({daily:"Creator diary",test:"Sample test",guide:"Buyer guide"})[moduleOptions().voice||"daily"]} · ${opener}`,lines:[["开场 · 0–3 秒",`“${opener}.” Hold up the ${p.en.toLowerCase()}.`],["演示 · 3–9 秒",`“${p.hook}” ${shot}`],["收尾 · 9–15 秒",`“${p.action}.” Show the measured result on camera.`]],notes:`自营账号拍摄任务 · ${profile.setting}。只在实测后描述效果。`});break;
- case "partner":Object.assign(a,{title:`Invitation to test our ${p.en.toLowerCase()}`,lines:[["合作邀约",`Hi ${currentK().who.name.split(" · ")[0]}, we are looking for a creator to review a ${p.en.toLowerCase()} for shoppers in ${S.market==="SG"?"Singapore":S.market==="GB"?"Great Britain":"the US"}. Our campaign starts with “${opener}”.`],["合作范围",`We propose a ${currentK().deal.rate}% commission. Could you share your audience profile, fee and availability? We welcome your own creative approach.`]],notes:"外部达人自主创作。合作费用和样品安排由双方确认。"});break;
+ case "script":Object.assign(a,{title:`${({daily:"Creator diary",test:"Sample test",guide:"Buyer guide"})[moduleOptions().voice||"daily"]} · ${opener}`,lines:[["开场 · 0–3 秒",`“${opener}.” Hold up the ${p.en.toLowerCase()}.`],["演示 · 3–9 秒",`“${p.hook}” ${shot}`],["收尾 · 9–15 秒",`“${p.action}.” Show the measured result on camera.`]],notes:`自营账号拍摄任务 · ${profile.setting||profile.label}。只在实测后描述效果。`});break;
+ case "partner":Object.assign(a,{title:`Invitation to test our ${p.en.toLowerCase()}`,lines:[["合作邀约",`Hi ${currentK().who.url?currentK().who.name.split(" · ")[0]:"there"}, we are looking for a creator to review a ${p.en.toLowerCase()} for shoppers in ${S.market==="SG"?"Singapore":S.market==="GB"?"Great Britain":"the US"}. Our opening line is “${opener.replace(/[.]$/,"")}.”`],["合作范围",`We propose a ${currentK().deal.rate}% commission. Could you share your audience profile, fee and availability? We welcome your own creative approach.`]],notes:"外部达人自主创作。合作费用和样品安排由双方确认。"});break;
  case "ad":case "traffic":Object.assign(a,adBrief(p,greeting,k));break;
  }
+ const edits=c.moduleOptions?.edits;
+ if(edits)a.lines=a.lines.map(([label,text],i)=>[label,edits[id+"."+i]??text]);
  return a
 }
 function slidePicture(a,pic,index){return S.id==="shirt" && !project().photo && index>0?mediaImg(index===1?"look1":"look2"):pic}
@@ -2663,6 +2704,7 @@ if(work==="back"||work==="overview"){editingChannel="";nav(2)}else if(work==="mo
 document.addEventListener("change",e=>{
  const el=e.target;
  if(el.dataset.format&&editingChannel){
+  if(moduleEdit){moduleEdit.dirty=true;return}
   const c=campaign(),k=editingChannel,id=el.dataset.format;
   const chosen=c.channels.includes(k)?c.choices[k]:[];
   c.choices[k]=Object.keys(channelTypes[k].items).filter(x=>x===id?el.checked:chosen.includes(x));
@@ -2881,7 +2923,7 @@ function moduleAngle(k,id){
 function moduleSettings(k,mod){
  const settings=moduleOptions();
  if(mod.id==="incubation")return `<div class="module-extra"><label>账号定位<select data-module-option="voice">${options(Object.entries(voices),settings.voice||"daily")}</select></label><p class="hint">根据商品和目标市场生成账号定位、连续选题和拍摄脚本。</p></div>`;
- if(mod.id==="partners"){let {who,deal}=currentK();return `<div class="module-extra"><h3>本次合作对象</h3><p>${h(who.name)} · ${h(who.style)} · 拟议佣金 ${h(deal.rate)}%</p><button data-work="partners">选择达人与跟进合作</button></div>`}
+ if(mod.id==="partners"){let {who,deal}=currentK();return `<div class="module-extra"><h3>${who.url?"本次合作对象":"合作方向"}</h3><p>${h(who.name)} · 拟议佣金 ${h(deal.rate)}%</p><button data-work="partners">选择达人与跟进合作</button></div>`}
  if(mod.id==="ads"||mod.id==="traffic"){
   const traffic=mod.id==="traffic",goalKey=traffic?"trafficObjective":"objective",budgetKey=traffic?"trafficBudget":"adBudget";
   const official=traffic?"https://ads.tiktok.com/resources/help/article/how-to-create-product-gmv-max-ads-in-seller-center":"https://sell.amazon.com/advertising/sponsored-products";
@@ -2893,26 +2935,103 @@ function moduleSettings(k,mod){
  if(mod.id==="detail") return `<p class="hint">${link("https://sell.amazon.com/tools/a-content","查看 A+ Content 发布资格和提审流程")}</p>`;
  return "";
 }
+// Store-product and regional campaigns share the existing product/market key.
+let moduleEdit=null;
+const scopeFor=(channel,id)=>JSON.stringify([S.market,S.id,channel,id]);
+const textMethod=id=>["partners","incubation","ads","traffic"].includes(id);
+const planLanguage=(zh,en)=>window.UII18n?.locale==="en"?en:zh;
+const localSections=(k,mod)=>mod.formats.filter(id=>id!=="demo").map(id=>makeAsset(k,id));
+function localReport(k,mod){
+ const show=localSections(k,mod);
+ return `<div class="buttons"><button data-report="edit">${planLanguage("编辑","Edit")}</button>
+  <button data-report="copy">${planLanguage("复制","Copy")}</button>
+  <button data-report="download">${planLanguage("下载推广方案","Download plan")}</button></div>
+  <article data-regional-report style="overflow-wrap:anywhere">${show.map(a=>`<h3>${h(a.title)}</h3>
+   ${a.lines.map(([label,text])=>`<h4>${h(label)}</h4><p style="white-space:pre-wrap">${h(text||"—")}</p>`).join("")}
+   ${a.notes?`<p>${h(a.notes)}</p>`:""}`).join("")}</article>`;
+}
+function localCopyFields(k,mod){
+ return localSections(k,mod).map(a=>a.lines.map(([label,value],i)=>{
+  if(a.id==="ad"||a.id==="traffic"){if(i<3)return ""}
+  return `<label>${h(label)}<textarea data-local-copy="${a.id}.${i}" rows="3">${h(value||"")}</textarea></label>`;
+ }).join("")).join("");
+}
+function localText(k,mod){
+ return ["# "+prod().name+" · "+k+" · "+mk().label,...localSections(k,mod).flatMap(a=>
+  ["## "+a.title,...a.lines.flatMap(([title,body])=>["### "+title,body||"—"]),a.notes].filter(Boolean))].join("\n\n");
+}
+function discardLocalEdit(){
+ if(moduleEdit?.dirty&&!confirm(planLanguage("放弃尚未保存的修改？","Discard unsaved changes?")))return false;
+ moduleEdit=null;return true;
+}
+window.addEventListener("beforeunload",e=>{if(moduleEdit?.dirty){e.preventDefault();e.returnValue=""}});
+window.addEventListener("click",e=>{
+ if(!moduleEdit)return;
+ const b=e.composedPath()[0]?.closest?.("button,a");
+ if(!b||b.matches("[data-report]")||(!b.matches("[data-work],[data-module],[data-route],[data-area],[data-engine],[data-tab]")&&!b.closest("#primary,#subnav")))return;
+ if(!discardLocalEdit()){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+document.addEventListener("input",e=>{
+ if(moduleEdit&&e.target.closest(".module-content"))moduleEdit.dirty=true;
+});
+document.addEventListener("click",async e=>{
+ const action=e.target.closest("button")?.dataset.report,k=editingChannel;
+ if(!action||!k)return;
+ const mod=activeModuleInfo(k),c=campaign(),scope=scopeFor(k,mod.id);
+ if(!textMethod(mod.id))return;
+ if(action==="copy"){
+  try{await navigator.clipboard.writeText(localText(k,mod));say(planLanguage("已复制","Copied"))}
+  catch{say(planLanguage("请选中正文复制。","Select the report text to copy."))}
+  return;
+ }
+ if(action==="download")return downloadFile(prod().name+"-"+k+"-"+S.market+".md",localText(k,mod),"text/markdown;charset=utf-8");
+ if(action==="edit")moduleEdit={scope,dirty:false};
+ else if(action==="save"&&moduleEdit?.scope===scope){
+  const form=e.target.closest(".module-content"),values={...c.moduleOptions};
+  for(const field of form.querySelectorAll("[data-module-option]")){
+   if(!field.reportValidity())return;
+   values[field.dataset.moduleOption]=field.value;
+  }
+  const edits={...values.edits};
+  for(const field of form.querySelectorAll("[data-local-copy]")){
+   if(field.value!==field.defaultValue)edits[field.dataset.localCopy]=field.value;
+  }
+  const chosen=new Set(c.channels.includes(k)?c.choices[k]:[]);
+  for(const box of form.querySelectorAll("[data-format]")){
+   if(box.checked)chosen.add(box.dataset.format);else chosen.delete(box.dataset.format);
+  }
+  c.choices[k]=Object.keys(channelTypes[k].items).filter(id=>chosen.has(id));
+  c.channels=platformIds.filter(x=>x===k?chosen.size>0:c.channels.includes(x));
+  c.moduleOptions={...values,edits};
+  const reports=c.reports??={};
+  reports[mod.id]=localSections(k,mod).map(({title,lines,notes})=>({title,lines,notes}));
+  save();moduleEdit=null;
+ }else if(action==="cancel")moduleEdit=null;
+ render();
+});
 function configuration(){
  const k=editingChannel,c=campaign(),ch=channelTypes[k],mod=activeModuleInfo(k);
+ const report=textMethod(mod.id);
+ if(moduleEdit?.scope!==scopeFor(k,mod.id))moduleEdit=null;
  const menu=mod===amazonVideoModule?[amazonVideoModule]:platformModules[k];
  const formatBoxes=mod.formats.map(id=>`<label class="checkline"><input type="checkbox" data-format="${id}" ${c.channels.includes(k)&&c.choices[k].includes(id)?"checked":""}>${h(formatLabel(k,id))}</label>`).join("");
  return `<div class="backrow"><button data-work="back">返回推流工作台</button></div>${headline(`${ch.name} 推广配置`,`${prod().name} · ${mk().label} · ${artDirection[S.market].label}`)}
  <div class="module-shell"><nav class="module-menu" aria-label="${ch.name} 功能">${menu.map(m=>`<button data-module="${m===amazonVideoModule?"video":m.id}" aria-current="${m.id===mod.id?"page":"false"}" class="${m.id===mod.id?"active":""}">${h(m.label)}</button>`).join("")}</nav>
- <section class="panel module-content" aria-label="${h(mod.label)}"><h2>${h(mod.label)}</h2><fieldset class="format-choice"><legend>加入本次生成</legend>${formatBoxes}</fieldset>
+ <section class="panel module-content" aria-label="${h(mod.label)}"><h2>${h(mod.label)}</h2>
+ ${report&&!moduleEdit?localReport(k,mod):`<fieldset class="format-choice"><legend>加入本次生成</legend>${formatBoxes}</fieldset>
  ${moduleSettings(k,mod)}<label class="angle">内容重点<select data-module-option="angle-${mod.id}">${options([["spec","尺寸与材质"],["issue","回答买家疑问"],["scene","生活场景"]],moduleAngle(k,mod.formats[0]))}</select></label>
  ${mod===amazonVideoModule||mod.id==="video"?`<section data-vi-merchant-promotion="${k.toLowerCase()}"></section>`:""}
- <div class="buttons"><button class="primary" data-work="back">完成配置，返回导图</button></div></section></div>`;
+ ${report?localCopyFields(k,mod)+'<div class="buttons"><button data-report="cancel">'+planLanguage("取消","Cancel")+'</button><button class="primary" data-report="save">'+planLanguage("保存","Save")+'</button></div>':'<div class="buttons"><button class="primary" data-work="back">完成配置，返回导图</button></div>'}`}</section></div>`;
 }
 function growthPlan(p,opener){const voice=moduleOptions().voice||"daily",lead={daily:"场景日记",test:"实物测评",guide:"购买前问答"}[voice];const cycle={daily:["随身一天","换个场景再用","一周后回答留言"],test:["开箱与对照","带尺实测","复测观众最关心的一点"],guide:["先问需求","拆解规格","用样品演示如何挑选"]}[voice];
- return {title:`${p.name} · ${voices[voice]}账号孵化方案`,lines:[["账号定位",`面向${mk().label}市场关心${p.category}的用户，以「${lead}」作为常设栏目。`],["第一期 · "+cycle[0],`${opener}. ${p.feature}.`],["第二期 · "+cycle[1],p.test],["第三期 · "+cycle[2],`围绕「${topics()[0].title}」回复一条观众留言，补拍尚未展示的细节。`],["复盘方式","按相同观察期记录三期播放、商品点击和留言问题，选择下一期要验证的选题。"]],notes:"自营账号样例，可结合真实创作者定位调整。"};
+ return {title:`${p.name} · ${voices[voice]}账号孵化方案`,lines:[["账号定位",`面向${mk().label}市场关心${p.category}的用户，以「${lead}」作为常设栏目。`],["第一期 · "+cycle[0],`${opener}. ${p.feature}.`],["第二期 · "+cycle[1],p.test],["第三期 · "+cycle[2],`围绕「${topics()[0].title}」回复一条观众留言，补拍尚未展示的细节。`],["复盘方式","按相同观察期记录三期播放、商品点击和留言问题，选择下一期要验证的选题。"]],notes:""};
 }
 function adBrief(p,greeting,k){
  const settings=moduleOptions(),tiktok=k==="TikTok";
  const goal=settings[tiktok?"trafficObjective":"objective"]||(tiktok?"sale":"visit");
  const budget=settings[tiktok?"trafficBudget":"adBudget"];
  const tool=tiktok?"TikTok Shop · GMV Max":"Amazon · Sponsored Products";
- return {title:`${p.en} · ${goal==="visit"?"Detail page visit":"Product sales"} campaign`,lines:[["平台方式",tool],["复盘目标",objectives[goal]],["日预算",budget?`${mk().currency} ${budget}`:"待确认"],["Headline",greeting],["Supporting copy",`${p.action}. See size and material on the detail page.`],["落地页与复盘",goal==="visit"?"落地页为该商品详情页。投放后核对商品页访问和点击成本。":"落地页为该商品详情页。投放后核对归因订单与每单广告支出。"]],notes:"演示生成广告推送草案，实际投放需在卖家广告后台确认。"};
+ return {title:`${p.en} · ${goal==="visit"?"Detail page visit":"Product sales"} campaign`,lines:[["平台方式",tool],["复盘目标",objectives[goal]],["日预算",budget?`${mk().currency} ${budget}`:"待确认"],["Headline",greeting],["Supporting copy",`${p.action}. See size and material on the detail page.`],["落地页与复盘",goal==="visit"?"落地页为该商品详情页。投放后核对商品页访问和点击成本。":"落地页为该商品详情页。投放后核对归因订单与每单广告支出。"]],notes:""};
 }
 document.addEventListener("click",e=>{const btn=e.target.closest("button");if(!btn||stageLock)return;
  if(btn.dataset.module&&editingChannel){activeModule=btn.dataset.module;render();document.querySelector(`[data-module="${activeModule}"]`)?.focus({preventScroll:true})}
@@ -2920,6 +3039,7 @@ document.addEventListener("click",e=>{const btn=e.target.closest("button");if(!b
  if(btn.dataset.work==="backToPartners"){nav(2);editingChannel="TikTok";activeModule="partners";render()}
 });
 document.addEventListener("change",e=>{const field=e.target,key=field.dataset.moduleOption;if(!key)return;
+ if(moduleEdit){moduleEdit.dirty=true;return}
  if(["adBudget","trafficBudget"].includes(key)&&!field.validity.valid){field.reportValidity();field.value=moduleOptions()[key]||"";return}moduleOptions()[key]=field.value;save()
 });
 
@@ -3055,6 +3175,13 @@ function planDraft(c, methods) {
       const angles = {spec: "尺寸与材质", issue: "买家疑问", scene: "生活场景"};
       details.push(...method.formats.map(id => formatLabel(method.platform, id)));
       details.push(angles[config[`angle-${mod.id}`] || c.angles[method.platform]]);
+      const item=window.FCTree?.currentProduct;
+      const section={ads:'ads',traffic:'ads',partners:'creators',incubation:'calendar'}[mod.id];
+      if(item && section && window.FCPlanBook && window.FCPromotionCatalog?.[item.n]){
+        const report=window.FCPlanBook.build(window.FCPlan.preview(item,method.platform==='TikTok'),section);
+        details.push(...report.stats.map(([label,value])=>label+' '+value));
+        return {...method,details:details.filter(Boolean)};
+      }
       if (mod.id === "ads" || mod.id === "traffic") {
         const own = mod.id === "traffic";
         details.push(objectives[config[own ? "trafficObjective" : "objective"] || (own ? "sale" : "visit")]);
@@ -3076,6 +3203,12 @@ async function saveRollout(button) {
   const c = campaign();
   const methods = selectedMethods(c);
   if (!methods.length) return;
+  const item=window.FCTree?.currentProduct;
+  if(item){
+    try{await window.FCHub.preparePromotion(item)}
+    catch{say("请重新打开推广方案再保存。");return}
+    if(item.id!==window.FCTree.currentProduct?.id||c!==campaign()||!button.isConnected)return;
+  }
   const draft = planDraft(c, methods);
   const signature = JSON.stringify(draft);
   const key = trackingKey();
@@ -3573,7 +3706,7 @@ bridge.a={
   const j=S.projects?.[[market,S.platform,trialId].join('.')];
   const who=j?.creator&&[...(S.creators||[]).filter(x=>x.markets.includes(market)),...people].find(x=>x.id===j.creator);
   return {market,currency:mk().currency,options:{...c?.moduleOptions},
-   creator:who?{name:who.name,rate:j.kol?.[who.id]?.rate??who.rate}:null};
+   reports:c?.reports,creator:who?{name:who.url?who.name:who.style,rate:j.kol?.[who.id]?.rate??who.rate}:null};
  },
  campaignRegion:()=>mk().label,
  // Keep region restrictions and official links identical in both workspaces.
@@ -3798,7 +3931,7 @@ function heading(eye,title,sub,actions=''){return `<div class="page-heading"><di
 function stat(label,value,unit,foot,icon='chart',bars=false){return `<div class="card stat-card"><div class="label">${label}${ico(icon)}</div><div class="between"><div class="stat-main">${value}<small>${unit}</small></div>${bars?'<div class="mini-bars">'+[8,12,11,17,15,22,25,23,30].map(h=>`<span style="height:${h}px"></span>`).join('')+'</div>':''}</div><div class="stat-foot">${foot}</div></div>`}
 function workbench(){
  const n=chosenProducts().length;const am=activeMethods();
- return `${heading('GROWTH WORKSPACE','投流工作台','从一件好商品开始，连接每一个增长机会。',`<button class="btn" data-page="plans">${ico('clock')} 历史方案</button><button class="btn" data-action="reset">${ico('plus')} 新建方案</button>`)}<div class="stats-row">${stat('本地商品目录',num(products.length),'件','<span class="up">全部店铺</span> 商品统一管理','box')}${stat('可用投流平台',num(new Set(methodData.filter(available).map(m=>m.platform||m.channel)).size),'个平台','TikTok · Amazon · 其他平台','globe')}${stat('已保存投流方案',num(plans.length+(window.FCCampaignPlans?.singlePlans().length||0)),'个','<span class="up">方案 → 监控</span> 跟进每一项计划','target')}${stat('增长监控范围',num(FCStoreListings.forRoute('monitor',bridge.catalog()).length),'件商品','<span class="up">已上架商品</span> 销量 · 转化 · 竞品','chart')}</div><div class="progress-strip"><div class="step ${n?'done':'current'}"><i>${n?ico('check'):'1'}</i>选择商品</div><div class="step-line ${n?'done':''}"></div><div class="step current"><i>2</i>配置投流路径</div><div class="step-line"></div><div class="step"><i>3</i>确认投流方案</div><div class="step-line"></div><div class="step"><i>4</i>追踪增长表现</div><small>${ico('save')} 支持草稿保存</small></div><div class="workspace-grid"><section class="card product-panel"><div class="panel-header"><div class="panel-title"><h2>选择投流商品 <small>${products.length}</small></h2><button class="icon-btn" data-action="import" title="导入商品">${ico('plus')}</button></div><div class="search product-search"><button type="button" data-fc-query="product-search" style="display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;padding:0;min-width:30px;width:30px;height:32px;flex-shrink:0" aria-label="搜尋商品">${ico('search')}</button><input type="search" style="min-width:0" id="product-search" aria-label="搜索商品名称或 SKU" placeholder="搜索商品名称 / SKU" value="${esc(state.search)}"></div></div><div class="filters"><select class="select" id="store-filter" aria-label="筛选店铺">${storeOptions(state.store)}</select><select class="select" id="category-filter" aria-label="商品类目"><option value="all">全部类目</option>${[...new Set(products.map(p=>p.category))].map(c=>`<option ${state.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div class="product-list" id="product-list">${productRows()}</div><div class="product-footer"><span>已选择 <b>${n}</b> 件商品</span><button class="text-btn" data-action="toggle-all">${visibleProducts().every(p=>draft.productIds.includes(p.id))&&visibleProducts().length?'取消全选':'全选当前列表'}</button></div></section><section class="card map-card"><div class="map-toolbar"><h2>${ico('map')} 构建你的投流路径</h2><div class="tools flex"><span class="badge green">${ico('check')} 多平台自由组合</span><button class="icon-btn" data-action="recommend" title="应用推荐路径">${ico('spark')}</button></div></div><div class="map-canvas" id="map-canvas"><div class="map-root"><div class="root-kicker">${ico('box')} 我的投流商品</div>${n?`<div class="root-product"><div class="product-thumb">${productArt(chosenProducts()[0])}</div><strong>${esc(chosenProducts()[0].name)}</strong></div><div class="root-sku">${n>1?`另有 ${n-1} 件商品共同配置`:esc(chosenProducts()[0].sku)}</div>`:`<div class="empty" style="padding:12px 0">${ico('box')}<small>从左侧选择商品</small></div>`}<div class="root-bottom"><span>已选 ${n} 件商品</span><span>→</span></div></div><div class="branches">${branch('tiktok')}${branch('amazon')}${branch('other')}</div><div class="map-legend"><span><i class="legend-square"></i> 已选路径</span><span><i class="legend-square grey"></i> 可选路径</span></div><div class="map-zoom"><button title="缩小路径" data-action="zoom-out">${ico('minus')}</button><span>${state.zoom}%</span><button title="放大路径" data-action="zoom-in">${ico('plus')}</button><button title="重置缩放" data-action="zoom-reset">${ico('target')}</button></div></div><div class="map-bottom"><span>已连接 <b>${draft.channels.length}</b> 个平台分组 · <b>${am.length}</b> 种投流方式</span><button class="text-btn" data-action="other">探索更多平台方式 ${ico('arrow')}</button></div></section></div><section class="card config-panel"><div class="between config-heading"><div><h2>${ico('sliders')} 投流基础设置</h2><p>为当前选择的所有商品与路径设置统一计划</p></div><span class="badge">可随时调整</span></div><div class="config-grid"><div class="field"><label for="budget">整体每日广告预算 ${ico('info')}</label><div class="input-unit"><input id="budget" data-config="budget" type="number" min="1" max="100000" step="1" value="${draft.budget}"><span>USD / 天</span></div></div><div class="field"><label>计划周期</label><div class="date-pair"><input aria-label="开始日期" type="date" data-config="from" value="${draft.from}"><span>—</span><input aria-label="结束日期" type="date" data-config="to" value="${draft.to}"></div></div><div class="field"><label for="goal">投流目标</label><select id="goal" data-config="goal"><option value="sales" ${draft.goal==='sales'?'selected':''}>提升商品销量</option><option value="conversion" ${draft.goal==='conversion'?'selected':''}>提升购买转化</option><option value="awareness" ${draft.goal==='awareness'?'selected':''}>扩大品牌曝光</option><option value="test" ${draft.goal==='test'?'selected':''}>新品素材测试</option></select></div><div class="field"><label for="plan-name">方案名称 <small class="muted">选填</small></label><input id="plan-name" data-config="name" placeholder="如：黑五增长计划" value="${esc(draft.name)}" maxlength="60"></div></div></section><div class="footer-action"><div class="footer-summary"><span class="big-check">${ico('check')}</span><div><strong>已选择 <b>${n}</b> 件商品，<b>${am.length}</b> 种投流方式</strong><small>确认后将方案保存至「销量与流量」页面持续追踪</small></div></div><div class="flex"><button class="btn secondary" data-action="save-draft">保存草稿</button><button class="btn primary" data-action="review" ${!n||!am.length?'disabled':''}>确认方案并加入监控 ${ico('arrow')}</button></div></div><div class="tip-line">${ico('info')} 当前为交互演示；保存的是投流方案，实际发布与数据同步需连接平台账户。</div>`
+ return `${heading('GROWTH WORKSPACE','投流工作台','从一件好商品开始，连接每一个增长机会。',`<button class="btn" data-page="plans">${ico('clock')} 历史方案</button><button class="btn" data-action="reset">${ico('plus')} 新建方案</button>`)}<div class="stats-row">${stat('本地商品目录',num(products.length),'件','<span class="up">全部店铺</span> 商品统一管理','box')}${stat('可用投流平台',num(new Set(methodData.filter(available).map(m=>m.platform||m.channel)).size),'个平台','TikTok · Amazon · 其他平台','globe')}${stat('已保存投流方案',num(plans.length+(window.FCCampaignPlans?.singlePlans().length||0)),'个','<span class="up">方案 → 监控</span> 跟进每一项计划','target')}${stat('增长监控范围',num(FCStoreListings.forRoute('monitor',bridge.catalog()).length),'件商品','<span class="up">已上架商品</span> 销量 · 转化 · 竞品','chart')}</div><div class="progress-strip"><div class="step ${n?'done':'current'}"><i>${n?ico('check'):'1'}</i>选择商品</div><div class="step-line ${n?'done':''}"></div><div class="step current"><i>2</i>配置投流路径</div><div class="step-line"></div><div class="step"><i>3</i>确认投流方案</div><div class="step-line"></div><div class="step"><i>4</i>追踪增长表现</div><small>${ico('save')} 支持草稿保存</small></div><div class="workspace-grid"><section class="card product-panel"><div class="panel-header"><div class="panel-title"><h2>选择投流商品 <small>${products.length}</small></h2><button class="icon-btn" data-action="import" title="导入商品">${ico('plus')}</button></div><div class="search product-search"><button type="button" data-fc-query="product-search" style="display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;padding:0;min-width:30px;width:30px;height:32px;flex-shrink:0" aria-label="搜尋商品">${ico('search')}</button><input type="search" style="min-width:0" id="product-search" aria-label="搜索商品名称或 SKU" placeholder="搜索商品名称 / SKU" value="${esc(state.search)}"></div></div><div class="filters"><select class="select" id="store-filter" aria-label="筛选店铺">${storeOptions(state.store)}</select><select class="select" id="category-filter" aria-label="商品类目"><option value="all">全部类目</option>${[...new Set(products.map(p=>p.category))].map(c=>`<option ${state.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div class="product-list" id="product-list">${productRows()}</div><div class="product-footer"><span>已选择 <b>${n}</b> 件商品</span><button class="text-btn" data-action="toggle-all">${visibleProducts().every(p=>draft.productIds.includes(p.id))&&visibleProducts().length?'取消全选':'全选当前列表'}</button></div></section><section class="card map-card"><div class="map-toolbar"><h2>${ico('map')} 构建你的投流路径</h2><div class="tools flex"><span class="badge green">${ico('check')} 多平台自由组合</span><button class="icon-btn" data-action="recommend" title="应用推荐路径">${ico('spark')}</button></div></div><div class="map-canvas" id="map-canvas"><div class="map-root"><div class="root-kicker">${ico('box')} 我的投流商品</div>${n?`<div class="root-product"><div class="product-thumb">${productArt(chosenProducts()[0])}</div><strong>${esc(chosenProducts()[0].name)}</strong></div><div class="root-sku">${n>1?`另有 ${n-1} 件商品共同配置`:esc(chosenProducts()[0].sku)}</div>`:`<div class="empty" style="padding:12px 0">${ico('box')}<small>从左侧选择商品</small></div>`}<div class="root-bottom"><span>已选 ${n} 件商品</span><span>→</span></div></div><div class="branches">${branch('tiktok')}${branch('amazon')}${branch('other')}</div><div class="map-legend"><span><i class="legend-square"></i> 已选路径</span><span><i class="legend-square grey"></i> 可选路径</span></div><div class="map-zoom"><button title="缩小路径" data-action="zoom-out">${ico('minus')}</button><span>${state.zoom}%</span><button title="放大路径" data-action="zoom-in">${ico('plus')}</button><button title="重置缩放" data-action="zoom-reset">${ico('target')}</button></div></div><div class="map-bottom"><span>已连接 <b>${draft.channels.length}</b> 个平台分组 · <b>${am.length}</b> 种投流方式</span><button class="text-btn" data-action="other">探索更多平台方式 ${ico('arrow')}</button></div></section></div><section class="card config-panel"><div class="between config-heading"><div><h2>${ico('sliders')} 投流基础设置</h2><p>为当前选择的所有商品与路径设置统一计划</p></div><span class="badge">可随时调整</span></div><div class="config-grid"><div class="field"><label for="budget">整体每日广告预算 ${ico('info')}</label><div class="input-unit"><input id="budget" data-config="budget" type="number" min="1" max="100000" step="1" value="${draft.budget}"><span>USD / 天</span></div></div><div class="field"><label>计划周期</label><div class="date-pair"><input aria-label="开始日期" type="date" data-config="from" value="${draft.from}"><span>—</span><input aria-label="结束日期" type="date" data-config="to" value="${draft.to}"></div></div><div class="field"><label for="goal">投流目标</label><select id="goal" data-config="goal"><option value="sales" ${draft.goal==='sales'?'selected':''}>提升商品销量</option><option value="conversion" ${draft.goal==='conversion'?'selected':''}>提升购买转化</option><option value="awareness" ${draft.goal==='awareness'?'selected':''}>扩大品牌曝光</option><option value="test" ${draft.goal==='test'?'selected':''}>新品素材测试</option></select></div><div class="field"><label for="plan-name">方案名称 <small class="muted">选填</small></label><input id="plan-name" data-config="name" placeholder="如：黑五增长计划" value="${esc(draft.name)}" maxlength="60"></div></div></section><div class="footer-action"><div class="footer-summary"><span class="big-check">${ico('check')}</span><div><strong>已选择 <b>${n}</b> 件商品，<b>${am.length}</b> 种投流方式</strong><small>确认后将方案保存至「销量与流量」页面持续追踪</small></div></div><div class="flex"><button class="btn secondary" data-action="save-draft">保存草稿</button><button class="btn primary" data-action="review" ${!n||!am.length?'disabled':''}>确认方案并加入监控 ${ico('arrow')}</button></div></div>`
 }
 function storeOptions(value,all='全部店铺'){return `<option value="all">${all}</option>${[...new Set(products.map(p=>p.store))].map(s=>`<option value="${esc(s)}" ${value===s?'selected':''}>${esc(s)}</option>`).join('')}`}
 function visibleProducts(){return products.filter(p=>(state.store==='all'||p.store===state.store)&&(state.category==='all'||p.category===state.category)&&(!state.search||(p.name+' '+p.sku).toLowerCase().includes(state.search.toLowerCase())))}

@@ -131,7 +131,7 @@ window.FCTree=(()=>{
   if(!p||!Array.isArray(r))return false;
   const leaf={n:p.n,platform:k,module:mod,title:r[0],steps:r.slice(1)};
   if(fromMulti)leaf.fromMulti=true;
-  if(typeof r[1]==='string'&&p.n<=25)leaf.steps.push('home','reports');
+  if(typeof r[1]==='string'&&p.n<=26)leaf.steps.push(...['home','ads','creators','calendar','reports'].filter(t=>!leaf.steps.includes(t)));
   const st=leaf.steps.find(x=>String(x)===String(stage))??leaf.steps[0];
   if(push)pushEditor(fromMulti?multiURL:rootURL(),leafURL(leaf,st));
   active=leaf;++turn;
@@ -249,5 +249,5 @@ window.FCTree=(()=>{
  document.addEventListener('ui-language-change',decorateVideoTree);
  document.addEventListener('ui-language-change',labelNativeBack);
  document.addEventListener('change',()=>{if(onTree())requestAnimationFrame(()=>{if(onTree())replace(rootURL())})},true);
- return {get active(){return active},productLabel,onTree,openRoot,openFromMulti,onRoute,followSelection,routeHash,leafURL,back,openVideo,clear(){active=null;returnMark=null;nativeMulti=null;turn++}}
+ return {get active(){return active},get currentProduct(){return actual()},productLabel,onTree,openRoot,openFromMulti,onRoute,followSelection,routeHash,leafURL,back,openVideo,clear(){active=null;returnMark=null;nativeMulti=null;turn++}}
 })();

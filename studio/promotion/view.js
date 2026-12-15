@@ -78,7 +78,16 @@ window.FCPlanView=(()=>{
     body.append(node('div','fp-meta',[c.sku,c.tt?'TikTok Shop US':'Amazon US',id==='ads'?window.FCPlanBook.period(c):''].filter(Boolean).join('  ·  ')),
       node('h3','fp-name',doc.title));
     head.append(body);
-    if(preview)head.append(button(t('下载推广方案','Download plan'),()=>download(c),'fp-primary'));
+    if(preview){
+      const full=button(t('完整方案','Full plan'),()=>{
+        const wrap=node('div','fp-holder');
+        wrap.append(button(t('返回本节','Current section'),()=>render(host,c,id,{preview:true}),'fp-return'),
+          button(t('下载推广方案','Download plan'),()=>download(c),'fp-primary'));
+        appendAll(wrap,c);
+        host.replaceChildren(wrap);
+      });
+      head.append(full,button(t('下载推广方案','Download plan'),()=>download(c),'fp-primary'));
+    }
     article.append(head);
     if(doc.stats.length){
       const stats=node('dl','fp-stats');
@@ -87,42 +96,53 @@ window.FCPlanView=(()=>{
       }
       article.append(stats);
     }
-    const sectionBar=node('div','fp-bar'),all=node('div','fp-sections');
-    sectionBar.append(node('strong','',t('执行方案','Action plan')));
-    const toggle=button('',()=>{
-      const open=all.querySelector('details:not([open])')!==null;
-      for(const el of all.children)el.open=open;
-      sync();
-    });
-    const sync=()=>{toggle.textContent=all.querySelector('details:not([open])')?t('全部展开','Expand all'):t('全部收起','Collapse all')};
-    sectionBar.append(toggle);
+    const all=node('div','fp-sections');
     doc.sections.forEach((section,i)=>{
-      const box=node('details','fp-chapter'),summary=node('summary');
+      const box=node('section','fp-chapter'),summary=node('h4');
       summary.append(node('span','fp-num',String(i+1).padStart(2,'0')),node('span','fp-sub',section.title));
       const content=node('div','fp-content');
       for(const p of section.paragraphs||[])if(p)content.append(node('p','',p));
       if(section.rows?.length)content.append(table(section));
       for(const part of section.copies||[])if(part.text)content.append(copyBlock(part,t));
-      box.append(summary,content);box.open=i===0;box.ontoggle=sync;all.append(box);
+      box.append(summary,content);all.append(box);
     });
-    sync();article.append(sectionBar,all);host.replaceChildren(article);
+    article.append(all);host.replaceChildren(article);
   }
-  function mount(host,form,getContext,id,initial,onSwitch){
-    const t=window.FCPlan.language,nav=node('div','fp-nav'),switches=node('div','fp-tabs'),book=node('div','fp-holder');
-    nav.setAttribute('data-no-i18n','');
-    const show=mode=>{
-      form.hidden=mode!=='edit'; book.hidden=!form.hidden;
-      overview.setAttribute('aria-pressed',String(form.hidden));
-      edit.setAttribute('aria-pressed',String(!form.hidden));
-      if(form.hidden)render(book,getContext(),id);
-      onSwitch(mode);
-    };
-    const overview=button(t('推广方案','Plan'),()=>show('plan')),edit=button(t('编辑设置','Edit settings'),()=>show('edit'));
-    switches.append(overview,edit);
-    if(id!=='reports')nav.append(switches);
-    nav.append(button(t('下载推广方案','Download plan'),()=>download(getContext()),'fp-primary'));
-    host.prepend(nav,book);
-    show(id==='reports'?'edit':initial);
+  function appendAll(wrap,c){
+    for(const section of ids){
+      const part=node('div');render(part,c,section);wrap.append(part);
+    }
+  }
+  function actions(c,id,showEditor){
+    const {t}=c,nav=node('div','fp-nav'),book=node('div','fp-holder');
+    nav.dataset.noI18n='';
+    const controls=node('div','fp-tabs');
+    const edit=button(t('编辑','Edit'),showEditor);
+    edit.dataset.planEdit='';
+    const complete=button(t('完整方案','Full plan'),()=>{
+      const full=complete.getAttribute('aria-pressed')!=='true';
+      complete.setAttribute('aria-pressed',String(full));
+      complete.textContent=full?t('返回本节','Current section'):t('完整方案','Full plan');
+      if(!full)return render(book,c,id);
+      book.replaceChildren();
+      appendAll(book,c);
+    });
+    controls.append(edit,complete);
+    nav.append(controls,button(t('下载推广方案','Download plan'),()=>download(c),'fp-primary'));
+    render(book,c,id);
+    return [nav,book];
+  }
+  function mount(host,c,id,edit,save,cancel){
+    if(!save){host.replaceChildren(...actions(c,id,edit));return}
+    const {t}=c,nav=node('div','fp-nav');
+    nav.dataset.noI18n='';
+    const commit=button(t('保存','Save'),save,'fp-primary');
+    commit.dataset.planSave='';
+    const discard=button(t('取消','Cancel'),cancel);
+    discard.dataset.planCancel='';
+    nav.append(discard,commit);
+    host.prepend(nav);
+    for(const box of host.querySelectorAll('.p14-fold'))box.open=true;
   }
   return {render,markdown,download,mount};
 })();
