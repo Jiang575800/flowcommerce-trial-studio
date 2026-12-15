@@ -24,7 +24,7 @@ const allowed={copy:['copy'],gallery:['gallery'],rich:['rich'],story:['shot'],fi
 export const block=z.strictObject({
   id,kind:z.enum(Object.keys(fieldNames)),section:z.enum(sections),label:plain.max(140),
   fields:z.record(id,plain),refs:z.array(id).max(12).default([]),asset:id.optional(),
-  day:z.number().int().min(1).max(30).optional(),locked:z.array(id).default([]),baked:z.boolean().optional()
+  day:z.number().int().min(1).max(30).optional(),date:z.iso.date().optional(),mediaLink:z.strictObject({reference:id,block:id}).optional(),locked:z.array(id).default([]),baked:z.boolean().optional()
 }).superRefine((b,c)=>{
   const keys=Object.keys(b.fields)
   if(!(allowed[b.section]||['offer']).includes(b.kind)||!keys.length||keys.some(k=>!fieldNames[b.kind].includes(k))||
@@ -121,7 +121,7 @@ export function revise(base,snap,input,assetExists) {
   }else if(input.operation==='insert'){
     check(['gallery','shot','post','offer'].includes(b.kind))
     const fresh={...b,id:'extra-'+uuid(),locked:[],fields:Object.fromEntries(Object.entries(b.fields).map(([k,v])=>[k,['seconds','join'].includes(k)?v:'']))}
-    delete fresh.asset;fresh.refs=[];delete fresh.baked
+    delete fresh.asset;fresh.refs=[];delete fresh.baked;delete fresh.mediaLink;delete fresh.date
     rows.splice(rows.indexOf(b)+1,0,fresh)
   }else if(input.operation==='remove'){
     check(['gallery','shot','post','offer'].includes(b.kind)&&rows.filter(x=>x.section===b.section).length>1)
@@ -129,6 +129,11 @@ export function revise(base,snap,input,assetExists) {
   }else {
     check(!b.baked||input.replace,'原图文字已合并，请先确认重新排版')
     if(input.asset)b.baked=false
+    if(input.date!==undefined){
+      check(b.kind==='post'&&!b.locked.length,locked)
+      if(input.date)b.date=z.iso.date().parse(input.date)
+      else delete b.date
+    }
     if(input.refs){check(['gallery','rich','shot'].includes(b.kind)&&input.refs.every(assetExists));b.refs=input.refs}
     if(input.asset){check(['gallery','rich'].includes(b.kind)&&assetExists(input.asset));b.asset=input.asset}
     const changes=Object.entries(input.fields||{}).map(([field,value])=>({block_id:b.id,field,value:plain.parse(value)}))

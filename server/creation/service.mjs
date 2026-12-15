@@ -258,11 +258,24 @@ export function createService(env=process.env,inject={}){
       if(!input.branch)validHead()
       const base=edition(input.revision)
       if(action==='editions'){
+        if(input.change?.date!==undefined){
+          const b=base.blocks.find(v=>v.id===input.change.id)
+          check(!list('record',owner,sid).some(r=>r.target===b?.id&&r.type==='receipt')||b?.date===input.change.date,'已有发布回执，保留原发布日期')
+        }
         if(input.change?.operation==='remove'){
           const linked=list('record',owner,sid).some(r=>r.target===input.change.id)
           check(!linked,'此内容已有执行记录，请保留原条目')
         }
         const rows=revise(base.blocks,scope.snap,input.change,k=>asset(k).ext==='jpg')
+        if(input.change.mediaLink!==undefined){
+          const b=rows.find(v=>v.id===input.change.id),ref=input.change.mediaLink
+          check(['post','offer','creator'].includes(b.kind)&&!b.locked.length)
+          if(ref){
+            const r=scoped('reference',ref.reference)
+            check(r.blocks.some(v=>v.id===ref.block),'请选择已引用的上架素材')
+            b.mediaLink={reference:r.id,block:ref.block}
+          }else delete b.mediaLink
+        }
         check(sha(rows)!==sha(base.blocks),'内容没有变化')
         const e=derive(scope,base,rows,'手动编辑',{},!input.branch)
         return {id:e.id}

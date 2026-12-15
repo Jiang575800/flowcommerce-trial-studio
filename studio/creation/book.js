@@ -85,7 +85,7 @@ window.FCBook=(()=>{
     }
     days.forEach((day,i)=>{
       const r=plan.calendar?.entries?.find(e=>e.day===day)||plan.calendar?.entries?.[i]||{}
-      add('calendar','post','D'+day,'Day '+day,{topic:r.topic,format:r.format,hook:r.hook,shots:r.shot,body:r.body,caption:r.caption,tags:r.tags,ending:r.end,kpi:r.kpi},{day})
+      add('calendar','post','D'+day,'Day '+day,{topic:r.topic,format:r.format,hook:r.hook,shots:r.shot,body:r.body,caption:r.caption,tags:r.tags,ending:r.end,kpi:r.kpi},{day,...(/^\d{4}-\d\d-\d\d$/.test(r.date)?{date:r.date}:{})})
     })
     return {source,key,snap,blocks:list,media,archived:!!source.film}
   }

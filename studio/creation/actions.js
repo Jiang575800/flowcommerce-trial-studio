@@ -11,7 +11,7 @@ window.FCCreationActions=(()=>{
     a.download=name;a.href=url;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
   }
   function formValues(s){
-    return Object.fromEntries([...s.node.querySelectorAll('[data-fc-editor] textarea:not(:disabled),[data-fc-editor] select[name=join]')].map(el=>[el.name,el.value]))
+    return Object.fromEntries([...s.node.querySelectorAll('[data-fc-editor] textarea:not(:disabled),[data-fc-editor] select[name=join]:not(:disabled)')].map(el=>[el.name,el.value]))
   }
   function buffer(s){
     const d=s.editor
@@ -66,15 +66,25 @@ window.FCCreationActions=(()=>{
     }
   }
   const lines=b=>[b.label,...Object.entries(b.fields).filter(([k,v])=>v&&k!=='join').map(([k,v])=>label(k)+'\n'+v)].join('\n\n')
-  async function exportBook(s){
-    const rows=[],picked=s.section==='preview'?['copy','gallery','rich','film']:[s.section]
+  async function exportBook(s,report=false){
+    const rows=[],picked=report?tabs.slice(7):s.section==='preview'?['copy','gallery','rich','film']:[s.section]
+    const editions=new Map(),attachments=new Map()
     for(const section of picked){
       const source=s.section==='preview'?s.adoptedEditions[s.adopted[section]]||s.head:s.current
-      const e=await send(s,'exports',{revision:source.id})
+      const e=editions.get(source.id)||await send(s,'exports',{revision:source.id})
+      editions.set(e.id,e)
       rows.push(...e.blocks.filter(b=>b.section===section).map(b=>[b,e]))
     }
+    for(const [b] of rows){
+      if(!b.mediaLink)continue
+      const ref=s.references.find(r=>r.id===b.mediaLink.reference),src=ref?.blocks.find(v=>v.id===b.mediaLink.block)
+      if(src&&file(s,src,ref))attachments.set(ref.id+'/'+src.id,[src,ref])
+    }
+    rows.push(...attachments.values())
     let html='<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><title>'+h(s.snap.name)+'</title><style>body{margin:5% auto;max-width:840px;font:16px/1.65 system-ui;padding:1rem;color:#19202c}article{border-top:1px solid #ddd;white-space:pre-wrap;overflow-wrap:anywhere}img,video{max-width:100%;max-height:560px}small{font-weight:bold}p{margin-top:0}</style><h1>'+h(s.snap.name)+'</h1>'
+    let previous=''
     for(const [b,e] of rows){
+      if(previous!==b.section){html+='<h2>'+h(label(b.section))+'</h2>';previous=b.section}
       let content=FCCreationView.content(s,b,e,true)
       const src=file(s,b,e)
       if(src){
@@ -86,14 +96,15 @@ window.FCCreationActions=(()=>{
         })
         content=content.replace(h(src),()=>data)
       }
-      html+='<article><h2>'+h(b.label)+'</h2>'+content+'</article>'
+      const date=b.date||b.day&&s.source.plan?.calendar?.entries?.find(x=>x.day===b.day)?.date
+      html+='<article><h2>'+h(b.label)+(date?' · '+h(date):'')+'</h2>'+content+'</article>'
     }
     if(tabs.indexOf(s.section)>=7){
-       html+='<article><h2>'+t('预算与利润','Budget & profit')+'</h2>'+h(s.node.querySelector('.fc-metrics')?.innerText||'')+'</article>'
-      for(const r of s.records)if(r.type!=='budget')html+='<article>'+h(FCCreationView.measure(r))+'</article>'
+      html+='<article><h2>'+t('预算与利润','Budget & profit')+'</h2>'+h([...s.node.querySelectorAll('.fc-metrics>div,.fc-budget>p')].map(e=>e.innerText).join('\n'))+'</article>'
+      for(const r of s.records)if(r.type!=='budget')html+='<article>'+h(s.current.blocks.find(b=>b.id===r.target)?.label||label(r.target))+' · '+h(FCCreationView.measure(r))+'</article>'
       for(const r of s.references)html+='<article>'+h(r.blocks.map(lines).join('\n'))+'</article>'
     }
-    download(new Blob([html+'</html>'],{type:'text/html'}),s.key.product+'-'+s.key.platform+'-'+s.section+'.html')
+    download(new Blob([html+'</html>'],{type:'text/html'}),s.key.product+'-'+s.key.platform+'-'+(report?'campaign':s.section)+'.html')
   }
   async function canvas(s){
     const rows=s.current.blocks.filter(b=>b.kind==='rich')
@@ -133,6 +144,11 @@ window.FCCreationActions=(()=>{
     if(action==='tasks')return FCCreation.tasks()
     if(action==='proposal')return FCCreation.task(s,id)
     if(action==='scroll')return s.node.querySelector('[data-fc-block="'+id+'"]').scrollIntoView({block:'start'})
+    if(action==='clip'){
+      const [block,key]=id.split('.')
+      await navigator.clipboard.writeText(target(s,block).fields[key])
+      return notify(t('已复制英文','Copied'))
+    }
     if(action==='copy'){
       await navigator.clipboard.writeText(row?lines(row):s.current.blocks.filter(b=>b.section===s.section).map(lines).join('\n\n'))
       return notify(t('已复制','Copied'))
@@ -142,7 +158,7 @@ window.FCCreationActions=(()=>{
       const blob=await res.blob()
       return download(blob,s.key.product+'-'+row.id+'.'+(blob.type.split('/')[1]||'jpg'))
     }
-    if(action==='export')return exportBook(s)
+    if(action==='export'||action==='report')return exportBook(s,action==='report')
     if(action==='canvas')return canvas(s)
     if(action==='edit'){
       const d=s.drafts.find(v=>v.block===id),prior=stored(s,id)
@@ -156,6 +172,11 @@ window.FCCreationActions=(()=>{
       clearTimeout(d.timer);await d.sync
       if(d.conflict&&action!=='branch')throw Error(t('草稿有冲突，请另存为分支','Conflict. Save a new branch.'))
       const idx=select(s,'media')?.value,change={id,fields}
+      if(select(s,'postDate')&&select(s,'postDate').value!==(row.date||''))change.date=select(s,'postDate').value
+      if(select(s,'linked')){
+        const [reference,block]=select(s,'linked').value.split('/')
+        change.mediaLink=reference?{reference,block}:null
+      }
       if(idx){
         const a=await upload(s,s.source.photos[+idx-1])
         change.refs=[a];if(row.kind!=='shot')change.asset=a
@@ -181,6 +202,9 @@ window.FCCreationActions=(()=>{
     }
     if(action==='expand'||action==='collapse'){s.expanded=action==='expand';s.history=false}
     if(action==='jump'){
+      s.positions??={}
+      const current=[...s.node.querySelectorAll('[data-fc-block]')].find(el=>el.getBoundingClientRect().bottom>110)
+      if(current)s.positions[s.section]=current.dataset.fcBlock
       s.section=id;s.history=false;s.editor=s.ask=s.plan=s.proposal=s.compare=null;s.batch=false
     }
     if(action==='cancel'){
@@ -266,6 +290,10 @@ window.FCCreationActions=(()=>{
       await refresh(s,revision)
     }
     draw(s)
+    if(action==='jump'&&s.positions[id]){
+      const el=s.node.querySelector('[data-fc-block="'+s.positions[id]+'"]')
+      if(el)return el.scrollIntoView({block:'start'})
+    }
     if(['jump','history','ask','one','regen','feedback','image','images','view','compare','expand','restore'].includes(action))goTop(s)
   }
   return {act,buffer}
