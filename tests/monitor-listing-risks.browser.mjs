@@ -61,6 +61,9 @@ try {
   });
   await page.goto(new URL('#flow/monitor', base).href, {waitUntil:'domcontentloaded'});
   await card.locator('[data-fc-inspect]').waitFor();
+  await find('[data-fc-example][aria-pressed="true"]').waitFor();
+  await find('[data-fc-example]').click();
+  await find('[data-fc-example][aria-pressed="false"]').waitFor();
   assert.match(await card.innerText(), /—/);
   await find('[data-fc-example]').click();
   await card.locator('[data-fc-risk-kind="variation"]').filter({hasText:'1'}).waitFor();
