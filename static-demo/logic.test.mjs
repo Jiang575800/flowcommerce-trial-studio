@@ -44,7 +44,7 @@ test('目录中的每一款都有选品理由、核对事项和可追溯的数�
   }
 });
 
-test('每款样品至少有两条可追溯的买家反馈和两条知乎建议', () => {
+test('原始资料为每款样品保留至少两条可追溯的买家反馈和两条知乎资料', () => {
   assert.ok(evidence.exportSupport?.length > 0);
 
   function verifySources(items) {
@@ -69,6 +69,39 @@ test('每款样品至少有两条可追溯的买家反馈和两条知乎建议',
   }
   verifySources(evidence.exportSupport);
   for (const policy of evidence.exportSupport) assert.ok(policy.conditions?.trim());
+});
+
+test('每条反馈绑定独立的改法、验样步骤和检索条件，知乎出处可以留空', () => {
+  const plans = new Map();
+  for (const [n, product] of Object.entries(evidence.products)) {
+    for (const [i,{improvement:plan}] of product.buyerFeedback.entries()) {
+      const id = 'fc-' + n.padStart(2, '0') + '-' + (i+1);
+      assert.equal(plan.id, id);
+      assert.ok(plan.query?.trim(), id);
+      for (const terms of [plan.subject,plan.focus]) {
+        assert.ok(terms.length && terms.every(word=>word.trim()), id);
+      }
+      if (plan.reference) {
+        const url = new URL(plan.reference.url);
+        assert.equal(url.protocol, 'https:');
+        assert.equal(url.username + url.password + url.search, '');
+        assert.match(url.hostname, /^(?:www\.|zhuanlan\.)?zhihu\.com$/);
+        for (const copy of [plan.reference,plan.reference.en]) {
+          assert.ok(copy.text.trim() && copy.sourceLabel.trim(), id);
+        }
+      }
+      plans.set(id,plan);
+    }
+  }
+  assert.equal(plans.size,57);
+  assert.equal(plans.get('fc-09-2').reference,undefined);
+  assert.equal(plans.get('fc-19-1').reference,undefined);
+  assert.match(plans.get('fc-26-1').action,/提手.*织带/);
+  assert.match(plans.get('fc-26-1').reference.text,/提手.*缝线/);
+  assert.match(plans.get('fc-26-2').check,/顶袋.*书本/);
+  assert.equal(plans.get('fc-26-2').reference.relatedCase,true);
+  assert.match(plans.get('fc-25-2').issue,/堵料/);
+  assert.match(plans.get('fc-25-3').action,/排线/);
 });
 
 test('快捷方案和单因素自定义权重都可重排，缺分样品仍可查看', () => {

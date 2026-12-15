@@ -3,10 +3,12 @@ import {readFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
 import {composeStaticDemo} from './compose.mjs';
 import {displayCatalog, displayEvidence, displayStudio} from './display-data.mjs';
+import {createFeedbackSearch} from '../server/feedback-search.mjs';
 
 const files = new Map([
   ['/static-demo/styles.css', ['styles.css', 'text/css']],
   ['/static-demo/app.mjs', ['app.mjs', 'text/javascript']],
+  ['/static-demo/feedback.mjs', ['feedback.mjs', 'text/javascript']],
   ['/static-demo/logic.mjs', ['logic.mjs', 'text/javascript']],
   ['/static-demo/quick-cost.mjs', ['quick-cost.mjs', 'text/javascript']],
   ['/static-demo/competitor-pricing.mjs', ['competitor-pricing.mjs', 'text/javascript']],
@@ -41,15 +43,18 @@ function readDisplayAsset(file, transform) {
   });
 }
 
-export async function createStaticDemoResponse() {
+export async function createStaticDemoResponse(options) {
   const listing = createListingAssets(displayStudio);
   const html = Buffer.from(await composeStaticDemo());
   const compressed = gzipSync(html);
   const headers = {'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache'};
   const projections = new Map();
+  const {products}=JSON.parse(await readFile(new URL('./evidence.json',import.meta.url),'utf8'));
+  const feedbackSearch = createFeedbackSearch(products,options);
 
   return async function respond(request) {
     const path = new URL(request.url).pathname;
+    if (path === '/api/selection/zhihu') return feedbackSearch(request);
     const route = path.replace(/\/+$/, '');
     if (historyRoutes.has(route) || /^\/api\/v1\/research\/contexts(?:\/|$)/.test(route)) {
       return Response.json({
