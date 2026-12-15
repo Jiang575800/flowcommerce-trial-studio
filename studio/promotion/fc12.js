@@ -18,7 +18,7 @@ window.FC12Promotion=(()=>{
     const {entries,start}=p.calendar;
     for(const [i,row] of base.entries()){
       if(!entries[i]){
-        entries.push({...row,date:date(row.day-1,start),published:false,link:''});
+        entries[i]={...row,date:date(row.day-1,start),published:false,link:''};
         continue;
       }
       const saved=entries[i];
