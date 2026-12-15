@@ -69,6 +69,20 @@ async function scenario(n){
    await el('.fr-range').evaluate((bar,t)=>{bar.value=String(t);bar.dispatchEvent(new Event('input',{bubbles:true}))},seconds)
    await check(()=>film.evaluate((v,t)=>Math.abs(v.currentTime-t)<.003&&!v.seeking,seconds),'seek')
  }
+ const inspectCut=async label=>{
+   await seek(13.3)
+   await film.evaluate(v=>v.play())
+   await check(()=>film.evaluate(v=>v.currentTime>13.68),'play through the S4 transition')
+   await film.evaluate(v=>v.pause())
+   const audio=await film.evaluate(v=>v.webkitAudioDecodedByteCount)
+   if(audio!=null)assert.ok(audio>0,'audio track decoded')
+   console.log(label,'decoded audio bytes',audio)
+   for(const [time,index] of [[13.20,4],[13.46,4],[13.54,5],[15.90,5],[16.42,5],[16.49,5],[16.60,6],[18.40,6]]){
+     await seek(time)
+     assert.equal(await shot(index).getAttribute('aria-current'),'true')
+     if(dir)await film.screenshot({path:join(dir,label+'-'+time.toFixed(2)+'.png')})
+   }
+ }
  const entries=async()=>{
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'})
    await page.locator('button[data-route="research"]:visible').first().click()
@@ -219,6 +233,7 @@ async function scenario(n){
          await seek(time)
          assert.equal(await shot(index).getAttribute('aria-current'),'true')
        }
+       await inspectCut('V1')
        await seek(15.9)
        await capture('03-v1-review')
        await click('.fr-play')
@@ -277,7 +292,7 @@ async function scenario(n){
      assert.equal(await note.inputValue(),text)
      assert.equal(state.boards.length,1)
      assert.deepEqual(state.boards[0].creative,version('V1').source_storyboard)
-     await propose(ids,'开场再亮些，其他都不动')
+     await propose(ids,text)
      await action('accept')
      await el('[data-comparison]').waitFor({state:'detached'})
      const [next,first]=state.boards
@@ -296,6 +311,7 @@ async function scenario(n){
      await goStep(5)
      await waitBoard()
      await confirm('V2')
+     await inspectCut('V2')
      await seek(16.04)
      await capture('08-v2-review')
      const down=page.waitForEvent('download')
