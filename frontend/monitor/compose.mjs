@@ -8,7 +8,7 @@ async function read(name) {
   const text = await readFile(new URL(name, import.meta.url), 'utf8');
   return name === 'public-snapshot.json' ? 'window.FlowPublicSnapshot=' + text + ';' : text;
 }
-const styles = ['diagnosis.css', 'production-charts.css', 'monitor-surface.css', 'peer-panel.css'];
+const styles = ['diagnosis.css', 'production-charts.css', 'monitor-surface.css', 'peer-panel.css', 'listing-risks.css'];
 const scripts = [
   'original-data.js', 'public-snapshot.json', 'monitor-data.mjs', 'monitor-peers.js', 'peer-panel.js',
   'production-charts.js', 'monitor-surface.js', 'monitor-connect.js', 'initialize.js',

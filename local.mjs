@@ -60,7 +60,7 @@ const server = http.createServer(async (req, res) => {
   try {requestPath=new URL(req.url, 'http://127.0.0.1').pathname;}
   catch {res.writeHead(400, {'Content-Type':'application/json'});res.end(JSON.stringify({error:'请求路径无效。'}));return;}
   const native=['/api/collect','/api/model','/api/model/status'].includes(requestPath);
-  const research=native || ['/api/monitor/diagnose','/api/monitor/report'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
+  const research=native || ['/api/monitor/diagnose','/api/monitor/report','/api/monitor/amazon-inspect'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
   const rankingMethod=selectionRankingMethod(requestPath);
   const limitBody=research || Boolean(rankingMethod);
   const bodyLimit=requestPath==='/api/v1/compliance/screen'?1024*1024:65536;

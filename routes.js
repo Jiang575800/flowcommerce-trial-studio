@@ -1,3 +1,4 @@
+import {amazonInspect} from './server/amazon-inspect.mjs';
 import {monitorFetch} from './server/monitor.mjs';
 import {request1688, supplierRows} from './server/demo-api/supplier-adapter.mjs';
 
@@ -15,6 +16,11 @@ export function createSite(html, {supplierLookup = request1688} = {}) {
   return {
     async fetch(request, env = {}) {
       const url = new URL(request.url);
+      if (url.pathname === '/api/monitor/amazon-inspect') {
+        const origin = request.headers.get('Origin');
+        if (origin && origin !== url.origin) return json({error: '来源无效。'}, 403);
+        return amazonInspect(request, env);
+      }
       if (["/api/monitor/diagnose","/api/monitor/report"].includes(url.pathname)) return monitorFetch(request);
       if (url.pathname === "/api/suppliers") {
         if (request.method !== "POST") return json({error: "请使用 POST 提交查询。"}, 405);
