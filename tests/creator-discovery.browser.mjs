@@ -11,7 +11,7 @@ const browser=await chromium.launch({executablePath:process.env.VIDEO_LAB_CHROMI
 const page=await browser.newPage({viewport:{width:1420,height:1050},locale:'zh-CN'});
 page.setDefaultTimeout(12000);
 const site=createSite('',{localCreatorShop:true});
-const errors=[],calls=[],upstream=[];
+const errors=[],calls=[],upstream=[],checks=[];
 const secret='only-for-the-test';
 let configured=false,mode='normal';
 function example(username,id,text,views,{followers=12000,likes=Math.round(views*0.06)}={}){
@@ -63,6 +63,7 @@ try{
     assert.equal(headers['x-api-key'],undefined);
     const body=req.postDataJSON();
     if(!body.check)calls.push(body);
+    else checks.push(true);
     const response=await site.fetch(new Request(req.url(),{method:req.method(),headers,body:req.postData()}),
       {SOCIALCRAWL_API_KEY:configured?secret:''});
     const text=await response.text();
@@ -70,6 +71,20 @@ try{
     await route.fulfill({status:response.status,contentType:'application/json',body:text});
   });
   await start(12);
+  const picks=picker.locator('.cp-recommendation');
+  const live=select('[data-source=discover]');
+  await picks.first().waitFor();
+  assert.equal(await picks.count(),5);
+  assert.ok(await generate.isDisabled());
+  assert.equal(await terms.count(),0);
+  assert.equal(checks.length,0);
+  assert.equal(calls.length,0);
+  await picker.scrollIntoViewIfNeeded();
+  await capture('picks-desktop');
+  await picks.first().locator('input').click();
+  assert.equal(await generate.isDisabled(),false);
+  assert.equal(await page.locator('#fc-content .fp-copy').count(),0);
+  await live.click();
   await select('.cp-connection a').waitFor();
   assert.equal(await action.isDisabled(),true);
   assert.equal(await generate.isDisabled(),true);
@@ -89,6 +104,7 @@ try{
   await select('.cp-search-title button').click();
   assert.deepEqual(await values(),initial);
   assert.equal(calls.length,0);
+  fixture.push(example('karinaarosas1','7310000000000000008','My travel toiletry bag',9800));
   mode='partial';
   await action.click();
   await select('.cp-row').waitFor();
@@ -97,7 +113,7 @@ try{
   assert.deepEqual(upstream,initial);
   assert.equal(await picker.locator('.cp-result').count(),2);
   const details=await select('.cp-details').innerText();
-  for(const value of ['疑似自营 1','粉丝不符 1','互动不足 1','合格 2'])assert.ok(details.includes(value),details);
+  for(const value of ['疑似自营 1','粉丝不符 1','互动不足 1','合格 3','已略过 1 位'])assert.ok(details.includes(value),details);
   const firstRow=await select('.cp-row').innerText();
   for(const value of ['@weekend_kit','2 条匹配','作品播放','点赞率','6.00%','商品匹配'])assert.ok(firstRow.includes(value),firstRow);
   assert.equal(await select('.cp-example a').getAttribute('href'),fixture[0].post.url);
@@ -118,6 +134,9 @@ try{
   await picker.scrollIntoViewIfNeeded();
   await capture('sc-results');
   const charged=calls.length;
+  await select('[data-source=recommended]').click();
+  assert.equal(await picks.count(),5);
+  assert.ok(await generate.isDisabled());
   await select('[data-source=public]').click();
   await select('[data-source=discover]').click();
   await ready();
@@ -136,6 +155,8 @@ try{
   await select('[data-source=saved]').click();
   assert.equal(await select('.cp-example a').getAttribute('href'),fixture[2].post.url);
   await start(26);
+  await picks.first().waitFor();
+  await live.click();
   await ready();
   assert.match((await values()).join(' '),/backpack/);
   assert.equal(await picker.locator('.cp-result').count(),0);
@@ -146,6 +167,11 @@ try{
     await page.locator('#ui-language').first().selectOption(locale);
     const summary=page.locator('#fc-content .cp-switch:not([open]) summary').first();
     if(await summary.count())await summary.click();
+    await select('[data-source=recommended]').click();
+    await picks.first().waitFor();
+    await capture('picks-mobile-'+locale);
+    assert.ok(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth));
+    await live.click();
     await ready();
     await action.click();
     await select('.cp-result').waitFor();

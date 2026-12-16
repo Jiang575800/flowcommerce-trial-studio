@@ -34,6 +34,11 @@ export function createSite(html, {supplierLookup = request1688, localCreatorShop
         const direct = localCreatorShop && ['127.0.0.1','localhost'].includes(url.hostname) &&
           (!headers.has('host') || headers.get('host')===url.host) &&
           !['forwarded','x-forwarded-for','x-forwarded-host','x-forwarded-proto'].some(h=>headers.has(h));
+        // 线上演示只能使用专门配置的限额密钥。本机服务和代理转发不会进入此分支。
+        if (!localCreatorShop && url.protocol==='https:' && url.pathname==='/api/creators/discover' &&
+            headers.get('origin')===url.origin && env.SOCIALCRAWL_DEMO_API_KEY) {
+          return discoverCreators(request,{SOCIALCRAWL_API_KEY:env.SOCIALCRAWL_DEMO_API_KEY});
+        }
         const handler = url.pathname==='/api/creators/discover' ? discoverCreators : creatorSearch;
         return handler(request,direct?env:{});
       }

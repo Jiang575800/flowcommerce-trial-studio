@@ -195,6 +195,7 @@ function ensurePack(n){
 async function preparePromotion(p){
  if(!p||p.n>26)return;
  const data=[script('promotion/catalog.js'),script('campaign-locale.js'),script('promotion/media.js')];
+ for(const group of ['home','pets','travel','auto','craft'])data.push(script('promotion/creator-picks-'+group+'.js'));
  data.push(script('promotion/model.js').then(()=>Promise.all([script('promotion/book.js'),script('promotion/view.js')])));
  if(p.n===12)data.push(...['fc12-ads','fc12-creators','fc12-calendar'].map(name=>script('promotion/'+name+'.js')));
  await Promise.all(data);

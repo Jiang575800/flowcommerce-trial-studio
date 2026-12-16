@@ -4046,7 +4046,7 @@ function mountCreators(host){
   invite?.closest('.p14-block')?.scrollIntoView({block:'start'});
  }
  window.FCCreatorPicker.mount(panel,{
-   product:product(),english:c.q.english,keywords:c.q.kw,scope:[c.product.id,c.sku,tt()].join('/'),
+   productId:c.product.id,product:product(),english:c.q.english,keywords:c.q.kw,scope:[c.product.id,c.sku,tt()].join('/'),
    shopEnabled:tt(),angles,angle:current??0,selected:p.people[current]?.handle,saved,
    onGenerate:(person,index)=>editCreator(index,plan=>window.FCPlan.selectCreator(plan,person,index))
  });

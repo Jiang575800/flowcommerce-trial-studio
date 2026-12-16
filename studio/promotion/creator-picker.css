@@ -53,6 +53,17 @@ section.cp-picker{container:cp/inline-size;display:grid;grid-template-columns:mi
 .cp-picker .cp-example a{font-size:12px}
 .cp-picker .cp-example p{flex:1 1 100%;margin:0;color:#42483f;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .cp-picker .cp-list:has(.cp-result){max-height:445px}
+.cp-picker .cp-list:has(.cp-recommendation){max-height:none}
+.cp-picker .cp-recommendation{grid-template-columns:minmax(160px,1fr) minmax(125px,.7fr) minmax(250px,2.2fr) auto;min-height:70px;gap:12px 22px;text-align:left}
+.cp-picker .cp-idea{color:#3e473b;font-size:13px;line-height:1.6}
+.cp-picker .cp-sources{display:flex;gap:12px;align-items:center}
+.cp-picker .cp-sources a{font-size:12px}
+.cp-picker .cp-tabs button[data-source=discover]{color:#31502b;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.cp-picker button[data-source=discover]::before{content:'';display:block;width:14px;height:14px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 5 5'/%3E%3C/svg%3E") center / contain no-repeat}
+@container cp (max-width:860px){
+ .cp-picker .cp-recommendation{grid-template-columns:1fr minmax(115px,.7fr) auto;gap:6px 14px}
+ .cp-picker .cp-idea{grid-column:1/-1;grid-row:2;padding-left:29px}
+}
 @container cp (max-width:790px){
  .cp-picker .cp-terms{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -60,6 +71,9 @@ section.cp-picker{container:cp/inline-size;display:grid;grid-template-columns:mi
  .cp-picker .cp-row{grid-template-columns:1fr auto;gap:5px 8px;padding:10px 12px}
  .cp-picker .cp-row>a{grid-area:1/2}
  .cp-picker .cp-terms{grid-template-columns:1fr}
+ .cp-picker .cp-sources{grid-column:2;grid-row:1;flex-direction:column;gap:6px}
+ .cp-picker .cp-recommendation .cp-metrics{grid-row:2;grid-column:1/-1}
+ .cp-picker .cp-idea{grid-row:3}
  .cp-picker .cp-result .cp-metrics span:first-child{flex:0 1 auto}
  .cp-picker .cp-example{margin-left:0}
  .cp-picker .cp-connection .cp-reset{margin-left:0}

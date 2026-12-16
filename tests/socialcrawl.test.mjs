@@ -21,7 +21,7 @@ const row = {post:{
   content:{text:'travel toiletry bag'},
 }};
 
-test('仅本机同源直连可用，检查配置不发请求，禁用时不回显密钥', async t=>{
+test('本机密钥仅供同源直连，检查配置不发请求，禁用时不回显密钥', async t=>{
   const network=t.mock.method(globalThis,'fetch',()=>{throw Error('不应联网')});
   for (const [site,env,headers,configured] of [
     [local,config,{},true], [local,{SOCIALCRAWL_API_KEY:' '},{},false],
@@ -42,6 +42,29 @@ test('仅本机同源直连可用，检查配置不发请求，禁用时不回�
   assert.equal((await local.fetch(post(search,{'sec-fetch-site':'cross-site'}),config)).status,403);
   assert.equal((await local.fetch(post(search,{'content-type':'text/plain'}),config)).status,415);
   assert.equal(network.mock.callCount(),0);
+});
+
+test('评审环境只有同源 HTTPS 和单独配置的演示密钥可发起实时搜索',async t=>{
+  const network=t.mock.method(globalThis,'fetch',async(url,{headers})=>{
+    assert.equal(headers['x-api-key'],'demo-test-key');
+    return page([row]);
+  });
+  const hosted=createSite('');
+  function fromSite(base,from){
+    const headers={'Content-Type':'application/json'};
+    if(from)headers.origin=from;
+    return new Request(base+'/api/creators/discover',{method:'POST',headers,body:JSON.stringify(search)});
+  }
+  const host='https://showcase.example',env={...config,SOCIALCRAWL_DEMO_API_KEY:'demo-test-key'};
+  assert.equal((await hosted.fetch(fromSite(host,host),config)).status,503);
+  assert.equal((await hosted.fetch(fromSite(host,null),env)).status,503);
+  assert.equal((await hosted.fetch(fromSite(host,origin),env)).status,403);
+  assert.equal((await hosted.fetch(fromSite(origin,origin),env)).status,503);
+  assert.equal(network.mock.callCount(),0);
+  const response=await hosted.fetch(fromSite(host,host),env);
+  assert.equal(response.status,200);
+  assert.equal(network.mock.callCount(),1);
+  assert.ok(!(await response.text()).includes('demo-test-key'));
 });
 
 test('只接受查询词与两位市场代码，拒绝混入配置检查、额外参数和超量查询', async t=>{

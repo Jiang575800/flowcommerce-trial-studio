@@ -104,7 +104,11 @@ window.FCCreatorPicker=(()=>{
     s.value=current;
     return s;
   }
-  function mount(host,{market='US',product,english='',keywords='',scope='',selected,onGenerate,angles=[],angle=0,saved=[],shopEnabled=true}) {
+  function mount(host,{market='US',productId,product,english='',keywords='',scope='',selected,onGenerate,angles=[],angle=0,saved=[],shopEnabled=true}) {
+    const local=['localhost','127.0.0.1'].includes(location.hostname);
+    const picks=market==='US'&&productId?window.FCCreatorPicks?.[productId]:null;
+    const recommended=Array.isArray(picks)?picks.map(({source, ...row})=>({...row,reference:source,source:'recommended'})):[];
+    const presetHandles=new Set(recommended.map(row=>row.handle.toLowerCase()));
     const t=language, root=el('section','cp-picker'),head=el('div','cp-toolbar'),tabs=el('div','cp-tabs');
     root.dataset.noI18n='';
     const filters=el('div','cp-tools'),status=el('div','cp-status'),list=el('div','cp-list');
@@ -153,7 +157,27 @@ window.FCCreatorPicker=(()=>{
           focus.append(el('b','',t(row.scene,row.setting)));
           info.append(focus);
         }
-        if(video){
+        const profile=link(t('主页','Profile'),'https://www.tiktok.com/'+row.handle);
+        if(row.source==='recommended'){
+          card.classList.add('cp-recommendation');
+          const idea=el('span','cp-idea',t(row.why,row.idea));
+          const reach=el('span','',t('粉丝','Followers'));
+          reach.append(el('b','',num(row.followers)));
+          if(Number.isFinite(row.followers))reach.title=row.followers.toLocaleString(window.UII18n?.locale||'zh-Hans');
+          info.append(reach);
+          if(Number.isFinite(row.avgViews)){
+            const views=el('span','',t('均播','Avg. views'));
+            views.append(el('b','',num(row.avgViews)));
+            info.append(views);
+          }
+          const links=el('span','cp-sources');
+          links.append(profile);
+          // 历史人选可来自存储的草稿。只使用本商品名单中核对过的外链。
+          const entry=recommended.find(p=>p.handle===row.handle);
+          if(entry?.clip)links.append(link(t('作品','Post'),entry.clip));
+          else if(entry?.reference)links.append(link(t('来源','Source'),entry.reference));
+          card.append(label,info,idea,links);
+        }else if(video){
           card.classList.add('cp-result');
           const type=row.matchType==='product'?t('商品匹配','Product match'):row.matchType==='scene'?t('场景匹配','Use case'):t('匹配分','Match');
           const score=el('span','cp-score',type+' · '+row.score+' / 100');
@@ -180,7 +204,7 @@ window.FCCreatorPicker=(()=>{
           part.append(el('b','',num(value)));
           info.append(part);
         }
-        card.prepend(label,info,link(t('主页','Profile'),'https://www.tiktok.com/'+row.handle));
+        if(row.source!=='recommended')card.prepend(label,info,profile);
         list.append(card);
         radio.onchange=()=>{
           if(row.angle!=null)direction.value=String(row.angle);
@@ -277,6 +301,11 @@ window.FCCreatorPicker=(()=>{
       }
       function setup(invalid=false){
         ready=false;
+        if(!local){
+          connection.replaceChildren(el('span','',t('当前站点尚未启用实时搜索，可返回商品推荐或输入达人账号。','Live search is unavailable on this site. Choose a suggested creator or enter a handle.')));
+          update();
+          return;
+        }
         connection.replaceChildren(el('b','',invalid?t('请更新 SocialCrawl 密钥','Update your SocialCrawl key'):t('尚未配置 SocialCrawl','SocialCrawl setup required')),
           link(t('注册并申请密钥','Get an API key'),'https://www.socialcrawl.dev/auth/register'),
           button(t('重新检查','Check again'),check,'cp-reset'),
@@ -292,18 +321,20 @@ window.FCCreatorPicker=(()=>{
         },()=>connection.replaceChildren(button(t('重新检查','Check again'),check)));
       }
       function results(data){
-        const {terms,items,stats,successCount,credits,at}=data;
+        const {terms,items,stats,successCount,credits,at,duplicates}=data;
         show(items);
         const summary=[new Date(at).toLocaleString(window.UII18n?.locale||'zh-Hans',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),
           t('展示 '+items.length+' 位达人',items.length+' creator(s) shown'),
           t('已查 '+successCount+'/'+terms.length+' 个词',successCount+'/'+terms.length+' terms searched')];
         if(credits!=null)summary.push(t('使用 '+credits+' 积分',credits+' credits used'));
+        if(duplicates)summary.push(t('已略过 '+duplicates+' 位商品推荐中的达人',duplicates+' existing picks omitted'));
         details.replaceChildren(el('span','',summary.join(' · ')));
         if(stats)details.append(el('span','cp-breakdown',t(
           '相关作者 '+stats.matched+' · 疑似自营 '+stats.brand+' · 粉丝不符 '+stats.followers+' · 互动不足 '+stats.activity+' · 合格 '+stats.qualified,
           'Relevant '+stats.matched+' · Likely sellers '+stats.brand+' · Outside follower range '+stats.followers+' · Low engagement '+stats.activity+' · Qualified '+stats.qualified)));
         if(items.length)details.append(el('span','',t('至少一半相关作品需达标。地区指作品登记地，播放、点赞和点赞率只计所示作品。','At least half of relevant posts must qualify. Region and metrics refer to the linked post.')));
-        if(!items.length)status.textContent=stats?.matched?t('没有达人通过筛选，建议尝试其他使用场景。','No creators passed the filters. Try a different use case.'):t('没有匹配的作品，请尝试其他商品词。','No matching posts. Try other product terms.');
+        if(!items.length)status.textContent=duplicates?t('找到的达人都在商品推荐中，请尝试其他关键词。','All matches are already recommended. Try new keywords.'):
+          stats?.matched?t('没有达人通过筛选，建议尝试其他使用场景。','No creators passed the filters. Try a different use case.'):t('没有匹配的作品，请尝试其他商品词。','No matching posts. Try other product terms.');
         if(successCount<terms.length)status.textContent=t('部分关键词未查到数据，以下仅显示成功查询的结果。','Some searches failed. Only successful results are shown.');
       }
       function run(){
@@ -313,8 +344,9 @@ window.FCCreatorPicker=(()=>{
         busy=true;changed();
         query('discover',{keywords:words,market},result=>{
           busy=false;update();
-          const items=result.items.map(r=>({...r,source:'socialcrawl'})).filter(videoUrl);
-          const data={terms:words,items,stats:result.stats,at:Date.now(),credits:result.credits,successCount:result.successCount};
+          const matches=result.items.map(r=>({...r,source:'socialcrawl'})).filter(videoUrl);
+          const items=matches.filter(row=>!presetHandles.has(row.handle.toLowerCase()));
+          const data={terms:words,items,duplicates:matches.length-items.length,stats:result.stats,at:Date.now(),credits:result.credits,successCount:result.successCount};
           if(recent.size>=24)recent.delete(recent.keys().next().value);
           recent.set(key,data);
           results(data);
@@ -398,14 +430,19 @@ window.FCCreatorPicker=(()=>{
       if(shop)run();
     }
     const modes=[['public',t('公开名单','Public list')],['manual',t('输入账号','Enter handles')]];
-    if(['localhost','127.0.0.1'].includes(location.hostname))modes.unshift(['discover',t('按商品匹配','Product matches')]);
+    if(local||location.protocol==='https:')modes.unshift(['discover',t('实时搜索','Live search')]);
+    if(recommended.length)modes.unshift(['recommended',t('商品推荐','Top picks')+' · '+recommended.length]);
     if(shopEnabled&&market==='US')modes.push(['shop',t('达人广场','Marketplace')]);
     if(saved.length)modes.push(['saved',t('历史人选','Previous')]);
     function change(mode){
       abort();
       for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.source===mode));
       filters.replaceChildren();details.replaceChildren();show([]);
-      if(mode==='discover')discover();
+      if(mode==='recommended'){
+        show(recommended);
+        details.append(el('span','',t('拍摄建议按商品整理。粉丝和均播为 2026 年 12 月 16 日收录的公开约数，合作意向待确认。','Ideas tailored to this product. Public estimates collected Dec 16, 2026. Availability unconfirmed.')));
+      }
+      else if(mode==='discover')discover();
       else if(mode==='public')publicList();
       else if(mode==='saved'){
         show(saved);
