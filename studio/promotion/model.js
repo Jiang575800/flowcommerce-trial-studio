@@ -33,8 +33,52 @@ window.FCPlan = (() => {
     return {s,comm,avail,ratio:avail>0?s/avail:null,acos:avail>0?100*avail/s:null,
       cpc:avail>0&&cvr!==null&&cvr<=100?Math.floor(avail*cvr+1e-8)/100:null};
   }
+  // Store overrides independently. A blank field inherits, while 0 is a deliberate offer.
+  const cents=v=>number(v)===null?null:Math.round((Number(v)+Number.EPSILON)*100);
+  function agreement(p,person={},tt){
+    const defaults={rateBp:cents(tt?p.rate:p.directRate??0),samples:number(p.sample),
+      fee:cents(tt?p.directFee??0:p.fee),dueDate:p.due||null};
+    const overrides={rateBp:cents(person.rate),samples:number(person.sample),fee:cents(person.fee),dueDate:person.due||null};
+    return {chosen:!!person.chosen,defaults,overrides};
+  }
+  const effective=a=>Object.fromEntries(Object.entries(a.defaults).map(([key,v])=>[key,a.overrides[key]??v]));
+  function totals(agreements,price,unit){
+    const sum=(rows,key)=>rows.some(r=>r[key]==null)?null:rows.reduce((s,r)=>s+r[key],0);
+    const persons=agreements.map(a=>{
+      const v=effective(a);
+      const commission=price==null||v.rateBp==null?null:Number((BigInt(price)*BigInt(v.rateBp)+5000n)/10000n);
+      return {...v,commission,chosen:a.chosen};
+    });
+    const selected=persons.filter(r=>r.chosen),samples=sum(selected,'samples'),fixed=sum(selected,'fee');
+    const sampleCost=samples===0?0:unit==null||samples==null?null:unit*samples;
+    return {persons,count:selected.length,samples,fixed,sampleCost,upfront:sampleCost==null||fixed==null?null:sampleCost+fixed};
+  }
+  function strategy(c){
+    const {t,tt,product,q,p}=c,printer=q.id==='22';
+    const audience=c.audience||'',key=q.kw.split(';')[0];
+    const limit=t('日限额 ','Daily limit ')+money(c.daily)+t('，观察期预算 ',' for a planned total of ')+money(c.budget)+t('。','.');
+    const rows=[
+      ['goal',t('试销目标与定位','Trial goals and positioning'),printer?t('先验证家庭分类收纳需求。买家愿意为分清相似的调料罐、缩短查找时间下单，再把 D110 的第二轮试销扩展到办公归档。','Start with home organization. Test whether identifying similar spice jars drives purchases before moving into office filing.'):
+        t('先面向'+audience.replace(/[。；]$/,'')+'试销。结合实际成交和退款原因，判断这一用途能否支撑下一轮投入。','Test the demand for '+q.english+' among '+audience+'. Use completed orders and returns to decide whether to expand.')],
+      ['audience',t('目标客群与购买顾虑','Target buyers and concerns'),[audience,printer?t('厨房用户关心瓶罐上的字是否清楚，归档用户更在意窄侧边能放下多少字。下单前需要看清实际尺寸，并核对适用标签卷。','Kitchen buyers need legible names. Filing customers need to see what fits on a narrow spine and which rolls are compatible.'):
+        t(window.FCFieldNotes?.[product.n]?.[2]||c.goal,'Check the fit and the intended use. '+q.risk)].filter(Boolean).join(' · ')],
+      ['channel',t('渠道与投放顺序','Channel and launch order'),tt?
+        t('先用自营内容比较不同用途带来的商品点击和付款，再邀请对应领域的达人做实物演示。仅将已取得广告使用权、有成交依据的内容交给 Product GMV Max。','Compare product clicks and paid orders from owned posts. Brief relevant creators next. Add proven, ad-cleared posts to Product GMV Max.'):
+        t('先用 Sponsored Products 承接「'+key+'」等明确需求。自动投放找出有成交的搜索词，转入精准投放后再尝试相近商品详情页。','Start with Sponsored Products for searches such as “'+key+'”. Move converting queries from automatic to exact targeting before testing comparable product pages.')],
+      ['budget',t('投放节奏与预算','Pacing and budget'),limit+' '+(tt?t('先观察首批素材的成交成本。保留有效方向，待完整归因期结束再决定是否增加投入。','Keep the first set stable and compare cost per sale over a complete attribution window before raising spend.'):
+        t('自动探索与手动关键词各占 40%，商品投放占 20%。先在总额内调配，达标且预算用尽才考虑追加。','Split spend 40% for discovery, 40% for keywords and 20% for product targeting. Reallocate first. Increase only when profitable and budget constrained.'))],
+      ['review',t('复盘与调整','Review and adjustments'),tt?t('曝光够但商品点击少，先检查开场能否看清使用效果。点击多但成交少，核对规格、到手价和退货原因。连续两个完整周期低于目标，先暂停扩量。','For low click-through, check that the benefit is visible early. For low conversion, check specifications, final price and returns. Pause expansion after two windows below target.'):
+        t('搜索曝光足但点击少，检查主图和标题是否贴合意图。点击后无成交，核对规格和到手价。无单消耗超过单件可用广告费时降低竞价，持续不符则暂停。','Check image and title relevance for weak clicks. For clicks without sales, review specifications and final price. Cut bids above the per-sale allowance and pause persistently unprofitable targets.')]
+    ];
+    return rows.map(([key,title,body])=>{
+      const id=key==='audience'?'home-0':'strategy-'+key;
+      const evidence=key==='budget'?t('按售价 '+money(c.price)+'，扣除单件成本 '+money(c.cost)+'、预留利润 '+money(c.profit)+' 和平均佣金 '+money(c.commission)+'（计佣订单占比 '+(c.share==null?'—':c.share+'%')+'）后，每件可用广告费为 '+money(c.available)+'。','At '+money(c.price)+' per sale, allow '+money(c.cost)+' for costs, '+money(c.profit)+' for profit and deduct average commission. The ad allowance is '+money(c.available)+'.'):'';
+      const fields={title,body,evidence,next:'',...p.strategy?.[key]};
+      return {section:'home',kind:'offer',id,label:fields.title,fields};
+    });
+  }
   function newPerson(chosen=false) {
-    return {chosen,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false};
+    return {rate:'',sample:'',fee:'',due:'',chosen,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false};
   }
   function read(product,tt) {
     let stored=null,storedKey;
@@ -67,9 +111,13 @@ window.FCPlan = (() => {
     return /^demo(?:[-_ ]\d+)?$/i.test(clean)||!clean?product.sku:clean;
   }
   function revision(product){return profile(product)?.revision||1}
-  function signature(p,brand,q){
+  function signature(p,brand,q,i,tt){
+    if(Number.isInteger(i)){
+      const r=p.people[i]
+      return JSON.stringify([brand,q.english,r.handle,p.rights,p.goal,effective(agreement(p,r,tt))])
+    }
     return JSON.stringify([p.fee,p.rate,p.sample,p.due,p.period,p.ccStart,p.cap,p.rights,p.goal,
-      [brand,q.english].filter(Boolean).join(' '),p.people.map(a=>a.handle)]);
+      [brand,q.english].filter(Boolean).join(' '),p.people.map(a=>[a.handle,a.rate,a.sample,a.fee,a.due])]);
   }
   function prepare(product,tt,source) {
     const {draft,price}=source, sku=safeSku(source.sku,product);
@@ -186,6 +234,8 @@ window.FCPlan = (() => {
         format:en?(window.UII18n?.toEnglish?.(r.format)||r.format):r.format};
     });
     const sku=safeSku(source.sku,product),name=custom?.name(en)||t(product.name,q.english);
+    const agreements=p.people.map(a=>agreement(p,a,tt));
+    const commitments=totals(agreements,cents(source.price),cents(p.cost));
     const selected=p.people.flatMap((a,i)=>a.chosen?[i]:[]);
     const sourceName=custom?.name(false)||product.name;
     const label=(tt?'GMV':'SP')+' · '+sku+' · ';
@@ -196,9 +246,9 @@ window.FCPlan = (() => {
       window.FCbrief?.[product.id]?.[tt?'tiktok':'amazon']?.title,
       photos:w130?.res?.gallery?.length??source.listing?.qty??(album?.length||null),
       film:adoptedFilm?.id && adoptedFilm.src ? adoptedFilm.version:null};
-    return {listing,p,q:p.editorialVersion?{...q,ideas:window.FCEditorial.ideas(product.n)}:q,tt,t,en,money,custom,sku,name,brand:source.brand??product.brand,cc:!tt&&p.route==='cc',product,price:number(source.price),
+    return {agreements,commitments,listing,p,q:p.editorialVersion?{...q,ideas:window.FCEditorial.ideas(product.n)}:q,tt,t,en,money,custom,sku,name,brand:source.brand??product.brand,cc:!tt&&p.route==='cc',product,price:number(source.price),
       ...values,days,available:m.avail??null,commission:m.comm??null,cpc:m.cpc??null,ratio:m.ratio??null,acos:m.acos??null,
-      budget:values.daily&&days?round(values.daily*days):null,mode:p.mode,match:p.match,
+      budget:values.daily!=null&&days?round(values.daily*days):null,mode:p.mode,match:p.match,
       terms:tokens(p.terms),neg:tokens(p.neg),targets:[...new Set([...(p.targets||[]),...tokens(p.custom).map(s=>s.toUpperCase()).filter(v=>/^[A-Z0-9]{10}$/.test(v))])],
       objective:converted('objective',p.objective,q.test[+tt],english?.test[+tt]),adName:p.adName===label+sourceName?label+name:p.adName,
       start:p.start,end,productId:p.productId,ccStart:p.ccStart,due:p.due,entries,selected,people:p.people,
@@ -212,5 +262,5 @@ window.FCPlan = (() => {
     const source=read(product,tt);
     return context(product,tt,source);
   }
-  return {slot,safeSku,date,endDate,reschedule,revision,signature,rights,number,money,read,prepare,context,preview,economy,language,eligibleMedia,activeMedia,tikTokURL,profile};
+  return {strategy,cents,agreement,effective,totals,slot,safeSku,date,endDate,reschedule,revision,signature,rights,number,money,read,prepare,context,preview,economy,language,eligibleMedia,activeMedia,tikTokURL,profile};
 })();

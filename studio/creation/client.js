@@ -38,7 +38,6 @@ window.FCCreation=(()=>{
     }
     if(messages[job.state])return messages[job.state]
     const suffix=' · '+t('已用 ','Elapsed ')+age(elapsed)
-    if(elapsed>job.eta*1.5+30)return t('仍在生成，可稍后回来查看','Taking longer than expected. Check back later.')+suffix
     if(elapsed>job.eta)return t('生成马上完成，请耐心等待','Finishing up. Thanks for waiting.')+suffix
     const stage=job.state==='waiting'?t('等待中','Waiting'):job.state==='assembling'?t('整理成果','Finalizing'):t('生成中','Creating')
     return stage+' · '+t('预计共 ','Estimated total ')+age(job.eta)+suffix
@@ -83,7 +82,7 @@ window.FCCreation=(()=>{
     try{
       if(b.dataset.fcAction==='recover'){
         b.disabled=true
-        await send(job,'jobs/'+job.id+'/recover',{confirm:!!job.missing})
+        await send(job,'jobs/'+job.id+'/recover',{confirm:!!job.missing,consent:!!job.missing})
         await poll();return
       }
       taskPanel.close()
@@ -152,7 +151,7 @@ window.FCCreation=(()=>{
     if(!parent||!section||!local)return
     if(!source?.p)return
     const prior=parent.querySelector(':scope > .fc-paper')
-    if(prior?.state?.section===section&&prior.state.source.p.id===source.p.id&&prior.state.source.platform===source.platform&&!pending)return
+    if(prior?.state?.section===section&&prior.state.source.p.id===source.p.id&&prior.state.source.platform===source.platform&&prior.state.source.plan?.editedAt===source.plan?.editedAt&&prior.state.source.copyAt===source.copyAt&&!pending)return
     prior?.remove()
     const node=document.createElement('div')
     node.className='fc-paper';node.dataset.noI18n=''
@@ -180,7 +179,7 @@ window.FCCreation=(()=>{
     })
     s.ready=(async()=>{
       await start()
-      const {scope}=await call('resolve',{key:data.key,snap:data.snap,blocks:data.blocks,archived:data.archived})
+      const {scope}=await call('resolve',{key:data.key,snap:data.snap,blocks:data.blocks,editedAt:source.plan?.editedAt,copyAt:source.copyAt,budget:source.plan?FCBook.money(source,[]).v:undefined,legacy:data.legacy,archived:data.archived})
       s.scope=scope
       await refresh(s)
       if(!node.isConnected)return
@@ -192,7 +191,7 @@ window.FCCreation=(()=>{
         }
       }
       if(pending?.scope===scope)return openTask(s,pending)
-      if(s.adopted[section]||section==='preview'&&Object.keys(s.adopted).length||s.head.parent&&s.head.label!=='V2'&&section!=='vision')s.expanded=true
+      if(s.adopted[section]||section==='preview'&&Object.keys(s.adopted).length||s.head.parent&&!['V2','同步推广设置','同步上架文案'].includes(s.head.label)&&section!=='vision')s.expanded=true
       draw(s)
     })().catch(e=>{
       if(node.isConnected)node.textContent=t('创作记录暂不可用','Could not load saved work')+' · '+e.message

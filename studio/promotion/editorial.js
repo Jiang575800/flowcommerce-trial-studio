@@ -66,37 +66,62 @@ window.FCEditorial=(()=>{
     }
     return posts
   }
-  function creator(n,i,tt,person={}){
+  function creator(n,i,tt,person={},contract,en=false){
     const q=window.FCPromotionCatalog[n],r=ideas(n)[i],channel=tt?'TikTok Shop':'Amazon'
     const hook=tt?r.tt:r.am
     const focus=tt?r.shoot:r.amazonShot
     const pitch='“'+hook+'”'
+    const printer=q.id==='22'
+    const niche=printer?['厨房收纳','办公整理','数码开箱','手作材料','家庭归档'][i]:r.niche
+    const audience=printer?['厨房里需要迅速分辨相似调料罐的人','需要在同一排文件夹中按名称找资料的办公用户','下单前想确认耗材与使用位置是否匹配的人','需要在相近色号中找到指定线轴的人','需要按年份从书架上取回资料的家庭用户'][i]:q.audience
+    const pitchLine=printer?[
+      'Could you label two similar spice jars, including one marked BASIL, then show how you tell them apart while cooking?',
+      'Could you compare a short and a long file name on two adjacent folders? Hold the same viewing distance so readers can judge both labels.',
+      'Could you unbox the D110 and show the actual roll next to a ruler and the place you intend to label?',
+      'Could you mark one spool B07, put it back among similar colors and find it again from above?',
+      'Could you label the narrow spines of three folders with sample years and find one from across the shelf?'
+    ][i]:r.brief
+    const effective=contract&&window.FCPlan.effective(contract)
+    const offer=effective?termsEnglish(effective):''
+    const follow={noReply:'Hi! Would you have time for '+pitch+'? If it fits your schedule, when could you share a draft?',
+      confirm:'Before we book '+pitch+', can we confirm the terms? '+offer+' Please reply with any changes before we proceed.',
+      dispatch:'Your sample for '+pitch+' is on its way. Please confirm receipt and tell us if the item differs from the brief.',
+      delivery:'For '+pitch+', please send the original file, caption, disclosure placement and intended post date. Once live, please share the post link and dated results.',
+      renew:'Could we license your '+pitch+' post for a separate '+(tt?'Shop ad':'off-site ad')+' test? Please quote a 30-day US term, permitted edits and start date. We will wait for written approval.'}
     const deliver=tt?'one vertical 9:16 video, 18–25 seconds, with an unobstructed product card area':'one 20–30 second demo and two clean detail stills for a tracked off-site post'
     const rights='Organic use on your agreed account only. Paid use, edits, reposts and a longer term require a separate written agreement.'
     return {
-      profile:r.niche+' · '+r.topic,
-      screen:'核对最近 10 条同类作品与美国受众分布，抽看自然评论、近景清晰度与披露习惯。优先能连续完成这段拍摄的账号。'+focus,
-      avoid:q.risk+' 排除搬运、跳剪遮挡关键动作、评论异常或拒绝标明合作的账号。先确认收样地区、报价、交期和使用权。',
-      invite:person.invite??['Hi! I’m reaching out about a '+channel+' project featuring '+q.english+'.','Would you be interested in showing your audience this angle? '+pitch,r.brief,
-        'We are considering '+deliver+'. Please share your rate, sample needs, US audience mix and earliest delivery date. We can agree on compensation and sample terms before anything ships. Honest opinions and clear disclosure are essential.'].join('\n\n'),
+      profile:person.profile??(en?hook:niche+' · '+r.topic),
+      screen:en?'Look for an audience interested in '+q.english+'. Check ten comparable posts, US audience mix, real comments and clear disclosure. Look for this demonstration: '+r.brief:
+        '适合受众：'+audience+'。优先选择常做「'+niche+'」内容、能拍清「'+r.topic+'」的账号。核对最近 10 条同类作品的美国受众分布、真实提问和合作披露。'+focus,
+      avoid:(en?'Exclude reposts or edits that obscure the demonstration. Confirm dates, rights and delivery area. ':'排除搬运、跳剪遮挡关键动作或拒绝披露合作的账号。确认收样地区、交期与使用权。 ')+q.risk,
+      invite:person.invite??['Hi'+(person.handle?' '+person.handle:'')+'! Would you be interested in a '+channel+' collaboration featuring the '+q.english+'?',pitchLine,
+        'We have in mind '+deliver+'. '+offer+' Could you share your availability and any questions about the terms? We welcome your honest opinion and ask for clear disclosure.'].join('\n\n'),
       brief:person.brief??['Deliver '+deliver+'.','Open with '+pitch,r.brief,
         'Suggested voice line, only if it matches your experience: '+r.line,'Close with: '+r.end,
         'Show the whole item and the detail in natural light. Send a clean edit and caption draft for a factual check before posting. Keep music licensed. '+q.risk,
-        'Disclose the partnership at the start. '+(tt?'Check the linked Shop item.':'Use only the approved tracking link. Do not solicit reviews.'),rights].join('\n'),
-      noReply:'Hi, a quick follow-up on our '+q.english+' idea, '+pitch+' Is this a fit for your next shoot? It is fine to pass.',
-      confirm:'Before we book '+pitch+', can you confirm the fee, sample terms, delivery date and '+deliver+'? '+rights,
-      dispatch:'Your sample for '+pitch+' has shipped. Tracking: [carrier and tracking link]. Please confirm receipt and let us know if the item differs from the brief.',
-      delivery:'Please send the original file, caption, disclosure placement and planned posting date for '+pitch+'. After publication please share the live link and a dated analytics screenshot.',
-      renew:'Could we license the original '+pitch+' post for a separate '+(tt?'Shop ad':'off-site ad')+' test? Please quote a 30-day US term, specify edits allowed and confirm the start date in writing. We will wait for approval.'
+        'Disclose the partnership at the start. '+(tt?'Check the linked Shop item.':'Use only the approved tracking link. Do not solicit reviews.'),rights,
+        effective?.dueDate?'Please share a draft by '+effective.dueDate+'.':''].filter(Boolean).join('\n'),
+      ...Object.fromEntries(Object.entries(follow).map(([k,v])=>[k,person[k]??(k==='dispatch'&&effective?.samples===0?'No sample is scheduled for '+pitch+'. Please confirm that you have the exact item before filming.':v)]))
     }
   }
-  function strategy(n,tt){
+  function termsEnglish(v){
+    return [v.rateBp!=null?'Proposed commission on attributed orders: '+(v.rateBp/100)+'%.':'',
+      v.fee!=null?'Fixed fee: $'+(v.fee/100).toFixed(2)+'.':'',
+      v.samples!=null?'Sample units: '+v.samples+'.':'',v.dueDate?'Proposed draft date: '+v.dueDate+'.':''].filter(Boolean).join(' ')
+  }
+  function strategy(n,tt,c){
     const q=window.FCPromotionCatalog[n],r=ideas(n),[tag,,question]=window.FCFieldNotes[n]
     const scripts=series(n,tt)
-    const blocks=[]
-    const add=(section,title,body,evidence='',next='')=>blocks.push({id:section+'-'+blocks.length,section,kind:'offer',label:title,fields:{title,body,evidence,next}})
-    add('home','购买决策',q.audience+'。'+question,q.request,q.test[+tt])
-    for(const s of r.slice(0,3))add('home',s.topic,(tt?s.tt:s.am)+' · '+s.niche,tt?s.shoot:s.amazonShot,s.line)
+    const model=window.FCPlan
+    if(!c){
+      const product=window.FCproducts?.find(p=>p.n===n)||{n,id:'product-'+n,name:q.english}
+      c=model.context(product,tt,{draft:{}})
+    }
+    const blocks=model.strategy(c)
+    // Pre-1216 identifiers are owned by their original business items, not array positions.
+    const offset={ads:4,calendar:tt?11:8,reports:tt?13:10}
+    const add=(section,title,body,evidence='',next='',id=section+'-'+offset[section]++)=>blocks.push({id,section,kind:'offer',label:title,fields:{title,body,evidence,next}})
     if(tt){
       add('ads','Product GMV Max · 商品与素材','核对店铺商品、库存、到手价和可用地区。'+q.request,
         '按原帖记录使用主体、期限和授权范围；将下列五条开场分别绑定商品演示。仅勾选有广告使用权的素材。','先观察完整归因窗口，分清商品总成交和广告成交。')
@@ -112,8 +137,22 @@ window.FCEditorial=(()=>{
     add('calendar','账号定位',q.position,'Real-life checks for '+q.english+'. Follow for close-ups, comparisons and practical answers. #'+tag,
       '第一周回答购买疑问，第二周近拍关键动作，第三周采集问答，第四周复测开场。')
     add('calendar','非发布日安排','第 2、4、5 天整理评论和补拍，第 7 天复盘首轮。第 9、11、12 天拍两版对照，第 14 天核查素材授权。','第 16、18、19 天整理高频提问，第 21 天比较同窗数据。第 23、25、26 天录制新开场，第 28 天冻结第 3 天底稿。','最后一天汇总成效，保留来源、日期与授权范围。')
-    add('reports','下一轮验证',q.test[+tt],tt?'对照同一素材的停留、商品点击、下单和退款。':'对照同一搜索意图的点击、花费、归因订单和净销售。','先核对币种、周期、退货与归因窗口。只保留一个变量。'+r[2].end)
+    add('reports','下一轮验证',q.test[+tt],tt?'对照同一素材的停留、商品点击、下单和退款。':'对照同一搜索意图的点击、花费、归因订单和净销售。','先核对币种、周期、退货与归因窗口。只保留一个变量。')
+    // Amazon has no video opener rows. Keep its three complete creative references with the ads.
+    if(!tt)r.slice(0,3).forEach((s,i)=>add('ads','广告素材 · '+s.topic,s.am+' · '+s.niche,s.amazonShot,[s.line,s.end].join(' '),'home-'+(i+1)))
+    else r.slice(0,3).forEach((s,i)=>{const row=blocks.find(b=>b.id==='ads-'+(5+i));if(!row.fields.next.includes(s.line))row.fields.next+=' '+s.line})
+    if(c.en)for(const row of blocks.filter(b=>b.section!=='home')){
+      const i=Number(row.id.split('-').at(-1))
+      let data
+      if(row.id.startsWith('home-')){const s=r[i-1];data=['Ad creative · '+s.am,s.amazonShot,s.line,s.end]}
+      else if(row.section==='calendar')data=i===offset.calendar-2?['Account positioning',c.position,row.fields.evidence,'Compare openings, questions and results over four weeks.']:['Between posts','Review comments and reshoot details on days 2, 4 and 5. Review results on day 7.','Check variants, permissions and questions on days 9, 11, 12, 14, 16, 18, 19 and 21.','Record new openings on days 23, 25 and 26. Keep the day 3 control on day 28.']
+      else if(row.section==='reports')data=['Next review',c.objective,'Check the attribution window and deduct returns.','Change one variable per cycle.']
+      else if(tt&&i>=5&&i<=9){const v=r[i-5];data=['Opening '+(i-4),v.tt,v.brief,row.fields.next]}
+      else if(tt)data=i===4?['Product GMV Max','Verify the product, delivery regions, stock and price.',q.risk,'Select ad-cleared posts only.']:['Rotation and stop rules','Keep the first two days stable. Compare visibility and clicks before changing creative.',q.risk,'Pause expansion after two windows below target.']
+      else data=[['Automatic discovery · 40%',q.kw,'Separate close, loose, substitute and complement intent.','Exclude irrelevant searches.'],['Manual keywords · 40%',q.kw,r[0].amazonShot,'Move converting queries to exact before adding negatives.'],['Product targeting · 20%','Compare price, specifications and use.',r[1].amazonShot,'Lower bids on expensive, weak targets.'],['Negatives and review',q.neg,q.risk,'Check clicks on days 3–4 and attribution on day 7.']][i-4]
+      if(data){const [title,body,evidence,next]=data;row.label=title;row.fields={title,body,evidence,next}}
+    }
     return blocks
   }
-  return {series,ideas,creator,strategy,days}
+  return {series,ideas,creator,strategy,days,termsEnglish}
 })()

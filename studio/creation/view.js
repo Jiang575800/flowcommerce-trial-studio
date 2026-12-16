@@ -9,10 +9,23 @@ window.FCCreationView=(()=>{
     return label(k)
   }
   const name=(s,e)=>e.label==='V1'||e.label==='V2'?e.label:t('版本 ','Version ')+(s.editions.length-s.editions.findIndex(x=>x.id===e.id))
-  function displayLabel(s,b){
-    const fresh=s.blocks.find(row=>row.id===b.id)
-    const value=fresh?.label||b.label
-    return window.UII18n?.translate?.(value)||value
+  const displayLabel=(_,b)=>FCBook.heading(b)
+  const recordLabel=(s,k)=>{const b=s.current.blocks.find(b=>b.id===k);return b?FCBook.heading(b):label(k)}
+  const termNames={rateBp:['佣金 %','Commission %'],samples:['寄样数量','Samples'],fee:['固定费 USD','Fee USD'],dueDate:['交稿日期','Draft due']}
+  function termText(b){
+    if(!b.terms)return ''
+    const v=FCPlan.effective(b.terms)
+    return [b.terms.chosen?t('已选','Selected'):t('候选','Candidate'),...Object.entries(termNames).map(([k,name])=>
+      t(...name)+' '+(v[k]==null?'—':k==='fee'?usd(v[k]):k==='rateBp'?v[k]/100+'%':v[k]))].join(' · ')
+  }
+  function controls(s,b){
+    const terms=b.terms||FCPlan.agreement(s.source.plan||{}, {},s.key.platform==='tiktok')
+    const display=(k,v)=>v==null?'':['samples','dueDate'].includes(k)?v:v/100
+    return '<div class="fc-grid"><label><input type="checkbox" name="chosen" '+(terms.chosen?'checked':'')+'>'+t('计入预算','Include in plan')+'</label>'+
+      Object.entries(termNames).map(([k,pair])=>'<label>'+t(...pair)+' · '+t('默认 ','Default ')+h(terms.defaults[k]==null?'—':display(k,terms.defaults[k]))+
+        '<input name="personal-'+k+'" type="'+(k==='dueDate'?'date':'number')+'" min="0" '+(k==='rateBp'?'max="100"':k==='samples'?'max="10000"':'')+
+        ' step="'+(k==='samples'||k==='dueDate'?1:'0.01')+'" value="'+h(display(k,terms.overrides[k]))+'"></label>').join('')+
+        '</div><small>'+t('留空使用默认值，填 0 取消该项费用或寄样。','Leave blank to inherit. Enter zero for none.')+'</small>'
   }
   const line=(title,body)=>'<div class="fc-line"><strong>'+h(title)+'</strong><div class="fc-buttons">'+body+'</div></div>'
   function toolbar(s){
@@ -43,12 +56,13 @@ window.FCCreationView=(()=>{
       if(k==='join')return '<label>'+label(k)+'<select name="join" '+(b.locked.includes(k)?'disabled':'')+'>'+Object.entries(joins).map(([key,title])=>'<option value="'+key+'" '+((d.values[k]??v)===key?'selected':'')+'>'+t(...title)+'</option>').join('')+'</select></label>'
       return textArea(k,d.values[k]??v,b.locked.includes(k))
     }).join('')
+    if(b.kind==='creator'&&!b.locked.length)html+=controls(s,b)
     if(!b.locked.length&&['rich','gallery','shot'].includes(b.kind))html+='<label>'+t('参考图片','Reference image')+'<select name="media"><option value="">'+t('保留当前图片','Keep image')+'</option>'+s.source.photos.map((_,i)=>'<option value="'+(i+1)+'">'+t('商品图 ','Image ')+(i+1)+'</option>').join('')+'</select></label>'
     if(!b.locked.length&&b.kind==='post')html+='<label>'+t('计划发布日期','Planned date')+'<input name="postDate" type="date" value="'+h(b.date)+'"></label>'
     if(s.references.length&&!b.locked.length&&['post','offer','creator'].includes(b.kind)){
       html+='<label>'+t('关联上架素材','Link listing material')+'<select name="linked"><option value="">'+t('不关联','None')+'</option>'+
         s.references.map(r=>r.blocks.map(v=>'<option value="'+r.id+'/'+v.id+'" '+(b.mediaLink?.reference===r.id&&b.mediaLink?.block===v.id?'selected':'')+'>'+
-          h(name(s,{id:r.revision})+' · '+v.label)+'</option>').join('')).join('')+'</select></label>'
+          h(name(s,{id:r.revision})+' · '+FCBook.heading(v))+'</option>').join('')).join('')+'</select></label>'
     }
     return html+line('',btn('cancel',t('取消','Cancel'))+btn('save',t('保存新版本','Save version'),b.id,'solid')+btn('branch',t('另存为分支','Save branch'),b.id))+'<small data-fc-saving></small></form>'
   }
@@ -57,10 +71,10 @@ window.FCCreationView=(()=>{
     let media=''
     if(image&&url)media='<img loading="lazy" '+(!b.asset&&s.source.layout?'data-fc-layout="'+h(b.id)+'" ':'')+'src="'+h(url)+'" alt="'+h(b.label)+'">'
     if(b.kind==='film'&&url)media='<video controls playsinline preload="metadata" src="'+h(url)+'"></video>'
-    let body=''
+    let body=b.terms?'<p class="fc-sub">'+h(termText(b))+'</p>'+(b.reviewTerms?'<p>'+t('条件已更新，请在发送前核对手改稿。','Terms changed. Review edited messages before sending.')+'</p>':''):''
     for(const [k,v] of Object.entries(b.fields)){
       if(!v||k==='join'&&v==='free'||preview&&['prompt','role'].includes(k))continue
-      const duplicate=k==='title'&&v===b.label||k==='profile'&&v===b.label
+      const duplicate=k==='title'&&b.kind==='offer'||k==='profile'&&b.kind==='creator'
       if(!duplicate)body+='<div class="fc-value">'+(k==='text'||preview&&['gallery','rich','film','copy'].includes(b.kind)?'':'<small>'+h(field(k,v,b))+'</small>')+
         (b.kind==='creator'&&!preview&&!['profile','screen','avoid'].includes(k)?btn('clip',t('复制英文','Copy English'),b.id+'.'+k):'')+'<p>'+h(k==='join'?t(...joins[v]):v)+'</p></div>'
     }
@@ -82,10 +96,10 @@ window.FCCreationView=(()=>{
       (editable?btn('lock',b.locked.length?t('解锁','Unlock'):t('锁定','Lock'),b.id):'')+
       btn('copy',t('复制','Copy'),b.id)+(media?btn('download',t('下载','Download'),b.id):'')
     const move=!b.locked.length&&['gallery','shot','offer','post'].includes(b.kind)
-    const link=b.kind==='post'?s.source.plan?.calendar?.entries?.find(r=>r.day===b.day):null
+    const link=b.kind==='post'&&e.id===s.head.id?s.source.plan?.calendar?.entries?.find(r=>r.day===b.day):null
     const receipt=s.records.find(r=>r.target===b.id&&r.type==='receipt')
     const editing=s.editor?.id===b.id
-    return '<div class="fc-block-head"><h3>'+h(displayLabel(s,b))+(b.date||link?.date?' · '+h(b.date||link.date):'')+'</h3>'+
+    return '<div class="fc-block-head"><h3>'+h(displayLabel(s,b))+(b.date?' · '+h(b.date):'')+'</h3>'+
       (s.current.changed.includes(b.id)&&s.current.parent?'<small class="fc-mark">'+t('已调整','Updated')+'</small>':'')+
       (b.locked.length?'<small>'+t('已锁定','Locked')+'</small>':'')+
       (link||b.kind==='post'?'<small>'+h(receipt||link?.published?t('已发布','Published'):t('计划发布','Planned'))+'</small>':'')+'</div>'+media+
@@ -105,7 +119,7 @@ window.FCCreationView=(()=>{
     const target=s.current.blocks.find(b=>b.id===a.ids[0])
     const shots=s.section==='story'&&!a.ids.length
     const media=['produce','vision','image'].includes(a.mode)
-    let html='<section class="fc-tint" data-fc-ask>'+line(target?.label||label(s.section),btn('cancel',t('取消','Cancel')))
+    let html='<section class="fc-tint" data-fc-ask>'+line(target?FCBook.heading(target):label(s.section),btn('cancel',t('取消','Cancel')))
     if(a.question)html+='<p>'+h(a.question)+'</p>'
     if(!['produce','vision'].includes(a.mode))html+='<label>'+t('说明想要的结果','Describe the desired change')+'<textarea name="instruction" rows="2" maxlength="1400"></textarea></label>'
     if(shots)html+='<div class="fc-checks">'+s.current.blocks.filter(b=>b.kind==='shot').map(b=>'<label><input name="shots" type="checkbox" value="'+b.id+'">'+h(b.label)+'</label>').join('')+'</div>'
@@ -123,7 +137,7 @@ window.FCCreationView=(()=>{
       if(p.ranges.length)html+='<p>'+t('将重新制作以下镜头对应画面 ','Footage to remake ')+p.ranges.map(([i,j])=>i===j?i:i+'–'+j).join('、')+'</p>'
       if(p.local)html+='<p>'+t('沿用现有素材，在本地完成。','Uses existing assets locally.')+'</p>'
       if(p.images.length)html+='<p>'+p.images.map(id=>h(s.current.blocks.find(b=>b.id===id).label)).join('、')+'</p>'
-      if(p.targets?.length)html+='<p>'+t('允许调整的范围 ','Editable scope ')+p.targets.map(id=>h(s.current.blocks.find(b=>b.id===id)?.label)).join('、')+'</p>'
+      if(p.targets?.length)html+='<p>'+t('允许调整的范围 ','Editable scope ')+p.targets.map(id=>h(recordLabel(s,id))).join('、')+'</p>'
       if(p.references?.length)html+='<div class="fc-photos">'+p.references.map((id,i)=>'<img alt="'+(i+1)+'" src="'+h(FCCreation.assetUrl(s,id))+'">').join('')+'</div>'
       if(p.reference)html+='<label><input type="checkbox" name="authorized">'+(a.mode==='produce'?t('允许视频制作期间通过临时链接读取所选图片','Allow temporary image access during video production'):t('允许处理选定的参考图','Authorize the selected reference images'))+'</label>'
       html+=btn('submit',t('确认开始','Confirm and start'),'','solid')
@@ -146,7 +160,7 @@ window.FCCreationView=(()=>{
     const kinds=Object.entries(recordKinds).map(([k,v])=>'<option value="'+k+'">'+t(...v)+'</option>').join('')
     const targets=['ads','calendar','creators',...s.current.blocks.filter(b=>['post','creator'].includes(b.kind)).map(b=>b.id)]
     return '<section class="fc-tint"><div class="fc-grid"><label>'+t('记录类型','Record type')+'<select name="recordType">'+kinds+'</select></label><label>'+t('归属','Attribution')+
-      '<select name="recordTarget">'+targets.map(k=>'<option value="'+k+'">'+h(s.current.blocks.find(b=>b.id===k)?.label||label(k))+'</option>').join('')+'</select></label>'+
+      '<select name="recordTarget">'+targets.map(k=>'<option value="'+k+'">'+h(recordLabel(s,k))+'</option>').join('')+'</select></label>'+
       '<label>'+t('周期和归因窗口','Dates and attribution window')+'<input name="period" maxlength="90"></label></div>'+
       '<label>'+t('来源、凭证或原帖链接','Source, evidence or post link')+'<textarea name="note" rows="2"></textarea></label>'+
       '<p>'+t('以下仅用于实绩。按美元记录，未取得的数据留空，不合并跨渠道销售。','For performance only. USD. Leave unknowns blank. Channel revenue is reported separately.')+'</p>'+
@@ -154,7 +168,7 @@ window.FCCreationView=(()=>{
       '</div>'+btn('saveRecord',t('保存记录','Save record'),'','solid')+'</section>'
   }
   function budget(s){
-    const {v,commission,room,week,cpc,ratio,partnership}=money(s.source,s.records)
+    const {v,commission,room,week,cpc,ratio,partnership}=money(s.source,s.current.budget?[{type:'budget',numbers:s.current.budget}]:s.current.id===s.head.id?s.records:[],s.current.blocks)
     const tt=s.key.platform==='tiktok'
     return '<section class="fc-budget">'+line(t('预算与利润','Budget & profit'),btn('budget',t('调整参数','Edit inputs')))+
       '<div class="fc-metrics">'+[[t('售价','Price'),usd(v.price)],[t('单件可投','Ad room'),usd(room)],...(tt?[[t('单件佣金','Commission'),usd(commission)],[t('利润要求','Margin floor'),ratio?ratio.toFixed(2)+'×':'—'],[t('平台目标','Platform target'),v.target?v.target/100+'×':'—']]:[[t('点击上限','Max CPC'),usd(cpc)]]),
@@ -173,7 +187,7 @@ window.FCCreationView=(()=>{
       p.changed.map(id=>{
         const b=p.blocks.find(v=>v.id===id),old=s.current.blocks.find(v=>v.id===id)
         const diff=p.diff?.filter(d=>d.block_id===id)
-        return '<article><h3>'+h(b.label)+'</h3>'+(diff?.length?diff.map(d=>'<small>'+h(d.reason)+'</small><p>'+h(d.before)+' → '+h(d.value)+'</p>').join(''):
+        return '<article><h3>'+h(FCBook.heading(b))+'</h3>'+(diff?.length?diff.map(d=>'<small>'+h(d.reason)+'</small><p>'+h(d.before)+' → '+h(d.value)+'</p>').join(''):
           content(s,old,s.current,true)+content(s,b,s.current,true))+'</article>'
       }).join('')+(can?btn('accept',p.base===s.head.id?t('接受并保存','Accept'):t('另存为分支','Save branch'),'','solid')+btn('reject',t('拒绝','Reject')):'')+'</section>'
   }
@@ -191,9 +205,9 @@ window.FCCreationView=(()=>{
     }
     if(tabs.indexOf(a)>=tabs.indexOf('home')){
       html+=budget(s)
-      if(s.references.length)html+='<section>'+s.references.map(r=>'<p>'+t('已引用 ','Linked ')+h(r.blocks.map(b=>b.label).join('、'))+(r.stale?' · '+t('有新版可引用','New version available'):'')+'</p>').join('')+'</section>'
+      if(s.references.length)html+='<section>'+s.references.map(r=>'<p>'+t('已引用 ','Linked ')+h(r.blocks.map(FCBook.heading).join('、'))+(r.stale?' · '+t('有新版可引用','New version available'):'')+'</p>').join('')+'</section>'
       if(s.recording)html+=recordForm(s)
-      html+=s.records.filter(r=>r.type!=='budget').map(r=>'<p>'+h(s.current.blocks.find(b=>b.id===r.target)?.label||label(r.target))+' · '+h(measure(r))+'</p>').join('')
+      html+=s.records.filter(r=>r.type!=='budget').map(r=>'<p>'+h(recordLabel(s,r.target))+' · '+h(measure(r))+'</p>').join('')
     }
     if(s.source.merchant&&['vision','gallery'].includes(a))html+='<label class="fc-upload">'+t('上传商品图片','Upload a product photo')+'<input type="file" data-listing-upload accept="image/png,image/jpeg,image/webp"></label>'
     if(s.source.merchant&&a==='film')html+='<label>'+t('上传已有成片','Upload an existing video')+'<input type="file" data-listing-film accept="video/mp4"></label>'
@@ -204,7 +218,7 @@ window.FCCreationView=(()=>{
     const areas=preview?['copy','gallery','rich','film']:[a]
     for(const area of areas){
       const e=preview?s.adoptedEditions[s.adopted[area]]||s.head:s.current
-      const rows=e.blocks.filter(b=>b.section===area)
+      const rows=e.blocks.filter(b=>b.section===area&&(!preview||b.id!=='keywords'&&b.id!=='seen'))
       if(rows.length>4&&!preview)html+='<nav class="fc-chapters anchors">'+rows.map(b=>btn('scroll',b.day?'D'+b.day:displayLabel(s,b).slice(0,24),b.id)).join('')+'</nav>'
       html+='<div class="fc-cards '+area+'">'+rows.map(b=>'<article data-fc-block="'+b.id+'">'+
         (s.batch&&['gallery','rich'].includes(area)?'<label><input type="checkbox" name="batch" value="'+b.id+'">'+t('选中','Select')+'</label>':'')+
@@ -225,5 +239,5 @@ window.FCCreationView=(()=>{
       (next?btn('jump',t('下一章 · ','Next · ')+label(next),next,'dark'):'')+'</div>'
     return html
   }
-  return {render,content,names,measure}
+  return {render,recordLabel,content,names,measure,termText,termNames}
 })()

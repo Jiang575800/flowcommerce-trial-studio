@@ -12,7 +12,7 @@ window.FCBook=(()=>{
   }
   const text=(cn,en)=>window.UII18n?.locale==='en'?en:window.UII18n?.locale==='zh-Hant'?window.UII18n.toT(cn):cn
   const label=k=>text(...(title[k]||fields[k]||[k,k]))
-  const clean=v=>String(v??'').replace(/https?:\/\/\S+/gi,'').replace(/<[^>]*>/g,'').replace(/</g,'＜').slice(0,5900).trim()
+  const clean=v=>String(v??'').replace(/https?:\/\/\S+/gi,'').replace(/<[^>]*>/g,'').replace(/</g,'＜').trim()
   const identity=s=>String(s||'default').replace(/[^a-zA-Z0-9_.:-]/gu,c=>'_'+c.codePointAt(0).toString(16)).slice(0,115)
   function merchant(p,d,imageFor){
     const facts=Object.fromEntries(Object.entries(d.facts||{}).map(([k,v])=>[k,v.value]))
@@ -27,7 +27,7 @@ window.FCBook=(()=>{
   }
   function build(source,purpose='listing',locale){
     const {p,platform,merchant,plan={},photos,copy,shots}=source,tt=platform==='tiktok',n=merchant?0:p.n
-    const list=[],media={},add=(section,kind,id,label,values,extra={})=>{
+    const list=[],media={},legacy=[],add=(section,kind,id,label,values,extra={})=>{
       list.push({section,kind,id,label:clean(label).slice(0,136),fields:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,clean(v)])),...extra})
     }
     const key={shop:identity(window.FCStoreListings?.scopeKey?.().split('.')[0]),product:identity(p.id),platform,market:identity(source.market||'US'),
@@ -37,7 +37,7 @@ window.FCBook=(()=>{
     add('vision','vision','seen',text('可见细节，待人工核实','Visible details for review'),{item:'',shape:'',left:'',front:'',bottom:'',background:'',uncertain:''})
     function copyItem(id,title,value,locked){add('copy','copy',id,title,{text:value},{locked:locked?['text']:[]})}
     copyItem('title',text('商品标题','Product title'),copy.title)
-    if(!tt)copyItem('highlight','Top Highlights',copy.highlight||copy.bullets?.slice(0,2).map(b=>b.text??b).join(' '))
+    if(!tt)copyItem('highlight','Top Highlights',copy.highlight??'')
     const bullets=copy.bullets||[]
     for(let i=0;i<Math.max(tt?3:5,bullets.length);i++){
       const b=bullets[i];copyItem('B'+(i+1),text('卖点 ','Benefit ')+(i+1),b?.text??b,b?.locked)
@@ -63,44 +63,105 @@ window.FCBook=(()=>{
     actual.forEach((b,i)=>add('story','shot','S'+(i+1),text('镜头 ','Shot ')+(i+1),{title:b.title,seconds:durations[i]/1000,
       action:b.action,camera:b.camera,prompt:b.prompt,voice:b.voice,subtitle:b.subtitle,join:'free'}))
     add('film','film','cut',text('商品视频','Product video'),{title:snap.name})
-    if(n){
-      const strategy=window.FCEditorial.strategy(n,tt)
+    const ctx=n?window.FCPlan.context(p,tt,{draft:{},price:source.price,brand:p.brand,sku:p.sku},plan.people?plan:undefined):null
+    if(ctx){
+      const strategy=window.FCEditorial.strategy(n,tt,ctx)
       for(const b of strategy){
-        if(b.id==='home-0'&&plan.audience)Object.assign(b.fields,{body:plan.audience,evidence:plan.goal,next:plan.objective})
-        if(b.section==='calendar'&&b.id===strategy.find(x=>x.section==='calendar').id)b.fields.body=plan.position
+        if(b.section==='calendar'&&b.id===strategy.find(x=>x.section==='calendar').id)b.fields.body=ctx.position
         add(b.section,b.kind,b.id,b.label,b.fields)
       }
+      const original=window.FCEditorial.ideas(n)
+      const old=(id,title,body,evidence,next)=>legacy.push({id,fields:{title,body,evidence,next}})
+      old('home-0','购买决策',plan.audience||ctx.q.audience+'。'+window.FCFieldNotes[n][2],plan.audience?plan.goal:ctx.q.request,plan.audience?plan.objective:ctx.q.test[+tt])
+      original.slice(0,3).forEach((r,i)=>old('home-'+(i+1),r.topic,(tt?r.tt:r.am)+' · '+r.niche,tt?r.shoot:r.amazonShot,r.line))
+      // Preserve the long-form campaign tables and channel-specific instructions
+      // in the edition itself. The model may only change authorized copy.
+      const supplement=(section,row,i)=>{
+        const table=row.rows?.length?[row.headers,...row.rows].map(r=>r.join('  |  ')).join('\n'):''
+        const content=[...(row.paragraphs||[]),table,...(row.copies||[]).map(c=>[c.label,c.text].join('\n'))].filter(Boolean).join('\n\n')
+        if(content)add(section,'offer','guide-'+section+'-'+i,row.title,{title:row.title,body:content},{locked:['title','body']})
+      }
+      for(const area of ['ads','creators','calendar','reports']){
+        const doc=window.FCPlanBook.build(ctx,area)
+        const names=new Set(strategy.filter(b=>b.section===area).map(b=>b.fields.title))
+        doc.sections.forEach((row,i)=>{
+          if(names.has(row.title)||area==='creators'&&row.copies?.some(x=>x.label===text('英文邀约','Invitation'))||
+              area==='calendar'&&row.copies?.some(x=>x.label===text('英文开场与口播','Opening and script'))||
+              area==='reports'&&row.title===text('计划成本与归因口径','Planned costs and attribution'))return
+          supplement(area,row,i)
+        })
+      }
+      if(ctx.custom)ctx.custom.overview(ctx).forEach((row,i)=>{
+        const b=list.find(b=>b.id===['home-0','strategy-channel'][i])
+        if(i===0)b.fields.evidence=[row.headers,...row.rows].map(v=>v.join(' | ')).join('\n')
+        else b.fields.next=row.paragraphs.join('\n')
+      })
     }else{
-      for(const [area,headings] of Object.entries({home:['目标人群与购买情境','购买阻力和证据','核心卖点','首周试销'],ads:tt?['商品与受众','开场一','开场二','开场三','开场四','开场五','素材轮换与止损']:['自动探索','关键词与否定词','商品投放','分阶段复盘'],calendar:['账号定位与英文简介','非发布日计划'],reports:['复盘与下一步']})){
+      const home=[['试销目标与定位','Trial goals and positioning'],['目标客群与购买顾虑','Target buyers and concerns'],['渠道与投放顺序','Channel and launch order'],['投放节奏与预算','Pacing and budget'],['复盘与调整','Review and adjustments']]
+      home.forEach((pair,i)=>{
+        const name=text(...pair)
+        add('home','offer',['strategy-goal','home-0','strategy-channel','strategy-budget','strategy-review'][i],name,{title:name,body:'',evidence:'',next:''})
+      })
+      for(const [area,headings] of Object.entries({ads:tt?['商品与受众','开场一','开场二','开场三','开场四','开场五','素材轮换与止损']:['自动探索','关键词与否定词','商品投放','分阶段复盘'],calendar:['账号定位与英文简介','非发布日计划'],reports:['复盘与下一步']})){
         headings.forEach((name,i)=>add(area,'offer',area+'-'+i,name,{title:name,body:'',evidence:'',next:''}))
       }
     }
     for(let i=0;i<5;i++){
-      const person=plan.people?.[i]||{},detail=n?window.FCEditorial.creator(n,i,tt,person):Object.fromEntries(['profile','screen','avoid','invite','brief','noReply','confirm','dispatch','delivery','renew'].map(k=>[k,'']))
-      if(n===12&&window.FC12PromotionCreators){
-        const ctx=FCPlan.context(p,tt,{draft:{},price:source.price,brand:p.brand,sku:p.sku},plan),c=FC12PromotionCreators
-        detail.profile=c.niches(ctx)[i];detail.invite=person.invite??c.invite(ctx,i);detail.brief=person.brief??c.brief(ctx,i)
-      }
-      add('creators','creator','C'+(i+1),detail.profile||text('方向 ','Direction ')+(i+1),detail)
+      const person=ctx?.people[i]||{}
+      const d=ctx?window.FCPlanBook.detail(ctx,i):Object.fromEntries(['profile','screen','avoid','invite','brief','noReply','confirm','dispatch','delivery','renew'].map(k=>[k,'']))
+      const terms=ctx?.agreements[i]||window.FCPlan.agreement(plan,person,tt)
+      const manual=['invite','brief','noReply','confirm','dispatch','delivery','renew'].filter(k=>person[k]!=null)
+      add('creators','creator','C'+(i+1),d.profile||text('方向 ','Direction ')+(i+1),d,{terms,manual})
     }
     days.forEach((day,i)=>{
-      const r=plan.calendar?.entries?.find(e=>e.day===day)||plan.calendar?.entries?.[i]||{}
+      const r=ctx?.entries.find(e=>e.day===day)||plan.calendar?.entries?.find(e=>e.day===day)||{}
       add('calendar','post','D'+day,'Day '+day,{topic:r.topic,format:r.format,hook:r.hook,shots:r.shot,body:r.body,caption:r.caption,tags:r.tags,ending:r.end,kpi:r.kpi},{day,...(/^\d{4}-\d\d-\d\d$/.test(r.date)?{date:r.date}:{})})
     })
-    return {source,key,snap,blocks:list,media,archived:!!source.film}
+    return {source,key,snap,blocks:list,legacy,media,archived:!!source.film}
   }
   const cents=value=>value==null||String(value).trim()===''||!Number.isFinite(+value)?null:Math.round((+value+Number.EPSILON)*100)
-  function money(source,records){
+  function reprice(source,b,terms,input){
+    const fields={...input},old=b.terms
+    if(!old||JSON.stringify(FCPlan.effective(old))===JSON.stringify(FCPlan.effective(terms)))return {fields,review:!!b.reviewTerms}
+    let review=false
+    const i=Number(b.id.slice(1))-1
+    if(!source.plan||!source.plan.people?.[i])return {fields,review:!!fields.invite||!!fields.brief}
+    function generated(a){
+      const p=structuredClone(source.plan),r=p.people[i]
+      for(const k of ['invite','brief','confirm','noReply','dispatch','delivery','renew'])r[k]=null
+      const tt=source.platform==='tiktok'
+      const c=FCPlan.context(source.p,tt,{draft:{},price:source.price,brand:source.p.brand,sku:source.p.sku},p)
+      c.agreements[i]=a
+      c.commitments=FCPlan.totals(c.agreements,FCPlan.cents(c.price),FCPlan.cents(c.cost))
+      return FCPlanBook.detail(c,i)
+    }
+    const before=generated(old),after=generated(terms)
+    for(const k of ['invite','brief','confirm','noReply','dispatch','delivery','renew']){
+      if(fields[k]===before[k]&&!b.manual?.includes(k))fields[k]=after[k]
+      else if(fields[k])review=true
+    }
+    return {fields,review}
+  }
+  function heading(b){
+    if(!b)return ''
+    if(b.kind==='offer')return b.fields.title??b.label
+    if(b.kind==='creator')return b.fields.profile??b.label
+    if(b.kind==='post')return ['Day '+b.day,b.fields.topic].filter(Boolean).join(' · ')
+    return window.UII18n?.translate?.(b.label)||b.label
+  }
+  function money(source,records,blocks=[]){
     const p=source.plan||{}
     const saved=records.find(x=>x.type==='budget')?.numbers
     const v=saved||{price:cents(source.price),cost:cents(p.cost),profit:cents(p.profit),daily:cents(p.daily),days:+p.days||7,
-      shareBp:cents(p.share),rateBp:cents(p.rate),cvrBp:cents(p.cvr),target:cents(p.roi),samples:+p.sample||0,fee:cents(p.fee)}
+      shareBp:cents(p.share),rateBp:cents(source.platform==='tiktok'?p.rate:p.directRate??0),cvrBp:cents(p.cvr),target:cents(p.roi),samples:+p.sample||0,fee:cents(source.platform==='tiktok'?p.directFee??0:p.fee)}
     const valid=keys=>keys.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)
     const commission=v.shareBp===0?0:valid(['price','rateBp','shareBp'])?Number((BigInt(v.price)*BigInt(v.rateBp)*BigInt(v.shareBp)+50000000n)/100000000n):null
     const room=commission!==null&&valid(['price','cost','profit'])?v.price-v.cost-v.profit-commission:null
-    return {v,commission,room,week:valid(['days','daily'])?v.daily*v.days:null,
+    const people=blocks.filter(x=>x.kind==='creator'&&x.terms).map(x=>x.terms)
+    const committed=people.length?window.FCPlan.totals(people,v.price,v.cost):null
+    return {v,commission,room,committed,week:valid(['days','daily'])?v.daily*v.days:null,
       cpc:room>0&&valid(['cvrBp'])?Math.floor(room*v.cvrBp/10000):null,ratio:room>0?v.price/room:null,
-      partnership:valid(['cost','samples','fee'])?v.cost*v.samples+v.fee:null}
+      partnership:committed?committed.upfront:valid(['cost','samples','fee'])?v.cost*v.samples+v.fee:null}
   }
-  return {tabs,label,text,build,merchant,money,identity}
+  return {tabs,label,text,build,merchant,money,identity,heading,reprice}
 })()

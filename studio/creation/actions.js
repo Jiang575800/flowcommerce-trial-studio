@@ -65,7 +65,7 @@ window.FCCreationActions=(()=>{
       s.drafts=s.drafts.filter(v=>v.block!==d.id).concat(saved)
     }
   }
-  const lines=b=>[b.label,...Object.entries(b.fields).filter(([k,v])=>v&&k!=='join').map(([k,v])=>label(k)+'\n'+v)].join('\n\n')
+  const lines=b=>[FCBook.heading(b),...(b.terms?[FCCreationView.termText(b)]:[]),...Object.entries(b.fields).filter(([k,v])=>v&&k!=='join'&&!(k==='title'&&b.kind==='offer'||k==='profile'&&b.kind==='creator')).map(([k,v])=>label(k)+'\n'+v)].join('\n\n')
   async function exportBook(s,report=false){
     const rows=[],picked=report?tabs.slice(7):s.section==='preview'?['copy','gallery','rich','film']:[s.section]
     const editions=new Map(),attachments=new Map()
@@ -73,7 +73,7 @@ window.FCCreationActions=(()=>{
       const source=s.section==='preview'?s.adoptedEditions[s.adopted[section]]||s.head:s.current
       const e=editions.get(source.id)||await send(s,'exports',{revision:source.id})
       editions.set(e.id,e)
-      rows.push(...e.blocks.filter(b=>b.section===section).map(b=>[b,e]))
+      rows.push(...e.blocks.filter(b=>b.section===section&&(s.section!=='preview'||b.id!=='keywords')).map(b=>[b,e]))
     }
     for(const [b] of rows){
       if(!b.mediaLink)continue
@@ -97,11 +97,11 @@ window.FCCreationActions=(()=>{
         content=content.replace(h(file(s,b,e)),()=>data).replace(/ data-fc-layout="[^"]+"/g,'')
       }
       const date=b.date||b.day&&s.source.plan?.calendar?.entries?.find(x=>x.day===b.day)?.date
-      html+='<article><h2>'+h(b.label)+(date?' · '+h(date):'')+'</h2>'+content+'</article>'
+      html+='<article><h2>'+h(FCBook.heading(b))+(date?' · '+h(date):'')+'</h2>'+content+'</article>'
     }
     if(tabs.indexOf(s.section)>=7){
       html+='<article><h2>'+t('预算与利润','Budget & profit')+'</h2>'+h([...s.node.querySelectorAll('.fc-metrics>div,.fc-budget>p')].map(e=>e.innerText).join('\n'))+'</article>'
-      for(const r of s.records)if(r.type!=='budget')html+='<article>'+h(s.current.blocks.find(b=>b.id===r.target)?.label||label(r.target))+' · '+h(FCCreationView.measure(r))+'</article>'
+      for(const r of s.records)if(r.type!=='budget')html+='<article>'+h(FCCreationView.recordLabel(s,r.target))+' · '+h(FCCreationView.measure(r))+'</article>'
       for(const r of s.references)html+='<article>'+h(r.blocks.map(lines).join('\n'))+'</article>'
     }
     download(new Blob([html+'</html>'],{type:'text/html'}),s.key.product+'-'+s.key.platform+'-'+(report?'campaign':s.section)+'.html')
@@ -173,6 +173,21 @@ window.FCCreationActions=(()=>{
       clearTimeout(d.timer);await d.sync
       if(d.conflict&&action!=='branch')throw Error(t('草稿有冲突，请另存为分支','Conflict. Save a new branch.'))
       const idx=select(s,'media')?.value,change={id,fields}
+      if(row.kind==='creator'&&select(s,'chosen')){
+        const terms=structuredClone(row.terms||FCPlan.agreement(s.source.plan||{}, {},s.key.platform==='tiktok'))
+        terms.chosen=select(s,'chosen').checked
+        for(const k of Object.keys(FCCreationView.termNames)){
+          const input=select(s,'personal-'+k)
+          if(!input.reportValidity())return
+          terms.overrides[k]=input.value===''?null:k==='dueDate'?input.value:k==='samples'?Number(input.value):FCPlan.cents(input.value)
+        }
+        if(JSON.stringify(terms)!==JSON.stringify(row.terms)){
+          change.terms=terms
+          const adjusted=FCBook.reprice(s.source,row,terms,fields)
+          change.reviewTerms=adjusted.review
+          change.fields=adjusted.fields
+        }
+      }
       if(select(s,'postDate')&&select(s,'postDate').value!==(row.date||''))change.date=select(s,'postDate').value
       if(select(s,'linked')){
         const [reference,block]=select(s,'linked').value.split('/')
@@ -247,7 +262,7 @@ window.FCCreationActions=(()=>{
       const auth=select(s,'authorized')?.checked
       if(s.plan.reference&&!auth)throw Error(t('请确认图片授权','Confirm rights first'))
       s.plan.operationId??=crypto.randomUUID()
-      await send(s,'jobs',{plan:s.plan.id,authorize:auth,operationId:s.plan.operationId})
+      await send(s,'jobs',{plan:s.plan.id,consent:true,authorize:auth,operationId:s.plan.operationId})
       s.ask=s.plan=null;s.batch=false
       await poll()
     }
@@ -264,8 +279,13 @@ window.FCCreationActions=(()=>{
         if(!field.reportValidity())return
         numbers[k]=field.value===''?null:Math.round(+field.value*(['days','samples'].includes(k)?1:100))
       }
-      await send(s,'records',{record:{type:'budget',target:'current',numbers}})
-      s.budget=false;await refresh(s,revision)
+      const adjustments=s.current.blocks.filter(b=>b.terms&&!b.locked.length).map(b=>{
+        const terms=structuredClone(b.terms)
+        for(const k of ['rateBp','samples','fee'])terms.defaults[k]=numbers[k]
+        return {id:b.id,...FCBook.reprice(s.source,b,terms,b.fields)}
+      })
+      await send(s,'records',{record:{type:'budget',target:'current',numbers},revision,adjustments})
+      s.budget=false;await refresh(s)
     }
     if(action==='record')s.recording=!s.recording
     if(action==='saveRecord'){
