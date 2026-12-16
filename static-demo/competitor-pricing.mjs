@@ -107,7 +107,7 @@ export function mountPricing(panel, {currency, draft, channel, text:t, localMone
   function render() {
     if (!snapshot) return;
     const {unitPrice,unit,unitKey,result,estimated} = snapshot;
-    const simulate = retail=>quickCost(unitPrice,{...draft,retail});
+    const simulate = retail=>quickCost(unitPrice,{...draft,fulfillment:snapshot.fulfillment,retail});
     const cents = rows.map(({input,listed,net,rate,byUnit})=>{
       const raw = byUnit.get(unitKey) || '';
       if (input.value!==raw) input.value=raw;

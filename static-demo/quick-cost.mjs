@@ -1,5 +1,6 @@
 import {costFromUnitPrice, quickCost, quickQuote} from './logic.mjs';
 import {mountPricing} from './competitor-pricing.mjs';
+import {mountLogistics} from './logistics.mjs';
 
 const money = currency => new Intl.NumberFormat('zh-CN', {
   style:'currency', currency, minimumFractionDigits:2, maximumFractionDigits:2,
@@ -21,6 +22,8 @@ export function createCostDraft(project, stored, defaults = {}) {
   draft.manualUnit = String(draft.manualUnit ?? '');
   draft.promotion = stored?.promotion ?? 0;
   draft.selected = stored?.selected ?? '';
+  if (stored?.shipping?.profiles && stored.shipping.selection) draft.shipping = structuredClone(stored.shipping);
+  else if (stored) draft.shipping = {profiles:{},selection:{},legacy:true};
   if (!stored && draft.rebate === '') draft.rebate = '0';
   return draft;
 }
@@ -41,12 +44,14 @@ function metric(key, label) {
   return `<div><dt>${label}</dt><dd data-cost-output="${key}">—</dd></div>`;
 }
 
-export function mountQuickCost(view, {currency, draft, save, next, text = sameText}) {
+export function mountQuickCost(view, {currency, market, draft, save, next, productId, text = sameText}) {
   const localMoney = money(currency);
   const amount = (value, format = yuan) => Number.isFinite(value) ? format.format(value) : text('待填写', 'Enter a value');
   view.innerHTML = `<div class="quick-heading"><h2 id="quick-cost-heading">${text('成本速算', 'Quick cost calculator')}</h2>
     </div>
-    <div class="quick-offer-section"><h3>${text('货源比价', 'Compare supplier quotes')}</h3><div data-cost-quotes role="group" aria-label="${text('选择货源', 'Select a supplier offer')}"></div></div>
+    <div class="quick-offer-section"><h3>${text('货源比价', 'Compare supplier quotes')}</h3><div data-cost-quotes role="group" aria-label="${text('选择货源', 'Select a supplier offer')}"></div>
+      <section class="fc-shipping" data-cost-logistics></section>
+    </div>
     <div class="quick-workspace">
       <div class="quick-controls"><h3>${text('成本核算', 'Cost inputs')}</h3>
         <section class="quick-manual" aria-label="${text('自定单价', 'Custom unit cost')}"><div class="quick-assumption-fields">
@@ -56,6 +61,7 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
         ${slider('retail', text(`售价（${currency}）`, `Selling price (${currency})`), 0.01, 60, 0.01, text)}
         ${slider('qty', text('首批数量（件）', 'First-batch quantity (units)'), 1, 1000, 1, text)}
         ${slider('freight', text('头程＋履约（元/件）', 'Shipping and fulfillment (CNY per unit)'), 0, 60, 0.01, text)}
+        <button type="button" class="fc-shipping-summary" data-shipping-summary></button>
         ${slider('promotion', text('推广预算（元/件）', 'Promotion budget (CNY per unit)'), 0, 60, 0.01, text)}
         <details class="quick-assumptions"><summary>${text('更多假设', 'More assumptions')}</summary><div class="quick-assumption-fields">
           ${assumption('fx', text(`汇率（元/${currency}）`, `Exchange rate (CNY/${currency})`), 0.01)}
@@ -101,6 +107,10 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
   let offers = [];
   let active;
   let pricing, snapshot;
+  const shipping = mountLogistics(view,{draft,productId,text,currency,market,changed() {
+    saved.textContent='';
+    update();
+  }});
   // 每次切换竞品平台仅替换下方面板，使用同一份正在编辑的成本参数。
   view.mountPricing = (panel, channel) => {
     pricing = mountPricing(panel, {currency, draft, channel, text, localMoney, yuan,
@@ -127,8 +137,10 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
     const quantityLabel = text(`首批数量（${unit}）`, `First-batch quantity (${unit})`);
     const freightLabel = text(`头程＋履约（元/${unit}）`, `Shipping and fulfillment (CNY per ${unit})`);
     const {unitPrice, estimated} = quickQuote(active, qty);
-    const result = quickCost(unitPrice, draft);
-    snapshot = {unitPrice, unit:shortUnit, unitKey:active?.unit || '', estimated:estimated || !!active?.estimateNote, result};
+    const fulfillment = shipping.calculate(unit,custom ? draft.manualUnit : active?.id);
+    const result = quickCost(unitPrice, {...draft,fulfillment});
+    shipping.render(result,unitPrice);
+    snapshot = {unitPrice, unit:shortUnit, unitKey:active?.unit || '', estimated:estimated || !!active?.estimateNote, result, fulfillment};
     pricing?.update(snapshot);
     for (const field of fieldInputs) {
       const key = field.dataset.costValue || field.dataset.costRange;
@@ -217,15 +229,17 @@ export function mountQuickCost(view, {currency, draft, save, next, text = sameTe
       update();
     }
     if (button.hasAttribute('data-cost-save')) {
-      const invalid = fieldInputs.find(field => !field.checkValidity());
+      const invalid = fieldInputs.find(field => !field.disabled && !field.checkValidity());
       if (invalid) return invalid.reportValidity();
+      if (!shipping.prepareSave(snapshot?.result)) return;
       saved.textContent = save(draft) ? text('已保存当前商品和市场的试算', 'Estimate saved for this product and market') : text('浏览器无法保存，本页可继续试算', 'Could not save in this browser. You can continue estimating.');
     }
     if (button.hasAttribute('data-cost-next')) next();
   });
 
-  return (list, markup) => {
+  return (list, markup, target) => {
     offers = list;
+    shipping.refresh(target);
     if (cards.markup !== markup) {
       cards.innerHTML = markup;
       cards.markup = markup;
@@ -239,7 +253,7 @@ function costBreakdown(result, text) {
   const {parts, revenue, margin} = result;
   const groups = [
     ['purchase',text('采购', 'Purchasing'),['purchase']],
-    ['freight',text('履约', 'Fulfillment'),['pack','freight','tax','rebate']],
+    ['freight',text('履约', 'Fulfillment'),['pack','freight','tax','rebate','inbound','receiving','storage','dispatch','delivery']],
     ['platform',text('销售费用', 'Selling costs'),['platform','loss','fixed']],
   ].map(([key,label,keys]) => {
     const items = parts.filter(item => keys.includes(item.key));
@@ -261,6 +275,7 @@ function costBreakdown(result, text) {
   const partLabels = {
     purchase:'Purchasing', pack:'Packaging', tax:'Duties and taxes', rebate:'Tax rebate', promotion:'Promotion budget',
     freight:'Shipping and fulfillment', platform:'Platform fee', loss:'After-sales reserve', fixed:'Allocated fixed costs',
+    inbound:'Inbound freight', receiving:'Receiving', storage:'Estimated storage', dispatch:'Pick and pack', delivery:'Delivery',
   };
   const legend = entries => entries.map(({key,label,amount:value}) =>
     `<li><i data-cost-part="${key}" aria-hidden="true"></i><span>${label}</span><strong>${Number.isFinite(value) ? yuan.format(value) : '—'}</strong></li>`).join('');
