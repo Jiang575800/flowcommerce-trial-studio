@@ -397,7 +397,7 @@ function moreSteps(frame) {
     ['current','推广方式','#heading','核对当前商品、平台和推广方式。这里只编辑本地方案，不会投放或扣费。'],
     ['audience','目标受众','[data-f140=audience],#pm-shared-audience','说明主要买家和使用场景，核对本轮推广目标。'],
     ['cost','单件成本','[data-f140=cost],#pm-shared-cost','按同一币种核对实际费用，示例数值只用于试算。'],
-    ['creator','选择合作达人','[data-c140$=".chosen"],.pm-creator','核对受众、分佣、样品和授权范围，演示达人信息仅供参考。'],
+    ['creator','选择合作达人','.cp-picker,.cp-switch,.pm-creator','对比达人主页、粉丝和均播，选择一位达人和拍摄方向，再生成邀约。'],
     ['rights','合作授权','[data-f140=rights]','核对可用渠道、使用期限和素材归属，确认后再自行联系。'],
     ['position','账号定位','[data-f140=position]','明确面向谁、持续分享什么内容。'],
     ['schedule','内容排期','[data-f140="calendar.entries.0.date"]','逐条检查发布时间、制作要求和链接，实际发布后才勾选已发布。'],
