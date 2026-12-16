@@ -136,11 +136,12 @@ window.FCArt=(()=>{
     const copy=blocks('copy'),get=k=>h(copy.find(x=>x.id===k)?.fields.text)
     const am=s.key.platform==='amazon',price=s.source.price,photos=blocks('gallery').filter(b=>file(s,b))
     const edit=(k,b)=>btn('origin','编辑'+FCBook.label(k),k+'/'+(b||''))
-    const issues=[!Number(price)&&'价格',!get('title')&&'标题',!photos.length&&'图片',!get('description')&&'商品描述'].filter(Boolean)
-    const flags=issues.length?'待补充 '+issues.join('、'):''
+    const flags=[!Number(price)&&btn('facts','补充价格'),!get('title')&&btn('origin','补充标题','copy/title'),
+      !photos.length&&btn('origin','补充图片','gallery/'),!get('description')&&btn('origin','补充商品描述','copy/description'),
+      s.pendingCount>0&&btn('tasks',s.pendingCount+' 项待审核未纳入')].filter(Boolean).join(' ')
     return '<div class="fc-line"><h2>详情预览</h2><div class="fc-buttons">'+btn('desktop','电脑','',s.mobile?'':'dark')+
       btn('mobile','手机','',s.mobile?'dark':'')+btn('fullscreen','全屏')+btn('export','下载素材包')+btn('jump','转推广','home','solid')+'</div></div>'+
-      '<p class="fc-sub">已采用内容优先，无采用时使用最新保存稿。 '+h(flags)+(s.pendingCount?' · '+s.pendingCount+' 项待审核未纳入':'')+'</p>'+
+      '<p class="fc-sub">已采用内容优先，无采用时使用最新保存稿。 '+flags+'</p>'+
       '<p hidden class="fc-error" data-fc-error></p><div class="fc-buyer '+(s.mobile?'mobile':'')+'"><div class="fc-cover"><div>'+
       edit('gallery')+photos.map((b,i)=>'<button class="fc-go" data-fc-action="origin" data-key="gallery/'+b.id+'"><img '+(i?'loading="lazy" ':'')+'data-fc-layout="'+b.id+'" src="'+h(file(s,b))+'" alt="'+h(b.label)+'"></button>').join('')+
       '</div><section>'+edit('copy','title')+'<h2>'+get('title')+'</h2>' +attributes(s)+
@@ -149,6 +150,16 @@ window.FCArt=(()=>{
       edit('rich')+slots()+edit('film')+blocks('film').map(b=>FCCreationView.content(s,b,source(s,'film'),true)).join('')+'</div>'
   }
   const time=v=>(Math.round(v*1000)/1000)+'s'
+  function cues(e,b){
+    const rows=e.blocks.filter(v=>v.kind==='shot'),i=rows.indexOf(b)
+    if(i<0)return ''
+    const from=rows.slice(0,i).reduce((n,x)=>n+Number(x.fields.seconds),0)
+    const range=time(from)+' – '+time(from+Number(b.fields.seconds))
+    const original=e.timing?.[b.id]
+    return '<div class="fc-cues"><strong>分镜时间 · '+range+'</strong>'+
+      (original?.beats||[]).map(x=>'<p><time>'+time(from+x.at_ms/1000)+'</time>'+h(x.action)+'</p>').join('')+
+      (original?.cues||[]).map(x=>'<p><time>字幕 '+time(from+x.in_ms/1000)+' – '+time(from+x.out_ms/1000)+'</time>'+h(x.text)+'</p>').join('')+'</div>'
+  }
   function timeline(s,review=false){
     const e=s.current,rows=e.blocks.filter(b=>b.kind==='shot')
     let start=0
@@ -164,9 +175,11 @@ window.FCArt=(()=>{
       items.map(({b,from,to,src},i)=>'<button data-fc-action="'+(review?'seek':'shot')+'" data-key="'+b.id+'" data-at="'+from+'" aria-pressed="'+(review?b.id===s.shot:b===current.b)+'">'+
         (src?'<img src="'+h(src)+'" alt="">':'')+'<b>'+String(i+1).padStart(2,'0')+' · '+time(to-from)+'</b><small>'+h(b.fields.title||b.label)+(b.locked.length?' · 锁定':'')+'</small></button>').join('')+'</nav>'
     if(review)return bar+btn('jump','返回分镜','story')+btn('jump','详情预览','preview')
+    const archive=e.timing?.[b.id]?.same?'/api/creation/v1/'+FCCreation.path(s,'masters/'+e.master)+'#t='+(from+.05)+','+to:''
     return bar+'<div class="fc-board"><aside><small>镜头参考 · '+time(from)+' – '+time(to)+'</small>'+
-      (src?'<img src="'+h(src)+'" alt="当前镜头参考">':'')+'<div class="fc-photos">'+[...new Set([...(b.refs||[]).map(id=>assetUrl(s,id)),...s.source.photos])].map(u=>'<img src="'+h(u)+'" alt="商品参考">').join('')+'</div></aside>'+
+      (archive?'<video preload="metadata" muted controls playsinline src="'+h(archive)+'" aria-label="原成片片段"></video>':
+        src?'<img src="'+h(src)+'" alt="当前镜头参考">':'')+'<div class="fc-photos">'+[...new Set([...(b.refs||[]).map(id=>assetUrl(s,id)),...s.source.photos])].map(u=>'<img src="'+h(u)+'" alt="商品参考">').join('')+'</div></aside>'+
       '<article data-fc-block="'+b.id+'">'+FCCreationView.content(s,b,e)+'</article></div>'
   }
-  return {buyer,attributes,source,styleTools,change,slots,paint,panels,timeline}
+  return {buyer,cues,attributes,source,styleTools,change,slots,paint,panels,timeline}
 })()

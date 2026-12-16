@@ -61,7 +61,8 @@ export function planner(db){
       for(let n=0;n<allowed.length;n+=size){
         const ids=allowed.slice(n,n+size).map(b=>b.id)
         const part={...spec,ids,...key}
-        add({kind:'text',ids,mode:spec.mode,fields:allowed.slice(n,n+size).reduce((sum,x)=>sum+Object.keys(x.fields).length,0),prompt:compileText(rows,snap,part,observations),patch:spec.mode==='edit',
+        const first=spec.mode==='regenerate'&&allowed.slice(n,n+size).every(b=>Object.values(b.fields).every(v=>!v))
+        add({kind:'text',ids,mode:first?'draft':spec.mode,fields:allowed.slice(n,n+size).reduce((sum,x)=>sum+Object.keys(x.fields).length,0),prompt:compileText(rows,snap,part,observations),patch:spec.mode==='edit',
           long:ids.length>3||['calendar','creators','story','ads'].includes(spec.section)})
       }
     }
@@ -72,6 +73,9 @@ export function planner(db){
     const original=db.require('edition',base,owner),rows=structuredClone(spec.parent?db.require('proposal',spec.parent,owner).blocks:original.blocks)
     const proposal={id:job.id,owner,scope,base,spec,state:'pending',created:Date.now(),changed:[],blocks:rows}
     const find=id=>rows.find(b=>b.id===id)
+    if(spec.mode==='image'&&orders.length===1&&orders[0].output?.status==='clarify'){
+      return db.put('proposal',{...proposal,state:'clarify',question:orders[0].output.question})
+    }
     if(spec.mode==='produce'){
       const units=job.units.map(unit=>{
         const order=orders.find(o=>o.unit===unit.fingerprint)
@@ -95,6 +99,7 @@ export function planner(db){
     }else if(spec.mode==='image'){
       for(const o of orders){
         const b=find(o.block)
+        check(o.file,'图片未完成，请核对结果')
         b.asset=o.file;b.baked=false
       }
     }else{

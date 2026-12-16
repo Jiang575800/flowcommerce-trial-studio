@@ -103,10 +103,11 @@ window.FCCreationView=(()=>{
     if(image&&url)media='<img loading="lazy" '+(!b.asset&&s.source.layout?'data-fc-layout="'+h(b.id)+'" ':'')+'src="'+h(url)+'" alt="'+h(b.label)+'">'
     if(b.kind==='film'&&url)media='<video controls playsinline preload="metadata" src="'+h(url)+'"></video>'
     let body=b.terms?'<p class="fc-sub">'+h(termText(b))+'</p>'+(b.reviewTerms?'<p>'+t('条件已更新，请在发送前核对手改稿。','Terms changed. Review edited messages before sending.')+'</p>':''):''
+    if(b.kind==='shot')body+=FCArt.cues(e,b)
     if(b.contact)body+=Object.entries(contactLabels).filter(([key])=>key!=='handle'&&b.contact[key]).map(([k,name])=>'<small>'+h(name)+'</small><p>'+h(b.contact[k])+'</p>').join('')
     if(b.reviewTerms&&!b.terms)body+='<strong>手改稿含经营数字，请对照本版预算与日期核对。</strong>'
     for(const [k,v] of Object.entries(b.fields)){
-      if(!v||k==='join'&&v==='free'||preview&&['prompt','role'].includes(k))continue
+      if(!v||b.kind==='shot'&&(k==='prompt'&&v===b.fields.action||k==='subtitle'&&e.timing?.[b.id]?.cues?.length)||k==='join'&&v==='free'||preview&&['prompt','role'].includes(k))continue
       const duplicate=k==='title'&&b.kind==='offer'||k==='profile'&&b.kind==='creator'
       if(!duplicate)body+='<div class="fc-value">'+(k==='text'||preview&&['gallery','rich','film','copy'].includes(b.kind)?'':'<small>'+h(field(k,v,b))+'</small>')+
         (b.kind==='creator'&&!preview&&!['profile','screen','avoid'].includes(k)?btn('clip',t('复制英文','Copy English'),b.id+'.'+k):'')+passage(k==='join'?t(...joins[v]):v)+'</div>'
@@ -148,7 +149,8 @@ window.FCCreationView=(()=>{
     return '<section class="fc-tint">'+line(t('历史版本','History'),btn('history',t('收起','Close')))+s.editions.map(e=>'<div class="fc-line"><span>'+h(name(s,e))+' · '+h(new Date(e.created).toLocaleString())+
       (e.parent?' · '+h(t('基于 ','From ')+name(s,{id:e.parent})):'')+'</span><div class="fc-buttons">'+btn('view',t('查看','Open'),e.id)+
       (e.id!==s.head.id?btn('restore',t('恢复为新稿','Restore as new'),e.id):'')+
-      (s.section==='film'?btn('compare',t('对比成片','Compare'),e.id):'')+'</div></div>').join('')+'</section>'
+      (s.section==='film'?btn('compare',t('对比成片','Compare'),e.id):'')+
+      (s.section==='copy'&&e.priorSummary?btn('legacy','核对旧版摘要',e.id):'')+'</div><p hidden></p></div>').join('')+'</section>'
   }
   function setup(s){
     const a=s.ask
@@ -157,7 +159,7 @@ window.FCCreationView=(()=>{
     const shots=s.section==='story'&&!a.ids.length
     const media=['produce','vision','image'].includes(a.mode)||a.includeImages
     let html='<section class="fc-tint" data-fc-ask>'+line(target?FCBook.heading(target):label(s.section),btn('cancel',t('取消','Cancel')))
-    if(a.question)html+='<p>'+h(a.question)+'</p>'
+    if(a.question&&!s.proposal)html+='<p>'+h(a.question)+'</p>'
     const required=a.mode==='edit'||a.parent||a.retouch
     if(!['produce','vision'].includes(a.mode))html+='<label>'+t('修改意见','Instructions')+(required?t('（必填）',' (required)'):t('（选填）',' (optional)'))+
       '<textarea name="instruction" rows="2" maxlength="1400" '+(required?'required':'placeholder="'+t(a.mode==='fill'?'留空只补齐缺失内容':'留空将根据已有资料尝试新版本','Use existing materials')+'"')+'>'+h(a.value)+'</textarea></label><small role="alert" data-fc-required></small>'
@@ -237,7 +239,7 @@ window.FCCreationView=(()=>{
         (s.ask?'':btn('answer',t('补充说明','Answer'),p.id,'solid'))+'</section>'
     }
     if(p.state!=='pending')return box+line(t('此任务已处理','Already handled'),btn('dismiss',t('返回原稿','Back')) )+'</section>'
-    const photos=(b,title)=>file(s,b)?'<button class="fc-photo" data-fc-action="zoom"><img alt="'+h(title)+'" src="'+h(file(s,b))+'">'+h(title)+'</button>':''
+    const photos=(b,title)=>file(s,b)?'<button class="fc-review-photo" data-fc-action="zoom"><img alt="'+h(title)+'" src="'+h(file(s,b))+'">'+h(title)+'</button>':''
     const before=[]
     const changes=p.changed.map(id=>{
       const b=p.blocks.find(v=>v.id===id),old=s.current.blocks.find(v=>v.id===id)
@@ -246,7 +248,7 @@ window.FCCreationView=(()=>{
       const pair=['gallery','rich'].includes(b.kind)&&old.asset!==b.asset
       const name=h(FCBook.heading(b))
       if(diff.length)before.push('<h3>'+name+'</h3>'+diff.map(d=>'<small>'+h(field(d.field,null,b))+' · '+countCopy(d.before)+'</small><p>'+h(d.before)+'</p>').join(''))
-      return '<article><h3>'+name+'</h3>'+(pair?'<div class="fc-grid">'+photos(b,t('修改后 · 放大','New · zoom'))+photos(old,t('原图 · 放大','Original · zoom'))+'</div>':'')+
+      return '<article><h3>'+name+'</h3>'+(pair?'<div class="fc-compare-pair">'+photos(b,t('修改后 · 放大','New · zoom'))+photos(old,t('原图 · 放大','Original · zoom'))+'</div>':'')+
         (diff.length?diff.map(d=>'<small>'+h(field(d.field,null,b))+' · '+countCopy(d.value)+' · '+h(d.reason)+'</small><p>'+h(d.value)+'</p>').join(''):
           pair?'':content(s,b,s.current,true))+'</article>'
     }).join('')

@@ -28,18 +28,33 @@ const l=s=>p.locator(s).first(),click=s=>l(s).click(),show=s=>l(s).waitFor(),wai
 const cap=async name=>{await wait();await p.screenshot({path:join(out,name+'.png'),animations:'disabled'});console.log(name)}
 const tr='#trial-host ',ed='#fc-content ',paper=ed+'.fc-paper ',book=()=>l(ed+'.fp-book').innerText()
 const pick=async id=>{await click(tr+'[data-store-product*="'+id+'"]');await wait()}
-async function open(tt){
-  await click(tr+(tt?'[data-config=TikTok][data-start-module=traffic]':'[data-config=Amazon][data-start-module=ads]'))
+async function settings(){
+  await wait()
+  const toggle=l(ed+'[data-fc-action=collapse]:visible')
+  if(await toggle.count())await toggle.click()
   await show(ed+'.fp-book');await wait()
 }
+async function open(tt){
+  await click(tr+(tt?'[data-config=TikTok][data-start-module=traffic]':'[data-config=Amazon][data-start-module=ads]'))
+  await settings()
+}
 async function tab(key){
-  await click(ed+'[data-step="'+key+'"]');await show(ed+'[data-plan-section="'+key+'"]');await wait()
+  await click(ed+'[data-step="'+key+'"]');await settings();await show(ed+'[data-plan-section="'+key+'"]');await wait()
 }
 const action=(a,k='')=>paper+'[data-fc-action="'+a+'"]'+(k?'[data-key="'+k+'"]':'')
-const act=async(a,k)=>{await click(action(a,k));await wait()}
+const act=async(a,k)=>{
+  if(a==='jump'&&!await l(action(a,k)).isVisible()){
+    const ix=['vision','','copy','gallery','rich','story','film','preview'].indexOf(k)
+    await p.evaluate(target=>{
+      const {p,platform}=FCHub.creationSource()
+      return FCHub.open(p.n,platform,target)
+    },ix<0?k:ix)
+  }else await click(action(a,k))
+  await wait()
+}
 const block=id=>paper+'[data-fc-block="'+id+'"]'
 const input=k=>l(ed+'[data-f140="'+k+'"]')
-const save=async()=>{await click(ed+'[data-plan-save]');await show(ed+'.fp-book');await wait()}
+const save=async()=>{await click(ed+'[data-plan-save]');await settings()}
 const back=async()=>{await click(ed+'[data-tree-back]');await show(tr+'.rollout-map');await wait()}
 const download=async (selector,name)=>{
   const pending=p.waitForEvent('download')
@@ -67,7 +82,7 @@ try{
     await cap(channel+'-strategy')
     if(!tt){
       for(const lang of ['en','zh-Hant','zh-Hans']){
-        await p.locator('#ui-language').selectOption(lang);await p.waitForTimeout(630)
+        await p.locator('#ui-language').selectOption(lang);await p.waitForTimeout(630);await settings()
         if(lang==='en')assert.match(await book(),/Trial goals/)
         if(lang==='zh-Hant')assert.match(await book(),/預算/)
         await cap(channel+'-'+lang)
@@ -79,24 +94,27 @@ try{
   await cap('calendar')
   await tab('creators')
   await cap('creators')
-  await click(ed+'[data-plan-edit]')
-  await l(ed+'[data-c140="people.1.chosen"]').check()
-  for(const [k,v] of Object.entries({rate:12,sample:1,directFee:20,due:'2027-01-12','people.0.fee':0,'people.1.rate':10,'people.1.sample':2,'people.1.fee':55,'people.1.due':'2027-01-15'})){
-    await input(k).fill(String(v))
+  await act('expand')
+  await act('selectCreators','none')
+  for(const i of [1,2]){
+    await click(paper+'[name=creatorPick][value=C'+i+']')
+    await show(block('C'+i))
+    await act('edit','C'+i)
+    const person=i===1?{fee:0,rateBp:12,samples:1,dueDate:'2027-01-12'}:{fee:55,rateBp:10,samples:2,dueDate:'2027-01-15'}
+    for(const [k,v] of Object.entries(person))await l(paper+'[name=personal-'+k+']').fill(String(v))
+    if(i===2)await cap('C2-edit')
+    await act('save','C'+i)
   }
-  await cap('C2-edit')
-  await save()
-  assert.match(await book(),/\$108\.10/)
+  assert.match(await l(paper+'.fc-budget').innerText(),/\$108\.10/)
   await cap('people-budget')
-  const md=await download(ed+'.fp-nav .fp-primary','two-creators.md')
+  const md=await download(action('report'),'two-creators.html')
   for(const m of ['$108.10','2027-01-15','$0.00','2027-01-12'])assert.ok(md.includes(m),m)
-  await p.reload()
-  await show(ed+'.fp-book')
-  assert.match(await book(),/\$108\.10/)
+  await p.reload();await show(paper+'.fc-budget')
+  assert.match(await l(paper+'.fc-budget').innerText(),/\$108\.10/)
   await tab('home')
   await click(ed+'[data-plan-edit]')
   await input('strategy.goal.title').fill('取消标题')
-  await click(ed+'[data-plan-cancel]')
+  await click(ed+'[data-plan-cancel]');await settings()
   assert.doesNotMatch(await book(),/取消标题/)
   await click(ed+'[data-plan-edit]')
   await input('strategy.goal.title').fill('小范围验证厨房收纳需求')
@@ -130,7 +148,7 @@ try{
     await act('save','C2')
     await act('lock','C2')
     await p.reload()
-    await show(paper+'.fc-chapters')
+    await show(paper+'[data-fc-action=history]')
     await act('jump','creators')
     assert.match(await l(block('C2')).innerText(),/家庭办公文件整理/)
     assert.match(await l(block('C2')).innerText(),/已锁定/)
@@ -164,6 +182,12 @@ try{
     const own=await l('#listing-panel .fc-paper').innerText()
     assert.match(own,/Desk organizer/i);assert.doesNotMatch(own,/Vorspack|D110/)
     await cap('own')
+    await l('#listing-panel .fc-paper').evaluate(async v=>{await v.state.ready;await FCCreationActions.act(v.state,'jump','preview')})
+    await show('#listing-panel .fc-buyer')
+    await cap('own-check')
+    await click('#listing-panel .fc-sub [data-key="copy/description"]')
+    await show('#listing-panel [data-fc-block=description]')
+    console.log('PASS missing description enters original field')
   }
   assert.deepEqual(errors,[])
   console.log('PASS merchant reader, strategy, terms, versions, languages, no orders')

@@ -311,4 +311,85 @@ test('FC-13: image edit uses original then references, edit instruction and actu
   const prop=await req(p+'proposals/'+job.id)
   a.deepEqual(prop.changed,['G1']);a.ok(prop.blocks[0].asset);a.equal(prop.blocks[1].asset,undefined)
   a.equal((await req(p+'book')).head.blocks[0].asset,undefined)
+  await req(p+'proposals/'+job.id+'/decisions',{})
+  a.equal((await req(p+'book')).head.blocks[0].asset,prop.blocks[0].asset)
+  await req(p+'proposals/'+job.id+'/decisions',{},409)
+})
+
+test('legacy Amazon summary stays readable only in history, TikTok retains its own field',async t=>{
+  const {req,db}=setup(t)
+  const legacy={...blocks[0],id:'highlight',fields:{text:'Historical short phrase'}}
+  for(const platform of ['amazon','tiktok']){
+    const {scope,head}=await req('resolve',{key:{...key,platform},snap,blocks:[...blocks,legacy]})
+    const p='scopes/'+scope+'/',book=await req(p+'book')
+    a.equal(book.head.blocks.some(b=>b.id==='highlight'),platform==='tiktok')
+    a.equal(!!book.editions[0].priorSummary,platform==='amazon')
+    a.equal((await req(p+'legacy-copy/'+head)).value,platform==='amazon'?legacy.fields.text:'')
+    const spec={revision:head,section:'copy',mode:'regenerate',ids:[]}
+    const plan=await req(p+'plans',{spec})
+    a.equal(plan.targets.includes('highlight'),platform==='tiktok')
+    if(platform==='amazon')a.doesNotMatch(JSON.stringify(db.get('plan',plan.id).orders),/Historical short phrase/)
+    a.ok(!plan.targets.includes('B2'))
+    await req(p+'plans',{spec:{...spec,mode:'edit',instruction:'  '}},422)
+    await req(p+'plans',{spec:{...spec,mode:'fill'}},422)
+  }
+  a.equal(db.list('order').length,0)
+})
+test('rich text, missing slots, fresh illustrations and combined plans separate their work before consent',async t=>{
+  const {req,db}=setup(t)
+  const rows=['A1','A2','A3'].map((id,i)=>({id,label:id,kind:'rich',section:'rich',
+    fields:{headline:i?'Title':'',body:i?'A tray':'',prompt:'white'},locked:i===2?['headline','body','prompt']:[]}))
+  const {scope,head}=await req('resolve',{key,snap,blocks:rows}),p='scopes/'+scope+'/'
+  const pic=await sharp({create:{width:80,height:80,channels:3,background:'blue'}}).png().toBuffer()
+  const ref=await req(p+'assets',{bytes:pic.toString('base64')})
+  await req(p+'sources',{revision:head,snap:{...snap,sources:[ref.id]}})
+  const plan=extra=>req(p+'plans',{spec:{revision:head,section:'rich',mode:'regenerate',ids:[],...extra}})
+  const text=await plan({})
+  a.deepEqual(text.targets,['A1','A2']);a.deepEqual(text.images,[])
+  const missing=await plan({mode:'fill',includeImages:true,missingImages:['A1','A3']})
+  a.deepEqual(missing.targets,['A1']);a.deepEqual(missing.images,['A1'])
+  const all=await plan({includeImages:true})
+  a.deepEqual(all.images,['A1','A2']);a.deepEqual(all.targets,['A1','A2'])
+  const photo=await plan({mode:'image',ids:['A1','A2']})
+  a.deepEqual(photo.images,['A1','A2']);a.deepEqual(photo.targets,[])
+  const first=await plan({ids:['A1']})
+  a.equal(db.get('plan',first.id).orders[0].mode,'draft')
+  a.equal(db.list('order').length,0)
+})
+
+test('two photo revisions preserve slot ids and only a failed slot can be submitted again after confirmation',async t=>{
+  const calls=[]
+  const pic=await sharp({create:{width:80,height:80,channels:3,background:'blue'}}).png().toBuffer()
+  const {worker,req,db}=setup(t,{...api,submit:async o=>{
+    calls.push(o.block)
+    if(o.block==='G2'&&calls.filter(x=>x==='G2').length===1)throw Object.assign(Error(),{http:422})
+    return {upstream:'ok-'+o.block}
+  },query:async()=>({url:'fixture'}),download:async()=>pic})
+  const rows=['G2','G1'].map(id=>({id,label:id,section:'gallery',kind:'gallery',fields:{prompt:id}}))
+  const {scope,head}=await req('resolve',{key,snap,blocks:rows}),p='scopes/'+scope+'/'
+  const asset=await req(p+'assets',{bytes:pic.toString('base64')})
+  await req(p+'sources',{revision:head,snap:{...snap,sources:[asset.id]}})
+  const plan=await req(p+'plans',{spec:{section:'gallery',revision:head,mode:'image',ids:['G1','G2']}})
+  a.deepEqual(plan.images,['G2','G1'])
+  const job=await req(p+'jobs',{plan:plan.id,authorize:true})
+  const drain=async()=>{
+    for(let i=0;i<10;i++){
+      for(const o of db.list('order'))if(o.state==='pending')db.put('order',{...o,next:0})
+      const next=worker.claim()
+      if(!next)return
+      await worker.execute(next)
+    }
+    a.fail('queue did not finish')
+  }
+  await drain()
+  const done=db.list('order').find(o=>o.block==='G1')
+  a.equal(db.get('job',job.id).state,'failed');a.ok(done.file)
+  const recover=p+'jobs/'+job.id+'/recover'
+  await req(recover,{},422)
+  await req(recover,{confirm:true});await drain()
+  a.equal(calls.filter(x=>x==='G1').length,1);a.equal(calls.filter(x=>x==='G2').length,2)
+  const proposal=await req(p+'proposals/'+job.id)
+  a.deepEqual(proposal.changed.sort(),['G1','G2'])
+  a.equal(proposal.blocks.find(x=>x.id==='G1').asset,done.file)
+  a.equal((await req(p+'book')).head.id,head)
 })

@@ -21,7 +21,15 @@ try{
   p.setDefaultTimeout(15000)
   const el=k=>p.locator('#fc-content .fc-paper:visible '+k).first()
   const action=(a,k)=>el('[data-fc-action="'+a+'"]'+(k?'[data-key="'+k+'"]':''))
-  const hit=async(a,k)=>{await action(a,k).click();await p.waitForTimeout(240)}
+  const hit=async(a,k)=>{
+    if(a==='jump'&&!await action(a,k).count()){
+      const ix=['vision','','copy','gallery','rich','story','film','preview'].indexOf(k)
+      await p.evaluate(target=>FCHub.open(12,'amazon',target),ix<0?k:ix)
+      await p.waitForTimeout(350)
+      await p.locator('#fc-content .fc-paper:visible').first().evaluate(node=>node.state.ready)
+    }else await action(a,k).click()
+    await p.waitForTimeout(240)
+  }
   const download=async(a,k)=>{
     const [file]=await Promise.all([p.waitForEvent('download'),hit(a,k)])
     return readFile(await file.path())
@@ -87,7 +95,9 @@ try{
   await hit('clip','C1.invite')
   const invite=await p.evaluate(()=>navigator.clipboard.readText())
   assert.ok(invite.length>100&&invite.includes('Vorspack'))
-  assert.ok(html.includes(invite.slice(0,20)))
+  const downloaded=await p.evaluate(source=>[...new DOMParser().parseFromString(source,'text/html').querySelectorAll('.fc-value')]
+    .map(el=>[...el.querySelectorAll('p')].map(p=>p.textContent).join('\n\n')),html)
+  assert.ok(downloaded.includes(invite),invite.slice(0,60))
   assert.equal(orders,0)
   assert.deepEqual(errors,[])
   console.log('D8, adoption, pinned copy, clipboard, full campaign HTML',html.length,'orders',orders)

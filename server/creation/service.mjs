@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {z} from 'zod'
 import {blocks,check,id,requestSchema,revise,scopeSchema,sha,snapshot,uuid,sections} from './domain.mjs'
 import {planner} from './planner.mjs'
-import {masters} from './film.mjs'
+import {archivedTiming,masters} from './film.mjs'
 import {localPublisher} from './access.mjs'
 import {cosPublisher} from './cos.mjs'
 import {serviceKey,verifiedIdentity,originFor} from './config.mjs'
@@ -19,7 +19,7 @@ const records=z.strictObject({type:z.enum(['rights','receipt','budget','review',
   numbers:z.record(id,z.number().int().min(0).max(1000000000).nullable()).default({})})
 const reference=z.strictObject({revision:id,source:id,ids:z.array(id).min(1).max(50)})
 const expose=(e,key)=>({id:e.id,parent:e.parent,changed:e.changed,created:e.created,label:e.label,master:e.master,
-  confirmed:!!e.confirmed,blocks:e.blocks.filter(b=>key.platform!=='amazon'||b.id!=='highlight'),style:e.style,budget:e.budget})
+  timing:archivedTiming(key,e),confirmed:!!e.confirmed,blocks:e.blocks.filter(b=>key.platform!=='amazon'||b.id!=='highlight'),style:e.style,budget:e.budget})
 const conflict='原稿已在其他窗口更新，请刷新或另存为分支'
 function media(buf,mime,req){
   const headers={'Content-Type':mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'}
@@ -238,13 +238,18 @@ export function createService(env=process.env,inject={}){
     if(read){
       switch(action){
         case 'book':return {scope:sid,key:scope.key,snap:scope.snap,head:publicEdition(head),adopted:scope.adopted,
-          editions:list('edition',owner,sid).map(({id,parent,changed,label,created,master})=>({id,parent,changed,label,created,master})),
+          editions:list('edition',owner,sid).map(({id,parent,changed,label,created,master,blocks})=>({id,parent,changed,label,created,master,
+            priorSummary:scope.key.platform==='amazon'&&blocks.some(b=>b.id==='highlight'&&b.fields.text)})),
           drafts:list('draft',owner,sid),records:list('record',owner,sid),references:list('reference',owner,sid).map(r=>{
             const adopted=get('scope',r.source,owner)?.adopted
             return {...r,stale:r.blocks.some(b=>adopted?.[b.section]&&adopted[b.section]!==r.revision)}
           }),capabilities}
         case 'capabilities':return capabilities
         case 'editions':return publicEdition(edition(rid))
+        case 'legacy-copy':{
+          const item=edition(rid)
+          return {value:scope.key.platform==='amazon'?item.blocks.find(b=>b.section==='copy'&&b.id==='highlight')?.fields.text||'':''}
+        }
         case 'jobs':return task(scoped('job',rid))
         case 'proposals':{
           const p=scoped('proposal',rid),chain=history()
@@ -291,10 +296,17 @@ export function createService(env=process.env,inject={}){
         const answering=prior.state==='clarify'
         check(!answering||spec.answer,'请补充说明')
         const source=prior.spec
-        const binary=source.mode==='image'
+        // A historical gallery clarification used a text operation. Its reply must produce a photo.
+        const legacyPhoto=answering&&source.section==='gallery'&&source.mode!=='image'
+        const current=spec.current
+        const binary=source.mode==='image'||legacyPhoto
         check(answering||!['produce','vision'].includes(source.mode),'请回到对应内容进行修改')
         for(const k of Object.keys(spec))delete spec[k]
         Object.assign(spec,source,{parent:prior.id,history:history().context(prior.id)})
+        if(legacyPhoto){
+          check(source.ids.length===1,'请取消这次旧修改，重新指定要修改的图片')
+          Object.assign(spec,{mode:'image',current,retouch:true,field:undefined})
+        }
         if(answering)spec.answer=next
         else Object.assign(spec,{instruction:next,answer:undefined,mode:binary?'image':'edit',
           retouch:binary,includeImages:false,ids:source.ids.length?source.ids:prior.changed})

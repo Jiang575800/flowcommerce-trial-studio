@@ -18,6 +18,21 @@ export function masters(scope){
       fields:{title:s.title,action:s.action,camera:s.camera,seconds:String(s.end-s.start),subtitle:s.caption,voice:'',join:'free',prompt:s.action}}))
   }))
 }
+// Keep archived cue sheets out of editable blocks, generation inputs and visual fingerprints.
+export function archivedTiming(scope,edition){
+  if(!edition.master||!masters(scope).some(v=>v.version===edition.master))return
+  const {film,source_storyboard:source}=versions.find(v=>v.version===edition.master)
+  const board=edition.blocks.filter(b=>b.kind==='shot')
+  const matches=board.length===film.shots.length&&board.every((b,i)=>b.id===film.shots[i].shot_id&&
+    Math.round(+b.fields.seconds*1000)===source.shots[i].duration_ms)
+  if(!matches)return
+  return Object.fromEntries(board.map((b,i)=>{
+    const original=film.shots[i],shot=source.shots[i]
+    const same=b.fields.action===original.action&&b.fields.camera===original.camera&&b.fields.prompt===original.action&&!b.refs.length
+    const cues=b.fields.subtitle===original.caption?source.subtitles.filter(x=>x.shot_id===b.id):[]
+    return [b.id,{beats:same?shot.beats:[],cues,same}]
+  }))
+}
 export function planFilm(rows,snap,asset,previous=[],archive,force=false){
   const board=rows.filter(b=>b.kind==='shot'),ratio=snap.ratio
   check(board.length&&board.every(b=>b.fields.action||b.fields.prompt),'请先完善并确认分镜')

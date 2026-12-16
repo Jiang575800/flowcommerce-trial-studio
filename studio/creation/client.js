@@ -87,17 +87,33 @@ window.FCCreation=(()=>{
     if(document.body&&!taskPanel.isConnected)document.body.append(taskPanel)
     taskButton.textContent=t('生成任务','Tasks')+(latest.some(j=>!j.read&&j.ended)?' •':'')
   }
+  let transcript=null
   function taskList(){
+    if(transcript){
+      const lines=transcript.map((turn,i)=>'<article><b>'+t('第 '+(i+1)+' 轮','Round '+(i+1))+'</b>'+
+        (turn.answer?'<p>补充说明 · '+h(turn.answer)+'</p>':'<p>修改意见 · '+h(turn.instruction)+'</p>')+
+        (turn.question?'<p>追问 · '+h(turn.question)+'</p>':'')+'</article>').join('')
+      taskPanel.innerHTML='<div class="fc-line"><h2>修改记录</h2>'+btn('list','返回任务')+'</div>'+lines
+      return
+    }
     taskPanel.innerHTML='<div class="fc-line"><h2>'+t('生成任务','Tasks')+'</h2>'+btn('close',t('关闭','Close'))+'</div>'+
       (latest.filter(j=>!['answered','archived'].includes(j.proposal)).map(j=>'<article><b>'+h(j.name)+'</b><p>'+h(j.key.platform==='amazon'?'Amazon':'TikTok Shop')+' · '+label(j.section)+' · <span data-fc-clock="'+j.id+'">'+h(progress(j))+'</span></p>'+
+        (j.proposal?btn('transcript','修改记录',j.id):'')+
         (closed(j)&&!j.edition?'':btn('visit',t('查看结果','View result'),j.id,'solid'))+
         (['failed','post_failed'].includes(j.state)?btn('recover',j.missing?t('确认只补缺失内容','Confirm missing items'):t('继续处理','Resume'),j.id):'')+'</article>').join('')||'<p>'+t('暂无生成任务','No tasks yet')+'</p>')
   }
-  taskButton.onclick=()=>{taskList();taskPanel.showModal();poll()}
+  taskButton.onclick=()=>{transcript=null;taskList();taskPanel.showModal();poll()}
   taskPanel.onclick=async ev=>{
     const b=ev.target.closest('button');if(!b)return
     const job=latest.find(j=>j.id===b.dataset.key)
     try{
+      if(b.dataset.fcAction==='list'){transcript=null;taskList();return}
+      if(b.dataset.fcAction==='transcript'&&job){
+        const turn=++serial
+        const proposal=await send(job,'proposals/'+job.id)
+        if(turn===serial&&taskPanel.open){transcript=proposal.history;taskList()}
+        return
+      }
       if(b.dataset.fcAction==='recover'){
         b.disabled=true
         await send(job,'jobs/'+job.id+'/recover',{confirm:!!job.missing,consent:!!job.missing})

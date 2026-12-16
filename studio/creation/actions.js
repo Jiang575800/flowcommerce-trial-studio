@@ -171,6 +171,13 @@ window.FCCreationActions=(()=>{
       for(const el of s.node.querySelectorAll('.fc-strip button'))el.setAttribute('aria-pressed',String(el===b))
       return
     }
+    if(action==='facts'){
+      if(document.fullscreenElement)await document.exitFullscreen()
+      if(!s.source.merchant)return FCHub.open(s.source.p.n,s.key.platform,0)
+      const entry=document.querySelector('#listing-panel .listing-tabs [data-tab=facts]')
+      if(entry&&!entry.closest('[hidden]'))return entry.click()
+      return Integration.show('fc-listing','flow')
+    }
     if(action==='origin'){
       const [section,key]=id.split('/')
       if(document.fullscreenElement)await document.exitFullscreen()
@@ -276,6 +283,12 @@ window.FCCreationActions=(()=>{
     if(action==='up'||action==='down')return persist(s,{id,operation:'move',direction:action==='up'?-1:1})
     if(['remove','insert'].includes(action))return persist(s,{id,operation:action})
     if(action==='lock')return persist(s,{id,operation:'lock',locked:row.locked.length?[]:Object.keys(row.fields)})
+    if(action==='legacy'){
+      const box=b.closest('.fc-line').querySelector('p')
+      if(box.hidden)box.textContent=(await send(s,'legacy-copy/'+id)).value
+      box.hidden=!box.hidden
+      return
+    }
     if(action==='history'){s.history=!s.history;s.expanded=true;s.compare=null;await refresh(s,revision)}
     if(action==='view'){s.editor=s.plan=s.ask=s.styling=null;s.history=false;s.compare=null;s.proposal=null;await refresh(s,id)}
     if(action==='compare')s.compare=await send(s,'editions/'+id)
@@ -320,8 +333,9 @@ window.FCCreationActions=(()=>{
       if(action==='images'&&!ids.length)throw Error(t('请选择图片','Select images'))
       const mode=action==='ask'?id:['regen','wholeRich'].includes(action)?'regenerate':['retouch','image','images','allPictures'].includes(action)?'image':'edit'
       const draft=['fc-opinion',s.scope,revision,s.section,action,id||ids.join(','),p?.id].join(':')
-      const type=p?.spec.mode==='image'?'image':mode
-      s.ask={ids:p?p.spec.ids:ids,mode:type,retouch:action==='retouch'||action==='continue'&&type==='image',
+      const legacyPhoto=action==='answer'&&p.spec.section==='gallery'&&p.spec.mode!=='image'
+      const type=p?.spec.mode==='image'||legacyPhoto?'image':mode
+      s.ask={ids:p?p.spec.ids:ids,mode:type,legacyPhoto,retouch:legacyPhoto||action==='retouch'||action==='continue'&&type==='image',
         includeImages:action==='wholeRich'||s.section==='rich'&&mode==='fill',draft,value:sessionStorage.getItem(draft)||'',
         parent:p?.id,question:p?.state==='clarify'?p.question:null,continuing:action==='continue'}
       if(!p&&s.section==='creators'&&!s.ask.ids.length){
@@ -329,7 +343,7 @@ window.FCCreationActions=(()=>{
         if(!s.ask.ids.length){s.ask=null;throw Error('请先选择合作对象')}
       }
       if(action==='allPictures'||action==='wholeRich')s.ask.ids=s.current.blocks.filter(x=>x.section===s.section&&!x.locked.length).map(x=>x.id)
-      if(action==='answer')s.ask.mode=p.spec.mode
+      if(action==='answer'&&!legacyPhoto)s.ask.mode=p.spec.mode
       if(!p)s.proposal=null
       s.expanded=true;s.history=false;s.plan=s.editor=null
       draw(s);FCCreation.focus(s,'[data-fc-ask]');return
@@ -348,7 +362,7 @@ window.FCCreationActions=(()=>{
       const spec={revision,mode:a.mode,ids:shots.length?shots:a.ids,section:s.section,field:select(s,'field')?.value||undefined,instruction:prompt,
         reuse:!select(s,'force')?.checked}
       if(a.parent)Object.assign(spec,{answer:a.question?prompt:undefined,parent:a.parent})
-      if(a.retouch&&!a.parent){
+      if(a.retouch&&(!a.parent||a.legacyPhoto)){
         spec.retouch=true;spec.current={}
         for(const k of spec.ids){
           const original=target(s,k)
