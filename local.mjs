@@ -1,3 +1,5 @@
+import {createCloudbaseGateway} from './server/cloudbase-gateway.mjs';
+import {originFor} from './server/creation/config.mjs';
 import {service} from './server/creation/service.mjs';
 import {createListingAssets} from './server/listing-assets.mjs';
 import {gzipSync} from 'node:zlib';
@@ -37,7 +39,8 @@ const studioAsset = createStudioAssets();
 const creation = service(process.env);
 const serveVideo = createVideoHttpHandler();
 const port = Number(process.env.PORT || 43220);
-const host = process.env.FLOW_LISTEN_HOST || '127.0.0.1';
+const gateway = process.env.FC_RUNTIME === 'gateway';
+const host = gateway ? '127.0.0.1' : process.env.FLOW_LISTEN_HOST || '127.0.0.1';
 
 function receiveBody(req, signal, limit) {
   return new Promise((resolve,reject)=>{
@@ -57,6 +60,12 @@ function receiveBody(req, signal, limit) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (gateway && req.url?.startsWith('/api/video-generation/') && !['GET','HEAD'].includes(req.method)) {
+    req.resume();
+    res.writeHead(403, {'Content-Type':'application/json'});
+    res.end(JSON.stringify({error:'请在工作台的创作与版本中操作。'}));
+    return;
+  }
   if (await serveVideo(req, res)) return;
   let requestPath;
   try {requestPath=new URL(req.url, 'http://127.0.0.1').pathname;}
@@ -129,4 +138,20 @@ const server = http.createServer(async (req, res) => {
   } finally {if(deadline) clearTimeout(deadline);}
 });
 
-server.listen(port, host, () => console.log(`http://${host}:${server.address().port}`));
+let ingress;
+server.listen(gateway ? 0 : port, host, () => {
+  if (!gateway) return console.log(`http://${host}:${server.address().port}`);
+  ingress = createCloudbaseGateway({
+    internalPort: server.address().port, publicOrigin: originFor(process.env),
+    business: process.env.FC_MODE === 'business', readiness: creation.readiness
+  });
+  ingress.listen(port, '0.0.0.0', () => console.log('FlowCommerce started on port', port));
+});
+
+async function shutdown() {
+  if (ingress) ingress.close();
+  server.close();
+  await creation.close();
+}
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);

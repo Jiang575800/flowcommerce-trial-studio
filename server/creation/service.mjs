@@ -6,6 +6,8 @@ import {blocks,check,id,requestSchema,revise,scopeSchema,sha,snapshot,uuid,secti
 import {planner} from './planner.mjs'
 import {masters} from './film.mjs'
 import {localPublisher} from './access.mjs'
+import {cosPublisher} from './cos.mjs'
+import {serviceKey,verifiedIdentity,originFor} from './config.mjs'
 import {provider,jpeg} from './provider.mjs'
 import {store} from './store.mjs'
 import {queue,limits,estimate,grantWindow} from './queue.mjs'
@@ -16,7 +18,7 @@ const records=z.strictObject({type:z.enum(['rights','receipt','budget','review',
   numbers:z.record(id,z.number().int().min(0).max(1000000000).nullable()).default({})})
 const reference=z.strictObject({revision:id,source:id,ids:z.array(id).min(1).max(50)})
 const publicEdition=e=>({id:e.id,parent:e.parent,changed:e.changed,created:e.created,label:e.label,master:e.master,
-  confirmed:!!e.confirmed,blocks:e.blocks})
+  confirmed:!!e.confirmed,blocks:e.blocks,budget:e.budget})
 const conflict='原稿已在其他窗口更新，请刷新或另存为分支'
 function media(buf,mime,req){
   const headers={'Content-Type':mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'}
@@ -29,13 +31,30 @@ function media(buf,mime,req){
 }
 export function createService(env=process.env,inject={}){
   const db=store(env.FC_CREATION_DIR||join(process.cwd(),'.demo-data','creation'))
-  const key=env.FLOW_PUBLIC_STATIC_DEMO!=='1'&&(!env.FLOW_LISTEN_HOST||env.FLOW_LISTEN_HOST==='127.0.0.1')&&(env.NIGUANG_API_KEY||env.NG_API_KEY)
-  const publisher=inject.publisher||localPublisher(env.NGROK_AUTHTOKEN)
-  const api=inject.api||provider(key)
+  const gateway=env.FC_RUNTIME==='gateway'
+  const preview=env.FLOW_PUBLIC_STATIC_DEMO==='1'||(env.NODE_ENV==='production'&&!gateway)||(gateway&&env.FC_MODE!=='business')
+  const local=!env.FLOW_LISTEN_HOST||env.FLOW_LISTEN_HOST==='127.0.0.1'
+  const identity=env.FC_IDENTITY_SECRET
+  const origin=gateway&&originFor(env)
+  const configured=!preview&&(gateway?!!(origin&&identity&&Buffer.byteLength(identity)>=32):local)
+  const key=configured?serviceKey(env):''
+  const storage=env.FC_REF_STORAGE||(gateway?'none':'ngrok')
+  const video=!!(inject.publisher||storage==='cos'&&configured||!gateway&&storage==='ngrok'&&env.NGROK_AUTHTOKEN)
+  const publisher=inject.publisher||(storage==='cos'&&configured?cosPublisher(env,db):
+    video?localPublisher(env.NGROK_AUTHTOKEN):{close(){}})
+  const api=inject.api||provider(key,fetch,local&&!gateway&&env.FC_LOCAL_COS_PROXY==='1')
   const {get,list,put}=db,{plan,finish}=planner(db),cap=limits(env)
-  const worker=queue(db,api,publisher,finish,cap,sha(key||'offline'))
-  const budget=Math.floor(Number(env.FC_CREATION_BUDGET_CNY||10)*1000000)
+  const budget=Math.floor(Number(env.FC_CREATION_BUDGET_CNY??(gateway?0:10))*1000000)
+  const enabled=!!(configured&&(key||inject.api)&&Number.isSafeInteger(budget)&&budget>0)
+  const worker=queue(db,api,publisher,finish,cap,sha(key||'offline'),{budget,enabled})
   if(!inject.manual)worker.start()
+  function readiness(){
+    try{
+      const healthy=worker.healthy()&&db.writable()
+      const storageOK=storage==='none'||storage==='cos'&&video&&(!publisher.valid||publisher.valid())
+      return !!(healthy&&(!gateway||preview||enabled&&storageOK))
+    }catch{return false}
+  }
   function derive(scope,base,rows,label,extras={},activate=true){
     const changed=rows.filter((b,i)=>sha(b)!==sha(base.blocks.find(x=>x.id===b.id)||{})||base.blocks[i]?.id!==b.id).map(b=>b.id)
     for(const b of base.blocks)if(!rows.some(x=>x.id===b.id))changed.push(b.id)
@@ -45,19 +64,104 @@ export function createService(env=process.env,inject={}){
     if(activate)put('scope',{...scope,head:edition.id})
     return edition
   }
+  // Compare against the last saved layout, never against today's generated text.
+  // A manual change (including a blank), a lock, an adoption or a linked asset
+  // must remain attached to its own edition when a merchant edits the layout.
+  const layoutBlock=b=>['offer','creator','post','copy'].includes(b.kind)
+  function syncLayout(base,previous,incoming){
+    return base.blocks.map(b=>{
+      if(!layoutBlock(b)||b.locked.length||b.mediaLink)return b
+      const prev=previous.find(p=>p.id===b.id),next=incoming.find(n=>n.id===b.id)
+      if(!prev||!next||prev.kind!==b.kind||next.kind!==b.kind||next.section!==b.section)return b
+      const row=structuredClone(b)
+      const sameTerms=sha(b.terms||{})===sha(prev.terms||{})
+      for(const [k,v] of Object.entries(next.fields)){
+        if(b.fields[k]!==prev.fields[k]||b.locked.includes(k)||!Object.hasOwn(b.fields,k))continue
+        if(!sameTerms&&b.kind==='creator'&&!['profile','screen','avoid'].includes(k))continue
+        row.fields[k]=v
+      }
+      if(next.terms&&sameTerms){
+        if(sha(next.terms)!==sha(b.terms||{})&&Object.keys(next.fields).some(k=>
+          !['profile','screen','avoid'].includes(k)&&row.fields[k]!==next.fields[k]))row.reviewTerms=true
+        row.terms=next.terms
+        row.manual=next.manual
+      }
+      return row
+    })
+  }
   function resolve(owner,input){
     const key=scopeSchema.parse(input.key),sid=sha([owner,key]),snap=snapshot.parse(input.snap)
     let scope=get('scope',sid,owner)
-    if(scope)return {scope:sid,head:scope.head,source:sha(scope.snap)}
+    const editedAt=z.number().int().nonnegative().max(Date.now()+60000).optional().parse(input.editedAt)||0
+    const copyAt=z.number().int().nonnegative().max(Date.now()+60000).optional().parse(input.copyAt)||0
+    const budget=input.budget?records.parse({type:'budget',target:'current',numbers:input.budget}).numbers:undefined
+    if(budget)check(Object.entries(budget).every(([k,v])=>['price','cost','profit','daily','days','shareBp','rateBp','cvrBp','target','samples','fee'].includes(k)&&
+      (!k.endsWith('Bp')||v<=10000)))
+    if(scope){
+      const base=get('edition',scope.head,owner)
+      const legacy=!scope.grouped&&input.legacy?.length===4&&base.blocks.some(b=>b.id==='home-0'&&b.label==='购买决策')&&
+        !base.blocks.some(b=>b.id.startsWith('strategy-'))
+      const saved=editedAt>(scope.editedAt||0),copySaved=copyAt>(scope.copyAt||0)
+      if((legacy||saved||copySaved)&&!list('draft',owner,sid).some(d=>Object.keys(d.fields).length)&&
+        !list('job',owner,sid).some(j=>!j.ended||get('proposal',j.proposal)?.state==='pending')){
+        const updating=b=>b.kind==='copy'?copySaved:legacy||saved
+        const incoming=blocks.parse(input.blocks).filter(b=>layoutBlock(b)&&updating(b))
+        check(incoming.every(b=>!b.asset&&!b.refs.length&&!b.mediaLink))
+        const initial=scope.layout||list('edition',owner,sid).find(e=>!e.parent)?.blocks||[]
+        let rows=base.blocks
+        if(legacy){
+          const keys=['strategy-goal','home-0','strategy-channel','strategy-budget','strategy-review']
+          const home=keys.map(id=>incoming.find(b=>b.id===id&&b.kind==='offer'&&b.section==='home'))
+          const older=base.blocks.filter(b=>b.section==='home'&&/^home-[0-3]$/.test(b.id))
+          if(home.every(Boolean)&&older.length===4){
+            const patches=new Map()
+            rows=[]
+            for(const b of base.blocks){
+              if(!older.includes(b)){rows.push(b);continue}
+              const old=input.legacy.find(x=>x.id===b.id)?.fields
+              const pristine=!b.locked.length&&!b.mediaLink&&old&&Object.keys(b.fields).every(k=>old[k]===b.fields[k])
+              if(b.id==='home-0'){
+                rows.push(...home.map(f=>f.id===b.id&&!pristine?{...b,fields:{...b.fields,
+                  title:!b.locked.includes('title')&&b.fields.title===old?.title?f.fields.title:b.fields.title}}:f))
+                continue
+              }
+              const ref='ads-'+(4+Number(b.id.slice(-1)))
+              const opener=base.blocks.find(r=>r.id===ref)
+              const shared=key.platform==='tiktok'&&pristine&&opener&&!opener.locked.length&&
+                opener.fields.body&&b.fields.body.startsWith(opener.fields.body)&&opener.fields.evidence===b.fields.evidence
+              if(shared){
+                if(!opener.fields.next.includes(b.fields.next))patches.set(ref,opener.fields.next+' '+b.fields.next)
+              }else rows.push({...b,section:'ads'})
+            }
+            rows=rows.map(b=>patches.has(b.id)?{...b,fields:{...b.fields,next:patches.get(b.id)}}:b)
+            for(const b of incoming)if(b.id.startsWith('guide-')&&!rows.some(r=>r.id===b.id))rows.push(b)
+            rows=rows.map(b=>{
+              const v=incoming.find(n=>n.id===b.id)
+              return b.kind==='creator'&&!b.terms&&!b.locked.length&&v?.terms?{...b,terms:v.terms,reviewTerms:true}:b
+            })
+          }
+        }
+        if(copySaved||saved)rows=syncLayout({...base,blocks:rows},initial,incoming.filter(b=>!legacy||b.kind==='copy'))
+        const newBudget=saved&&budget&&(!base.budget||sha(base.budget)===scope.layoutBudget)?budget:base.budget
+        scope={...scope,grouped:legacy||scope.grouped,editedAt:Math.max(editedAt,scope.editedAt||0),copyAt:Math.max(copyAt,scope.copyAt||0),
+          layout:[...initial.filter(b=>layoutBlock(b)&&!updating(b)),...incoming],layoutBudget:saved?sha(budget||{}):scope.layoutBudget}
+        if(sha(rows)!==sha(base.blocks)||sha(newBudget||{})!==sha(base.budget||{})){
+          const label=legacy?'整理推广策略':base.parent&&!['同步推广设置','同步上架文案'].includes(base.label)?'同步修改':copySaved?'同步上架文案':'同步推广设置'
+          const next=derive(scope,base,blocks.parse(rows),label,{budget:newBudget})
+          scope={...scope,head:next.id}
+        }else put('scope',scope)
+      }
+      return {scope:sid,head:scope.head,source:sha(scope.snap)}
+    }
     const seed=blocks.parse(input.blocks)
-    for(const b of seed)check(!b.asset&&!b.refs.length,'请先登记素材')
+    for(const b of seed)check(!b.asset&&!b.refs.length&&!b.mediaLink,'请先登记素材')
     check(!snap.sources.length)
-    scope={owner,id:sid,key,snap,adopted:{},archived:!!input.archived}
+    scope={owner,id:sid,key,snap,editedAt,copyAt,layoutBudget:sha(budget||{}),adopted:{},archived:!!input.archived}
     const originals=masters(key)
     let base={blocks:[]}
     for(const cut of originals.length?originals:[null]){
       const rows=cut?blocks.parse([...seed.filter(b=>b.kind!=='shot'),...cut.shots]):seed
-      base=derive(scope,base,rows,cut?.version||'初稿',{master:cut?.version},false)
+      base=derive(scope,base,rows,cut?.version||'初稿',{master:cut?.version,budget},false)
       if(cut)base=put('edition',{...base,changed:cut.version==='V2'?['S5']:[],confirmed:sha(cut.shots)})
       if(!scope.head)scope.head=base.id
     }
@@ -71,10 +175,21 @@ export function createService(env=process.env,inject={}){
       state:unavailable?'unknown':job.state,started:job.started,ended:job.ended,eta:job.eta,read:job.read,proposal:result?.state,
       missing:job.state==='failed'&&worker.ordersFor(job).some(o=>['failed','held','invalid'].includes(o.state))}
   }
-  async function route(req,url,owner,input,paid){
+  async function route(req,url,owner,input,paid,authorized=paid){
     const path=url.pathname.slice('/api/creation/v1/'.length).split('/')
     const [area,sid,action,rid,action2]=path,read=['GET','HEAD'].includes(req.method)
     const once=fn=>db.once(owner,input.operationId,[url.pathname,input],fn)
+    if(area==='status'&&read){
+      check(!preview&&authorized,'请由已授权账号核对服务',403)
+      const missing=[]
+      if(!key&&!inject.api)missing.push('generation')
+      if(!Number.isSafeInteger(budget)||budget<=0)missing.push('budget')
+      if(gateway&&!origin)missing.push('origin')
+      let media=video
+      try{if(storage==='cos'&&publisher.valid)media=publisher.valid()}catch{media=false}
+      if(gateway&&storage!=='none'&&(storage!=='cos'||!media))missing.push('reference')
+      return {ready:readiness(),generation:paid,video:paid&&media,worker:worker.healthy(),...(missing.length?{missing}:{})}
+    }
     if(area==='tasks'){
       if(read)return {tasks:list('job',owner).map(task)}
       check(action==='read')
@@ -98,7 +213,6 @@ export function createService(env=process.env,inject={}){
     }
     const asset=id=>db.asset(owner,scope.key.product,id)
     const edition=id=>scoped('edition',id),head=edition(scope.head)
-    const video=!!(inject.publisher||env.NGROK_AUTHTOKEN)
     const capabilities={ai:paid,video:paid&&video}
     if(read){
       switch(action){
@@ -151,7 +265,7 @@ export function createService(env=process.env,inject={}){
         Object.assign(spec,p.spec,{answer:spec.answer,parent:p.id})
       }
       const base=edition(spec.revision),result=plan(scope,base,spec)
-      if(publisher.maxTtl)check(result.orders.every(o=>o.kind!=='video'||grantWindow(o,list('timing'))<publisher.maxTtl),
+      if(publisher.maxTtl)check(result.orders.every(o=>o.kind!=='video'||grantWindow(o,list('timing'))+120000<=publisher.maxTtl),
         '参考图有效期不足，请缩短连续镜头或使用更长的授权期限')
       check(!result.orders.length||paid,'暂未配置生成服务，仍可编辑与导出',503)
       check(video||!result.orders.some(o=>o.kind==='video'),'请先配置参考图访问服务')
@@ -170,7 +284,11 @@ export function createService(env=process.env,inject={}){
       const row=recovery?scoped('job',rid):scoped('plan',input.plan)
       const needs=recovery?input.confirm:row.orders.length
       check(!needs||paid,'生成服务暂不可用',503)
-      const account=needs?await api.account():emptyAccount
+      check(!needs||(!gateway&&inject.api&&!key)||input.consent===true,'请确认本次生成',403)
+      let account=emptyAccount
+      if(needs)try{account=await api.account()}catch(e){
+        check(false,e.http===429?'服务繁忙，尚未提交，请稍后再确认':'暂时无法核对生成权限，尚未提交',e.http===429?429:503)
+      }
       return once(()=>{
         if(recovery){
           check(row.account===sha(key||'offline'),'请使用原任务的服务配置',409)
@@ -217,6 +335,18 @@ export function createService(env=process.env,inject={}){
         check(['current','ads','calendar','creators'].includes(record.target)||head.blocks.some(b=>b.id===record.target),'请选择本方案的内容')
         if(record.type==='budget'){
           check(Object.keys(record.numbers).every(k=>['price','cost','profit','daily','days','shareBp','rateBp','cvrBp','target','samples','fee'].includes(k)))
+          if(input.adjustments){
+            validHead()
+            const next=structuredClone(head.blocks)
+            for(const item of input.adjustments){
+              const b=next.find(x=>x.id===item.id)
+              check(b?.terms&&!b.locked.length)
+              for(const k of ['rateBp','samples','fee'])b.terms.defaults[k]=record.numbers[k]
+              for(const k of ['invite','brief','confirm','noReply','dispatch','delivery','renew'])if(Object.hasOwn(item.fields,k)&&k in b.fields)b.fields[k]=item.fields[k]
+              b.reviewTerms=!!item.review
+            }
+            derive(scope,head,blocks.parse(next),'调整合作预算',{budget:record.numbers})
+          }
           check(record.numbers.days==null||record.numbers.days>=1&&record.numbers.days<=365,'预算周期应为 1 至 365 天')
         }
         check(!Object.entries(record.numbers).some(([k,v])=>/Bp$/.test(k)&&v>10000))
@@ -282,7 +412,7 @@ export function createService(env=process.env,inject={}){
       }
       if(action==='restore'){
         const e=edition(input.from)
-        return {id:derive(scope,head,e.blocks,'恢复历史',{master:e.master,units:e.units||[],confirmed:e.confirmed,originalSource:e.originalSource}).id}
+        return {id:derive(scope,head,e.blocks,'恢复历史',{budget:e.budget,master:e.master,units:e.units||[],confirmed:e.confirmed,originalSource:e.originalSource}).id}
       }
       if(action==='confirm'){
         const shots=base.blocks.filter(b=>b.kind==='shot')
@@ -299,13 +429,21 @@ export function createService(env=process.env,inject={}){
       const write=!['GET','HEAD'].includes(req.method)
       check(!write||['POST','PUT'].includes(req.method)&&req.headers.get('content-type')?.startsWith('application/json')&&
         (!req.headers.get('origin')||req.headers.get('origin')===url.origin)&&req.headers.get('sec-fetch-site')!=='cross-site','请在本工作台内操作',403)
+      if(gateway&&!preview){
+        const who=verifiedIdentity(req,identity)
+        check(who,'请登录已授权的工作台',401)
+        check(!write||who.write,'当前账号无编辑权限',403)
+        const owner=sha(['gateway',who.tenant,who.subject])
+        const result=await route(req,url,owner,write?await req.json():{},!!(who.spend&&who.write&&enabled),who.spend&&who.write)
+        return result instanceof Response?result:Response.json(result,{headers})
+      }
       let session=req.headers.get('cookie')?.match(/(?:^|;\s*)fc_workspace=([0-9a-f]{64})(?:;|$)/)?.[1]
       if(!session){
         session=randomBytes(32).toString('hex')
-        headers['Set-Cookie']='fc_workspace='+session+'; Path=/api/creation/; HttpOnly; SameSite=Strict; Max-Age=31536000'+(url.protocol==='https:'?'; Secure':'')
+        headers['Set-Cookie']='fc_workspace='+session+'; Path=/api/creation/; HttpOnly; SameSite=Strict; Max-Age=31536000'+(gateway||url.protocol==='https:'?'; Secure':'')
       }
       const local=['127.0.0.1','localhost','[::1]'].includes(url.hostname)
-      const paid=!!(key||inject.api)&&env.FLOW_PUBLIC_STATIC_DEMO!=='1'&&local&&(!env.FLOW_LISTEN_HOST||env.FLOW_LISTEN_HOST==='127.0.0.1')
+      const paid=enabled&&local&&!gateway
       const result=await route(req,url,sha(session),write?await req.json():{},paid)
       if(result instanceof Response)return result
       return Response.json(result,{headers})
@@ -314,7 +452,7 @@ export function createService(env=process.env,inject={}){
       return Response.json({error:e.public?e.message:bad?'内容格式不符合要求，请检查字段':'服务暂不可用，请保留原稿稍后再试'},{status:e.public?e.status:bad?422:503,headers})
     }
   }
-  return {handle,db,worker,async close(){await worker.close();db.close()}}
+  return {handle,db,worker,readiness,async close(){await worker.close();db.close()}}
 }
 let instance
 export function service(env,dependencies){return instance??=createService(env,dependencies)}

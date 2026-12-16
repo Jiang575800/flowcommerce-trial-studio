@@ -17,7 +17,7 @@ export async function openEndpoint(local,token) {
 
 // A production adapter supplies grant(images, ttl) -> {urls,expires,release}.
 // Only already-authorized in-memory JPEGs can be looked up by the short-lived capability.
-export function localPublisher(token,open=openEndpoint,verify=fetch) {
+export function localPublisher(token,open=openEndpoint,verify=fetch,observe=()=>{}) {
   let server,endpoint,serial=Promise.resolve()
   const images=new Map()
   const exclusive=fn=>{
@@ -30,6 +30,7 @@ export function localPublisher(token,open=openEndpoint,verify=fetch) {
     server?.close();server?.closeAllConnections()
     const old=endpoint;server=endpoint=null
     await old?.close()
+    if(old)observe({event:'closed',at:Date.now()})
   }
   async function grant(buffers,ttl=900000){
     check(token&&buffers.length&&ttl>0&&ttl<=900000,'请配置视频参考图访问服务')
@@ -50,6 +51,8 @@ export function localPublisher(token,open=openEndpoint,verify=fetch) {
               res.writeHead(404);return res.end()
             }
             res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':img.buf.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
+            res.once('finish',()=>observe({event:img.probe?'probe':'remote',at:Date.now(),
+              method:req.method,status:res.statusCode,bytes:req.method==='HEAD'?0:img.buf.length,digest:sha(img.buf)}))
             res.end(req.method==='HEAD'?undefined:img.buf)
           }).listen(0,'127.0.0.1')
           await once(server,'listening')
@@ -58,14 +61,21 @@ export function localPublisher(token,open=openEndpoint,verify=fetch) {
         for(const buf of buffers){
           check(buf[0]===255&&buf[1]===216&&buf.length<12000000)
           const key='/'+randomBytes(32).toString('hex')+'.jpg'
-          keys.push(key);images.set(key,{buf,expires,hits:0})
+          keys.push(key);images.set(key,{buf,expires,hits:0,probe:true})
         }
-        const urls=keys.map(k=>endpoint.origin+k)
-        for(const [i,url] of urls.entries()){
-          const res=await verify(url,{redirect:'error',signal:AbortSignal.timeout(16000)})
+        // Never probe an order's actual link. That way a completed GET for
+        // that unguessable path cannot be confused with our own check.
+        for(const [i,path] of keys.entries()){
+          const res=await verify(endpoint.origin+path,{redirect:'error',signal:AbortSignal.timeout(30000)})
           check(res.status===200&&res.headers.get('content-type')?.startsWith('image/jpeg')&&
             Number(res.headers.get('content-length'))===buffers[i].length&&sha(Buffer.from(await res.arrayBuffer()))===sha(buffers[i]),'参考图片暂不可用')
         }
+        const urls=keys.map((test,i)=>{
+          images.delete(test)
+          const key='/ref/'+randomBytes(24).toString('hex')+'.jpg'
+          keys[i]=key;images.set(key,{buf:buffers[i],expires,hits:0})
+          return endpoint.origin+key
+        })
         check(expires-Date.now()>ttl*.86,'参考图片有效期不足')
         const release=()=>exclusive(clear)
         timer=setTimeout(()=>release().catch(()=>{}),expires-Date.now()).unref()

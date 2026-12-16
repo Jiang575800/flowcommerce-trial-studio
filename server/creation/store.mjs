@@ -61,5 +61,11 @@ export function store(dir) {
     check(sha(buf)===a.digest,'文件校验失败')
     return buf
   }
-  return {atomic,put,get,require:requireRow,list,once,path,save,asset,read,close:()=>db.close()}
+  function writable(){
+    // Exercise the same volume and SQLite write lock as the queue without retaining a heartbeat.
+    const id=uuid()
+    db.exec('BEGIN IMMEDIATE')
+    try{put('probe',{id});return get('probe',id)?.id===id}finally{db.exec('ROLLBACK')}
+  }
+  return {writable,atomic,put,get,require:requireRow,list,once,path,save,asset,read,close:()=>db.close()}
 }

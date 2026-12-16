@@ -13,12 +13,19 @@ async function bytes(stream,max){
   return Buffer.concat(parts)
 }
 // The download is unauthenticated. Pin a public DNS result on each HTTPS hop.
-export async function download(remote,kind){
+// Some local network clients use the RFC 2544 benchmark block for HTTPS DNS
+// mapping. Opt in only on loopback, only for a regional Tencent COS origin.
+// The IP stays pinned per hop. HTTPS still authenticates the original hostname.
+export function localMappedCOS(host,address){
+  return /^[a-z0-9][a-z0-9-]{0,39}-\d{5,20}\.cos\.[a-z]{2}-[a-z]+(?:-\d+)?\.myqcloud\.com$/.test(host)&&
+    ip.isValid(address)&&/^198\.(?:18|19)\./.test(address)
+}
+export async function download(remote,kind,localMapping=false){
   let url=new URL(remote)
   for(let hop=0;hop<4;hop++){
     check(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&url.hostname.includes('.')&&!ip.isValid(url.hostname))
     const {address,family}=await lookup(url.hostname)
-    check(ip.process(address).range()==='unicast')
+    check(ip.process(address).range()==='unicast'||localMapping&&localMappedCOS(url.hostname,address))
     const res=await new Promise((resolve,reject)=>{
       request(url,{agent:false,family,lookup:(_,opts,cb)=>cb(null,address,family),signal:AbortSignal.timeout(120000)},resolve).on('error',reject).end()
     })
@@ -64,7 +71,7 @@ export function retryAfter(raw){
   if(!raw)return 0
   return Math.max(0,Number.isFinite(Number(raw))?Number(raw)*1000:Date.parse(raw)-Date.now()||0)
 }
-export function provider(key,send=fetch){
+export function provider(key,send=fetch,localMapping=false){
   async function call(path,body,op){
     const res=await send('https://api.niguang.net'+path,{
       method:body?'POST':'GET',redirect:'error',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',...(op?{'Idempotency-Key':op}:{})},
@@ -78,8 +85,14 @@ export function provider(key,send=fetch){
   async function account(){
     const [{json:{data:d}},{json:{data:list}}]=await Promise.all([call('/api/usage/token/'),call('/v1/models')])
     check(Number.isFinite(d.total_available)&&Array.isArray(list),'暂时无法核对可用额度')
-    return {available:Math.floor(d.total_available*2),expires:d.expires_at>0?d.expires_at*1000:null,
+    return {limited:d.unlimited_quota===false,available:Math.floor(d.total_available*2),expires:d.expires_at>0?d.expires_at*1000:null,
       allowed:Object.keys(models).filter(k=>list.some(m=>m.id===models[k]))}
+  }
+  async function prices(){
+    const r=await send('https://api.niguang.net/api/pricing?page_size=100',{redirect:'error',signal:AbortSignal.timeout(20000)})
+    check(r.ok,'暂时无法核对服务报价')
+    const {data}=JSON.parse((await bytes(r.body,4000000)).toString())
+    return Object.fromEntries(Object.entries(models).map(([k,name])=>[k,data?.items?.find(x=>x.model_name===name)?.display_price||null]))
   }
   async function submit(order,body){
     const {json:j,wait}=await call(endpoints[order.kind],body,order.kind==='video'?order.id:undefined)
@@ -109,5 +122,5 @@ export function provider(key,send=fetch){
     if(found.length!==1||!Number.isSafeInteger(found[0].quota))return null
     return found[0].quota*2
   }
-  return {account,submit,query,download,charge}
+  return {account,submit,query,download:(url,kind)=>download(url,kind,localMapping),charge,prices}
 }

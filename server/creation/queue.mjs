@@ -8,7 +8,8 @@ import {join} from 'node:path'
 export const defaults={video:6,image:6,text:4,global:12}
 const channel=o=>o.kind==='vision'?'text':o.kind
 const active=new Set(['preparing','submitting','pending','polling','unknown'])
-const rate=o=>o.kind==='video'?Math.round(65000*o.duration):({text:o.long?150000:50000,vision:85000,image:320000})[o.kind]
+const rate=o=>o.reserve??baseRate(o)
+const baseRate=o=>o.kind==='video'?Math.round(65000*o.duration):({text:Math.max(o.long?150000:50000,Buffer.byteLength(o.prompt||'')+24000),vision:85000,image:Math.max(500000,360000+40000*(o.refs?.length||0))})[o.kind]
 export const reserve=orders=>orders.reduce((s,o)=>s+rate(o),0)
 export const limits=env=>Object.fromEntries(Object.entries(defaults).map(([key,max])=>{
   const n=Number(env['FC_INFLIGHT_'+key.toUpperCase()])
@@ -32,7 +33,7 @@ export function estimate(orders,all=[],caps=defaults,history=[]){
 export const grantWindow=(o,history=[])=>1000*estimate([{...o,started:null}],[],defaults,history)
 const bucket=o=>[o.kind,o.section,o.duration||0,o.ratio,o.long].join('/')
 const nextCheck=wait=>Date.now()+Math.max(wait||0,5000+Math.random()*5000)
-export function queue(db,api,publisher,finish,cap=defaults,accountId){
+export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
   const belongs=row=>!accountId||row.account===accountId
   const {get,put,atomic,list}=db,grants=new Map(),running=new Set()
   let reconciling=false
@@ -47,14 +48,14 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId){
       if(!stopped)put('order',{...get('order',o.id),cost,reconciled:Date.now(),billing:cost==null?'unmatched':'confirmed'})
     }catch{}finally{reconciling=false}
   }
-  let timer,billing,stopped=false
+  let timer,billing,stopped=false,lastTick=0
   const update=(o,more)=>put('order',{...o,...more})
   const ordersFor=job=>job.orders.map(id=>get('order',id))
   function enqueue(job,orders,budget,account){
     return atomic(()=>{
       const all=list('order'),held=all.filter(o=>active.has(o.state)||o.state==='waiting')
       const reserved=reserve(orders)
-      const spent=all.filter(o=>o.attempted&&!active.has(o.state)&&o.account===job.account).reduce((s,o)=>s+(o.cost??rate(o)),0)
+      const spent=all.filter(o=>o.attempted&&!active.has(o.state)).reduce((s,o)=>s+(o.cost??rate(o)),0)
       check(orders.every(o=>account.allowed.includes(o.kind)),'当前账户不支持所选操作')
       check(!orders.length||!account.expires||account.expires>Date.now()+120000,'服务授权即将到期')
       check(!orders.length||reserved+reserve(held)<=Math.min(budget-spent,account.available),'当前可用额度不足，请稍后再试')
@@ -154,14 +155,20 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId){
       if(o.state==='preparing'){
         const refs=await Promise.all((o.refs||[]).map(id=>jpeg(db.read(db.asset(o.owner,o.product,id)),o.kind==='vision')))
         if(o.kind==='video'){
-          const needed=grantWindow(o,list('timing')),ttl=Math.max(900000,needed+120000)
-          check(!publisher.maxTtl||needed<publisher.maxTtl,'参考图有效期无法覆盖制作时间')
-          const grant=await publisher.grant(refs,Math.min(publisher.maxTtl||ttl,ttl))
+          const needed=grantWindow(o,list('timing')),ttl=Math.max(900000,needed+120000+30000*refs.length)
+          check(!publisher.maxTtl||needed+120000<=publisher.maxTtl,'参考图有效期无法覆盖制作时间')
+          const grant=await publisher.grant(refs,Math.min(publisher.maxTtl||ttl,ttl),{tenant:o.owner,job:o.job,order:o.id})
           grants.set(o.id,grant)
         }
         const lease=grants.get(o.id)
         const body=await payload(o,refs,lease?.urls)
-        if(lease)check(lease.expires-Date.now()>=grantWindow(o,list('timing')),'参考图有效期不足')
+        check(policy.enabled!==false,'生成服务暂不可用')
+        if(policy.budget!==undefined){
+          const all=list('order').filter(row=>row.attempted||row.state==='waiting'||row.state==='preparing')
+          check(all.reduce((sum,row)=>sum+(row.cost??rate(row)),0)<=policy.budget,'可用额度不足')
+        }
+        if(api.beforeSubmit)await api.beforeSubmit(o,body)
+        if(lease)check(lease.expires-Date.now()>=grantWindow(o,list('timing'))+120000,'参考图有效期不足')
         write({state:'submitting',lease:Date.now()+335000,attempted:true,submitted:Date.now()})
         const result=await api.submit(o,body)
         if(result.output)write({...result,state:'done',ended:Date.now()})
@@ -197,6 +204,7 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId){
   }
   function tick(){
     if(stopped)return
+    lastTick=Date.now()
     for(let i=0;i<cap.global+3;i++){
       const o=claim()
       if(!o)break
@@ -220,7 +228,7 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId){
       return put('job',{...job,state:'waiting',read:false,started:Date.now(),ended:null})
     })
   }
-  return {enqueue,ordersFor,recover,claim,execute,tick,start(){timer=setInterval(tick,800).unref();billing=setInterval(reconcile,30000).unref();tick()},async close(){
+  return {healthy:()=>!stopped&&Date.now()-lastTick<30000,enqueue,ordersFor,recover,claim,execute,tick,start(){timer=setInterval(tick,800).unref();billing=setInterval(reconcile,30000).unref();tick()},async close(){
     stopped=true;clearInterval(timer);clearInterval(billing);await Promise.allSettled([...running]);await publisher.close()
   }}
 }

@@ -166,3 +166,50 @@ test('clarification cannot broaden the authorized fields or switch the base edit
   a.deepEqual(updated.targets,['B1'])
   a.equal(db.get('plan',updated.id).spec.answer,'简短一些')
 })
+
+test('legacy plan groups by identity and preserves edits, blanks, locks, adopted text and the previous budget',async t=>{
+  const {req}=setup(t)
+  const offer=(id,title,section='home')=>({id,label:title,kind:'offer',section,fields:{title,body:'original',evidence:'reason',next:'call'}})
+  const legacy=['购买决策','选题一','选题二','选题三'].map((title,i)=>offer('home-'+i,title))
+  const existing=[...legacy,offer('ads-4','广告','ads')]
+  const {scope,head}=await req('resolve',{key,snap,blocks:existing,budget:{cost:1420}})
+  const url='scopes/'+scope+'/'
+  await req(url+'adoptions',{revision:head,section:'home'})
+  const edit=await req(url+'editions',{revision:head,change:{id:'home-0',fields:{title:'客户问题',body:''}}})
+  const locked=await req(url+'editions',{revision:edit.id,change:{id:'home-2',operation:'lock',locked:['title']}})
+  const next=['strategy-goal','home-0','strategy-channel','strategy-budget','strategy-review'].map(id=>offer(id,id))
+  const incoming={key,snap,legacy,blocks:[...next,...legacy.slice(1).map(b=>({...b,section:'ads'})),existing[4]],budget:{cost:1420}}
+  const result=await req('resolve',incoming)
+  a.notEqual(result.head,locked.id)
+  const book=await req(url+'book'),rows=book.head.blocks
+  a.equal(rows.filter(b=>b.section==='home').length,5)
+  a.equal(rows.find(b=>b.id==='home-0').fields.title,'客户问题')
+  a.equal(rows.find(b=>b.id==='home-0').fields.body,'')
+  a.deepEqual(rows.find(b=>b.id==='home-2').locked,['title'])
+  a.equal(rows.find(b=>b.id==='home-2').section,'ads')
+  a.equal(rows.find(b=>b.id==='ads-4').fields.title,'广告')
+  a.equal(book.adopted.home,head)
+  a.equal((await req(url+'editions/'+head)).blocks[0].fields.title,'购买决策')
+  a.equal((await req('resolve',incoming)).head,result.head)
+  incoming.blocks[0].fields.title='新目标'
+  incoming.blocks[1].fields.title='another'
+  incoming.blocks[1].fields.body='reseed'
+  incoming.budget.cost=1500
+  const current=await req('resolve',{...incoming,editedAt:3})
+  const currentBook=await req(url+'book')
+  a.equal(currentBook.head.blocks[0].fields.title,'新目标')
+  a.equal(currentBook.head.blocks[1].fields.title,'客户问题')
+  a.equal(currentBook.head.blocks[1].fields.body,'')
+  a.equal(currentBook.head.budget.cost,1500)
+  a.equal((await req('resolve',{...incoming,editedAt:1})).head,current.head)
+  await req(url+'restore',{revision:current.head,from:head})
+  a.equal((await req(url+'book')).head.budget.cost,1420)
+})
+
+test('Chinese merchant instructions keep language and never echo editing rules',()=>{
+  const r={id:'ads-5',section:'ads',kind:'offer',label:'投放',fields:{next:'保留预算'},locked:[]}
+  for(const value of ['Keep the budget unchanged','不虚构实绩']){
+    r.section=value.includes('实绩')?'reports':'ads'
+    a.throws(()=>applyChanges([r],snap,{section:r.section,ids:[r.id]},{status:'patch',changes:[{...change,block_id:r.id,field:'next',value}]}))
+  }
+})
