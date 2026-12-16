@@ -213,3 +213,102 @@ test('Chinese merchant instructions keep language and never echo editing rules',
     a.throws(()=>applyChanges([r],snap,{section:r.section,ids:[r.id]},{status:'patch',changes:[{...change,block_id:r.id,field:'next',value}]}))
   }
 })
+
+test('FC-13: two questions, candidate iteration, atomic consent and no resurrected ancestor',async t=>{
+  const results=[{status:'clarify',question:'Which bottle?'},{status:'clarify',question:'哪种颜色？'},output,
+    {status:'patch',changes:[{...change,block_id:'title',value:'Tray'}]}]
+  const calls=[]
+  const {worker,req,db,open}=setup(t,{...api,submit:async o=>{calls.push(JSON.parse(o.prompt.split('\n').at(-1)));return {output:results.shift()}}})
+  const {scope,head}=await req('resolve',{key,snap,blocks}),p='scopes/'+scope+'/'
+  const spec={section:'copy',ids:['title','B1'],revision:head,mode:'edit',instruction:'按要求修改'}
+  const ask=async extra=>req(p+'plans',{spec:{...spec,...extra}})
+  async function run(plan){
+    const job=await req(p+'jobs',{plan:plan.id})
+    for(let i=0;i<2;i++)await worker.execute(worker.claim())
+    a.equal((await req(p+'jobs',{plan:plan.id})).id,job.id)
+    return job.id
+  }
+  const first=await run(await ask({})),prop=id=>req(p+'proposals/'+id)
+  a.match((await prop(first)).question,/瓶/)
+  const input={parent:first,answer:'右下角'},stale=await ask(input)
+  a.equal((await prop(first)).state,'clarify')
+  const second=await run(await ask(input))
+  await req(p+'jobs',{plan:stale.id},409)
+  const third=await run(await ask({parent:second,answer:'粉红色'}))
+  a.equal(calls[2].history[1].answer,'右下角')
+  a.equal(calls[2].answer,'粉红色')
+  a.deepEqual((await req('tasks')).tasks.map(x=>x.proposal),['pending','answered','answered'])
+  const fourth=await run(await ask({parent:third,instruction:'再改标题'}))
+  a.equal(calls[3].authorized[1].fields.text,change.value)
+  await req(p+'proposals/'+third+'/decisions',{},409)
+  const decision={operationId:uuid()}
+  const act=()=>req(p+'proposals/'+fourth+'/decisions',decision)
+  a.deepEqual(await act(),await act())
+  const book=await req(p+'book')
+  a.equal(book.editions.length,2);a.deepEqual(book.adopted,{})
+  a.deepEqual(book.head.blocks.slice(0,2).map(r=>r.fields.text),['Tray',change.value])
+  a.equal(db.get('edition',head).blocks[0].fields.text,blocks[0].fields.text)
+  a.equal(open().db.get('proposal',fourth).state,'accepted')
+  a.equal(calls.length,4)
+})
+test('cancel or reject only the leaf, preserve independent questions and old parent links on read',async t=>{
+  let calls=0
+  const {worker,req,db}=setup(t,{...api,submit:async()=>({output:++calls===4?output:{status:'clarify',question:'哪条？'}})})
+  const {scope,head}=await req('resolve',{key,snap,blocks}),p='scopes/'+scope+'/'
+  async function run(instruction,parent){
+    const spec={revision:head,section:'copy',mode:'edit',instruction,parent,answer:parent?'第二条':undefined}
+    const plan=await req(p+'plans',{spec}),job=await req(p+'jobs',{plan:plan.id})
+    await worker.execute(worker.claim());await worker.execute(worker.claim());return job.id
+  }
+  const first=await run('A'),independent=await run('B'),second=await run('继续',first)
+  await req(p+'proposals/'+second+'/cancel',{})
+  a.equal(calls,3)
+  const last=await run('继续',independent)
+  await req(p+'proposals/'+last+'/decisions',{reject:true})
+  const free=await run('A')
+  a.equal(db.get('plan',db.get('job',free).id),undefined)
+  a.equal(db.get('job',free).spec.history,undefined)
+  const states=async()=> (await req('tasks')).tasks.map(j=>j.proposal)
+  a.deepEqual(await states(),['clarify','rejected','cancelled','answered','answered'])
+  a.equal(db.get('proposal',first).state,'clarify')
+  const record=db.get('job',free)
+  db.put('job',{...record,spec:{...record.spec,parent:'missing'}})
+  a.equal((await states())[0],'archived')
+  db.put('job',{...record,spec:{...record.spec,parent:record.id}})
+  a.equal((await states())[0],'archived')
+  a.equal((await req(p+'book')).head.id,head)
+})
+test('explicit shortening validates real English words or Chinese characters and limits',()=>{
+  const old=Array(40).fill('one').join(' '),next=Array(25).fill('new').join(' ')
+  const apply=(text,instruction,value)=>applyChanges([{...blocks[1],fields:{text}}],snap,{ids:['B1'],mode:'edit',section:'copy',instruction},
+    {status:'patch',changes:[{...change,value}]})
+  a.equal(apply(old,'简短一点',next).diff[0].value,next)
+  a.throws(()=>apply(old,'简短一点',old),/未缩短/)
+  a.throws(()=>apply(old,'缩短至20个单词',next),/超过/)
+  a.throws(()=>apply('洗漱包','精简','洗漱旅行包'),/未缩短/)
+})
+test('FC-13: image edit uses original then references, edit instruction and actual media proposal',async t=>{
+  let sent
+  const pic=color=>sharp({create:{width:80,height:80,channels:3,background:color}}).png().toBuffer()
+  const {worker,req,db}=setup(t,{...api,submit:async(o,body)=>{sent=body;return {upstream:'img'}},
+    query:async()=>({url:'fixture'}),download:()=>pic('pink')})
+  const rows=['G1','G2'].map(id=>({id,kind:'gallery',section:'gallery',label:id,fields:{prompt:'exact product'}}))
+  const {scope,head}=await req('resolve',{key,snap,blocks:rows}),p='scopes/'+scope+'/'
+  async function save(color){return (await req(p+'assets',{bytes:(await pic(color)).toString('base64')})).id}
+  const a1=await save('red'),a2=await save('blue')
+  await req(p+'sources',{revision:head,snap:{...snap,sources:[a2]}})
+  const spec={revision:head,mode:'image',section:'gallery',retouch:true,ids:['G1'],instruction:'只把右下角瓶盖改成粉红色'}
+  await req(p+'plans',{spec},422)
+  const plan=await req(p+'plans',{spec:{...spec,current:{G1:a1}}})
+  a.equal(sent,undefined);a.deepEqual(plan.references,[a1,a2])
+  const job=await req(p+'jobs',{plan:plan.id,authorize:true})
+  await worker.execute(worker.claim())
+  a.equal(sent.model,'gpt-image-2');a.match(sent.prompt,/粉红色/);a.equal(sent.images.length,2)
+  a.ok(sent.images.every(s=>s.startsWith('data:image/jpeg;base64,')))
+  const order=db.list('order')[0]
+  db.put('order',{...order,next:0})
+  for(let i=0;i<3;i++)await worker.execute(worker.claim())
+  const prop=await req(p+'proposals/'+job.id)
+  a.deepEqual(prop.changed,['G1']);a.ok(prop.blocks[0].asset);a.equal(prop.blocks[1].asset,undefined)
+  a.equal((await req(p+'book')).head.blocks[0].asset,undefined)
+})

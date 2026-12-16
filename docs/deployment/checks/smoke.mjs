@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,createHmac} from 'node:crypto'
 import {writeFileSync,readFileSync,statSync} from 'node:fs'
 import {setTimeout as wait} from 'node:timers/promises'
 const origin='http://127.0.0.1:'+process.env.PORT
@@ -23,7 +23,10 @@ for(const path of ['/','/studio/engine.js','/studio/promotion/book.js','/studio/
 }
 assert.equal((await fetch(api+'resolve',{method:'POST',headers:{origin:'https://other.invalid'}})).status,403)
 async function call(path,input,status=200){
- const r=await fetch(api+path,{method:input?'POST':'GET',headers:{origin:site,'Content-Type':'application/json',...(cookie?{cookie}:{})},
+ const method=input?'POST':'GET'
+ const claims=Buffer.from(JSON.stringify({aud:'flowcommerce',tenant:'offline',sub:'smoke',exp:Math.floor(Date.now()/1000)+30,permissions:['creation:read','creation:write','creation:spend']})).toString('base64url')
+ const sig=createHmac('sha256',process.env.FC_IDENTITY_SECRET).update([method,new URL(api+path).pathname,claims].join('\n')).digest('base64url')
+ const r=await fetch(api+path,{method,headers:{origin:site,'X-FC-Assertion':claims+'.'+sig,'Content-Type':'application/json',...(cookie?{cookie}:{})},
   body:input?JSON.stringify({operationId:randomUUID(),...input}):undefined})
  if(!cookie)cookie=r.headers.get('set-cookie')?.split(';')[0]
  assert.equal(r.status,status,path)
@@ -46,4 +49,4 @@ if(first){
  assert.equal(book.head.blocks[0].fields.text,'Smoke test')
  assert.equal(book.capabilities.ai,false)
 }
-console.log('PASS',process.argv[2],process.arch,'HTTPS origin, health, listing, promotion, creation, volume, preview has no spend')
+console.log('PASS',process.argv[2],process.arch,'HTTPS origin, health, listing, promotion, creation, volume, missing credential has no spend')

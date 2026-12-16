@@ -1,16 +1,18 @@
 import {readFileSync} from 'node:fs'
 import {createHmac,timingSafeEqual} from 'node:crypto'
 
-export function serviceKey(env) {
-  if(env.NIGUANG_API_KEY?.trim())return env.NIGUANG_API_KEY.trim()
-  if(env.FC_NIGUANG_FILE){
-    try{
-      const value=JSON.parse(readFileSync(env.FC_NIGUANG_FILE,'utf8')).NIGUANG_API_KEY
-      if(typeof value==='string'&&value.trim()&&!/\s/.test(value.trim()))return value.trim()
-    }catch{}
-    throw Error('请检查拟光服务配置文件')
-  }
-  return env.NG_API_KEY?.trim()||''
+import {homedir} from 'node:os'
+import {join} from 'node:path'
+export const credentialFile=process.platform==='darwin'
+  ?join(homedir(),'Library','Application Support','FlowCommerce','credentials','niguang.json')
+  :'/etc/flowcommerce/credentials/niguang.json'
+
+export function serviceKey(path=credentialFile){
+  try{
+    const value=JSON.parse(readFileSync(path,'utf8')).NIGUANG_API_KEY
+    if(typeof value==='string'&&value.trim()&&!/\s/.test(value.trim()))return value.trim()
+  }catch{/* Unconfigured workspaces can still read their catalogue and edit drafts. */}
+  return ''
 }
 
 // A trusted ingress strips browser-supplied assertions and signs each request

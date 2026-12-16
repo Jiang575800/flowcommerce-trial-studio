@@ -58,8 +58,23 @@ export function parseModel(str,vision=false) {
   try{ value=JSON.parse(str.trim().replace(/^```(?:json)?\s*|\s*```$/gi,'')) }catch{check(false,'返回内容不完整，请保留原稿并调整范围')}
   return vision?z.strictObject(Object.fromEntries(fieldNames.vision.map(k=>[k,plain.pipe(z.string().min(1))]))).parse(value):response.parse(value)
 }
+export function lengthOf(value,unit=''){
+  const chars=String(value).replace(/\s/gu,'')
+  return /字|字符|character/i.test(unit)||!unit&&/[\u3400-\u9fff]/u.test(value)
+    ?Array.from(chars).length:(value.match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length
+}
+function checkLength(old,value,spec){
+  const instruction=spec.answer||spec.instruction||''
+  const cap=instruction.match(/(\d+)\s*(个?单词|个?词|字(?:符)?|words?|characters?)/i)
+  const unit=cap?.[2]||(/[\u3400-\u9fff]/u.test(old)?'字':'words')
+  const before=lengthOf(old,unit),after=lengthOf(value,unit)
+  if(before&&/缩短|精简|简短|简洁|更短|短一|压缩|shorten|shorter|concise|condense/i.test(instruction))
+    check(after<before,'新稿未缩短，原稿已保留。请指定更短的字数再试。')
+  if(cap&&!/至少|以上|at least/i.test(instruction))
+    check(after<=Number(cap[1]),'新稿超过指定长度，原稿已保留。请调整要求后再试。')
+}
 export function targets(base,spec) {
-  return base.filter(b=>b.section===spec.section&&(!spec.ids.length||spec.ids.includes(b.id))).map(b=>({
+  return base.filter(b=>!(spec.platform==='amazon'&&b.id==='highlight')&&b.section===spec.section&&(!spec.ids.length||spec.ids.includes(b.id))).map(b=>({
     id:b.id,label:b.kind==='offer'?b.fields.title:b.kind==='creator'?b.fields.profile:b.label,day:b.day,kind:b.kind,fields:Object.fromEntries(Object.entries(b.fields).filter(([k,v])=>
       !b.locked.includes(k)&&(!spec.field||spec.field===k)&&(spec.mode!=='fill'||!v)))
   })).filter(b=>Object.keys(b.fields).length)
@@ -70,7 +85,7 @@ export function compileText(base,snap,spec,observations=[]) {
   const roles={
     home:'Merchant strategy only. Explain positioning, buyer objections, channel sequence, spend or review decisions. No filming topics, outreach or product settings. Keep budgets unchanged.',
     ads:spec.platform==='tiktok'?'Product GMV Max. Separate weak clicks from clicks without orders and check creative rights. No keyword bidding.':'Sponsored Products. Distinguish automatic discovery, exact terms, negatives and product targets. Preserve budgets.',
-    copy:'Buyer-facing English. Benefits first. Keep separate highlights, bullets and description. Never put search terms or internal advice in customer copy.',
+    copy:'Buyer-facing English. Benefits first. Keep the existing bullet IDs and description. No separate highlights summary. Never put search terms or internal advice in customer copy.',
     creators:'profile, screen and avoid are internal. All other fields are sendable English for that candidate only. Do not invent a name, offer, delivery or grant of rights. Keep terms intact.',
     calendar:'Owned account only. Match requested day numbers. Distinguish the opening from caption and the existing spoken script. Never rewrite a different field or day.',
     reports:'Write conditional actions for the merchant. Never echo instructions or editorial constraints. Do not invent measured results or edit a ledger.'
@@ -85,11 +100,13 @@ export function compileText(base,snap,spec,observations=[]) {
     'Use day as the calendar day. Keep shot seconds a positive numeric string and join one of free, must, prefer or break. Use English for post body, hook, caption, tags, ending, creator invitation, brief and all outreach. No fake testimonials. If filling multiple items, write distinct scenes tied to the product and channel.',
     'For a shot preserve duration unless explicitly changed. Include a concrete subject, motion, continuity, composition and final frame. Keep lettering and sound out of the visual prompt. For posts give a complete executable script. For creators supply a shoot list, rights limits, delivery and followup.',
     roles[spec.section]||'',
+    'Write every question and reason to the merchant in Simplified Chinese. Regeneration should offer a different formulation. Respect requests for shorter copy and word limits.',
+    spec.section==='rich'?'Write only headline and body for buyers. Do not put typography in the base photo.':'',
     'Preserve each original field language. Chinese merchant guidance under ads, home and reports must stay Chinese, even when it mentions English marketing terms. English ads and English outreach stay in English.',
     'Return only the named fields. For an edit never include changes to fields not requested. Every change needs a nonempty reason and fact_ids including at least name. Use the language of the original for each field. Reasons are for the merchant.',
     JSON.stringify({platform:spec.platform,purpose:spec.purpose,locale:spec.locale,section:spec.section,
       facts:{...snap.facts,name:snap.name},observations,ratio:snap.ratio,authorized:selected,mode:spec.mode,instruction:spec.instruction,answer:spec.answer,
-      context:base.filter(b=>b.section==='copy'||b.id===spec.contextId||spec.mode==='fill'&&selected.some(x=>x.id===b.id)||spec.section==='calendar'&&b.section==='home').map(b=>[b.id,b.fields])})
+      history:spec.history,revision:spec.revision,context:base.filter(b=>!(b.id==='highlight'&&spec.platform==='amazon')).filter(b=>b.section==='copy'||b.id===spec.contextId||spec.mode==='fill'&&selected.some(x=>x.id===b.id)||spec.section==='calendar'&&b.section==='home').map(b=>[b.id,b.fields])})
   ]
   return instructions.join('\n')
 }
@@ -121,6 +138,7 @@ export function applyChanges(base,snap,spec,result,ai=true) {
     check(!seen.has(b.id+'/'+k),'同一字段不能重复修改')
     seen.add(b.id+'/'+k)
     if(ai)check(c.fact_ids.every(f=>f==='name'||Object.hasOwn(snap.facts,f)),'引用资料已变更')
+    if(ai&&spec.mode==='edit'&&!['seconds','join'].includes(k))checkLength(b.fields[k],c.value,spec)
     if(b.fields[k]===c.value)continue
     safeValue(b,k,c.value,ai,snap)
     diff.push({...c,before:b.fields[k]})
@@ -177,5 +195,7 @@ export function revise(base,snap,input,assetExists) {
 export const requestSchema=z.strictObject({
   section:z.enum(sections),ids:z.array(id).max(100).default([]),field:id.optional(),mode:z.enum(['edit','regenerate','fill','vision','image','produce']),
   instruction:plain.default(''),answer:plain.optional(),parent:id.optional(),authorize:z.boolean().default(false),
+  retouch:z.boolean().optional(),current:z.record(id,id).optional(),
+  includeImages:z.boolean().optional(),missingImages:z.array(id).max(80).optional(),
   revision:id,contextId:id.optional(),reuse:z.boolean().default(true),music:id.optional()
 })

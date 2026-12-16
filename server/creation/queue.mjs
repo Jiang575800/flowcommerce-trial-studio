@@ -15,23 +15,42 @@ export const limits=env=>Object.fromEntries(Object.entries(defaults).map(([key,m
   const n=Number(env['FC_INFLIGHT_'+key.toUpperCase()])
   return [key,Number.isSafeInteger(n)&&n>0?Math.min(n,max):max]
 }))
-export function estimate(orders,all=[],caps=defaults,history=[]){
-  const lanes=Object.fromEntries(Object.entries(caps).map(([k,n])=>[k,Array(n).fill(0)])),end={}
-  let max=0
-  for(const o of [...all.filter(o=>o.state!=='unknown'),...orders]){
-    const ch=channel(o),pool=lanes[ch],global=lanes.global,i=pool.indexOf(Math.min(...pool)),j=global.indexOf(Math.min(...global))
-    const start=Math.max(pool[i],global[j],...(o.after||[]).map(x=>end[x]||0))
-    const base=o.kind==='video'?(o.duration<=3?420:Math.max(600,o.duration*65)):o.kind==='image'?180:o.kind==='vision'?45:o.long?(o.section==='story'?240:300):o.patch?90:60
-    const times=history.filter(x=>x.bucket===bucket(o)).slice(0,80).map(x=>x.seconds).sort((a,b)=>a-b)
-    const predicted=times.length<8?base:Math.max(base*.75,times[Math.floor(times.length*.9)]*1.3)
-    end[o.id]=pool[i]=global[j]=start+Math.max(10,predicted-(o.started?(Date.now()-o.started)/1000:0))
-    max=Math.max(max,end[o.id])
-  }
-  return Math.ceil(max*1.08+(orders.some(o=>o.kind==='video')?35:8))
+// Distinguish a local revision from generating a whole chapter, even when both use one request.
+const workload=o=>o.kind!=='text'?'':(o.mode|| (o.patch?'edit':'draft'))+'-'+
+  ((o.fields||o.ids?.length||1)===1?'one':(o.fields||o.ids?.length)<=5?'few':'many')
+export const bucket=o=>[o.kind,o.section,o.duration||0,o.ratio,workload(o)].join('/')
+function predicted(o,history){
+  const count=o.fields||o.ids?.length||1
+  // Historical short edits 6–15 s, stills 64–107 s, 3 s film ~211 s. Allow for variation.
+  const prior=o.kind==='video'?Math.max(245,(o.duration||3)*48):o.kind==='image'?112:o.kind==='vision'?35:
+    o.mode==='edit'||o.patch?count===1?24:count<=5?43:75:
+    o.mode==='fill'?Math.min(140,25+count*8):o.mode==='regenerate'?Math.min(185,38+count*8):
+    o.long?150:95
+  const times=history.filter(x=>x.bucket===bucket(o)&&x.seconds>0&&Number.isFinite(x.seconds)).slice(0,80).map(x=>x.seconds).sort((a,b)=>a-b)
+  if(!times.length)return prior
+  const confidence=Math.min(1,times.length/8)
+  return prior*(1-confidence)+times[Math.ceil(times.length*.9)-1]*1.15*confidence
 }
-// References are granted when the order is ready, excluding prior queue time.
-export const grantWindow=(o,history=[])=>1000*estimate([{...o,started:null}],[],defaults,history)
-const bucket=o=>[o.kind,o.section,o.duration||0,o.ratio,o.long].join('/')
+export function estimate(orders,all=[],caps=defaults,history=[],assembly=false){
+  const lanes=Object.fromEntries(Object.entries(caps).map(([k,n])=>[k,Array(n).fill(0)])),end=new Map()
+  const pending=new Set([...all.filter(o=>active.has(o.state)||o.state==='waiting').sort((a,b)=>
+    Number(a.state==='waiting')-Number(b.state==='waiting')||a.created-b.created),...orders])
+  const requested=new Set(orders)
+  let max=0
+  while(pending.size){
+    const o=[...pending].find(o=>!o.after?.some(id=>!end.has(id)&&[...pending].some(v=>v.id===id)))
+    check(o,'制作步骤有循环依赖')
+    pending.delete(o)
+    const pool=lanes[channel(o)],global=lanes.global,i=pool.indexOf(Math.min(...pool)),j=global.indexOf(Math.min(...global))
+    const start=Math.max(pool[i],global[j],...(o.after||[]).map(x=>end.get(x)||0))
+    const finish=start+Math.max(5,predicted(o,history)-(o.started?(Date.now()-o.started)/1000:0))
+    end.set(o.id,finish);pool[i]=global[j]=finish
+    if(requested.has(o))max=Math.max(max,finish)
+  }
+  return Math.ceil(max+(assembly||orders.some(o=>o.kind==='video')?35:orders.some(o=>o.kind==='image')?8:5))
+}
+// A grant is issued after queueing. A short UI estimate must never shorten access.
+export const grantWindow=(o,history=[])=>1000*Math.max(600,(o.duration||3)*75,Math.ceil(predicted(o,history)*1.6))
 const nextCheck=wait=>Date.now()+Math.max(wait||0,5000+Math.random()*5000)
 export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
   const belongs=row=>!accountId||row.account===accountId
@@ -59,7 +78,7 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
       check(orders.every(o=>account.allowed.includes(o.kind)),'当前账户不支持所选操作')
       check(!orders.length||!account.expires||account.expires>Date.now()+120000,'服务授权即将到期')
       check(!orders.length||reserved+reserve(held)<=Math.min(budget-spent,account.available),'当前可用额度不足，请稍后再试')
-      const eta=estimate(orders,held,cap,list('timing'))
+      const eta=estimate(orders,held,cap,list('timing'),job.spec?.mode==='produce')
       for(const o of orders)put('order',{...o,owner:job.owner,scope:job.scope,job:job.id,account:job.account,
         reserve:rate(o),state:'waiting',created:Date.now(),product:job.product})
       return put('job',{...job,orders:orders.map(o=>o.id),state:'waiting',eta,started:Date.now(),read:false})
@@ -141,14 +160,14 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
           if(get('job',job.id).worker!==job.worker)return
           put('job',{...job,state:'done',proposal:result.id,ended:Date.now(),read:false})
         })
-      }catch(e){put('job',{...job,state:e.status===422||e.name==='ZodError'?'invalid':'post_failed',ended:Date.now(),read:false})}
+      }catch(e){put('job',{...job,notice:e.public?e.message:undefined,state:e.status===422||e.name==='ZodError'?'invalid':'post_failed',ended:Date.now(),read:false})}
       return
     }
     const write=more=>atomic(()=>{
       const current=get('order',o.id)
       check(current.worker===o.worker&&current.state===o.state,'状态已变化')
       o=update(current,{lease:null,...more})
-      if(o.state==='done')put('timing',{id:o.id,bucket:bucket(o),seconds:(Date.now()-o.started)/1000})
+      if(o.state==='done'&&o.started&&!o.errors&&!o.recovered)put('timing',{id:o.id,bucket:bucket(o),seconds:(Date.now()-o.started)/1000})
     })
     let release=true
     try{
@@ -218,7 +237,7 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
       check(['failed','post_failed'].includes(job.state),'请等待原任务或核对受理状态',409)
       const missing=orders.filter(o=>['failed','invalid','held'].includes(o.state))
       check(!missing.length||confirm,'请确认仅补做未完成的内容')
-      for(const o of orders)if(o.state==='download_failed')update(o,{state:'download'})
+      for(const o of orders)if(o.state==='download_failed')update(o,{state:'download',recovered:true})
       if(missing.length){
         const ids=new Map(missing.map(o=>[o.id,uuid()]))
         const next=missing.map(o=>({...o,id:ids.get(o.id),upstream:null,attempted:false,after:o.after?.map(id=>ids.get(id)||id)}))

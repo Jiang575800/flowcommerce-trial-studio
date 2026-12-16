@@ -27,7 +27,7 @@ for phase in first restart; do
     --network none --cap-drop ALL --security-opt=no-new-privileges --read-only \
     --tmpfs /tmp:rw,mode=1777,size=512m -v "$vol:/app/.demo-data" \
     --mount "type=bind,src=$base/checks,dst=/app/.fc-check,readonly" \
-    -e FC_PUBLIC_ORIGIN=https://fc-test.invalid -e FC_MODE=preview "$image" >/dev/null
+    -e FC_PUBLIC_ORIGIN=https://fc-test.invalid -e FC_IDENTITY_SECRET=offline-assertion-fixture-for-persistent-smoke "$image" >/dev/null
   instance=1
   docker exec "$id" node .fc-check/smoke.mjs "$phase" || { docker logs --tail 12 "$id"; exit 1; }
   if [ "$phase" = first ]; then
@@ -45,4 +45,5 @@ done
 docker run --rm --name "$id-business" --pull never --platform "linux/$arch" --init --network none \
   --cap-drop ALL --security-opt=no-new-privileges --read-only --tmpfs /tmp:rw,mode=1777,size=512m \
   --mount "type=bind,src=$base/checks,dst=/app/.fc-check,readonly" \
+  --mount "type=bind,src=$base/checks/offline.json,dst=/etc/flowcommerce/credentials/niguang.json,readonly" \
   "$image" node .fc-check/business.mjs

@@ -21,14 +21,14 @@ function dir(t){
 }
 test('server-only explicit configuration, broken mounts, local media opt-in',t=>{
  const path=join(dir(t),'fixture.json')
- const env={FC_NIGUANG_FILE:path,NG_API_KEY:'legacy'}
- assert.throws(()=>serviceKey(env),/配置/)
- assert.equal(serviceKey({...env,NIGUANG_API_KEY:' current '}),'current')
- writeFileSync(path,'{}')
- assert.throws(()=>serviceKey(env),/配置/)
+ assert.equal(serviceKey(path),'')
+ for(const body of ['','{','{}','{"NIGUANG_API_KEY":"  "}','{"NIGUANG_API_KEY":"bad space"}']){
+   writeFileSync(path,body)
+   assert.equal(serviceKey(path),'')
+ }
  writeFileSync(path,JSON.stringify({NIGUANG_API_KEY:'file',other:'ignored'}))
- assert.equal(serviceKey({...env,NIGUANG_API_KEY:' '}),'file')
- assert.equal(serviceKey({NG_API_KEY:'legacy'}),'legacy')
+ assert.equal(serviceKey(path),'file')
+ assert.equal(serviceKey({NG_API_KEY:'legacy'}),'')
  assert.throws(()=>originFor({FC_PUBLIC_ORIGIN:'http://invalid'}))
  assert(localMappedCOS('fixture-1250000000.cos.ap-nanjing.myqcloud.com','198.19.1.2'))
  assert(!localMappedCOS('fixture-1250000000.cos.ap-nanjing.myqcloud.com','127.0.0.1'))
@@ -38,7 +38,7 @@ const key={shop:'shop',product:'p',platform:'amazon',market:'US',variant:'defaul
 const seed={key,snap:{facts:{},name:'Demo',sources:[],ratio:'16:9'},blocks:[{id:'title',kind:'copy',section:'copy',fields:{text:'Sample'},label:'title'}]}
 test('gateway readiness reflects internal storage, only verified tenant and consent may enqueue',async t=>{
  const secret=randomBytes(48).toString('hex'),origin='https://example.invalid'
- const env={FC_RUNTIME:'gateway',FC_MODE:'business',FC_PUBLIC_ORIGIN:origin,FC_CREATION_DIR:dir(t),
+ const env={FC_RUNTIME:'gateway',FC_PUBLIC_ORIGIN:origin,FC_CREATION_DIR:dir(t),
    FC_CREATION_BUDGET_CNY:'.08',FC_IDENTITY_SECRET:secret,FC_REF_STORAGE:'none'}
  const api={account:async()=>({allowed:['text'],available:10000000}),submit:async()=>({output:{status:'no_change',reason:'Fixture'}})}
  const fc=createService(env,{api})

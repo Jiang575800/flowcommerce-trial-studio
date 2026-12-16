@@ -2,18 +2,15 @@
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {randomBytes,randomUUID,createHmac} from 'node:crypto'
-import {writeFileSync} from 'node:fs'
 import {once} from 'node:events'
 import {setTimeout as delay} from 'node:timers/promises'
 const origin='https://fc-test.invalid'
 const secret=randomBytes(48).toString('hex')
 const url='http://127.0.0.1:8080'
-const file='/tmp/fc-offline.json'
-writeFileSync(file,JSON.stringify({NIGUANG_API_KEY:'offline-fixture'}),{mode:0o600})
 const child=spawn(process.execPath,['local.mjs'],{stdio:'inherit',env:{
   PATH:process.env.PATH,TMPDIR:'/tmp',XDG_CACHE_HOME:'/tmp/fc-cache',NODE_ENV:'production',
-  FC_MODE:'business',FC_RUNTIME:'gateway',FC_REF_STORAGE:'none',FC_PUBLIC_ORIGIN:origin,
-  FC_IDENTITY_SECRET:secret,FC_NIGUANG_FILE:file,FC_CREATION_DIR:'/tmp/creation',
+  FC_RUNTIME:'gateway',FC_REF_STORAGE:'none',FC_PUBLIC_ORIGIN:origin,
+  FC_IDENTITY_SECRET:secret,FC_CREATION_DIR:'/tmp/creation',
   FC_CREATION_BUDGET_CNY:'0.10',PORT:'8080'
 }})
 const exited=once(child,'exit')

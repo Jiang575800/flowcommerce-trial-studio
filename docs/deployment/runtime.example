@@ -1,11 +1,9 @@
-# Preview values are intentionally unprivileged. Supply real settings outside Git.
+# Example values are intentionally unprivileged. Supply real settings outside Git.
 NODE_ENV=production
 PORT=8080
 FC_RUNTIME=gateway
-FC_MODE=preview
 FC_PUBLIC_ORIGIN=
 FC_IDENTITY_SECRET=
-FC_NIGUANG_FILE=/run/fc/niguang.json
 FC_CREATION_BUDGET_CNY=0
 FC_INFLIGHT_VIDEO=6
 FC_INFLIGHT_IMAGE=6

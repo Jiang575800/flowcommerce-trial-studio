@@ -1,3 +1,4 @@
+import {conversations,forMerchant} from './conversation.mjs'
 import {randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -32,12 +33,12 @@ function media(buf,mime,req){
 export function createService(env=process.env,inject={}){
   const db=store(env.FC_CREATION_DIR||join(process.cwd(),'.demo-data','creation'))
   const gateway=env.FC_RUNTIME==='gateway'
-  const preview=env.FLOW_PUBLIC_STATIC_DEMO==='1'||(env.NODE_ENV==='production'&&!gateway)||(gateway&&env.FC_MODE!=='business')
+  const preview=env.NODE_ENV==='production'&&!gateway
   const local=!env.FLOW_LISTEN_HOST||env.FLOW_LISTEN_HOST==='127.0.0.1'
   const identity=env.FC_IDENTITY_SECRET
   const origin=gateway&&originFor(env)
   const configured=!preview&&(gateway?!!(origin&&identity&&Buffer.byteLength(identity)>=32):local)
-  const key=configured?serviceKey(env):''
+  const key=configured&&!inject.api?serviceKey():''
   const storage=env.FC_REF_STORAGE||(gateway?'none':'ngrok')
   const video=!!(inject.publisher||storage==='cos'&&configured||!gateway&&storage==='ngrok'&&env.NGROK_AUTHTOKEN)
   const publisher=inject.publisher||(storage==='cos'&&configured?cosPublisher(env,db):
@@ -52,7 +53,7 @@ export function createService(env=process.env,inject={}){
     try{
       const healthy=worker.healthy()&&db.writable()
       const storageOK=storage==='none'||storage==='cos'&&video&&(!publisher.valid||publisher.valid())
-      return !!(healthy&&(!gateway||preview||enabled&&storageOK))
+      return !!(healthy&&(!gateway||configured&&storageOK))
     }catch{return false}
   }
   function derive(scope,base,rows,label,extras={},activate=true){
@@ -168,11 +169,25 @@ export function createService(env=process.env,inject={}){
     put('scope',scope)
     return {scope:sid,head:scope.head,source:sha(snap)}
   }
-  function task(job){
+  function thread(jobs){
+    const proposals=new Map()
+    return conversations(jobs,j=>{
+      if(!proposals.has(j.id))proposals.set(j.id,get('proposal',j.proposal,j.owner))
+      return proposals.get(j.id)
+    })
+  }
+  function tasks(jobs){
+    const chain=thread(jobs)
+    return jobs.map(j=>task(j,chain))
+  }
+  function task(job,chain=thread(list('job',job.owner,job.scope))){
     const scope=get('scope',job.scope),result=get('proposal',job.proposal)
+    const proposal=chain.state(result)
     const unavailable=job.state==='running'&&worker.ordersFor(job).some(o=>o.state==='pending'&&o.errors>=5)
     return {id:job.id,scope:job.scope,key:scope.key,name:job.snap.name,section:job.spec.section,revision:job.base,
-      state:unavailable?'unknown':job.state,started:job.started,ended:job.ended,eta:job.eta,read:job.read,proposal:result?.state,
+      state:unavailable?'unknown':job.state,started:job.started,ended:job.ended,eta:job.eta,
+      read:job.read||['answered','archived','cancelled','accepted','rejected'].includes(proposal),proposal,
+      clock:Date.now(),chain:chain.root(job.id),targets:job.spec.ids,notice:job.notice,edition:result?.edition,
       missing:job.state==='failed'&&worker.ordersFor(job).some(o=>['failed','held','invalid'].includes(o.state))}
   }
   async function route(req,url,owner,input,paid,authorized=paid){
@@ -191,7 +206,7 @@ export function createService(env=process.env,inject={}){
       return {ready:readiness(),generation:paid,video:paid&&media,worker:worker.healthy(),...(missing.length?{missing}:{})}
     }
     if(area==='tasks'){
-      if(read)return {tasks:list('job',owner).map(task)}
+      if(read)return {tasks:tasks(list('job',owner))}
       check(action==='read')
       const job=db.require('job',sid,owner)
       return once(()=>task(put('job',{...job,read:true})))
@@ -203,13 +218,19 @@ export function createService(env=process.env,inject={}){
         const s=db.require('scope',sid,owner)
         return {id:sid,key:s.key,name:s.snap.name,head:s.head,adopted:s.adopted,
           sections:get('edition',s.head).blocks.reduce((map,b)=>({...map,[b.section]:(map[b.section]||0)+1}),{}),
-          tasks:list('job',owner,sid).map(task)}
+          tasks:tasks(list('job',owner,sid))}
       })}
     }
     check(area==='scopes','入口不存在',404)
     const scope=db.require('scope',sid,owner)
     const scoped=(k,id)=>{
       const v=db.require(k,id,owner);check(v.scope===sid,'内容范围不匹配',404);return v
+    }
+    const history=()=>thread(list('job',owner,sid))
+    function liveProposal(pid,...states){
+      const p=scoped('proposal',pid)
+      check(states.includes(history().state(p)),'这次修改已处理，请查看最新结果',409)
+      return p
     }
     const asset=id=>db.asset(owner,scope.key.product,id)
     const edition=id=>scoped('edition',id),head=edition(scope.head)
@@ -226,8 +247,10 @@ export function createService(env=process.env,inject={}){
         case 'editions':return publicEdition(edition(rid))
         case 'jobs':return task(scoped('job',rid))
         case 'proposals':{
-          const {id,state,base,changed,blocks,diff,question,spec}=scoped('proposal',rid)
-          return {id,state,base,changed,blocks,diff,question,spec}
+          const p=scoped('proposal',rid),chain=history()
+          const {id,base,changed,blocks,diff,question,spec}=p
+          return {id,state:chain.state(p),base,changed,blocks,diff:diff?.map(c=>({...c,reason:forMerchant(c.reason)})),
+            question:forMerchant(question,true),spec,history:chain.context(id).map(v=>({...v,question:forMerchant(v.question,true)}))}
         }
         case 'drafts':return scoped('draft',sha([sid,rid]))
         case 'assets':{
@@ -260,11 +283,25 @@ export function createService(env=process.env,inject={}){
     }
     if(action==='plans'){
       const spec=requestSchema.parse(input.spec)
+      let prior
       if(spec.parent){
-        const p=scoped('proposal',spec.parent);check(p.state==='clarify'&&spec.answer)
-        Object.assign(spec,p.spec,{answer:spec.answer,parent:p.id})
+        prior=liveProposal(spec.parent,'clarify','pending')
+        const next=spec.answer||spec.instruction
+        check(next,'请填写修改意见')
+        const answering=prior.state==='clarify'
+        check(!answering||spec.answer,'请补充说明')
+        const source=prior.spec
+        const binary=source.mode==='image'
+        check(answering||!['produce','vision'].includes(source.mode),'请回到对应内容进行修改')
+        for(const k of Object.keys(spec))delete spec[k]
+        Object.assign(spec,source,{parent:prior.id,history:history().context(prior.id)})
+        if(answering)spec.answer=next
+        else Object.assign(spec,{instruction:next,answer:undefined,mode:binary?'image':'edit',
+          retouch:binary,includeImages:false,ids:source.ids.length?source.ids:prior.changed})
       }
-      const base=edition(spec.revision),result=plan(scope,base,spec)
+      const original=edition(spec.revision)
+      const base=prior?{...original,blocks:prior.blocks}:original
+      const result=plan(scope,base,spec)
       if(publisher.maxTtl)check(result.orders.every(o=>o.kind!=='video'||grantWindow(o,list('timing'))+120000<=publisher.maxTtl),
         '参考图有效期不足，请缩短连续镜头或使用更长的授权期限')
       check(!result.orders.length||paid,'暂未配置生成服务，仍可编辑与导出',503)
@@ -272,7 +309,7 @@ export function createService(env=process.env,inject={}){
       return once(()=>{
         const row=put('plan',{...result,id:uuid(),owner,scope:sid,expires:Date.now()+600000})
         const changed=row.units.filter(u=>!u.file&&!u.master).map(u=>u.range)
-        return {id:row.id,revision:base.id,eta:estimate(row.orders,list('order',undefined,null,true),cap,list('timing')),
+        return {id:row.id,revision:base.id,eta:estimate(row.orders,list('order',undefined,null,true),cap,list('timing'),spec.mode==='produce'),
           ranges:changed,baked:row.baked,full:row.full,images:row.orders.filter(o=>o.kind==='image').map(o=>o.block),
           targets:[...new Set(row.orders.flatMap(o=>o.ids||[]))],
           references:[...new Set(row.orders.flatMap(o=>o.refs||[]))],
@@ -282,6 +319,9 @@ export function createService(env=process.env,inject={}){
     if(action==='jobs'){
       const recovery=rid&&action2==='recover'
       const row=recovery?scoped('job',rid):scoped('plan',input.plan)
+      const existingJob=()=>get('plan',row.id,owner)?.job
+      if(!recovery&&existingJob())return task(scoped('job',existingJob()))
+      if(!recovery&&row.spec.parent)liveProposal(row.spec.parent,'clarify','pending')
       const needs=recovery?input.confirm:row.orders.length
       check(!needs||paid,'生成服务暂不可用',503)
       check(!needs||(!gateway&&inject.api&&!key)||input.consent===true,'请确认本次生成',403)
@@ -294,11 +334,13 @@ export function createService(env=process.env,inject={}){
           check(row.account===sha(key||'offline'),'请使用原任务的服务配置',409)
           return task(worker.recover(scoped('job',rid),input.confirm,account,budget))
         }
-        if(row.job)return task(scoped('job',row.job))
+        if(existingJob())return task(scoped('job',existingJob()))
+        if(row.spec.parent)liveProposal(row.spec.parent,'clarify','pending')
         check(row.expires>Date.now()&&row.source===sha(get('scope',sid).snap),'资料或计划已更新，请重新确认',409)
         check(!row.orders.some(o=>o.refs?.length)||input.authorize===true,'请确认参考图授权')
         const intent=sha([owner,sid,row.base,row.spec,row.source])
-        const existing=list('job',owner,sid).find(j=>j.intent===intent&&(!j.ended||j.state==='unknown'||j.started+60000>Date.now()||get('proposal',j.id)?.state==='pending'))
+        const chain=history()
+        const existing=list('job',owner,sid).find(j=>j.intent===intent&&!['cancelled','rejected','answered','archived'].includes(chain.state(get('proposal',j.id)))&&(!j.ended||j.state==='unknown'||j.started+60000>Date.now()||get('proposal',j.id)?.state==='pending'))
         if(existing)return task(existing)
         const job={...row,id:uuid(),account:sha(key||'offline'),intent,product:scope.key.product,authorized:!!input.authorize}
         put('plan',{...row,job:job.id})
@@ -377,8 +419,13 @@ export function createService(env=process.env,inject={}){
         check((scope.adopted[input.section]||null)===(input.expected||null),conflict,409)
         return put('scope',{...scope,adopted:{...scope.adopted,[input.section]:e.id}}).adopted
       }
+      if(action==='proposals'&&action2==='cancel'){
+        const p=liveProposal(rid,'clarify')
+        put('proposal',{...p,state:'cancelled'})
+        return {cancelled:true}
+      }
       if(action==='proposals'&&action2==='decisions'){
-        const p=scoped('proposal',rid);check(p.state==='pending','该建议已处理',409)
+        const p=liveProposal(rid,'pending')
         if(input.reject){put('proposal',{...p,state:'rejected'});return {rejected:true}}
         check(p.base===scope.head||input.branch,conflict,409)
         const next=derive(scope,edition(p.base),p.blocks,'审核通过',p.units?{units:p.units}:{},p.base===scope.head)
@@ -429,7 +476,7 @@ export function createService(env=process.env,inject={}){
       const write=!['GET','HEAD'].includes(req.method)
       check(!write||['POST','PUT'].includes(req.method)&&req.headers.get('content-type')?.startsWith('application/json')&&
         (!req.headers.get('origin')||req.headers.get('origin')===url.origin)&&req.headers.get('sec-fetch-site')!=='cross-site','请在本工作台内操作',403)
-      if(gateway&&!preview){
+      if(gateway){
         const who=verifiedIdentity(req,identity)
         check(who,'请登录已授权的工作台',401)
         check(!write||who.write,'当前账号无编辑权限',403)

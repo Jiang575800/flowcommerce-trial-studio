@@ -86,7 +86,7 @@ RUN --network=none npm run build && test -s dist/public/index.html && test -s di
 FROM system AS runtime
 COPY --from=build /app/ /app/
 RUN mkdir -p /app/.demo-data && chown node:node /app/.demo-data
-ENV NODE_ENV=production PORT=8080 FC_RUNTIME=gateway FC_MODE=preview \
+ENV NODE_ENV=production PORT=8080 FC_RUNTIME=gateway \
     FC_CREATION_DIR=/app/.demo-data/creation FLOW_VIDEO_DATA_DIR=/app/.demo-data/video-generation \
     FC_VIDEO_LAB_DATA_DIR=/app/.demo-data/video-lab TMPDIR=/tmp XDG_CACHE_HOME=/tmp/fc-cache
 USER node
