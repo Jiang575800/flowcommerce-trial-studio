@@ -152,6 +152,8 @@ try {
 
   const quote=i=>cost.locator('[data-cost-offer="reference-'+i+'"]');
   await quote(0).click();
+  // 回归旧版合计运费模式；分段计费另由物流联动测试覆盖。
+  await cost.locator('[data-lg-action="legacy"]').click();
   const assumptions=cost.locator('.quick-assumptions');
   if (!await assumptions.evaluate(el=>el.open)) await assumptions.locator('summary').click();
   for (const [name,value] of Object.entries({

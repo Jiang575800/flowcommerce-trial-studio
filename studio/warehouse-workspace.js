@@ -24,7 +24,12 @@
   const isEnglish = () => window.UII18n?.locale === 'en';
   const trialLocations = {
     'WH-SZ':['深圳备货仓','Shenzhen stocking warehouse'],
-    'WH-LA':['洛杉矶履约仓','Los Angeles fulfillment warehouse']
+    'WH-LA':['洛杉矶履约仓','Los Angeles fulfillment warehouse'],
+    'WH-CHI':['芝加哥地区仓','Chicago area warehouse'],
+    'WH-NJ':['新泽西仓','New Jersey warehouse'],
+    'WH-MAN':['曼彻斯特仓','Manchester warehouse'],
+    'WH-BHX':['伯明翰仓','Birmingham warehouse'],
+    'WH-SIN':['淡滨尼仓','Tampines warehouse']
   };
   const trialSuppliers = {
     'PO-1001':['汇森家居供货中心','Huisen Home Supply Center'],
@@ -143,8 +148,9 @@
   };
   let docType = 'purchase', horizon = 7, activeFilter = 'all', pendingForm = '';
   const pagerKeys = new Map();
-  let returnFocus = null;
+  let returnFocus = null, locateKey = null;
   const pieces = (p,v) => JSON.stringify([p,v]);
+  const stockKey = (book,productId,variantId,warehouseId) => JSON.stringify([book,productId,pieces(variantId,warehouseId)]);
   // Adjustable previews. Keeping them outside the operations book prevents a
   // what-if calculation from changing orders, sales, or warehouse policy.
   const scenarios = new Map();
@@ -182,7 +188,8 @@
     }
     // 试销示例只补足指定仓和规格的七天窗口，不写入销售或出库记录。
     if(trial && variant.sourceType==='simulation' && s.warehouseBook.openingDate<=start) {
-      if(wid==='WH-LA' && variant.id==='W-FC-02-03' && days===7)return {source:'example',units:21};
+      const weekly=wid==='WH-LA' && variant.id==='W-FC-02-03' ? 21 : s.warehouseBook.weeklySales?.[wid]?.[variant.id];
+      if(days===7 && Number.isSafeInteger(weekly) && weekly>=0)return {source:'example',units:weekly};
       // 其余试销规格按订单创建日期统计，同一笔发货不再另计销量。
       let units=0;
       for(const doc of s.outbounds) {
@@ -247,21 +254,30 @@
     return {...base,received,total,airUnits,seaUnits:total-airUnits,earlyGap:gapUntil(airDays).gap};
   }
 
-  function scenario(m,v,w,b) {
+  function scenario(m,v,w,b,{includePreview=true}={}) {
     const key=pieces(v.id,w.id), policy=m.policies.get(key);
-    const id=JSON.stringify([m.s.warehouseBook?.id||'own',v.productId,key]);
+    const id=stockKey(m.s.warehouseBook?.id||'own',v.productId,v.id,w.id);
     const configured=policy?.productionDays;
     const hasCycle=configured!=null && configured!=='';
     const simulated=!hasCycle && m.s.warehouseBook?.id==='trial' && v.sourceType==='simulation';
     const productionDays=hasCycle ? Number(configured) : simulated ? (v.id==='W-FC-02-03' ? 3 : 0) : null;
     const target=policy?.target??null;
-    const saved=scenarios.get(id);
+    let saved=includePreview ? scenarios.get(id) : null;
     // 保存新的补货设置后，清掉基于旧设置的临时试算。
-    if(saved && (saved.productionDays!==productionDays || saved.target!==target))scenarios.delete(id);
-    const params={...preview,productionDays,target,...scenarios.get(id)?.values,moq:policy?.moq};
+    if(saved && (saved.productionDays!==productionDays || saved.target!==target)){
+      scenarios.delete(id);
+      saved=null;
+    }
+    // 运输商提供的是在途天数。制作周期只由 scheduleFor 叠加，不改动已经发出的单据。
+    const route=m.s.warehouseBook?.id==='trial' && v.sourceType==='simulation' && w.type==='overseas'
+      ? window.FCStaticCosts?.transit?.(costReference(m,v,w)) : null;
+    const transit=Number.isInteger(route?.air) && Number.isInteger(route.sea) &&
+      route.air>0 && route.air<route.sea && route.sea<=365 ? route : null;
+    const params={...preview,air:transit?.air??preview.air,sea:transit?.sea??preview.sea,
+      productionDays,target,...saved?.values,moq:policy?.moq};
     if(params.source!=='manual')Object.assign(params,recentSales(m.s,v,w.id,params.window,m.today));
     const arrivals=b.arrivals;
-    return {params,id,arrivals,productionDays,target,simulated,plan:recommend(b,params,arrivals)};
+    return {params,id,arrivals,productionDays,target,simulated,transit,plan:recommend(b,params,arrivals)};
   }
 
   function model(s) {
@@ -285,6 +301,96 @@
     }
     return {s, today:date, totals, balances, warehouses, known, unknown, latest, policies,
       variants:new Map(s.variants.map(v=>[v.id,v])),locations:new Map(s.warehouses.map(w=>[w.id,w]))};
+  }
+  function costRows(productId) {
+    const account=window.FCWarehouseBook;
+    if(!productId || !window.Operations || (window.FCStaticDemo && !account?.snapshot))return [];
+    const s=account ? account.snapshot() : window.Operations.data();
+    const variants=s.variants.filter(v=>v.productId===productId);
+    if(!variants.length)return [];
+    const book=account?.mode() || 'own', m=model({...s,variants}), rows=[];
+    for(const v of variants)for(const w of s.warehouses) {
+      const balance=m.balances.get(pieces(v.id,w.id));
+      if(!balance)continue;
+      // 仓储页的临时试算仅供本页预览，成本只使用账本和已保存的补货设置。
+      const {arrivals,params,plan}=scenario(m,v,w,balance,{includePreview:false});
+      rows.push({book,productId,variantId:v.id,sku:v.sku,spec:variantSpecs(v,['color','size']).join(' · '),
+        warehouseId:w.id,warehouseName:warehouseName(m,w.id),type:w.type,balance,arrivals,params,plan});
+    }
+    return rows;
+  }
+  function locate({book,productId,variantId,warehouseId}={}) {
+    const account=window.FCWarehouseBook, app=window.Integration;
+    if(!app || !account || !['trial','own'].includes(book) || !productId || !variantId || !warehouseId)return false;
+    // 沿用切换账套时的筛选重置，避免上次选中的仓库、SKU 或搜索词挡住目标行。
+    if(account.mode()!==book)account.select(book);
+    else document.dispatchEvent(new CustomEvent('warehouse-book-change'));
+    activeFilter='all';
+    archiveProduct='';
+    pagerKeys.delete('stock:all');
+    locateKey=stockKey(book,productId,variantId,warehouseId);
+    app.show('warehouse','flow');
+    if(app.route!=='warehouse'){locateKey=null;return false;}
+    document.querySelector('#ops-page [data-op="warehouse-tab"][data-tab="stock"][aria-pressed="false"]')?.click();
+    returnFocus=null;
+    return true;
+  }
+
+  function costReference(m,v,w) {
+    return {book:m.s.warehouseBook?.id||'own',productId:v.productId,variantId:v.id,warehouseId:w.id,type:w.type};
+  }
+  function costButton(m,v,w,dialog,missing=false) {
+    const label=missing ? L('去成本頁填寫','Enter costs') : L('核算成本','Check cost');
+    const button=action(label,null,()=>{
+      if(dialog?.open)dialog.close();
+      window.FCStaticCosts.open(costReference(m,v,w));
+    },'wh-cost-open');
+    button.setAttribute('aria-label',[label,v.sku,warehouseName(m,w.id)].join(' · '));
+    return button;
+  }
+  const yuan = new Intl.NumberFormat('zh-CN',{style:'currency',currency:'CNY'});
+  function showPressure(m,v,w,b,dialog,anchor) {
+    if(!window.FCStaticCosts || !['overseas','platform'].includes(w.type))return;
+    dialog.querySelector('.wh-pressure')?.remove();
+    const costs=b.known ? window.FCStaticCosts.pressure(costReference(m,v,w),b) : null;
+    const fields=[
+      [L('庫存佔用資金','Capital tied up'),costs?.capital],
+      [L('明日倉租','Storage tomorrow'),costs?.perDay],
+      [L('未來 30 天倉租','Storage over 30 days'),costs?.monthlyRent]
+    ];
+    const missing=fields.some(([,value])=>!Number.isFinite(value));
+    const section=node('section','wh-pressure'), head=node('div','wh-plan-line');
+    head.append(node('strong','',L('在庫成本估算','Stock cost estimate')),costButton(m,v,w,dialog,missing));
+    section.append(head);
+    const notes=[];
+    if(!b.known)notes.push(L('請先核實在庫量。','Verify on-hand stock first.'));
+    else if(!fields.some(([,value])=>Number.isFinite(value)))notes.push(L('此倉庫與規格暫無已保存的成本。','No costs saved for this warehouse and SKU.'));
+    else {
+      const metrics=node('div','wh-cost-metrics');
+      for(const [label,value] of fields) {
+        const amount=!Number.isFinite(value)?'—':value>0 && value<.01?'<¥0.01':yuan.format(value);
+        metrics.append(fact(label,amount));
+      }
+      section.append(metrics);
+      if(costs.simulated)notes.push(L('試算含模擬參數。','Includes simulated inputs.'));
+      notes.push(L('假設在庫量保持 '+number(b.onHand)+' 件。','Assumes '+number(b.onHand)+' units stay in stock.'));
+      if(Number.isFinite(costs.capital))notes.push(L('佔用資金按上次保存的到手成本計算。','Capital uses the last saved landed cost.'));
+      if(Number.isFinite(costs.monthlyRent))notes.push(L('沿用成本頁的倉租費率。階梯價按代表庫齡逐日估算。','Storage uses the saved rates. Tiered charges use the assumed stock age for each day.'));
+    }
+    const sales=recentSales(m.s,v,w.id,preview.window,m.today);
+    if(sales.units==null)notes.push(L('近 7 天分倉銷量不完整，暫無法估算可售時長。','Incomplete warehouse sales for the last 7 days. Stock cover unavailable.'));
+    else if(sales.units===0)notes.push(L('近 7 天銷量為零，暫不推算售罄日期。','No sales in the last 7 days. No projected sell-out date.'));
+    else if(b.known) {
+      const target=m.policies.get(pieces(v.id,w.id))?.target;
+      if(Number.isFinite(target)) {
+        const excess=number(Math.round(Math.max(0,b.available-target)*preview.window*10/sales.units)/10);
+        notes.push(b.available>target
+          ? L('超出目標庫存的部分預計積壓 '+excess+' 天。','Selling stock above target would take '+excess+' days.')
+          : L('目前可售量未超過目標庫存。','Available stock is within target.'));
+      }
+    }
+    section.append(node('p','wh-plan-note',notes.join(isEnglish()?' ':'')));
+    anchor.after(section);
   }
   const statusText = () => L('待核實','Unverified');
   function group(label) {const n=node('div','wh-group');n.setAttribute('role','group');n.setAttribute('aria-label',label);return n;}
@@ -599,7 +705,7 @@
   }
 
   function planningDialog(m,v,w,b,trial,product,location) {
-    const {params,id,arrivals,plan}=trial;
+    const {params,id,arrivals,plan,transit}=trial;
     const dialog=node('dialog','wh-dialog wh-plan'),heading=title(L('補貨建議','Replenishment plan'),'trend');
     heading.id='wh-plan-'+(++formId);dialog.setAttribute('aria-labelledby',heading.id);
     const trigger=action(alertText(plan.alert),plan.alert?'alert':null,openPlan,'wh-open-plan');
@@ -641,6 +747,7 @@
       form.reset();
       source=params.source;
       calculate();
+      showPressure(m,v,w,b,dialog,result);
       dialog.showModal();
       dialog.scrollTop=0;
     }
@@ -659,9 +766,9 @@
         air>=sea ? L('空運天數應少於海運天數。','Air delivery must be faster than sea.') :
         urgent>warning ? L('緊急天數不能高於預警天數。','Urgent days must not exceed alert days.') : '';
       const sourceText=L(...({
-        example:['模擬銷量','Simulated sales'],
+        example:['試算銷量','Sales estimate'],
         manual:['手動試算銷量','Manually entered sales'],
-        trial:['試銷帳模擬訂單','Simulated orders in the trial book'],
+        trial:['試銷帳訂單','Trial book orders'],
         sales:['分倉銷量記錄','Warehouse sales history'],
         missing:['缺少完整的分倉銷量','Incomplete warehouse sales history']
       }[source]));
@@ -673,15 +780,26 @@
           'Alert at '+timing.warningAt+' days · Urgent at '+timing.urgentAt+' days')));
       }
       result.replaceChildren(origin);
+      if(transit?.carrier) {
+        const label=air===transit.air && sea===transit.sea
+          ? L('沿用貨源與成本的時效','Transit from sourcing costs')
+          : L('本次按手動時效試算','Using manual transit times');
+        result.append(node('p','wh-plan-note wh-carrier',L('運輸商','Carrier')+' · '+transit.carrier+' · '+label));
+      }
       if(!error && ['productionDays','air','sea'].every(k=>inputs[k].validity.valid)) {
         const timingLine=node('div','wh-plan-timing');
         const productionLabel=trial.simulated && productionDays===trial.productionDays ?
-          L('模擬製作週期','Simulated production') : L('製作週期','Production');
+          L('預估製作週期','Estimated production') : L('製作週期','Production');
         timingLine.append(node('span','',productionLabel+' '+productionDays+L(' 天',' d')));
         for(const [label,transit,total] of [[L('空運','Air'),air,timing.airDays],[L('海運','Sea'),sea,timing.seaDays]]) {
           timingLine.append(node('span','',label+' '+productionDays+' + '+transit+' = '+total+L(' 天',' d')));
         }
         result.append(timingLine);
+        if(transit) {
+          const airDate=offsetDay(m.today,timing.airDays), seaDate=offsetDay(m.today,timing.seaDays);
+          result.append(node('p','wh-plan-note wh-arrival-dates',
+            L('預計到倉 · 空運 '+airDate+' · 海運 '+seaDate,'Expected arrival · Air '+airDate+' · Sea '+seaDate)));
+        }
       }
       save.disabled=!!error || !form.checkValidity() || !b.known;
       if(save.disabled) {
@@ -732,7 +850,13 @@
     form.addEventListener('submit',event=>{
       event.preventDefault();
       const values=calculate();
-      if(values){scenarios.set(id,{productionDays:trial.productionDays,target:trial.target,values});finish();}
+      if(values){
+        // 未修改时效时，后续切换运输商应继承新时效。手动试算则保留成对的空海运天数。
+        if(transit && values.air===transit.air && values.sea===transit.sea){
+          delete values.air;delete values.sea;
+        }
+        scenarios.set(id,{productionDays:trial.productionDays,target:trial.target,values});finish();
+      }
     });
     body.append(summary,data,result,form);dialog.append(head,body);
     dialog.addEventListener('close',()=>trigger.focus({preventScroll:true}));
@@ -790,8 +914,6 @@
       const cover=fact(columnLabels[3],coverText(b,trial.plan));
       cover.dataset.alert=risk;
       if(trial.params.source==='manual')cover.append(node('span','wh-source',L('手動試算','Manual preview')));
-      else if(['example','trial'].includes(trial.params.source) && trial.plan.rate>0)
-        cover.append(node('span','wh-source',L('模擬銷量','Simulated sales')));
       units.append(cover);
       const flow=node('div','wh-detail-metrics');
       const move=cells[2]?.textContent.trim().split(/\s*\/\s*/)||[];
@@ -809,10 +931,14 @@
       if(b.known && b.backlog>0)rest.append(node('p','wh-plan-risk',L('現貨還差 '+b.backlog+' 件。',b.backlog+' units still to fill.')));
       rest.append(title(L('未來 30 天的單據','Next 30 days')),flow,node('small','wh-metadata',last?.at||'—'));
       detailDialog.append(dialogHead,rest);
-      const read=action(L('庫存明細','Stock details'),'trend',()=>{if(detailDialog.showModal)detailDialog.showModal();else detailDialog.setAttribute('open','');});
+      const read=action(L('庫存明細','Stock details'),'trend',()=>{
+        showPressure(m,v,w,b,detailDialog,metrics);
+        if(detailDialog.showModal)detailDialog.showModal();else detailDialog.setAttribute('open','');
+      });
       read.setAttribute('title',L('庫存明細','Stock details'));
       read.setAttribute('aria-label',read.title+' · '+v.sku);
       read.classList.add('wh-stock-action');
+      if(window.FCStaticCosts)switches.append(costButton(m,v,w));
       switches.append(read,detailDialog);
       for(const d of cells.at(-1).querySelectorAll('details')) {
         const k=d.querySelector('form').dataset.opsForm;
@@ -836,7 +962,26 @@
     entries.sort((a,b)=>Number(!!b.querySelector('.wh-open-plan').dataset.alert)-Number(!!a.querySelector('.wh-open-plan').dataset.alert));
     list.append(...entries);
     if(!entries.length) list.append(empty(!m.s.warehouses.length?L('尚未建立倉庫','No warehouses yet'):!m.variants.size?L('尚未建立變體','No SKUs yet'):L('沒有符合條件的庫存','No matching stock'),'warehouse',!m.s.warehouses.length?emptySetup('warehouse'):!m.variants.size?emptySetup('variant'):null));
-    paginate(list,entries,'stock:'+activeFilter);
+    const pageKey='stock:'+activeFilter, pageSize=12;
+    if(locateKey) {
+      const index=entries.findIndex(row=>row.dataset.stockKey===locateKey);
+      if(index<0) {
+        locateKey=null;
+        window.Integration.notify(L('未找到對應的庫存記錄。','No matching stock record.'));
+      } else {
+        pagerKeys.set(pageKey,Math.floor(index/pageSize));
+        const row=entries[index];
+        row.tabIndex=-1;
+        row.classList.add('wh-located');
+        requestAnimationFrame(()=>{
+          if(locateKey!==row.dataset.stockKey || !row.isConnected || window.Integration.route!=='warehouse')return;
+          locateKey=null;
+          row.focus({preventScroll:true});
+          row.scrollIntoView({block:'center',inline:'nearest'});
+        });
+      }
+    }
+    paginate(list,entries,pageKey,pageSize);
   }
   function movementProgress(actual,total,parts) {
     const wrap=node('div','wh-progress');
@@ -962,12 +1107,15 @@
     if(!page)return;
     if(!observed.has(page)){observed.add(page);new MutationObserver(refresh).observe(page,{childList:true});}
     const tabBar=page.querySelector(':scope > .ops-tabs');
-    if(!tabBar || page.querySelector(':scope > .wh-shell'))return;
+    const previous=page.querySelector(':scope > .wh-shell');
+    if(previous && window.FCStaticCosts && !previous.classList.contains('wh-with-costs'))window.OperationsUI.mount();
+    if(!tabBar || previous)return;
     const after=Array.from(page.children).slice(Array.from(page.children).indexOf(tabBar)+1);
     const overview=page.querySelector('.ops-section');if(!overview)return;
     const active=tabBar.querySelector('[aria-pressed=true]')?.dataset.tab||'stock';
     const book=window.FCStaticDemo ? window.FCWarehouseBook : null;
     const m=model(book?.data() || op.data()), shell=node('div','wh-shell');shell.dataset.noI18n='';
+    if(window.FCStaticCosts)shell.classList.add('wh-with-costs');
     const head=node('div','wh-page-head'),identity=node('div','wh-page-identity'),mark=node('span','wh-page-mark');
     mark.append(icon('warehouse'));identity.append(mark,node('h2','',L('倉儲管理','Warehouse management')));
     if(book){
@@ -1040,6 +1188,6 @@
   },true);
   document.addEventListener('change',e=>{if(e.target.closest?.('.wh-filters'))pagerKeys.delete('stock:'+activeFilter);},true);
   for(const event of ['integration-route-change','flow-basic-ready','DOMContentLoaded','ui-language-change'])document.addEventListener(event,schedule);
-  window.FCWarehouseWorkspace=Object.freeze({refresh:schedule,sellable,recentSales,incomingStock,recommend});
+  window.FCWarehouseWorkspace=Object.freeze({refresh:schedule,sellable,recentSales,incomingStock,recommend,costRows,locate});
   schedule();
 })();
