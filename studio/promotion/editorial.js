@@ -94,8 +94,8 @@ window.FCEditorial=(()=>{
       profile:person.profile??(en?hook:niche+' · '+r.topic),
       screen:en?'Look for an audience interested in '+q.english+'. Check ten comparable posts, US audience mix, real comments and clear disclosure. Look for this demonstration: '+r.brief:
         '适合受众：'+audience+'。优先选择常做「'+niche+'」内容、能拍清「'+r.topic+'」的账号。核对最近 10 条同类作品的美国受众分布、真实提问和合作披露。'+focus,
-      avoid:(en?'Exclude reposts or edits that obscure the demonstration. Confirm dates, rights and delivery area. ':'排除搬运、跳剪遮挡关键动作或拒绝披露合作的账号。确认收样地区、交期与使用权。 ')+q.risk,
-      invite:person.invite??['Hi'+(person.handle?' '+person.handle:'')+'! Would you be interested in a '+channel+' collaboration featuring the '+q.english+'?',pitchLine,
+      avoid:(en?'Exclude reposts or edits that obscure the demonstration. Confirm dates, rights and delivery area. '+q.risk:'排除搬运、跳剪遮挡关键动作或拒绝披露合作的账号。确认收样地区、交期与使用权。'+(window.FCFieldNotes[n]?.[2]||'')),
+      invite:person.invite??['Hi'+(person.handle?' '+person.handle:'')+'! Would you be interested in '+(tt?'a ':'an ')+channel+' collaboration featuring the '+q.english+'?',pitchLine,
         'We have in mind '+deliver+'. '+offer+' Could you share your availability and any questions about the terms? We welcome your honest opinion and ask for clear disclosure.'].join('\n\n'),
       brief:person.brief??['Deliver '+deliver+'.','Open with '+pitch,r.brief,
         'Suggested voice line, only if it matches your experience: '+r.line,'Close with: '+r.end,

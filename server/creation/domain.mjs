@@ -28,7 +28,12 @@ const economics=z.strictObject({
   dueDate:z.iso.date().nullable()
 })
 export const agreement=z.strictObject({chosen:z.boolean(),defaults:economics,overrides:economics})
+const contact=z.strictObject({
+  direction:z.string().regex(/^C[1-5]$/),handle:plain.max(90),fit:plain.max(600).default(''),angle:plain.max(600).default(''),
+  rights:plain.max(600).default(''),usage:plain.max(600).default(''),status:plain.max(120).default('')
+})
 export const block=z.strictObject({
+  contact:contact.optional(),edited:z.array(id).optional(),
   terms:agreement.optional(),manual:z.array(z.enum(['invite','brief','noReply','confirm','dispatch','delivery','renew'])).optional(),
   reviewTerms:z.boolean().optional(),
   id,kind:z.enum(Object.keys(fieldNames)),section:z.enum(sections),label:plain.max(140),
@@ -36,7 +41,7 @@ export const block=z.strictObject({
   day:z.number().int().min(1).max(30).optional(),date:z.iso.date().optional(),mediaLink:z.strictObject({reference:id,block:id}).optional(),locked:z.array(id).default([]),baked:z.boolean().optional()
 }).superRefine((b,c)=>{
   const keys=Object.keys(b.fields)
-  if((b.terms||b.manual||b.reviewTerms)&&b.kind!=='creator'||!(allowed[b.section]||['offer']).includes(b.kind)||!keys.length||keys.some(k=>!fieldNames[b.kind].includes(k))||
+  if((b.terms||b.manual||b.reviewTerms||b.contact)&&b.kind!=='creator'||!(allowed[b.section]||['offer']).includes(b.kind)||!keys.length||keys.some(k=>!fieldNames[b.kind].includes(k))||
    b.locked.some(k=>!keys.includes(k))||b.kind==='post'&&!b.day||
    b.kind==='shot'&&(!(Number(b.fields.seconds)>0&&Number(b.fields.seconds)<=30&&Math.abs(Math.round(+b.fields.seconds*1000)-Number(b.fields.seconds)*1000)<1e-6)||
    !['free','must','prefer','break'].includes(b.fields.join)))c.addIssue({code:'custom',message:'请检查字段、时长和衔接方式'})
@@ -143,13 +148,41 @@ export function applyChanges(base,snap,spec,result,ai=true) {
     safeValue(b,k,c.value,ai,snap)
     diff.push({...c,before:b.fields[k]})
     b.fields[k]=c.value
+    if(b.kind==='offer')b.edited=[...new Set([...(b.edited||[]),k])]
   }
   return {status:diff.length?'patch':'no_change',blocks:blocks.parse(next),diff,changed:[...new Set(diff.map(c=>c.block_id))]}
 }
 // Order, media and field locks are explicit merchant operations, never writable by a model.
 export function revise(base,snap,input,assetExists) {
   const rows=structuredClone(base),b=rows.find(x=>x.id===input.id)
+  const people=rows.filter(x=>x.kind==='creator')
+  if(input.operation==='selectCreators'){
+    const ids=z.array(id).max(200).parse(input.ids)
+    check(ids.every(k=>people.some(person=>person.id===k&&person.terms)))
+    for(const person of people){
+      check(person.terms)
+      person.terms.chosen=ids.includes(person.id)
+    }
+    return blocks.parse(rows)
+  }
   check(b,'未找到原稿')
+  if(input.contact){
+    check(b.kind==='creator'&&!b.locked.length)
+    const value=contact.parse(input.contact),adding=input.operation==='addCreator'
+    const unique=v=>v.trim().normalize('NFKC').replace(/^@/,'').toLowerCase()
+    check(value.direction===(b.contact?.direction||b.id),'请选择原合作方向')
+    if(adding||b.contact?.handle)check(unique(value.handle),'请填写达人账号')
+    check(!unique(value.handle)||!people.some(x=>(adding||x!==b)&&unique(x.contact?.handle||'')===unique(value.handle)),'该账号已在合作列表')
+    if(adding){
+      if(input.replaceSlot===true&&!b.contact?.handle)b.terms.chosen=false
+      const terms={chosen:true,defaults:b.terms.defaults,overrides:{samples:null,fee:null,rateBp:null,dueDate:null}}
+      const fields=z.record(id,plain).parse(input.fields)
+      check(Object.keys(fields).every(k=>k in b.fields)&&Object.keys(fields).length===Object.keys(b.fields).length)
+      rows.push({kind:'creator',section:'creators',id:'person-'+uuid(),label:b.label,fields,terms,contact:value})
+      return blocks.parse(rows)
+    }
+    b.contact=value
+  }
   const locked='请先解锁要调整的内容'
   if(input.operation!=='lock'&&input.operation!=='insert'){
     if(input.asset||input.refs||input.replace||input.operation)check(!b.locked.length,locked)
@@ -188,7 +221,8 @@ export function revise(base,snap,input,assetExists) {
     if(input.refs){check(['gallery','rich','shot'].includes(b.kind)&&input.refs.every(assetExists));b.refs=input.refs}
     if(input.asset){check(['gallery','rich'].includes(b.kind)&&assetExists(input.asset));b.asset=input.asset}
     const changes=Object.entries(input.fields||{}).map(([field,value])=>({block_id:b.id,field,value:plain.parse(value)}))
-    return applyChanges(rows,snap,{section:b.section,ids:[b.id],mode:'edit',manual:true},{status:'patch',changes},false).blocks
+    const result=applyChanges(rows,snap,{section:b.section,ids:[b.id],mode:'edit',manual:true},{status:'patch',changes},false).blocks
+    return result
   }
   return blocks.parse(rows)
 }

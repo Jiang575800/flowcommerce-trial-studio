@@ -72,7 +72,7 @@ window.FCCreation=(()=>{
     const adopted={}
     for(const id of new Set(Object.values(data.adopted)))adopted[id]=id===data.head.id?data.head:await send(s,'editions/'+id)
     if(s.sequence!==n)return false
-    Object.assign(s,data,{current:next,adoptedEditions:adopted,view})
+    Object.assign(s,data,{current:FCBook.project(s.source,next),adoptedEditions:adopted,view})
     return true
 
   }
@@ -215,6 +215,7 @@ window.FCCreation=(()=>{
     })
     node.addEventListener('change',e=>{
       if(e.target.hasAttribute('data-style'))FCArt.change(s,e.target)
+      if(e.target.name==='creatorPick')FCCreationActions.act(s,'selectCreators','pick').catch(error=>{draw(s);notify(error.message)})
     })
     node.addEventListener('input',e=>{
       if(e.target.matches('textarea'))resize(e.target)

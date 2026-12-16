@@ -21,7 +21,12 @@ export function displayCatalog(source) {
   if (!catalog.startsWith(assignment) || !catalog.endsWith(';')) throw Error('无法读取展示样品目录。');
   const products = JSON.parse(catalog.slice(assignment.length, -1));
   for (const product of products) {
-    if (product.original) product.price = null;
+    if (product.original) {
+      // An archived price can seed the campaign calculator only. Never present
+      // it as a live quote in market research.
+      product.planningPrice = product.price;
+      product.price = null;
+    }
   }
   return [assignment + JSON.stringify(products) + ';', ...rest].join('\n');
 }

@@ -68,13 +68,14 @@ window.FCCreationActions=(()=>{
   }
   const lines=b=>[FCBook.heading(b),...(b.terms?[FCCreationView.termText(b)]:[]),...Object.entries(b.fields).filter(([k,v])=>v&&k!=='join'&&!(k==='title'&&b.kind==='offer'||k==='profile'&&b.kind==='creator')).map(([k,v])=>label(k)+'\n'+v)].join('\n\n')
   async function exportBook(s,report=false){
+    s={...s}
     const rows=[],picked=report?tabs.slice(7):s.section==='preview'?['copy','gallery','rich','film']:[s.section]
     const editions=new Map(),attachments=new Map()
     for(const section of picked){
       const source=s.section==='preview'?s.adoptedEditions[s.adopted[section]]||s.head:s.current
-      const e=editions.get(source.id)||await send(s,'exports',{revision:source.id})
+      const e=editions.get(source.id)||FCBook.project(s.source,await send(s,'exports',{revision:source.id}))
       editions.set(e.id,e)
-      rows.push(...e.blocks.filter(b=>b.section===section&&(s.section!=='preview'||b.id!=='keywords')).map(b=>[b,e]))
+      rows.push(...e.blocks.filter(b=>FCBook.direct(b)&&b.section===section&&(s.section!=='preview'||b.id!=='keywords')).map(b=>[b,e]))
     }
     for(const [b] of rows){
       if(!b.mediaLink)continue
@@ -82,8 +83,10 @@ window.FCCreationActions=(()=>{
       if(src&&file(s,src,ref))attachments.set(ref.id+'/'+src.id,[src,ref])
     }
     rows.push(...attachments.values())
-    let html='<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><title>'+h(s.snap.name)+'</title><style>body{margin:5% auto;max-width:840px;font:16px/1.65 system-ui;padding:1rem;color:#19202c}article{border-top:1px solid #ddd;white-space:pre-wrap;overflow-wrap:anywhere}img,video{max-width:100%;max-height:560px}small{font-weight:bold}p{margin-top:0}</style><h1>'+h(s.snap.name)+'</h1>'
+    if(rows.some(([b])=>b.reviewTerms)&&!confirm('有手改内容需要核对金额或日期。仍要导出带核对提示的草稿吗？'))return
+    let html='<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><title>'+h(s.snap.name)+'</title><style>body{margin:5% auto;max-width:840px;font:16px/1.65 system-ui;padding:1rem;color:#19202c}article{border-top:1px solid #ddd;white-space:pre-wrap;overflow-wrap:anywhere}img,video{max-width:100%;max-height:560px}small{font-weight:bold}table{border-collapse:collapse;width:100%;white-space:normal}td,th{text-align:left;padding:9px;border:1px solid #ddd}p{margin-top:0}</style><h1>'+h(s.snap.name)+'</h1>'
     html+='<script type="application/json" id="sources">'+JSON.stringify(Object.fromEntries(rows.map(([b,e])=>[b.section,e.id])))+'</script>'
+    if(s.section==='preview')html+=FCArt.attributes(s)
     let previous=''
     for(const [b,e] of rows){
       if(previous!==b.section){html+='<h2>'+h(label(b.section))+'</h2>';previous=b.section
@@ -104,7 +107,7 @@ window.FCCreationActions=(()=>{
       html+='<article><h2>'+h(FCBook.heading(b))+(date?' · '+h(date):'')+'</h2>'+content+'</article>'
     }
     if(tabs.indexOf(s.section)>=7){
-      html+='<article><h2>'+t('预算与利润','Budget & profit')+'</h2>'+h([...s.node.querySelectorAll('.fc-metrics>div,.fc-budget>p')].map(e=>e.innerText).join('\n'))+'</article>'
+      html+=FCCreationView.budget({...s,budget:false},true)
       for(const r of s.records)if(r.type!=='budget')html+='<article>'+h(FCCreationView.recordLabel(s,r.target))+' · '+h(FCCreationView.measure(r))+'</article>'
       for(const r of s.references)html+='<article>'+h(r.blocks.map(lines).join('\n'))+'</article>'
     }
@@ -119,6 +122,26 @@ window.FCCreationActions=(()=>{
   }
   async function act(s,action,id,b){
     const row=target(s,id),revision=s.current.id
+    if(action==='selectCreators'){
+      if(s.savingChoices)return
+      const people=s.current.blocks.filter(b=>b.kind==='creator')
+      const ids=id==='all'?people.map(b=>b.id):id==='none'?[]:values(s,'creatorPick')
+      if(people.every(b=>b.terms.chosen===ids.includes(b.id)))return
+      s.savingChoices=true
+      s.node.querySelectorAll('[name=creatorPick]').forEach(x=>x.disabled=true)
+      try{await persist(s,{operation:'selectCreators',ids})}finally{s.savingChoices=false}
+      return
+    }
+    if(action==='addCreator'){
+      const direction=select(s,'direction').value,handle=select(s,'handle').value.trim()
+      if(!handle){select(s,'handle').focus();throw Error('请填写达人账号')}
+      const original=target(s,direction),contact={direction,handle,angle:select(s,'angle').value.trim(),fit:select(s,'fit').value.trim()}
+      const change={id:direction,contact,operation:'addCreator',replaceSlot:select(s,'replaceSlot').checked,fields:FCBook.addition(s.source,original,handle)}
+      await persist(s,change)
+      const added=s.current.blocks.find(x=>x.contact?.handle===handle)
+      if(added)FCCreation.focus(s,'[data-fc-block="'+added.id+'"]')
+      return
+    }
     if(action==='saveStyle'){
       if(!s.styling||s.styling.base!==revision)return notify('请先调整样式')
       const result=await send(s,'styles',{revision,style:s.styling.value})
@@ -198,7 +221,7 @@ window.FCCreationActions=(()=>{
       return notify(t('已复制英文','Copied'))
     }
     if(action==='copy'){
-      await navigator.clipboard.writeText(row?lines(row):s.current.blocks.filter(b=>b.section===s.section).map(lines).join('\n\n'))
+      await navigator.clipboard.writeText(row?lines(row):s.current.blocks.filter(b=>b.section===s.section&&FCBook.direct(b)).map(lines).join('\n\n'))
       return notify(t('已复制','Copied'))
     }
     if(action==='download'){
@@ -222,15 +245,17 @@ window.FCCreationActions=(()=>{
       const idx=select(s,'media')?.value,change={id,fields}
       if(row.kind==='creator'&&select(s,'chosen')){
         const terms=structuredClone(row.terms||FCPlan.agreement(s.source.plan||{}, {},s.key.platform==='tiktok'))
+        change.contact={direction:row.contact?.direction||row.id}
+        for(const key of Object.keys(FCCreationView.contactLabels))change.contact[key]=select(s,'contact-'+key).value.trim()
         terms.chosen=select(s,'chosen').checked
         for(const k of Object.keys(FCCreationView.termNames)){
           const input=select(s,'personal-'+k)
           if(!input.reportValidity())return
           terms.overrides[k]=input.value===''?null:k==='dueDate'?input.value:k==='samples'?Number(input.value):FCPlan.cents(input.value)
         }
-        if(JSON.stringify(terms)!==JSON.stringify(row.terms)){
+        if(JSON.stringify(terms)!==JSON.stringify(row.terms)||change.contact.handle!==(row.contact?.handle||'')){
           change.terms=terms
-          const adjusted=FCBook.reprice(s.source,row,terms,fields)
+          const adjusted=FCBook.reprice(s.source,row,terms,fields,change.contact.handle)
           change.reviewTerms=adjusted.review
           change.fields=adjusted.fields
         }
@@ -299,6 +324,10 @@ window.FCCreationActions=(()=>{
       s.ask={ids:p?p.spec.ids:ids,mode:type,retouch:action==='retouch'||action==='continue'&&type==='image',
         includeImages:action==='wholeRich'||s.section==='rich'&&mode==='fill',draft,value:sessionStorage.getItem(draft)||'',
         parent:p?.id,question:p?.state==='clarify'?p.question:null,continuing:action==='continue'}
+      if(!p&&s.section==='creators'&&!s.ask.ids.length){
+        s.ask.ids=s.current.blocks.filter(b=>b.kind==='creator'&&b.terms?.chosen).map(b=>b.id)
+        if(!s.ask.ids.length){s.ask=null;throw Error('请先选择合作对象')}
+      }
       if(action==='allPictures'||action==='wholeRich')s.ask.ids=s.current.blocks.filter(x=>x.section===s.section&&!x.locked.length).map(x=>x.id)
       if(action==='answer')s.ask.mode=p.spec.mode
       if(!p)s.proposal=null

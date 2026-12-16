@@ -25,7 +25,7 @@ window.FCBook=(()=>{
     return {p,platform:d.platform,photos,copy:d.copy||{},facts,price:d.price||p.price,rich,gallery,shots:[],variant:d.variantId,
       film:window.FlowListing?.resolveFilm(d.film),merchant:true,market:d.market||'US',locale:d.language||'en-US'}
   }
-  function build(source,purpose='listing',locale){
+  function build(source,purpose='listing',locale,ledger){
     const {p,platform,merchant,plan={},photos,copy,shots}=source,tt=platform==='tiktok',n=merchant?0:p.n
     const list=[],media={},legacy=[],add=(section,kind,id,label,values,extra={})=>{
       list.push({section,kind,id,label:clean(label).slice(0,136),fields:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,clean(v)])),...extra})
@@ -63,8 +63,15 @@ window.FCBook=(()=>{
     actual.forEach((b,i)=>add('story','shot','S'+(i+1),text('镜头 ','Shot ')+(i+1),{title:b.title,seconds:durations[i]/1000,
       action:b.action,camera:b.camera,prompt:b.prompt,voice:b.voice,subtitle:b.subtitle,join:'free'}))
     add('film','film','cut',text('商品视频','Product video'),{title:snap.name})
-    const ctx=n?window.FCPlan.context(p,tt,{draft:{},price:source.price,brand:p.brand,sku:p.sku},plan.people?plan:undefined):null
+    // The sample's first direction is a budget placeholder, never a made-up account.
+    const planInput=plan.people?structuredClone(plan):undefined
+    if(planInput&&!ledger&&!plan.editedTabs?.creators&&!plan.editedAt&&!plan.people.some(x=>x.chosen||x.handle)&&planInput.people[0])planInput.people[0].chosen=true
+    const ctx=n?window.FCPlan.context(p,tt,{draft:{},price:source.price,brand:p.brand,sku:p.sku},planInput):null
     if(ctx){
+      if(ledger){
+        const total=FCPlan.totals(ledger,FCPlan.cents(ctx.price),FCPlan.cents(ctx.cost))
+        ctx.commitments={...total,persons:ctx.commitments.persons}
+      }
       const strategy=window.FCEditorial.strategy(n,tt,ctx)
       for(const b of strategy){
         if(b.section==='calendar'&&b.id===strategy.find(x=>x.section==='calendar').id)b.fields.body=ctx.position
@@ -110,8 +117,9 @@ window.FCBook=(()=>{
       const person=ctx?.people[i]||{}
       const d=ctx?window.FCPlanBook.detail(ctx,i):Object.fromEntries(['profile','screen','avoid','invite','brief','noReply','confirm','dispatch','delivery','renew'].map(k=>[k,'']))
       const terms=ctx?.agreements[i]||window.FCPlan.agreement(plan,person,tt)
+      const contact={direction:'C'+(i+1),handle:person.handle||'',fit:person.memo||'',angle:'',rights:person.expiry||'',usage:''}
       const manual=['invite','brief','noReply','confirm','dispatch','delivery','renew'].filter(k=>person[k]!=null)
-      add('creators','creator','C'+(i+1),d.profile||text('方向 ','Direction ')+(i+1),d,{terms,manual})
+      add('creators','creator','C'+(i+1),d.profile||text('方向 ','Direction ')+(i+1),d,{terms,manual,contact})
     }
     days.forEach((day,i)=>{
       const r=ctx?.entries.find(e=>e.day===day)||plan.calendar?.entries?.find(e=>e.day===day)||{}
@@ -120,14 +128,15 @@ window.FCBook=(()=>{
     return {source,key,snap,blocks:list,legacy,media,archived:!!source.film}
   }
   const cents=value=>value==null||String(value).trim()===''||!Number.isFinite(+value)?null:Math.round((+value+Number.EPSILON)*100)
-  function reprice(source,b,terms,input){
+  function reprice(source,b,terms,input,handle=b.contact?.handle||""){
     const fields={...input},old=b.terms
-    if(!old||JSON.stringify(FCPlan.effective(old))===JSON.stringify(FCPlan.effective(terms)))return {fields,review:!!b.reviewTerms}
+    if(!old||handle===(b.contact?.handle||"")&&JSON.stringify(FCPlan.effective(old))===JSON.stringify(FCPlan.effective(terms)))return {fields,review:!!b.reviewTerms}
     let review=false
-    const i=Number(b.id.slice(1))-1
+    const i=Number((b.contact?.direction||b.id).slice(1))-1
     if(!source.plan||!source.plan.people?.[i])return {fields,review:!!fields.invite||!!fields.brief}
-    function generated(a){
+    function generated(a,name){
       const p=structuredClone(source.plan),r=p.people[i]
+      r.handle=name||""
       for(const k of ['invite','brief','confirm','noReply','dispatch','delivery','renew'])r[k]=null
       const tt=source.platform==='tiktok'
       const c=FCPlan.context(source.p,tt,{draft:{},price:source.price,brand:source.p.brand,sku:source.p.sku},p)
@@ -135,7 +144,7 @@ window.FCBook=(()=>{
       c.commitments=FCPlan.totals(c.agreements,FCPlan.cents(c.price),FCPlan.cents(c.cost))
       return FCPlanBook.detail(c,i)
     }
-    const before=generated(old),after=generated(terms)
+    const before=generated(old,b.contact?.handle),after=generated(terms,handle)
     for(const k of ['invite','brief','confirm','noReply','dispatch','delivery','renew']){
       if(fields[k]===before[k]&&!b.manual?.includes(k))fields[k]=after[k]
       else if(fields[k])review=true
@@ -145,7 +154,7 @@ window.FCBook=(()=>{
   function heading(b){
     if(!b)return ''
     if(b.kind==='offer')return b.fields.title??b.label
-    if(b.kind==='creator')return b.fields.profile??b.label
+    if(b.kind==='creator')return [b.contact?.handle,b.fields.profile??b.label].filter(Boolean).join(' · ')
     if(b.kind==='post')return ['Day '+b.day,b.fields.topic].filter(Boolean).join(' · ')
     return window.UII18n?.translate?.(b.label)||b.label
   }
@@ -163,5 +172,79 @@ window.FCBook=(()=>{
       cpc:room>0&&valid(['cvrBp'])?Math.floor(room*v.cvrBp/10000):null,ratio:room>0?v.price/room:null,
       partnership:committed?committed.upfront:valid(['cost','samples','fee'])?v.cost*v.samples+v.fee:null}
   }
-  return {tabs,label,text,build,merchant,money,identity,heading,reprice}
+
+  const direct=b=>b.kind!=='creator'||b.terms?.chosen
+  const usd=v=>v==null?'—':'$'+(v/100).toFixed(2)
+  function ledger(source,e){
+    const {v,committed,week}=money(source,e.budget?[{type:'budget',numbers:e.budget}]:[],e.blocks)
+    const selected=e.blocks.filter(b=>b.kind==='creator'&&b.terms)
+    const people=selected.map((b,i)=>{
+      const x=committed.persons[i]
+      const fixed=x.samples==null||x.fee==null||x.samples&&v.cost==null?null:(v.cost||0)*x.samples+x.fee
+      const margin=[v.price,v.cost,v.profit,x.commission].some(k=>k==null)?null:v.price-v.cost-v.profit-x.commission
+      const units=fixed==null||!(margin>0)?null:Math.ceil(fixed/margin)
+      return {...x,id:b.id,name:heading(b),fixed,margin,units}
+    })
+    const revenue=week==null||v.target==null?null:Number((BigInt(week)*BigInt(v.target)+50n)/100n)
+    return {people,v,week,revenue,committed}
+  }
+  // Rebuild only deterministic business paragraphs. The copy, images, edited fields
+  // and individual agreements belong to this edition. No replacement by number.
+  function project(source,edition){
+    if(!source.plan?.people||!edition.budget||source.merchant||!source.p.n)return edition
+    const e=structuredClone(edition),plan=structuredClone(source.plan),v=e.budget
+    const dec=n=>n==null?'':String(n/100),tt=source.platform==='tiktok'
+    Object.assign(plan,{cost:dec(v.cost),profit:dec(v.profit),daily:dec(v.daily),days:v.days??'',roi:dec(v.target),share:dec(v.shareBp),
+      rate:dec(v.rateBp),directRate:dec(v.rateBp),cvr:dec(v.cvrBp),fee:dec(v.fee),directFee:dec(v.fee),sample:v.samples??''})
+    const creators=e.blocks.filter(b=>b.kind==='creator'&&b.terms)
+    for(const [i,r] of plan.people.entries()){
+      const b=creators.find(x=>x.id==='C'+(i+1))
+      if(!b){r.chosen=false;continue}
+      const x=FCPlan.effective(b.terms)
+      Object.assign(r,{chosen:b.terms.chosen,handle:b.contact?.handle??r.handle,rate:dec(x.rateBp),
+        sample:x.samples??'',fee:dec(x.fee),due:x.dueDate||''})
+    }
+    for(const row of plan.calendar?.entries||[]){
+      const post=e.blocks.find(x=>x.kind==='post'&&x.day===row.day)
+      if(post){row.date=post.date??row.date;row.topic=post.fields.topic}
+    }
+    const args={...source,price:dec(v.price),plan}
+    const rows=build(args,'promotion',undefined,creators.map(x=>x.terms)).blocks
+    const auto=b=>b.id.startsWith('guide-')||b.id==='strategy-budget'
+    for(const b of e.blocks){
+      if(b.kind==='creator'){
+        if(b.fields.invite&&!b.manual?.includes('invite')&&!b.edited?.includes('invite'))
+          b.fields.invite=b.fields.invite.replace('interested in a Amazon','interested in an Amazon')
+        if(b.fields.avoid?.startsWith('排除搬运、跳剪')&&!b.edited?.includes('avoid')&&/。 [A-Z]/.test(b.fields.avoid))
+          b.fields.avoid=b.fields.avoid.split('。 ')[0]+'。'
+      }
+      if(!auto(b))continue
+      const next=rows.find(x=>b.id==='strategy-budget'?x.id===b.id:x.section===b.section&&x.id.startsWith('guide-')&&x.label===b.label)
+      if(!next)continue
+      for(const [k,value] of Object.entries(next.fields)){
+        if(b.edited?.includes(k)||b.id==='strategy-budget'&&b.locked?.includes(k)){
+          if(value!==b.fields[k]&&/[$%\d]/.test(b.fields[k]))b.reviewTerms=true
+          continue
+        }
+        if(b.id==='strategy-budget'&&b.fields[k]!==value&&k!=='title'&&b.fields[k]&&!/^(日限额|日限額|按售价|按售價|Daily limit|At |Price |Based on |Selling price)/.test(b.fields[k])){
+          if(/[$%\d]/.test(b.fields[k]))b.reviewTerms=true
+          continue
+        }
+        b.fields[k]=value
+      }
+    }
+    return e
+  }
+  function addition(source,original,handle){
+    if(!source.plan?.people)return Object.fromEntries(Object.keys(original.fields).map(k=>[k,k==='profile'?original.fields[k]:'']))
+    const i=Number(original.id.slice(1))-1,plan=structuredClone(source.plan)
+    plan.people[i]={handle,chosen:true,rate:'',fee:'',sample:'',due:''}
+    const ctx=FCPlan.context(source.p,source.platform==='tiktok',{draft:{},price:source.price,brand:source.p.brand,sku:source.p.sku},plan)
+    ctx.agreements[i]={chosen:true,defaults:original.terms.defaults,overrides:{samples:null,fee:null,rateBp:null,dueDate:null}}
+    ctx.commitments=FCPlan.totals(ctx.agreements,FCPlan.cents(ctx.price),FCPlan.cents(ctx.cost))
+    const fields=FCPlanBook.detail(ctx,i)
+    return Object.fromEntries(Object.keys(original.fields).map(k=>[k,clean(fields[k])]))
+  }
+  return {tabs,label,text,build,merchant,money,identity,heading,reprice,project,direct,ledger,addition}
+
 })()

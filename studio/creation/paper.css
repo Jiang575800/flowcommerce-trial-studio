@@ -101,3 +101,17 @@
 .fc-paper .fc-board aside>img{width:100%;max-height:380px;background:#f7f7fa}
 .fc-paper .fc-board .fc-value{border-left:2px solid #d7caf4;padding-left:16px}
 @media(max-width:790px){.fc-paper .fc-cover,.fc-paper .fc-board{display:block}.fc-paper .fc-board aside{position:static}.fc-paper .fc-board aside>img{max-height:206px}}
+.fc-paper .fc-pick{margin:20px 0}
+.fc-paper .fc-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr));gap:10px}
+.fc-paper .fc-choices label{display:flex;align-items:flex-start;gap:9px;border:1px solid #e2e2e9;border-radius:12px;padding:14px;font-weight:600;cursor:pointer}
+.fc-paper .fc-choices label:has(:checked){color:#5636af;background:#f8f6ff;border-color:#b9a7ee}
+.fc-paper .fc-choices input{accent-color:#6945ce;margin-top:3px;flex-shrink:0}
+.fc-paper .fc-choices small{display:block;margin-bottom:4px}
+.fc-paper .fc-pick details{padding:12px 0}
+.fc-paper .fc-table{margin:14px 0;max-width:100%;overflow:auto}
+.fc-paper .fc-table table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.6;table-layout:auto}
+.fc-paper .fc-table th,.fc-paper .fc-table td{min-width:84px;padding:10px 14px;text-align:left;vertical-align:top;border-bottom:1px solid #e8e8ed;white-space:pre-wrap}
+.fc-paper .fc-table th{font-weight:600;color:#464650;background:#f7f7fa}
+.fc-paper .fc-value p+p{margin-top:12px}
+.fc-paper .fc-value:has([data-fc-action=clip])>small{margin-bottom:0}
+.fc-paper .fc-value:has([data-fc-action=clip])>p:first-of-type{margin-top:6px}

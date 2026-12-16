@@ -126,10 +126,15 @@ window.FCArt=(()=>{
       el.innerHTML=pics.map((pic,i)=>'<figure><img alt="图文版面 '+(i+1)+'" src="'+pic+'">'+(s.section==='preview'?'':btn('panel','下载版面 '+(i+1),String(i)))+'</figure>').join('')
     }catch{el.textContent='底图或字体读取失败，请检查素材后重新排版。';s.panelCache=null}
   }
+  function attributes(s){
+    const am=s.key.platform==='amazon',facts=s.snap.facts,price=s.source.price
+    return '<strong>'+h(s.source.p.brand||facts.brand)+' '+(Number(price)?'$'+Number(price).toFixed(2):'')+'</strong>'+
+      (am?'<h3>Top highlights</h3>':'')+'<dl>'+Object.entries(facts).filter(([k,v])=>v&&/^(brand|color|style|material|size|weight|capacity|dimensions)$/i.test(k)).map(([k,v])=>'<dt>'+h(k[0].toUpperCase()+k.slice(1))+'</dt><dd>'+h(v)+'</dd>').join('')+'</dl>'
+  }
   function buyer(s){
     const blocks=k=>source(s,k).blocks.filter(b=>b.section===k)
     const copy=blocks('copy'),get=k=>h(copy.find(x=>x.id===k)?.fields.text)
-    const am=s.key.platform==='amazon',facts=s.snap.facts,price=s.source.price,photos=blocks('gallery').filter(b=>file(s,b))
+    const am=s.key.platform==='amazon',price=s.source.price,photos=blocks('gallery').filter(b=>file(s,b))
     const edit=(k,b)=>btn('origin','编辑'+FCBook.label(k),k+'/'+(b||''))
     const issues=[!Number(price)&&'价格',!get('title')&&'标题',!photos.length&&'图片',!get('description')&&'商品描述'].filter(Boolean)
     const flags=issues.length?'待补充 '+issues.join('、'):''
@@ -138,8 +143,7 @@ window.FCArt=(()=>{
       '<p class="fc-sub">已采用内容优先，无采用时使用最新保存稿。 '+h(flags)+(s.pendingCount?' · '+s.pendingCount+' 项待审核未纳入':'')+'</p>'+
       '<p hidden class="fc-error" data-fc-error></p><div class="fc-buyer '+(s.mobile?'mobile':'')+'"><div class="fc-cover"><div>'+
       edit('gallery')+photos.map((b,i)=>'<button class="fc-go" data-fc-action="origin" data-key="gallery/'+b.id+'"><img '+(i?'loading="lazy" ':'')+'data-fc-layout="'+b.id+'" src="'+h(file(s,b))+'" alt="'+h(b.label)+'"></button>').join('')+
-      '</div><section>'+edit('copy','title')+'<h2>'+get('title')+'</h2><strong>'+h(s.source.p.brand||facts.brand)+' '+(Number(price)?'$'+Number(price).toFixed(2):'')+'</strong>'+
-      (am?'<h3>Top highlights</h3>':'')+'<dl>'+Object.entries(facts).filter(([k,v])=>v&&/^(brand|color|style|material|size|weight|capacity|dimensions)$/i.test(k)).map(([k,v])=>'<dt>'+h(k)+'</dt><dd>'+h(v)+'</dd>').join('')+'</dl>'+
+      '</div><section>'+edit('copy','title')+'<h2>'+get('title')+'</h2>' +attributes(s)+
       '<h3>'+(am?'About this item':'Product highlights')+'</h3><ul>'+copy.filter(b=>/^B\d+$/.test(b.id)&&b.fields.text).map(b=>'<li><button class="fc-go" data-fc-action="origin" data-key="copy/'+b.id+'">'+h(b.fields.text)+'</button></li>').join('')+'</ul>'+
       '<h3>Product description</h3><button class="fc-go" data-fc-action="origin" data-key="copy/description">'+get('description')+'</button></section></div>'+
       edit('rich')+slots()+edit('film')+blocks('film').map(b=>FCCreationView.content(s,b,source(s,'film'),true)).join('')+'</div>'
@@ -164,5 +168,5 @@ window.FCArt=(()=>{
       (src?'<img src="'+h(src)+'" alt="当前镜头参考">':'')+'<div class="fc-photos">'+[...new Set([...(b.refs||[]).map(id=>assetUrl(s,id)),...s.source.photos])].map(u=>'<img src="'+h(u)+'" alt="商品参考">').join('')+'</div></aside>'+
       '<article data-fc-block="'+b.id+'">'+FCCreationView.content(s,b,e)+'</article></div>'
   }
-  return {buyer,source,styleTools,change,slots,paint,panels,timeline}
+  return {buyer,attributes,source,styleTools,change,slots,paint,panels,timeline}
 })()
