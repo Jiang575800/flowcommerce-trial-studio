@@ -60,7 +60,7 @@ body[data-workspace-desk] #navigation #primary > button[aria-current=page] svg {
   }
   .pm-crumb::before {content:"";width:6px;height:6px;border:solid #93919f;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
   body[data-workspace-desk] .site-header :is(.unified-select-trigger,#menu,[data-route=data]) {
-    min-height:36px; height:36px; font-size:13px; padding-inline:11px;
+    font-size:13px; padding-inline:11px;
   }
   body[data-workspace-desk] .site-header button[data-route=data] {
     border-color:transparent; background:transparent; box-shadow:none;
@@ -439,6 +439,17 @@ body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#1919
   body[data-workspace-desk] .site-header :is(button[data-route=data],#menu):hover {background:#f1f1f4}
 }
 
+/* Below 721px the task button leaves the header and the compact shell owns the controls. */
+@media (min-width:721px) {
+  body[data-scene=workspace][data-workspace-desk] .site-header :is(button#menu,button[data-route=data],button.fc-task-entry,.language-control button.unified-select-trigger) {
+    min-height:var(--desk-control-height,44px);height:var(--desk-control-height,44px);
+  }
+  body[data-scene=workspace][data-workspace-desk] .site-header :is(button#menu,button[data-route=data],button.fc-task-entry) {
+    display:inline-flex;align-items:center;justify-content:center;
+    padding-block:0;line-height:1.4;
+  }
+}
+
 /* The app frame owns the only global rail. Page content starts immediately
    after the navigation baseline, including content in the two shadow roots. */
 @media (min-width:1024px) {
@@ -450,6 +461,7 @@ body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#1919
   body[data-scene=workspace][data-workspace-desk].sidebar-expanded {--frame-rail:248px}
   body[data-scene=workspace][data-workspace-desk] > .app-layout {height:100dvh;grid-template-columns:var(--frame-rail) minmax(0,1fr);width:100%;margin:0}
   body[data-scene=workspace][data-workspace-desk] > .site-header {
+    --desk-control-height:32px;
     top:0;inset-inline:var(--frame-rail) 0;width:auto;height:var(--desk-header);min-height:0;
     border-bottom:1px solid var(--desk-line);background:white;gap:4px;
   }
@@ -457,7 +469,7 @@ body[data-product-area=research] #ops-panel [data-op=to-cost] { background:#1919
   body[data-scene=workspace][data-workspace-desk] .site-header .pm-crumb {margin-left:14px;font-size:13px;gap:16px}
   body[data-scene=workspace][data-workspace-desk] .pm-crumb::before {border:0;background:#ceccd5;width:1px;height:14px;transform:rotate(18deg)}
   body[data-scene=workspace][data-workspace-desk] .site-header :is(button#menu,button[data-route=data],.language-control button.unified-select-trigger) {
-    color:#565461;min-height:32px;height:32px;font-size:13px;
+    color:#565461;font-size:13px;
   }
   body[data-scene=workspace][data-workspace-desk] > .app-layout > #content {
     padding-inline:0;padding-top:var(--desk-header);scroll-padding-top:calc(var(--desk-header) + 8px);
