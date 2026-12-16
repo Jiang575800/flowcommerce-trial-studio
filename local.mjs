@@ -38,6 +38,7 @@ const port = Number(process.env.PORT || 43220);
 const host = process.env.FLOW_LISTEN_HOST || '127.0.0.1';
 const localCreatorShop = ['127.0.0.1','localhost'].includes(host);
 const site = createSite(html,{localCreatorShop});
+const hostedCreatorSite = createSite('');
 
 // 只有本机的选人接口需要这个配置。独立密钥文件可在服务运行时更新。
 async function creatorEnv() {
@@ -93,11 +94,13 @@ const server = http.createServer(async (req, res) => {
     const boundPort = server.address().port;
     const requestHost = req.headers.host === `localhost:${boundPort}` ? req.headers.host : `${host}:${boundPort}`;
     const url = new URL(`http://${requestHost}${req.url}`);
-    if (creators && !localCreatorShop) {
+    const proxyHttps = req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https';
+    const hostedCreators = creators && (!localCreatorShop || proxyHttps);
+    if (hostedCreators) {
       // 托管服务在代理后接收 HTTP 请求，同源校验使用浏览器访问的主机与协议。
       url.port = '';
       url.host = req.headers.host || requestHost;
-      if (req.headers['x-forwarded-proto']?.split(',')[0].trim()==='https') url.protocol = 'https:';
+      if (proxyHttps) url.protocol = 'https:';
     }
     if (rankingMethod && !staticDemo && url.pathname === requestPath) {
       const started = performance.now();
@@ -128,9 +131,11 @@ const server = http.createServer(async (req, res) => {
       else res.end();
       return;
     }
-    const response = requestPath==='/api/creators/discover'
-      ? await site.fetch(request,await creatorEnv())
-      : (await nativeFetch(request, process.env)) ?? (await demoFetch(request)) ?? await site.fetch(request, process.env);
+    const response = hostedCreators
+      ? await hostedCreatorSite.fetch(request,{SOCIALCRAWL_DEMO_API_KEY:process.env.SOCIALCRAWL_DEMO_API_KEY})
+      : requestPath==='/api/creators/discover'
+        ? await site.fetch(request,await creatorEnv())
+        : (await nativeFetch(request, process.env)) ?? (await demoFetch(request)) ?? await site.fetch(request, process.env);
     const body = Buffer.from(await response.arrayBuffer());
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(body);
