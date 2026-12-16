@@ -155,12 +155,18 @@ window.FCCreatorPicker=(()=>{
         }
         if(video){
           card.classList.add('cp-result');
-          const score=el('span','cp-score',t('匹配分 ','Match ')+row.score+' / 100');
+          const type=row.matchType==='product'?t('商品匹配','Product match'):row.matchType==='scene'?t('场景匹配','Use case'):t('匹配分','Match');
+          const score=el('span','cp-score',type+' · '+row.score+' / 100');
           identity.append(score);
           for(const [name,value] of [[t('粉丝','Followers'),row.followers],[t('作品播放','Post views'),row.video.views],[t('作品点赞','Post likes'),row.video.likes]]){
             const metric=el('span','',name);
+            if(Number.isFinite(value))metric.title=value.toLocaleString(window.UII18n?.locale||'zh-Hans');
             metric.append(el('b','',num(value)));info.append(metric);
           }
+          const rate=el('span','',t('点赞率','Like rate'));
+          const {views,likes}=row.video;
+          rate.append(el('b','',views>0&&Number.isFinite(likes)?(100*likes/views).toFixed(2)+'%':'—'));
+          info.append(rate);
           const example=el('div','cp-example');
           example.append(link(t('相关作品','View post'),video),el('span','',[
             row.video.posted?.slice(0,10),row.region,t(row.videoCount+' 条匹配',row.videoCount+' matched'),
@@ -193,7 +199,7 @@ window.FCCreatorPicker=(()=>{
       status.textContent=body.check?'':t('正在查询达人…','Looking up creators…');
       try {
         const response=await fetch('/api/creators/'+path,{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify(body),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(path==='discover'?25000:13000)])});
+          body:JSON.stringify(body),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(path==='discover'?55000:13000)])});
         const result=await response.json();
         if(!root.isConnected||controller!==pending)return;
         if(!response.ok||(body.check?typeof result.configured!=='boolean':!Array.isArray(result.items)))throw Error(result.code);
@@ -229,7 +235,7 @@ window.FCCreatorPicker=(()=>{
       },'cp-reset');
       heading.append(el('b','',t('商品关键词','Product keywords')+' · TikTok '+market),reset);
       const action=button(t('搜索匹配达人','Find creators'),run,'cp-search-button');
-      const inputs=Array.from({length:3},(_,i)=>{
+      const inputs=Array.from({length:5},(_,i)=>{
         const input=el('input','cp-input');
         input.type='search';input.maxLength=120;input.autocomplete='off';
         input.value=(last?.terms||suggested)[i]||'';
@@ -241,7 +247,10 @@ window.FCCreatorPicker=(()=>{
         return input;
       });
       fields.append(action);
-      bar.append(heading,fields,cost,connection);
+      const criteria=el('span','cp-criteria',t(
+        '粉丝 1,000–50 万 · 单条播放 ≥500 · 点赞 ≥10 · 点赞率 ≥1% · 排除疑似自营账号',
+        '1K–500K followers · ≥500 views, ≥10 likes and ≥1% like rate per post · Likely brand accounts excluded'));
+      bar.append(heading,fields,criteria,cost,connection);
       filters.append(bar);
       let ready=false,busy=false;
       function terms(){
@@ -283,15 +292,18 @@ window.FCCreatorPicker=(()=>{
         },()=>connection.replaceChildren(button(t('重新检查','Check again'),check)));
       }
       function results(data){
-        const {terms,items,successCount,credits,at}=data;
+        const {terms,items,stats,successCount,credits,at}=data;
         show(items);
         const summary=[new Date(at).toLocaleString(window.UII18n?.locale||'zh-Hans',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),
-          t('匹配 '+items.length+' 位达人',items.length+' creator(s)'),
+          t('展示 '+items.length+' 位达人',items.length+' creator(s) shown'),
           t('已查 '+successCount+'/'+terms.length+' 个词',successCount+'/'+terms.length+' terms searched')];
         if(credits!=null)summary.push(t('使用 '+credits+' 积分',credits+' credits used'));
         details.replaceChildren(el('span','',summary.join(' · ')));
-        if(items.length)details.append(el('span','',t('优先匹配作品内容，再看更新、作品数量、地区和互动。地区指作品登记地，播放与点赞只计所示作品。','Ranked by content fit, recency, post count, region and engagement. Region and metrics refer to the linked post.')));
-        if(!items.length)status.textContent=t('没有匹配的作品，请尝试其他商品词。','No matching posts. Try other product terms.');
+        if(stats)details.append(el('span','cp-breakdown',t(
+          '相关作者 '+stats.matched+' · 疑似自营 '+stats.brand+' · 粉丝不符 '+stats.followers+' · 互动不足 '+stats.activity+' · 合格 '+stats.qualified,
+          'Relevant '+stats.matched+' · Likely sellers '+stats.brand+' · Outside follower range '+stats.followers+' · Low engagement '+stats.activity+' · Qualified '+stats.qualified)));
+        if(items.length)details.append(el('span','',t('至少一半相关作品需达标。地区指作品登记地，播放、点赞和点赞率只计所示作品。','At least half of relevant posts must qualify. Region and metrics refer to the linked post.')));
+        if(!items.length)status.textContent=stats?.matched?t('没有达人通过筛选，建议尝试其他使用场景。','No creators passed the filters. Try a different use case.'):t('没有匹配的作品，请尝试其他商品词。','No matching posts. Try other product terms.');
         if(successCount<terms.length)status.textContent=t('部分关键词未查到数据，以下仅显示成功查询的结果。','Some searches failed. Only successful results are shown.');
       }
       function run(){
@@ -302,7 +314,7 @@ window.FCCreatorPicker=(()=>{
         query('discover',{keywords:words,market},result=>{
           busy=false;update();
           const items=result.items.map(r=>({...r,source:'socialcrawl'})).filter(videoUrl);
-          const data={terms:words,items,at:Date.now(),credits:result.credits,successCount:result.successCount};
+          const data={terms:words,items,stats:result.stats,at:Date.now(),credits:result.credits,successCount:result.successCount};
           if(recent.size>=24)recent.delete(recent.keys().next().value);
           recent.set(key,data);
           results(data);

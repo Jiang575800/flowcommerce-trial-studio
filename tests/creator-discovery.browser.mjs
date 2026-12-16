@@ -14,17 +14,20 @@ const site=createSite('',{localCreatorShop:true});
 const errors=[],calls=[],upstream=[];
 const secret='only-for-the-test';
 let configured=false,mode='normal';
-function example(username,id,text,views){
+function example(username,id,text,views,{followers=12000,likes=Math.round(views*0.06)}={}){
   return {post:{id,url:'https://www.tiktok.com/@'+username+'/video/'+id,content:{text},
-    published_at:new Date(Date.now()-86400000).toISOString(),ext:{region:'US',author_followers:12000},
+    published_at:new Date(Date.now()-86400000).toISOString(),ext:{region:'US',author_followers:followers},
     author:{username,display_name:username==='weekend_kit'?'Weekend packing':'Hotel essentials'},
-    engagement:{views,likes:Math.round(views*0.06)}}};
+    engagement:{views,likes}}};
 }
 const fixture=[
   example('weekend_kit','7310000000000000001','My travel toiletry bag for a weekend trip #doppkit',23500),
   example('weekend_kit','7310000000000000002','A travel toiletry bag for a carry-on',8600),
   example('hotel_kit','7310000000000000003','Dopp kit packing for hotel stays',7600),
   example('other','7310000000000000004','Daily commute by train',3000000),
+  example('luggage_shop','7310000000000000005','Shop our collection of travel toiletry bags',16000),
+  example('new_traveler','7310000000000000006','My travel toiletry bag for flights',9800,{followers:350}),
+  example('sleepy_traveler','7310000000000000007','Travel toiletry bag tour',18000,{likes:25}),
 ];
 const capture=async name=>{
   if(!process.env.ACCEPTANCE_DIR)return;
@@ -48,7 +51,7 @@ try{
     assert.equal(u.hostname,'www.socialcrawl.dev');
     assert.equal(headers['x-api-key'],secret);
     upstream.push(keyword);
-    if(mode==='partial'&&keyword==='dopp kit')return Response.json({},{status:429});
+    if(mode==='partial'&&keyword==='dopp kit')return Response.json({},{status:502});
     if(mode==='blocked')return Response.json({},{status:402});
     return Response.json({success:true,data:{items:mode==='empty'?[]:fixture},credits_used:1});
   });
@@ -72,7 +75,7 @@ try{
   assert.equal(await generate.isDisabled(),true);
   const values=()=>terms.evaluateAll(inputs=>inputs.map(x=>x.value));
   const initial=await values();
-  assert.ok(initial.includes('travel toiletry bag'));
+  assert.deepEqual(initial,['travel toiletry bag','dopp kit','pack my toiletry bag','carry on packing essentials','pack with me business trip']);
   assert.equal(upstream.length,0);
   await capture('sc-setup');
   configured=true;
@@ -81,7 +84,7 @@ try{
   await terms.nth(0).fill('sc_'+'x'.repeat(43));
   assert.ok(await action.isDisabled());
   await terms.nth(0).fill('dopp kit');
-  await terms.nth(2).fill('');
+  for(let i=2;i<initial.length;i++)await terms.nth(i).fill('');
   assert.match(await select('.cp-cost').innerText(),/1 个/);
   await select('.cp-search-title button').click();
   assert.deepEqual(await values(),initial);
@@ -93,9 +96,10 @@ try{
   assert.deepEqual(calls,[{market:'US',keywords:initial}]);
   assert.deepEqual(upstream,initial);
   assert.equal(await picker.locator('.cp-result').count(),2);
-  assert.match(await select('.cp-row').innerText(),/@weekend_kit/);
-  assert.match(await select('.cp-row').innerText(),/2 条匹配/);
-  assert.match(await select('.cp-row').innerText(),/作品播放/);
+  const details=await select('.cp-details').innerText();
+  for(const value of ['疑似自营 1','粉丝不符 1','互动不足 1','合格 2'])assert.ok(details.includes(value),details);
+  const firstRow=await select('.cp-row').innerText();
+  for(const value of ['@weekend_kit','2 条匹配','作品播放','点赞率','6.00%','商品匹配'])assert.ok(firstRow.includes(value),firstRow);
   assert.equal(await select('.cp-example a').getAttribute('href'),fixture[0].post.url);
   assert.ok(await generate.isDisabled());
   assert.equal(await page.locator('#fc-content .fp-copy').count(),0);
