@@ -1,6 +1,6 @@
 # FlowCommerce Linux 与腾讯云部署交接
 
-本版优先采用 **一个常驻 Node 进程、一块独占持久盘、一个可信 HTTPS 入口**。缺少业务身份或费用授权时先保持预览模式。仅做过本机 Linux 容器、离线私有存储及真实拟光开发链路验证。真实云端凭据、登录集成、COS 访问和生产扣费尚未验收。
+本版优先采用 **一个常驻 Node 进程、一块独占持久盘、一个可信 HTTPS 入口**。本轮在本机 Linux amd64 断网容器完成核验。生产登录、私有 COS、供应商取图和账单留待云端授权。统一入口同时提供预设、商家新商品和后端 HTTP 生成。没有拟光凭据也能在已授权的工作区阅读、手改和导出。
 
 ## 1. 构建离线可验收的镜像
 
@@ -12,7 +12,7 @@ git rev-parse HEAD
 REV=$(git rev-parse --short=12 HEAD)
 IMAGE="flowcommerce:$REV"
 docker buildx build --platform linux/amd64 --load \
-  --build-arg NODE_IMAGE=node:24.21.0-bookworm-slim \
+  --build-arg NODE_IMAGE=node:24-bookworm-slim \
   -f docs/deployment/Dockerfile.prefetch -t "$IMAGE" .
 sh docs/deployment/verify.sh "$IMAGE" amd64
 ```
@@ -30,32 +30,32 @@ sh docs/deployment/verify.sh "flowcommerce:$REV-arm64" arm64
 - 正式入口是 `node local.mjs`，由镜像 CMD 设置。构建时对 dist 做完整性检查后移除，直接使用含网关及后台队列的源码入口。原有增量发布器 `.github/automation/publish.py` 继承上一镜像，更新依赖不保证补齐系统包、用户、CMD 或权限。首次、架构/基础镜像、字体、FFmpeg、启动入口、原生依赖或权限变更时完整重建。发布器排除 docs，不能靠增量复制启用这里的 Dockerfile。现有发布流程未改，若继续沿用，需先核对其执行用户能否写 /app 及重装依赖，避免在只读生产实例安装。
 - 验收脚本只创建唯一命名的临时容器与卷，退出时清理。预期看到 `PASS first`、`film.assemble+full decode`、`PASS restart` 和 `PASS business gateway`。最后一步使用临时占位配置，在禁网容器内检查合法计划、匿名/跨租户/未确认拒绝以及零订单。没有真实登录或扣费。可选 `FC_EVIDENCE=/path/to/output` 保存字幕抽帧。
 
-## 2. 先做零费用预览
+## 2. 配置文件与无费用首检
 
-以下命令供部署同事在已授权的新环境使用。预览和业务请分卷，避免共用试验数据或账本。主机映射只绑定回环地址，公网只接入可信入口。
+Mac 验收标准为 `http://127.0.0.1:44179/`。仓库根执行 `npm start`。默认载入 26 款商品和 52 套平台方案，不需要历史选品母表、种子命令或功能开关。新商品从商品中心创建，保留自身资料。若已存在本地服务，先确认原进程已释放端口并等待任务结束，再重启加载代码和配置。Mac 仅从当前运行用户的 `~/Library/Application Support/FlowCommerce/credentials/niguang.json` 读取拟光凭据。Mac 在回环地址下也要控制预算，零费用检查请显式设为 0。
+
+Linux 主机由运维在项目根执行以下首次初始化。示例使用标准 Docker 用户映射，若启用用户命名空间，按实际容器 UID 映射授权。已有文件请保留并核对。
 
 ```sh
-docker volume create fc-preview-data
-docker run -d --name fc-preview --init --read-only --cap-drop ALL \
-  --security-opt=no-new-privileges --tmpfs /tmp:rw,mode=1777,size=1g \
-  -p 127.0.0.1:18080:8080 -v fc-preview-data:/app/.demo-data \
-  -e FC_MODE=preview -e FC_PUBLIC_ORIGIN=https://fc.example.com "$IMAGE"
-curl -fsS http://127.0.0.1:18080/healthz
-docker logs --tail 30 fc-preview
+sudo install -d -m 0750 -o root -g 1000 /etc/flowcommerce /etc/flowcommerce/credentials
+sudo test -f /etc/flowcommerce/runtime.env || sudo install -m 0600 docs/deployment/runtime.example /etc/flowcommerce/runtime.env
+sudo test -f /etc/flowcommerce/credentials/niguang.json || sudo install -o 1000 -g 1000 -m 0400 docs/deployment/FlowCommerce-Niguang.example.json /etc/flowcommerce/credentials/niguang.json
+sudoedit /etc/flowcommerce/runtime.env
 ```
 
-`/healthz` 通过应返回 200 和 `ready`，未就绪返回 503。按真实站点更换 `FC_PUBLIC_ORIGIN`。连接站点的 HTTPS 代理后再进行浏览器写入验证。预览模式只支持展示、本地编辑、版本和导出。工作区 Cookie 在网关模式要求 HTTPS。容器对外监听 0.0.0.0 的 PORT，内层应用使用回环随机端口。网关校验 Origin，清理客户端转发头并为内部请求重建来源。预览不加载拟光密钥。外层仍需控制整个站点的访问权限。
+- 首检填写站点源和独享的身份签名密钥，保持累计预算 0、引用存储 none，按第 3–4 节启动并接入可信入口。先运行第 1 节的断网验证可独立检查容器，无需任何实际账号。
+- 运维收到单独安全交付的 JSON 后，用受控文件替换空模板，Linux 宿主及容器内路径均为 **/etc/flowcommerce/credentials/niguang.json**，文件属主 UID 1000、权限 0400。唯一必要字段为字符串 `NIGUANG_API_KEY`。不经环境变量、前端或镜像。文件缺失、格式错误或值为空时生成不可用，操作提示「暂未配置生成服务，仍可编辑与导出」。进程启动时读取，更换前先排空旧任务并备份账本，更换后重建容器。服务状态只反映本地准备情况，不验证凭据余额或有效期。
+- 通过登录后的站点依次检查选品依据、商品中心、FC-12 上架两版视频与第五镜、A+ 成品、FC-22 TikTok Shop 预算、达人多选、14 条排期及导出。FC-26 为自有商品，未提供的评分或进价不应虚构。打开预设无新订单。新增商品请在独立验收卷检查保存、重开和编辑。1688 的 `ALI_1688_AK` 是单独的货源依赖，未配置会影响实时查货，不影响预设、上架及推广。
 
 ## 3. 业务环境配置
 
-将同目录的 `runtime.example`、`FlowCommerce-Niguang.example.json`、`cos-temporary.example.json` 复制到仓库外的受控路径。推荐宿主机 `/etc/flowcommerce/runtime.env` 与 `/etc/flowcommerce/credentials/{niguang,cos}.json`。前者仅部署账号可读，后两者仅容器 UID 1000 所需的读权限。凭据目录只读挂载，便于外部服务原子替换短期授权。优先使用平台的密钥注入，禁止把实际值写入脚本、日志、镜像、客户端、命令行参数和 Git。
+只读挂载凭据目录，存放拟光和可选的 COS 短期授权。模板随本目录提供。请勿在仓库、脚本、命令行、镜像或日志保存真实值。配置部署时，请将 `runtime.env` 的读取权限限制在部署账号，必要时由该账号执行下方 Docker 命令。
 
 |变量|业务设置与限制|
 |---|---|
-|`FC_RUNTIME`、`FC_MODE`、`PORT`|分别为 `gateway`、`business`、平台分配的端口，默认 8080。关闭 `FLOW_PUBLIC_STATIC_DEMO`。展示使用 `preview`。普通生产进程直接暴露监听地址无法取得业务授权。|
+|`FC_RUNTIME`、`PORT`|网关使用 `gateway`，默认监听 8080，按平台端口同步调整映射。生产容器使用同一业务入口。|
 |`FC_PUBLIC_ORIGIN`|规范化的单个 HTTPS 源，包含必要端口，不带路径和尾斜杠。入口保留原浏览器 Origin。|
 |`FC_IDENTITY_SECRET`|可信登录网关与 FC 独享的随机密钥，建议至少 32 个随机字节编码为文本。由密钥管理服务注入。|
-|`NIGUANG_API_KEY`、`FC_NIGUANG_FILE`、`NG_API_KEY`|依次取非空主变量、显式 JSON 文件的 `NIGUANG_API_KEY`、历史变量。指定文件错误会停止启动。使用主变量或历史变量时按需清除模板文件路径。更换拟光身份前先清空待处理任务并备份账本。|
 |`FC_CREATION_BUDGET_CNY`|生产需设置经批准的正数人民币累计额度。样例为 0。共享队列按微元预留，已付、待结算与未知结果均占用，重启保留。不会每日重置。价格变化须复核预留规则，并在拟光端设置独立硬额度。多份数据库不共享这一控制。测试授权不能用于生产。|
 |`FC_INFLIGHT_VIDEO / IMAGE / TEXT / GLOBAL`|完整变量名见样例。默认上限分别 6、6、4、12。文字和识图共享 4，按供应商额度向下调整。429 会暂时降低相应并发。建议首次联调各设 1。|
 |`FC_REF_STORAGE`|`none` 仅提供不依赖公网参考图的能力。`cos` 启用私有 COS 视频参考图。业务网关不会回退个人 ngrok。|
@@ -72,7 +72,7 @@ docker run -d --name fc-business --init --restart unless-stopped \
   --tmpfs /tmp:rw,mode=1777,size=2g --stop-timeout 360 \
   -p 127.0.0.1:18081:8080 -v fc-business-data:/app/.demo-data \
   --env-file /etc/flowcommerce/runtime.env \
-  --mount type=bind,src=/etc/flowcommerce/credentials,dst=/run/fc,readonly \
+  --mount type=bind,src=/etc/flowcommerce/credentials,dst=/etc/flowcommerce/credentials,readonly \
   "$IMAGE"
 curl -fsS http://127.0.0.1:18081/healthz
 ```
@@ -106,7 +106,7 @@ export function assertion(method, pathname, identity, secret) {
 1. 在目标地域创建私有桶或受限前缀，禁止公共读与列目录。应用身份仅授予指定前缀对象的 `cos:PutObject`、`cos:GetObject`、`cos:DeleteObject`。授权策略、短期身份与桶策略需同时允许。使用独立测试前缀并配置生命周期过期清理，开启版本控制时另检查历史版本清理规则。
 2. SDK 写入采用同地域默认域名，核对腾讯云内网解析及实际路由。给供应商的链接固定为 `https://<bucket-appid>.cos.<region>.myqcloud.com/...` 的签名 GET。云外应能通过公网 HTTPS 读该单个对象。禁止把仅内网可达的域名、工作台地址、Cookie 或长期访问密钥交给模型。检查防盗链、地域、DNS、时钟、网络出口和签名查询参数未被改写。
 3. 只有下单前发布本次授权 JPEG。按工作区摘要、任务摘要及随机名隔离。按输入顺序校验 MIME、Content-Length 和 SHA-256。不同订单独立授权，重复释放安全。签名与临时链接不参与版本或指纹。订单终态、失败及重启均通过持久化记录回收，未知状态最多保留到期，另配生命周期兜底。
-4. 有效窗口按估时动态计算。空历史 3 秒组约 489 秒，30 秒组约 2141 秒，另留至少 120 秒和多图校验时间。按最早的链接过期点核对，临时凭据还要有额外 60 秒。时间不够先更新凭据或调整签名上限。已提交任务不能靠另发链接续期。
+4. 视频授权期按服务端独立安全窗口核算，覆盖执行、下载余量及多图校验。缩短页面估时不会缩短最低授权窗口。按最早的链接过期点核对，临时凭据还要有额外 60 秒。时间不够先更新凭据或调整签名上限。已提交任务不能靠另发链接续期。
 5. 允许服务端访问 `api.niguang.net`、供应商实际下载域名及对应 COS 地域域名的 HTTPS。开发回环环境可以单独注入 `NGROK_AUTHTOKEN`。开发用 `FC_LOCAL_COS_PROXY=1` 仅兼容指定 COS 域名的本机代理解析，生产网关禁止使用。参考生图使用 gpt-image-2 和 Base64，视频使用短期 URL。
 6. 真实云验收另行授权。先用合成 JPEG 在测试前缀核对私有上传、匿名签名 GET、摘要、撤销、过期和清理，再从独立外网核对。最后获批限额后只做一个短组，检查供应商实际取图、轮询、成片和删除。严禁记录完整授权链接、请求头或图片正文。
 
@@ -128,7 +128,7 @@ export function assertion(method, pathname, identity, secret) {
 |---|---|
 |健康检查 404 或 503|入口是否为 gateway 的 PORT、存储权限、进程心跳、配置完整性与短期授权。|
 |Origin 403 或身份 401|HTTPS 源、端口、转发路径、签名有效期、服务器时钟、角色权限和同源请求。|
-|生成不可用或 429|模式、显式文件路径、密钥权限、账户额度和队列并发。等待服务端给出的冷却时间。|
+|生成不可用或 429|身份权限、固定 JSON 路径、密钥权限、账户额度和队列并发。等待服务端给出的冷却时间。|
 |文字方框或字幕缺失|`fc-list :lang=zh-cn`、字体包、字体缓存权限、FFmpeg 解码及 /tmp 空间。|
 |取图失败、HTML 或提前过期|私有桶地域和权限、签名时间、STS 剩余时长、防盗链与公网路由。先核对原单。|
 |订单未知、后台停滞|核对原上游订单、唯一工作进程、卷挂载和平台缩容。禁止自动补发。|

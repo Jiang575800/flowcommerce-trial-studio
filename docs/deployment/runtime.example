@@ -17,6 +17,6 @@ FC_COS_REGION=
 FC_COS_BUCKET=
 FC_COS_PREFIX=fc/refs
 FC_COS_TTL_SECONDS=3600
-FC_COS_CREDENTIAL_FILE=/run/fc/cos.json
+FC_COS_CREDENTIAL_FILE=/etc/flowcommerce/credentials/cos.json
 TMPDIR=/tmp
 XDG_CACHE_HOME=/tmp/fc-cache

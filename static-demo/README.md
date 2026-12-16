@@ -15,6 +15,6 @@
 - 字体使用系统字体。进入经营监控时读取监控样例和公开零售快照。投流素材只加载打开的预览，视频播放前使用封面。
 - 查看预设样例可直接启动本地服务。视频工作区在首次访问时创建独立的 SQLite 存储。要在本地预览服务使用拟光，可运行 `node --env-file-if-exists=.env static-demo/serve.mjs 43233`。
 
-云托管 008 使用 `FLOW_PUBLIC_STATIC_DEMO=1 npm start` 启动演示首页与现有后端。
+本机运行 `npm start` 即可进入统一首页，生产网关按 docs/deployment/README.md 配置。
 
 公开监控的中文译名按原 SKU 存放在 `retail-names-zh.json`，保留原交易值和英文商品名。榜单常见商品已逐项校对，其余译名为离线辅助翻译。公开数据来源为 [UCI Online Retail](https://archive.ics.uci.edu/dataset/352/online%2Bretail)，按 CC BY 4.0 引用。活动的名称、日期为预设示例，比较使用当前选中范围内连续三段各 7 天的实际开票件数。
