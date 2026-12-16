@@ -135,3 +135,69 @@ test('双肩包读取自己的旧方案，保留旧结构及其他商品的存�
   assert.equal(c.daily,43);assert.equal(c.rate,7);assert.equal(c.price,35);assert.equal(c.audience,'Custom audience');
   assert.equal(c.sku,'PACK');assert.ok(!JSON.parse(localStorage[key]).drafts['US/en-US'].samplePromotion);
 });
+
+test('每款商品的 TikTok 定向邀请和 Amazon 站外约稿都先选人，选人后才出现一份邀约',()=>{
+  const {FCPlan,FCPlanView,FCproducts}=studio();
+  for(const product of FCproducts)for(const tt of [true,false]){
+    const src=FCPlan.read(product,tt), p=FCPlan.prepare(product,tt,src);
+    const exportPlan=()=>FCPlanView.markdown(FCPlan.context(product,tt,src,p),['creators']);
+    assert.doesNotMatch(exportPlan(),/英文邀约|Hi there/);
+    FCPlan.selectCreator(p,{handle:'@first',source:'manual'},0);
+    assert.match(exportPlan(),/Hi @first,/);
+    FCPlan.selectCreator(p,{handle:'@second',source:'shop'},1);
+    const md=exportPlan();
+    assert.match(md,/Hi @second,/);
+    assert.doesNotMatch(md,/@first/);
+    assert.equal(md.match(/#### 英文邀约/g)?.length,1);
+    assert.equal(p.editedTabs.creators,true);
+  }
+});
+
+test('同方向更换达人不串用手改稿或投流授权，切回时恢复原稿并要求重新选择广告素材',()=>{
+  const {FCPlan,FCPlanView,FCproducts}=studio(),product=FCproducts[0];
+  const src=FCPlan.read(product,true),p=FCPlan.prepare(product,true,src);
+  const select=handle=>FCPlan.selectCreator(p,{handle,source:'public',topic:'diy'},1);
+  select('@first');
+  Object.assign(p.people[1],{invite:'Custom A',brief:'Brief A',memo:'A memo',use:true,stage:4,license:1,
+    expiry:FCPlan.date(80),url:'https://www.tiktok.com/@first/video/123'});
+  select('@second');
+  const second=FCPlan.context(product,true,src,p);
+  assert.equal(second.authorized,0);
+  assert.equal(second.people[1].license,0);
+  assert.doesNotMatch(FCPlanView.markdown(second),/@first|Custom A|Brief A|A memo/);
+  p.people[1].invite='Custom B';
+  select('@FIRST');
+  assert.equal(p.people[1].invite,'Custom A');
+  assert.equal(p.people[1].memo,'A memo');
+  assert.equal(p.people[1].use,false);
+  assert.equal(p.people[1].stage,4);
+  select('@second');
+  assert.equal(p.people[1].invite,'Custom B');
+  assert.equal(p.creatorHistory.length,1);
+  assert.throws(()=>select('badurl'));
+});
+
+test('清理历史自动勾选时保留商家已经填写的合作记录',()=>{
+  const {FCPlan,FCproducts}=studio(),product=FCproducts[2];
+  const p=FCPlan.prepare(product,true,{draft:{}});
+  p.people[0].chosen=true;
+  const source={draft:{presentationPromotion:p}};
+  assert.equal(FCPlan.prepare(product,true,source).people[0].chosen,false);
+  p.people[0].invite='A previous draft';
+  assert.equal(FCPlan.prepare(product,true,source).people[0].chosen,true);
+});
+
+test('旧版用称呼手填的合作稿在同方向换人和重新加载后仍能恢复',()=>{
+  const {FCPlan,FCproducts}=studio(),product=FCproducts[3];
+  const p=FCPlan.prepare(product,true,{draft:{}});
+  Object.assign(p.people[0],{chosen:true,handle:'A. Green',invite:'Saved copy',memo:'Original note'});
+  FCPlan.selectCreator(p,{handle:'@someone_else'},0);
+  const stored=JSON.parse(JSON.stringify(p));
+  const reloaded=FCPlan.prepare(product,true,{draft:{presentationPromotion:stored}});
+  const position=FCPlan.creatorRecords(reloaded).findIndex(r=>r.person.handle==='A. Green');
+  FCPlan.restoreCreator(reloaded,position);
+  assert.equal(reloaded.people[0].invite,'Saved copy');
+  assert.equal(reloaded.people[0].memo,'Original note');
+  assert.equal(reloaded.people[0].creator,undefined);
+  assert.equal(reloaded.creatorHistory[0].person.handle,'@someone_else');
+});

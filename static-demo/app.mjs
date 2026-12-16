@@ -1,5 +1,7 @@
 import { calculateCost, calculateSnapshotCost, costFromUnitPrice, hasVerifiedTiers, importPolicies, rankSamples, screenSamples } from './logic.mjs';
 import {costUnit, createCostDraft, mountQuickCost} from './quick-cost.mjs';
+import {transit, trialLane} from './freight-lanes.mjs';
+import {savedPressure,stockKey} from './logistics.mjs';
 import {createFeedbackView} from './feedback.mjs';
 
 const format = new Intl.NumberFormat('zh-CN');
@@ -113,8 +115,47 @@ function holdSelectionHeight(event) {
 for (const event of ['click', 'change', 'submit']) root.addEventListener(event, holdSelectionHeight, true);
 
 const costDrafts = new Map();
+let stockTarget = null;
+const costKey = scope => 'flowcommerce.quick-cost.v1/' + scope;
+function storedCost(row) {
+  const {market,platform}=app.bridge.a.current();
+  const key=costKey(JSON.stringify([row.productId,trialLane(row)?.market || market,platform]));
+  try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+}
+window.FCStaticCosts = {
+  transit(row) {
+    const lane=trialLane(row);
+    if(!lane)return null;
+    const key=stockKey(row);
+    return transit(lane,storedCost(row)?.shipping?.profiles?.[key]?.saved?.carrier);
+  },
+  open(row) {
+    const {market} = app.bridge.a.current();
+    const lane=trialLane(row);
+    if(lane && lane.market!==market) {
+      const name={US:text('美国','US'),GB:text('英国','UK'),SG:text('新加坡','Singapore')}[lane.market];
+      app.notify(text('该仓属于'+name+'市场。请先在「商品与市场」切换销售市场。','This warehouse serves '+name+'. Select the matching sales market first.'));
+      return;
+    }
+    if (!app.select(row.productId, market)) {
+      app.notify(text('该商品暂不能打开成本核算。','Costing is unavailable for this product.'));
+      return;
+    }
+    confirmedProductId = row.productId;
+    stockTarget = row;
+    revealShipping = true;
+    app.show('cost','trial');
+  },
+  pressure(row,balance) {
+    return savedPressure(storedCost(row),row,balance);
+  },
+};
 let focused, evidence, quotes, monitor;
 let confirmedProductId = null;
+// 本地预览可直接从指定样品进入试算，不改试销清单或已存单据。
+let previewSku=['localhost','127.0.0.1'].includes(location.hostname) && location.hash==='#flow/cost'
+  ? new URLSearchParams(location.search).get('costSku') : null;
+let revealShipping=false;
 let query = '', scheduled = false;
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
 const selectedDestination = () => evidence?.destinationMarkets?.[app.bridge.a.current().market];
@@ -444,7 +485,7 @@ function renderCost() {
   const {project, product} = app.bridge.a.summary();
   const currency = {US:'USD', GB:'GBP', SG:'SGD'}[market] || 'USD';
   const scope = JSON.stringify([selected.id, market, platform]);
-  const key = 'flowcommerce.quick-cost.v1/' + scope;
+  const key = costKey(scope);
   let draft = costDrafts.get(scope);
   if (!draft) {
     let stored;
@@ -472,7 +513,7 @@ function renderCost() {
     view.setAttribute('data-no-i18n', '');
     area.append(view);
     view.render = mountQuickCost(view, {
-      currency, draft, text,
+      currency, market, draft, text, productId:selected.id,
       save:values => {
         try { localStorage.setItem(key, JSON.stringify(values)); return true; }
         catch { return false; }
@@ -498,7 +539,14 @@ function renderCost() {
   const placeholder = !active || quotes ? text('暂无来源报价，当前按自定单价试算。', 'No supplier quotes are available. Enter a custom unit price to estimate costs.')
     : quotesFailed ? text('报价暂时未能读取，可重新打开此页。', 'Could not load supplier quotes. Reopen this page to retry.') : text('正在读取供应商报价…', 'Loading supplier quotes…');
   const cards = offers.map(offerCard).join('');
-  view.render(offers, cards ? '<div class="quick-quotes">' + cards + '</div>' : `<p class="hint" role="status">${placeholder}</p>`);
+  view.render(offers, cards ? '<div class="quick-quotes">' + cards + '</div>' : `<p class="hint" role="status">${placeholder}</p>`, stockTarget?.productId===selected.id ? stockTarget : null);
+  stockTarget = null;
+  if (revealShipping && (quotes || quotesFailed)) {
+    revealShipping=false;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(app.route==='cost')area.querySelector('[data-cost-logistics]')?.scrollIntoView({block:'start'});
+    }));
+  }
   if (openDetails.length) view.querySelectorAll('details').forEach((details, index) => {
     details.open = Boolean(openDetails[index]);
   });
@@ -552,7 +600,19 @@ function schedule() {
       }
       heldSelection = null;
     }
-    if (app.route === 'cost' && app.engine === 'trial') renderCost();
+    if (app.route === 'cost' && app.engine === 'trial') {
+      if(previewSku){
+        const target=app.catalog().find(item=>item.demo && item.sku===previewSku);
+        previewSku=null;
+        if(target && app.select(target.id,app.bridge.a.current().market)){
+          confirmedProductId=target.id;
+          revealShipping=true;
+          app.show('cost','trial');
+          return;
+        }
+      }
+      renderCost();
+    }
   });
 }
 
@@ -671,5 +731,9 @@ new MutationObserver(records => {
 }).observe(root, {childList: true, subtree: true});
 document.addEventListener('integration-route-change', refreshRoute);
 document.addEventListener('operations-updated', schedule);
+document.addEventListener('warehouse-book-change',schedule);
+window.addEventListener('storage',event=>{
+  if(app.route==='cost' && (event.key===null || event.key==='flowcommerce.trial-warehouse.v1'))schedule();
+});
 document.addEventListener('ui-language-change', schedule);
 refreshRoute();

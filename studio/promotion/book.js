@@ -23,6 +23,19 @@ window.FCPlanBook=(()=>{
     return {invite:r.invite??auto(c,i,'invite'),brief:r.brief??auto(c,i,'brief')};
   }
   function auto(c,i,key){
+    const person=c.people[i], body=template(c,i,key);
+    if(!person?.creator || !body || c.cc)return body;
+    if(key==='brief')return person.handle+' · '+(c.tt?'TikTok Shop':'Amazon')+'\n\n'+body;
+    if(person.creator.source==='recommended'&&person.creator.idea){
+      return body.replace('\n\n',()=>'\n\nHere’s a filming idea for your channel. '+person.creator.idea+'\n\n');
+    }
+    const example=window.FCCreatorPicker?.videoUrl?.(person.creator);
+    if(example)return body.replace('\n\n','\n\nYour TikTok post caught our eye ('+example+'). We’d love to see your own approach.\n\n');
+    const setting=person.creator.setting;
+    if(!setting)return body;
+    return body.replace('\n\n','\n\nWe’d love to see your take on '+setting+'. ');
+  }
+  function template(c,i,key){
     const personal=individual(c,i);
     const {tt,q,people,brand,fee,money,rate,due,sample,custom}=personal;
     if(custom)return custom.creators()[key](personal,i);
@@ -133,7 +146,7 @@ window.FCPlanBook=(()=>{
       return [person(c,i),stage,license];
     });
     const signature=model.signature(p,c.brand,c.q);
-    const directions=c.custom||p.editorialVersion?c.people.slice(0,5).map((_,i)=>i):selected;
+    const directions=selected;
     const changed=c.cc?p.ccDraft!=null&&p.ccSign!==signature:directions.some(i=>{
       const r=c.people[i];
       return ['invite','brief','noReply','confirm','dispatch','delivery','renew'].some(k=>r[k]!=null)&&r.sign!==model.signature(p,c.brand,c.q,i,c.tt);
@@ -141,6 +154,10 @@ window.FCPlanBook=(()=>{
     const check=changed?t('合作条件有变动，发送前请核对已编辑的邀约和任务书。','Terms changed. Review edited messages and briefs before sending.'):'';
     const result=[{title:t('合作条件与进度','Terms and status'),paragraphs:nonempty([c.goal,c.rights,p.creatorNotes,check]),
       ...(!c.cc&&rows.length?{headers:[t('合作对象或方向','Creator or niche'),t('合作进度','Status'),t('广告授权','Ad rights')],rows}:{})}];
+    if(!c.cc && !selected.length) {
+      result[0].paragraphs.unshift(t('先选择一位达人和拍摄方向，再生成邀约与拍摄任务书。','Select a creator and a content angle to draft an invitation and creative brief.'));
+      return result;
+    }
     if(c.cc)result.push({title:t('品牌合作活动','Creator Connections'),copies:[{label:t('英文活动说明','Campaign invitation'),text:p.ccDraft??activity(c)}]});
     for(const i of directions){
       const r=c.people[i];
@@ -149,14 +166,14 @@ window.FCPlanBook=(()=>{
       const state=[t('待沟通','To contact'),t('已沟通','Contacted'),t('已确认合作','Confirmed'),t('已寄样','Sample sent'),t('已交付','Delivered')][+r.stage];
       const verified=model.eligibleMedia(r,c.end);
       result.push({title:nonempty([r.handle,d.profile??sampleTitle(c,i)]).join(' · '),
-        paragraphs:nonempty([d.screen,d.avoid,r.url,r.memo]),
+        paragraphs:nonempty([d.screen,d.avoid,r.creator?'https://www.tiktok.com/'+r.creator.handle:'',r.url,r.memo]),
         headers:[t('合作条件','Terms'),t('拟议安排','Proposed terms')],
         rows:[[t('人选与进度','Status'),(r.chosen?t('已选','Selected'):t('候选','Candidate'))+' · '+state],
           [t('成交佣金与单笔估算','Commission per order'),pct(v.rateBp==null?null:v.rateBp/100)+' · '+usd(v.commission)],
           [t('寄样数量','Samples'),count(v.samples)],[t('固定费用','Fixed fee'),usd(v.fee)],
           [t('交稿日期','Draft due'),v.dueDate||t('待商定','To agree')],
           [t('授权与剪辑','Rights and editing'),(verified?t('广告授权覆盖观察期','Ad use verified'):t('广告授权待核验','Ad permission unverified'))+' · '+(r.expiry||'—')+' · '+c.rights]],
-        copies:Object.entries(labels).filter(([k])=>d[k]).map(([k,pair])=>({label:t(...pair),text:d[k]}))});
+        copies:Object.entries(labels).filter(([k])=>d[k]).map(([k,pair])=>({label:t(...pair),text:r.creator&&r[k]==null&&['invite','brief'].includes(k)?auto(c,i,k):d[k]}))});
     }
     if(c.custom)result.push(...c.custom.creators().plan(c));
     return result;

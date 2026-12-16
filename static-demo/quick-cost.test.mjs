@@ -20,6 +20,51 @@ test('成本拆解与原试算一致，并显示首批资金及保本售价', ()
   assert.equal(round(result.parts.reduce((sum, part) => sum + part.amount, result.margin)), round(result.revenue));
 });
 
+test('分项履约替代合计运费，首批资金只计头程和入库，利润及保本价另扣仓租、出库和配送', () => {
+  const fulfillment = {inbound:3, receiving:1, storage:1.25, dispatch:0.75, delivery:8};
+  const input = {...assumptions, fulfillment, freight:999, customs:1, rebate:0.5, fixed:200,
+    retail:20, fx:7, fee:10, promotion:4};
+  const result = quickCost(13.5, input);
+  assert.equal(result.landed, 20);
+  assert.equal(result.capital, 2200);
+  // 每件成本 20 + 履约后续费用 10 + 售后 4 + 固定分摊 2 = 36 元。
+  assert.equal(result.margin, 90);
+  assert.equal(result.afterPromotion, 86);
+  assert.equal(result.breakEven, 36 / 6.3);
+  assert.equal(result.promotedBreakEven, 6.35);
+  assert.ok(!result.parts.some(part => part.key === 'freight'));
+  assert.deepEqual(result.parts.filter(part => Object.hasOwn(fulfillment, part.key)), [
+    {key:'inbound', label:'头程运输', amount:3}, {key:'receiving', label:'入库费', amount:1},
+    {key:'storage', label:'预计仓租', amount:1.25}, {key:'dispatch', label:'出库操作', amount:0.75},
+    {key:'delivery', label:'配送费', amount:8},
+  ]);
+  assert.equal(result.parts.reduce((sum, part) => sum + part.amount, result.margin), result.revenue);
+});
+
+test('履约分项零元有效，缺失或无效项只影响依赖它的结果，不能退回旧运费', () => {
+  const free = {inbound:0, receiving:0, storage:0, dispatch:0, delivery:0};
+  const direct = quickCost(13.5, {...assumptions, fulfillment:{...free, delivery:14}});
+  const legacy = quickCost(13.5, assumptions);
+  assert.equal(direct.capital, 1550);
+  assert.equal(direct.margin, legacy.margin);
+  assert.equal(direct.promotedBreakEven, legacy.promotedBreakEven);
+  for (const key of Object.keys(free)) {
+    for (const value of [undefined, null, '', ' ', -1, NaN, Infinity]) {
+      const fulfillment = {...free, [key]:value};
+      if (value === undefined) delete fulfillment[key];
+      const result = quickCost(13.5, {...assumptions, fulfillment});
+      const atStocking = key === 'inbound' || key === 'receiving';
+      assert.equal(result.landed, atStocking ? null : 15.5);
+      assert.equal(result.capital, atStocking ? null : 1550);
+      assert.equal(result.revenue, legacy.revenue);
+      assert.equal(result.parts.find(part => part.key === key).amount, null);
+      for (const field of ['margin', 'afterPromotion', 'breakEven', 'promotedBreakEven']) {
+        assert.equal(result[field], null);
+      }
+    }
+  }
+});
+
 test('未填售价仍能看备货成本，报价不适用时停止计算', () => {
   const empty = quickCost(13.5, {...assumptions, retail:''});
   assert.equal(empty.capital, 2950);

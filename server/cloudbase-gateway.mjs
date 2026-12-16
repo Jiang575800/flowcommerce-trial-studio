@@ -45,7 +45,12 @@ export function createCloudbaseGateway({internalPort, publicOrigin, researchLimi
       req.resume();
       return error(res, 403, 'INVALID_ORIGIN', '请从已配置的工作台操作。');
     }
-    if (req.method === 'POST' && researchPath.test(path)) {
+    const creators = path.startsWith('/api/creators/');
+    if (creators && (!origin?.startsWith('https://') || !URL.canParse(origin))) {
+      req.resume();
+      return error(res, 403, 'INVALID_ORIGIN', '请从当前站点发起达人请求。');
+    }
+    if (req.method === 'POST' && (researchPath.test(path) || path === '/api/creators/discover')) {
       const now = Date.now();
       if (now >= windowStart + interval) {
         windowStart = now;
@@ -65,7 +70,12 @@ export function createCloudbaseGateway({internalPort, publicOrigin, researchLimi
     for (const key of Object.keys(headers)) if (key.startsWith('x-forwarded-') || key === 'forwarded') delete headers[key];
     // Video validates against its configured public URL. The gateway already
     // rejected foreign origins above, so preserve the browser origin here.
-    if (origin && !path.startsWith('/api/video-generation/')) {
+    if (creators) {
+      // 转给本机端口时保留已校验的公网来源，避免变成本机直连请求。
+      headers.origin = origin;
+      headers.host = new URL(origin).host;
+      headers['x-forwarded-proto'] = 'https';
+    } else if (origin && !path.startsWith('/api/video-generation/')) {
       headers.origin = 'http://' + frontendHost;
     }
     const upstream = http.request({

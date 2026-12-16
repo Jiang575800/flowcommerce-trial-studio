@@ -61,16 +61,21 @@ test('TikTok 按计佣比例和实际价格测算，区分平台 ROI 与单件�
   assert.doesNotMatch(md,/\$3\.34|4\.49×|3\.9×/);
 });
 
-test('5 个方向、6 个沟通环节、英文任务书和单独的品牌活动说明随合作方式切换',()=>{
+test('5 个方向只生成选中账号的一份邀约、任务书与跟进，品牌活动另行生成',()=>{
   const {FCPlan,FCPlanBook,FCPlanView,product}=studio();
-  const c=FCPlan.preview(product,true),person=c.people[0];
+  let c=FCPlan.preview(product,true);
   assert.equal(c.people.length,5);
   assert.equal(new Set(c.people.map((_,i)=>FCPlanBook.auto(c,i,'invite'))).size,5);
+  assert.equal(FCPlanBook.build(c,'creators').sections.flatMap(s=>s.copies||[]).length,0);
+  FCPlan.selectCreator(c.p,{handle:'@roadkit',topic:'travel'},0);
+  c=FCPlan.context(product,true,FCPlan.read(product,true),c.p);
+  const person=c.people[0];
   const copies=FCPlanBook.build(c,'creators').sections.flatMap(s=>s.copies||[]);
-  assert.equal(copies.length,35);
+  assert.equal(copies.length,7);
+  assert.ok(copies[0].text.includes('@roadkit'));
   for(const label of ['英文邀约','拍摄任务书','未回复跟进','确认条件','寄样通知','交稿确认','授权与续约']){
     const material=copies.filter(p=>p.label===label);
-    assert.equal(new Set(material.map(p=>p.text)).size,5);
+    assert.equal(material.length,1);
   }
   assert.match(FCPlanBook.auto(c,0,'invite'),/12%/);
   assert.match(FCPlanBook.auto(c,0,'brief'),/20–25 seconds/);
@@ -92,7 +97,7 @@ test('旧草稿扩展为 30 天排期，保留已发布内容、修改过的邀�
   const {FCPlan,FCPlanView,product,localStorage}=studio();
   const old=FCPlan.prepare({...product,id:'legacy'},true,{draft:{},price:14.99});
   delete old.planRevision;
-  old.daily='31';old.roi='4.8';old.people[0].invite='Saved invitation';
+  old.daily='31';old.roi='4.8';old.people[0].chosen=true;old.people[0].invite='Saved invitation';
   old.adName='GMV · DEMO-12 · '+product.name;
   const [first,second]=old.calendar.entries;
   Object.assign(first,{published:true,date:'2026-05-02',topic:'Posted topic',link:'https://www.tiktok.com/@test/video/33'});

@@ -104,11 +104,53 @@ export function createWarehouseBook(env) {
     return s;
   }
 
+  // 旧试销账只在内存中补齐新仓，下一次正常的库存交易才会与原账一起保存。
+  // 仓库已存在时保留它的名称、核实结果、补货设置和用户操作，不再入账。
+  function addRegionalWarehouses(s) {
+    const book=s.warehouseBook;
+    if (book.id!=='trial' || book.source!=='simulation' || !book.openingDate) return;
+    const locations=[
+      ['WH-CHI','芝加哥地区仓'],['WH-NJ','新泽西仓'],['WH-MAN','曼彻斯特仓'],
+      ['WH-BHX','伯明翰仓'],['WH-SIN','淡滨尼仓']
+    ];
+    // 依次为以上五个地区的 [期初实物数量，近七日模拟销量]，按稳定规格编号匹配。
+    const rows={
+      'W-FC-01-01':[[39,9],[46,12],[25,8],[21,6],[18,4]],
+      'W-FC-01-02':[[29,7],[32,8],[18,4],[24,6],[12,3]],
+      'W-FC-02-03':[[32,21],[24,28],[19,14],[29,16],[11,14]],
+      'W-FC-03-04':[[26,8],[30,7],[22,5],[16,5],[14,4]],
+      'W-FC-04-05':[[28,7],[33,9],[20,8],[24,6],[16,5]],
+      'W-FC-08-06':[[22,5],[25,6],[19,4],[16,5],[13,3]],
+      'W-FC-13-07':[[42,12],[44,11],[38,9],[27,8],[20,6]],
+      'W-FC-21-08':[[35,8],[31,6],[26,4],[24,7],[15,4]]
+    };
+    const op=core(),at=book.openingDate+'T09:00:00Z',before=s.ledger.length;
+    for(const [index,[warehouseId,name]] of locations.entries()) {
+      if(s.warehouses.some(w=>w.id===warehouseId))continue;
+      op.saveWarehouse(s,{id:warehouseId,name,type:'overseas'});
+      const weekly={};
+      for(const {id:variantId,sourceType} of s.variants) {
+        if(sourceType!=='simulation' || !Object.hasOwn(rows,variantId))continue;
+        const [qty,sales]=rows[variantId][index];
+        op.adjust(s,{id:'OPEN-'+warehouseId+'-'+variantId,variantId,warehouseId,qty,action:'opening',
+          reason:'期初盘点',actor:'仓储组',sourceType:'simulation',at});
+        op.policy(s,{warehouseId,variantId,safety:12,leadDays:7,moq:12,target:60});
+        weekly[variantId]=sales;
+      }
+      (book.weeklySales??={})[warehouseId]=weekly;
+    }
+    if(s.ledger.length===before)return;
+    // 只将新期初记录插入原期初记录之后，旧流水相对顺序不变。
+    const index=s.ledger.findIndex(row=>row.at>at);
+    if(index>=0 && index<before)s.ledger.splice(index,0,...s.ledger.splice(before));
+  }
+
   function trialData() {
     const raw = env.localStorage.getItem(storeKey);
     if (raw !== lastRaw || !cached) {
       const state = raw ? JSON.parse(raw) : openingBook();
       if (!state.warehouseBook) return state; // Product library is still loading.
+      addRegionalWarehouses(state);
       lastRaw=raw; cached=state;
     }
     return cached;
@@ -139,6 +181,8 @@ export function createWarehouseBook(env) {
   });
   return {
     data,mode,
+    // 成本页按当前账套读取副本，不改变其他页面交易所使用的账本。
+    snapshot() {return structuredClone(mode()==='trial' ? trialData() : core().data());},
     select(next) {
       if (!['own','trial'].includes(next) || mode()===next) return;
       currentMode=next; env.sessionStorage.setItem(preferenceKey,next);

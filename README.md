@@ -31,7 +31,44 @@
 
 在「投流工作台 → 投流配置」打开商品和推广方式。广告、达人合作、账号运营和复盘可直接通读。选择「编辑」进入表单，保存后导图和多商品的「方案明细」随之更新。可单独复制英文素材，也可下载完整 Markdown。组合预算与单品计划分开保存。复盘使用商家导入的 CSV，投放前需核对商品与素材授权。
 
-浏览器回归使用独立的本机服务、Playwright 和 Chromium。将 `ACCEPTANCE_DIR` 设为仓库外的证据目录，执行 `node tests/promotion-reports.browser.mjs http://127.0.0.1:44121/`，端口换成实际服务端口。可通过 `PLAYWRIGHT_MODULE` 和 `VIDEO_LAB_CHROMIUM` 指定本机依赖。
+在「TikTok → 达人投放 → 配置」中，查看当前商品的 5 位推荐人选，选中一位达人和拍摄方向，点击「生成邀约方案」。核对佣金、寄样和交期，按需编辑英文邀约与任务书，再点「保存」。同一商品和平台可从「更换达人或拍摄方向 → 历史人选」找回对应草稿。当前流程不会发送消息、申请样品或发布广告。Amazon 站外定向约稿也可使用商品推荐、公开名单或手动录入，Creator Connections 仍为独立的公开活动。
+
+| 入口 | 可用数据与范围 |
+| --- | --- |
+| 商品推荐 | 26 款商品各有 5 人，全库共 130 个不同的 TikTok 账号。默认载入商品名单，展示粉丝、拍摄建议、主页和公开作品或来源。浏览、切换、选人和生成草稿都不消耗 SocialCrawl 积分。 |
+| 实时搜索 | 需要更多人选时打开，按品名和现有商品词生成可编辑的搜索短语。确认词组和预计积分后点「搜索匹配达人」，才会从 SocialCrawl 查询近一个月的 TikTok 作品。最多展示 12 人，跳过本商品已推荐的账号。无需 TikTok Shop 卖家授权。 |
+| 公开名单 | 9 类共 36 个公开账号，供美国受众选人参考。粉丝和均播为 [Modash](https://www.modash.io/find-influencers/tiktok/united-states/travel) 与 [Creator River](https://www.creatorriver.com/influencers/tiktok/tech/us) 榜单的历史约数，分类页链接和日期随名单显示。建议场景用于构思脚本，联系前需确认近期作品、可邀资格和合作意向。 |
+| 输入账号、核对主页 | 服务端 `POST /api/creators/profiles` 接受 `handles` 数组，一次 1 至 6 个 @账号。通过 [TikTok oEmbed](https://developers.tiktok.com/docs/en/embed-creator-profiles/) 核对已知账号和昵称，成功结果缓存 15 分钟。未返回的主页标为待核对，手动账号不会补造粉丝量。 |
+| 达人广场 | 美国站 TikTok Shop 本机服务使用 `POST /api/creators/search`，按账号或昵称检索，留空浏览，每页 12 个账号。带货视频均播来自[官方达人广场](https://partner.tiktokshop.com/docv2/page/search-creators-in-creator-marketplace-202608)近 30 天数据，和公开榜单的视频均播分开显示。 |
+
+使用达人广场需为 TikTok Shop 应用开通 `seller.creator_marketplace.read` 并取得美国站卖家授权。在本机服务环境中配置 `TIKTOK_SHOP_APP_KEY`、`TIKTOK_SHOP_APP_SECRET`、`TIKTOK_SHOP_ACCESS_TOKEN`、`TIKTOK_SHOP_CIPHER`，重启 `npm start`。仅本机回环地址直连可使用这组凭据。访问令牌过期后需更新。公开部署与离线 HTML 不读取店铺授权，离线仍可浏览名单并手动填写账号。请勿将凭据写入前端或版本库。
+
+#### 商品推荐的依据与更新
+
+名单以目录中的稳定商品 ID 关联，在 `studio/promotion/creator-picks-*.js` 中按家居、宠物与美甲、旅行、汽车与打印、文教与手作分组维护。逐项保留来源和对应账号。2026 年 12 月 16 日按品类、使用场景和公开作品整理，并通过 TikTok oEmbed 核对账号。公开粉丝和均播是收录时可见的参考数值，榜单统计周期可能不同，均播缺失时省略。旅行洗漱包等有可核对作品的候选沿用当日检索记录。来源包括 [TokRanks](https://tokranks.com/all/creators/country/us/tag/elementaryteacher)、[Modash](https://www.modash.io/find-influencers/tiktok/united-states/diy)、[Feedspot](https://creators.feedspot.com/crochet_tiktok_influencers/) 和 [Crevideo](https://crevideo.com/tiktok/through.the.whiskers)。
+
+名单的拍摄建议按商品和账号方向编写，不代表达人使用过本商品或确认合作。静态名单无法逐人验证近期作品的全部表现，联系前请复查近期互动、受众、竞品关系与合作资格。更新时运行 `node --test tests/creator-picks.test.mjs`，并可在本机启动后运行 `node tests/creator-picks.browser.mjs http://127.0.0.1:44236` 核对切换和草稿。
+
+#### 按需使用 SocialCrawl 实时搜索
+
+1. [注册 SocialCrawl](https://www.socialcrawl.dev/auth/register)，打开 **Dashboard → API Keys → Create Key**。可将密钥命名为 `flowcommerce-local` 并单独设置积分上限。按[密钥说明](https://www.socialcrawl.dev/docs/authentication)，新账户有 100 个赠送积分。密钥只在本机使用，请勿粘贴到聊天、商品关键词或代码里。
+2. 在 Mac 的访达中双击 [配置达人搜索.command](scripts/配置达人搜索.command)，按终端提示粘贴并回车。输入时不显示字符。脚本将密钥写入仓库根目录下已被 Git 忽略的 `.env.socialcrawl`，权限为 `600`。文件为本机明文，请勿分享。也可在服务端环境变量或 `.env` 中设置 `SOCIALCRAWL_API_KEY` 并重启服务，这两处的非空值优先于脚本配置。
+3. 打开本机服务的「达人合作 → 实时搜索」。若页面已经打开，保存脚本配置后点「重新检查」，无需重启。此操作只确认已设置密钥，实际权限与余额在查询时核验。可修改自动生成的短语，保留 1 至 5 个。前两组建议用商品词和同义词，优先搜索高赞作品，后三组可写使用场景，按相关度搜索。无法推断商品词时，请填入当地常用的产品名。
+4. 点击「搜索匹配达人」。根据匹配分、相关作品、发布日期与互动表现选择一人，选定拍摄方向后点「生成邀约方案」。邀约引用该达人的一条作品，保存后可从「历史人选」恢复。该作品不会自动成为已授权素材。
+
+搜索只向第三方提交关键词、市场和检索条件。服务端 `POST /api/creators/discover` 将去重后的每个短语交给 [TikTok 视频搜索](https://www.socialcrawl.dev/platforms/tiktok/search)，每词一页，使用[强制刷新](https://www.socialcrawl.dev/docs/response-schema)，不自动重试。按[标准查询价格](https://www.socialcrawl.dev/blog/tiktok-video-search-api)预计每个词 1 积分。界面展示可确认的实际消耗，发生超时或取消时请以服务商记录为准。同一页面返回同一款商品时可查看带时间的上次结果，重新搜索才会再次请求。公开部署和离线文件不使用这份本机密钥。
+
+评审环境如需开启实时搜索，可在 HTTPS 应用的服务端单独配置 `SOCIALCRAWL_DEMO_API_KEY`，仅同源请求可调用。建议为它单独设置积分上限，并仅对评委开放站点。启用后，能访问该站点的访客都可能消耗这份额度。同源检查不能代替访问控制。未配置时商品推荐照常可用。离线 HTML 支持浏览商品推荐和生成邀约，不提供实时搜索。
+
+合并重复作品和作者后，按以下顺序筛选。人数按首次未通过的条件统计，最多展示 12 位，合格人数不足时只显示实际通过的人选。
+
+- 排除疑似品牌自营、店铺和工厂账号。结合账号名、品牌标签和自营销售文案判断，单独提及其他品牌或挂购物链接仍可入选。识别可能误判，联系前请核对主页。
+- 保留 1,000 至 500,000 粉丝的账号，缺少有效粉丝数时跳过。
+- 本次返回的相关作品中，至少一半需同时满足播放量 ≥500、点赞数 ≥10、点赞率（点赞数除以播放量）≥1%。展示其中得分最高的一条。播放量、点赞数和点赞率均为该作品的数据。
+
+匹配分综合商品或场景相关性（最高 50 分，单纯场景匹配最高 35 分）、作品新鲜度（10 分）、作品登记地区（6 分）、播放量（10 分）、点赞率（15 分）、不同文案的合格作品数量（6 分）和多组词覆盖（3 分）。分数用于比较本次候选，无法证明受众所在地、成交额、可邀资格或合作意向。
+
+浏览器回归使用独立的本机服务、Playwright 和 Chromium。将 `ACCEPTANCE_DIR` 设为仓库外的证据目录，执行 `node tests/promotion-reports.browser.mjs http://127.0.0.1:44121/` 和 `node tests/creator-discovery.browser.mjs http://127.0.0.1:44121/`，端口换成实际服务端口。后者使用模拟的上游响应，不需要密钥或积分。可通过 `PLAYWRIGHT_MODULE` 和 `VIDEO_LAB_CHROMIUM` 指定本机依赖。
 
 ### 启动开发服务
 

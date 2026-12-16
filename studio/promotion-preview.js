@@ -45,6 +45,12 @@ window.FCPromotionPreview = (() => {
     const c=window.FCPlan.preview(product,platform==='TikTok');
     const id=({partners:'creators',incubation:'calendar',ads:'ads',traffic:'ads'})[method];
     window.FCPlanView.render(panel,c,id,{preview:true});
+    if(id==='creators'&&!c.selected.length){
+      const pick=button(t('选择达人','Choose a creator'));
+      pick.className='fp-action';
+      pick.onclick=()=>panel.getRootNode().querySelector('.rollout-map [data-config="TikTok"][data-start-module="partners"]')?.click();
+      panel.querySelector('.fp-head')?.append(pick);
+    }
   }
   let live;
   function release() {

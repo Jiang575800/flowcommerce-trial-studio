@@ -89,13 +89,34 @@ const costNumber = (value, min = 0, max = Infinity) => {
   return Number.isFinite(amount) && amount >= min && amount <= max ? amount : null;
 };
 
+function fulfillmentCosts({fulfillment, freight}) {
+  // 旧试算只有合计运费。切换到明细后，即使有待填项也不能再叠加或借用旧值。
+  if (!fulfillment || typeof fulfillment !== 'object') {
+    const amount = costNumber(freight);
+    return {stocking:amount, selling:0, parts:[['freight', '头程履约', amount]]};
+  }
+  const inbound = costNumber(fulfillment.inbound);
+  const receiving = costNumber(fulfillment.receiving);
+  const storage = costNumber(fulfillment.storage);
+  const dispatch = costNumber(fulfillment.dispatch);
+  const delivery = costNumber(fulfillment.delivery);
+  return {
+    stocking:[inbound, receiving].includes(null) ? null : inbound + receiving,
+    selling:[storage, dispatch, delivery].includes(null) ? null : storage + dispatch + delivery,
+    parts:[
+      ['inbound', '头程运输', inbound], ['receiving', '入库费', receiving],
+      ['storage', '预计仓租', storage], ['dispatch', '出库操作', dispatch], ['delivery', '配送费', delivery],
+    ],
+  };
+}
+
 export function quickCost(unitPrice, assumptions) {
   const qty = Number(assumptions.qty);
   if (!costFromUnitPrice(unitPrice, qty)) return null;
   const fx = costNumber(assumptions.fx, 0.01);
   const retail = costNumber(assumptions.retail, 0.01);
   const fee = costNumber(assumptions.fee, 0, 100);
-  const freight = costNumber(assumptions.freight);
+  const fulfillment = fulfillmentCosts(assumptions);
   const pack = costNumber(assumptions.pack);
   const tax = costNumber(assumptions.customs);
   const rebate = costNumber(assumptions.rebate);
@@ -103,10 +124,12 @@ export function quickCost(unitPrice, assumptions) {
   const fixed = costNumber(assumptions.fixed);
   const revenue = retail !== null && fx !== null ? retail * fx : null;
   const platform = fee !== null && revenue !== null ? revenue * fee / 100 : null;
-  const landed = [freight, pack, tax, rebate].includes(null) ? null : unitPrice + pack + tax - rebate + freight;
+  const landed = [fulfillment.stocking, pack, tax, rebate].includes(null)
+    ? null : unitPrice + pack + tax - rebate + fulfillment.stocking;
   const capital = landed !== null && fixed !== null ? landed * qty + fixed : null;
   const overhead = fixed !== null ? fixed / qty : null;
-  const base = landed !== null && loss !== null && overhead !== null ? landed + loss + overhead : null;
+  const base = [landed, fulfillment.selling, loss, overhead].includes(null)
+    ? null : landed + fulfillment.selling + loss + overhead;
   const margin = base !== null && platform !== null ? revenue - platform - base : null;
   const breakEven = base !== null && fx !== null && fee !== null && fee < 100
     ? Math.max(0, base) / (fx * (1 - fee / 100)) : null;
@@ -121,7 +144,7 @@ export function quickCost(unitPrice, assumptions) {
     : Math.ceil(floorCents - 4 * Number.EPSILON * floorCents) / 100;
   const parts = [
     ['purchase', '采购', unitPrice], ['pack', '包装', pack], ['tax', '税费', tax],
-    ['rebate', '退税抵扣', rebate ? -rebate : rebate], ['freight', '头程履约', freight],
+    ['rebate', '退税抵扣', rebate ? -rebate : rebate], ...fulfillment.parts,
     ['platform', '平台费', platform], ['loss', '售后预留', loss], ['fixed', '固定支出分摊', overhead],
   ].map(([key, label, amount]) => ({key, label, amount}));
   return {unitPrice, landed, capital, revenue, margin, breakEven, promotion, afterPromotion, promotedBreakEven, parts};

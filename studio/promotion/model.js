@@ -80,6 +80,46 @@ window.FCPlan = (() => {
   function newPerson(chosen=false) {
     return {rate:'',sample:'',fee:'',due:'',chosen,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false};
   }
+  function hasRecord(person) {
+    return Boolean(person.handle?.trim() || person.invite!=null || person.brief!=null || person.memo ||
+      person.url || +person.stage || +person.license || person.expiry);
+  }
+  function creatorRecords(plan) {
+    const current=plan.people.map((person,index)=>({index,person})).filter(r=>hasRecord(r.person));
+    return [...current,...(plan.creatorHistory||[])];
+  }
+  // 同一商品的脚本按“拍摄方向 + 账号”留存，换人绝不能沿用交付链接或授权。
+  function activateCreator(plan,index,next) {
+    const previous=plan.people[index];
+    if(previous!==next){
+      const records=plan.creatorHistory??=[];
+      const saved=records.findIndex(entry=>entry.person===next);
+      if(saved>=0)records.splice(saved,1);
+      if(hasRecord(previous))records.push({index,person:{...previous,chosen:false,use:false}});
+    }
+    for(const person of plan.people){
+      if(person!==next){person.chosen=false;person.use=false;}
+    }
+    plan.people[index]=next;
+    next.chosen=true;
+    (plan.editedTabs??={}).creators=true;
+  }
+  function selectCreator(plan,creator,index) {
+    if (!Number.isInteger(index) || !plan.people[index] || !/^@[\w.]{1,24}$/.test(creator?.handle)) {
+      throw Error('请选择达人和拍摄方向。');
+    }
+    const id=creator.handle.toLowerCase();
+    const saved=creatorRecords(plan).find(r=>r.index===index && r.person.handle?.trim().toLowerCase()===id);
+    const next=saved?.person||newPerson();
+    activateCreator(plan,index,next);
+    Object.assign(next,{handle:creator.handle,creator:{...creator}});
+  }
+  // 手填的称呼可能并非平台账号，只恢复原稿，不给它拼接主页或附加外部数据。
+  function restoreCreator(plan,position) {
+    const record=creatorRecords(plan)[position];
+    if(!record)throw Error('未找到该合作记录。');
+    activateCreator(plan,record.index,record.person);
+  }
   function read(product,tt) {
     let stored=null,storedKey;
     try {
@@ -145,7 +185,7 @@ window.FCPlan = (() => {
         ccStart:date(),start:date(),days:'7',daily:String(+q.daily+(tt?8:0)),bid:q.bid,cvr:'8',mode:'keyword',match:'精准匹配',
         terms:q.kw.replaceAll(';','\n'),neg:q.neg.replaceAll(';','\n'),targets:source.targets||[],custom:'',adName,
         objective:q.test[+tt],media:[0,1],post:'',route:tt?'target':'fee',rate:q.rate,fee:s?String(25+5*Math.ceil(s/5)):'',
-        cap:'5000',period:'30',sample:'1',due:date(14),rights,people:Array.from({length:count},(_,i)=>newPerson(i===0)),
+        cap:'5000',period:'30',sample:'1',due:date(14),rights,people:Array.from({length:count},()=>newPerson()),
         ccDraft:null,ccSign:'',calendar:{entries:standard.map(row=>({...row,date:date(row.day-1),published:false,link:''})),start:date(),focus:'',next:[]},
         reports:{kind:'ads',sets:{}},note:'',adsNotes:'',calendarNotes:'',creatorNotes:''};
       const ratio=economy(p,s).ratio;
@@ -156,6 +196,8 @@ window.FCPlan = (() => {
       const seed=p;
       p={...seed,...saved,calendar:{...seed.calendar,...saved.calendar},reports:{...seed.reports,...saved.reports}};
       p.people=Array.from({length:Math.max(count,saved.people?.length||0)},(_,i)=>({...newPerson(),...saved.people?.[i]}));
+      // 早期版本自动勾选第一项。没有任何联系人或跟进内容时不生成定向邀约。
+      for(const person of p.people)if(!hasRecord(person))person.chosen=false;
       if(!Array.isArray(p.calendar.entries))p.calendar.entries=seed.calendar.entries;
       if(!Array.isArray(p.calendar.next))p.calendar.next=[];
       if(!p.reports.sets)p.reports.sets={};
@@ -262,5 +304,5 @@ window.FCPlan = (() => {
     const source=read(product,tt);
     return context(product,tt,source);
   }
-  return {strategy,cents,agreement,effective,totals,slot,safeSku,date,endDate,reschedule,revision,signature,rights,number,money,read,prepare,context,preview,economy,language,eligibleMedia,activeMedia,tikTokURL,profile};
+  return {strategy,cents,agreement,effective,totals,slot,creatorRecords,selectCreator,restoreCreator,safeSku,date,endDate,reschedule,revision,signature,rights,number,money,read,prepare,context,preview,economy,language,eligibleMedia,activeMedia,tikTokURL,profile};
 })();

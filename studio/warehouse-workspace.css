@@ -310,6 +310,16 @@
 #ops-page .wh-plan-form {border-top:1px solid var(--wh-line);padding-top:12px}
 #ops-page .wh-plan-fields {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
 #ops-page .wh-plan-actions {display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
+#ops-page .wh-with-costs .wh-cost-open {padding:5px 9px;min-height:32px;font-size:12px;color:#3a5771;background:#f4f8fb;border-color:#d6e2ea}
+#ops-page .wh-with-costs .wh-cost-open:hover {background:#e7eff6;border-color:#b1c5d7}
+#ops-page .wh-stock-row.wh-located {background:#f0f6fa;outline:2px solid #769db7;outline-offset:2px;border-radius:6px}
+#ops-page .wh-pressure {display:grid;gap:8px;border-block-start:1px solid var(--wh-line);padding-top:10px}
+#ops-page .wh-pressure .wh-plan-line {gap:6px;font-size:14px}
+#ops-page .wh-cost-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px 12px;border-radius:8px;background:#f3f6f8}
+#ops-page .wh-cost-metrics strong {color:#2c4d65}
+@container wh-page (min-width:781px) {
+  #ops-page .wh-with-costs :is(.wh-stock-row,.wh-stock-columns) {grid-template-columns:minmax(135px,1.08fr) minmax(260px,1.45fr) minmax(109px,.45fr) 200px}
+}
 @container wh-page (max-width:780px) {
   #ops-page .wh-stock-columns {display:none}
   #ops-page .wh-stock-row {grid-template-columns:minmax(0,1fr) auto;gap:10px 8px}
@@ -325,6 +335,13 @@
   #ops-page .wh-stock-row .wh-plan-cell {grid-column:1}
   #ops-page .wh-stock-row .wh-stock-action {min-width:35px;width:35px;padding:0}
   #ops-page .wh-stock-row .wh-stock-action>span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #ops-page .wh-with-costs .wh-cost-open {padding-inline:6px;min-height:38px}
+}
+@container wh-page (max-width:334px) {
+  #ops-page .wh-with-costs .wh-stock-row .wh-stock-detail {grid-row:4;grid-column:1/-1}
+  #ops-page .wh-with-costs .wh-stock-detail>.wh-group {justify-content:space-between}
+  #ops-page .wh-with-costs .wh-stock-row .wh-plan-cell {grid-column:1/-1}
+  #ops-page .wh-with-costs .wh-open-plan {width:100%}
 }
 @media (max-width:540px) {
   #ops-page .wh-plan-timing span:first-child {flex-basis:100%}
@@ -334,4 +351,6 @@
   #ops-page .wh-plan-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
   #ops-page .wh-plan .wh-dialog-head {position:sticky;top:0;z-index:1}
   #ops-page .wh-plan .wh-detail-metrics {gap:6px}
+  #ops-page .wh-cost-metrics {padding:9px;gap:6px}
+  #ops-page .wh-cost-metrics strong {font-size:14px}
 }

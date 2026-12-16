@@ -263,7 +263,6 @@
     summary.append(heading,hero,metrics);
     // Preserve the native disclosure order. The locale switch saves open details by index.
     controls.append(breakdown);
-    heading.append(el('small','sc-demo',['公開演示 · 參數為試算值','Public demo · Illustrative inputs']));
     // The text arrow has no glyph in some locale fonts. Keep the original link and label.
     function sourceLinks() {
       for (const link of quotes.querySelectorAll('.quick-quote-links a[target="_blank"]')) {

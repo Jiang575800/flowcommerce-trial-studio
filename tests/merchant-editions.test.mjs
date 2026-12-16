@@ -27,7 +27,9 @@ test('catalogue: aligned strategy, execution, five independent briefs, 14 dated 
     const normal=FCPlanBook.build(c,'home')
     assert.deepEqual(Array.from(normal.sections,v=>v.title),headings)
     assert.ok(normal.sections.every((v,i)=>v.paragraphs.includes(home[i].fields.body)))
-    const md=FCPlanView.markdown(c)
+    // Reading and export include the selected collaborators only. Exercise all five here.
+    for(const person of c.people)person.chosen=true
+    const md=FCPlanView.markdown(FCPlan.context(p,c.tt,{draft:{},price:p.price,brand:p.brand,sku:p.sku},c.p))
     assert.ok(md.includes(platform==='amazon'?'Sponsored Products':'Product GMV Max'))
     assert.ok(rows.find(r=>r.id==='ads-4')?.section==='ads')
     const people=rows.filter(r=>r.kind==='creator'),posts=rows.filter(r=>r.kind==='post')

@@ -11,6 +11,7 @@ import {createStudioAssets} from './server/studio-assets.mjs';
 import {createVideoHttpHandler} from './server/video-http.mjs';
 import {createHash, webcrypto} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
+import {parseEnv} from 'node:util';
 import {createSite} from './routes.js';
 import {demoFetch} from './server/demo-api/http.mjs';
 import {nativeFetch} from './server/demo-api/native-compat.mjs';
@@ -32,7 +33,6 @@ const staticDemo = process.env.FLOW_PUBLIC_STATIC_DEMO === '1'
 if (!staticDemo) await import('./server/demo-api/selection-ranking.mjs');
 const html = staticDemo ? '' : (await composeMonitor(await readFile(new URL('index.html', import.meta.url), 'utf8')))
   .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>');
-const site = createSite(html);
 const compressedEntry = staticDemo ? null : gzipSync(html, {level: 3});
 const listingAsset = staticDemo ? null : createListingAssets();
 const studioAsset = createStudioAssets();
@@ -41,6 +41,21 @@ const serveVideo = createVideoHttpHandler();
 const port = Number(process.env.PORT || 43220);
 const gateway = process.env.FC_RUNTIME === 'gateway';
 const host = gateway ? '127.0.0.1' : process.env.FLOW_LISTEN_HOST || '127.0.0.1';
+const localCreatorShop = !gateway && ['127.0.0.1','localhost'].includes(host);
+const site = createSite(html,{localCreatorShop});
+const hostedCreatorSite = createSite('');
+
+// 只有本机的选人接口需要这个配置。独立密钥文件可在服务运行时更新。
+async function creatorEnv() {
+  let key = process.env.SOCIALCRAWL_API_KEY?.trim();
+  if (!key && localCreatorShop) {
+    try {
+      const config = await readFile(new URL('.env.socialcrawl',import.meta.url),'utf8');
+      key = parseEnv(config).SOCIALCRAWL_API_KEY;
+    } catch { /* 无本机配置时仍可使用公开名单。 */ }
+  }
+  return {SOCIALCRAWL_API_KEY:key};
+}
 
 function receiveBody(req, signal, limit) {
   return new Promise((resolve,reject)=>{
@@ -71,7 +86,8 @@ const server = http.createServer(async (req, res) => {
   try {requestPath=new URL(req.url, 'http://127.0.0.1').pathname;}
   catch {res.writeHead(400, {'Content-Type':'application/json'});res.end(JSON.stringify({error:'请求路径无效。'}));return;}
   const native=['/api/collect','/api/model','/api/model/status'].includes(requestPath);
-  const research=native || ['/api/selection/zhihu','/api/monitor/diagnose','/api/monitor/report','/api/monitor/amazon-inspect'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
+  const creators=['/api/creators/search','/api/creators/profiles','/api/creators/discover'].includes(requestPath);
+  const research=native || creators || ['/api/selection/zhihu','/api/monitor/diagnose','/api/monitor/report','/api/monitor/amazon-inspect'].includes(requestPath) || requestPath.startsWith('/api/v1/research/') || requestPath.startsWith('/api/v1/compliance/');
   const rankingMethod=selectionRankingMethod(requestPath);
   const creating=requestPath.startsWith('/api/creation/v1/');
   const limitBody=creating || research || Boolean(rankingMethod);
@@ -90,6 +106,14 @@ const server = http.createServer(async (req, res) => {
     const boundPort = server.address().port;
     const requestHost = req.headers.host === `localhost:${boundPort}` ? req.headers.host : `${host}:${boundPort}`;
     const url = new URL(`http://${requestHost}${req.url}`);
+    const proxyHttps = req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https';
+    const hostedCreators = creators && (!localCreatorShop || proxyHttps);
+    if (hostedCreators) {
+      // 托管服务在代理后接收 HTTP 请求，同源校验使用浏览器访问的主机与协议。
+      url.port = '';
+      url.host = req.headers.host || requestHost;
+      if (proxyHttps) url.protocol = 'https:';
+    }
     if (rankingMethod && !staticDemo && url.pathname === requestPath) {
       const started = performance.now();
       const result = await selectionRankingBuffer({url,method:req.method,origin:req.headers.origin,
@@ -119,7 +143,11 @@ const server = http.createServer(async (req, res) => {
       else res.end();
       return;
     }
-    const response = (await nativeFetch(request, process.env)) ?? (await demoFetch(request)) ?? await site.fetch(request, process.env);
+    const response = hostedCreators
+      ? await hostedCreatorSite.fetch(request,{SOCIALCRAWL_DEMO_API_KEY:process.env.SOCIALCRAWL_DEMO_API_KEY})
+      : requestPath==='/api/creators/discover'
+        ? await site.fetch(request,await creatorEnv())
+        : (await nativeFetch(request, process.env)) ?? (await demoFetch(request)) ?? await site.fetch(request, process.env);
     const body = Buffer.from(await response.arrayBuffer());
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(body);
