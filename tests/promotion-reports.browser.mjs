@@ -151,8 +151,8 @@ try {
         const topics = ['早上先拿到牙膏', '小瓶放进三个网袋', '酒店小台面，打开后还剩多少空间'];
         const creators = async () => {
           const content = await book();
-          check(content, '短途旅行', '极简收纳', '酒店商务', '男士护理', '健身', '初邀后未回复');
-          assert.equal(await p.locator(ed + '.fp-copy').count(), 15);
+          check(content, '短途旅行', '极简收纳', '酒店商务', '男士护理', '健身', '未回复跟进', '交稿确认', '授权与续约');
+          assert.equal(await p.locator(ed + '.fp-copy').count(), 35);
           await clean();
         };
         const cal = async () => {

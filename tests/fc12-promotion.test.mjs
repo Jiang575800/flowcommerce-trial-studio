@@ -67,8 +67,8 @@ test('5 个方向、6 个沟通环节、英文任务书和单独的品牌活动�
   assert.equal(c.people.length,5);
   assert.equal(new Set(c.people.map((_,i)=>FCPlanBook.auto(c,i,'invite'))).size,5);
   const copies=FCPlanBook.build(c,'creators').sections.flatMap(s=>s.copies||[]);
-  assert.equal(copies.length,15);
-  for(const label of ['英文邀约','拍摄任务书']){
+  assert.equal(copies.length,35);
+  for(const label of ['英文邀约','拍摄任务书','未回复跟进','确认条件','寄样通知','交稿确认','授权与续约']){
     const material=copies.filter(p=>p.label===label);
     assert.equal(new Set(material.map(p=>p.text)).size,5);
   }
