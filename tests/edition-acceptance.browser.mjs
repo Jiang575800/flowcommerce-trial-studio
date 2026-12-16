@@ -141,11 +141,23 @@ async function listing(){
   await hit('saveStyle');await firstPanel.waitFor();await hit('adopt')
   await firstPanel.waitFor()
   const bytes=await download('panel','panel-1.png','0')
-  const match=async()=>{await firstPanel.waitFor();assert.ok(bytes.equals(Buffer.from((await firstPanel.getAttribute('src')).split(',')[1],'base64')))}
+  const panels=async()=>{
+    await firstPanel.waitFor()
+    return root.locator('.fc-panels img').evaluateAll(all=>all.map(im=>im.src.split(',')[1]))
+  }
+  const expected=await panels()
+  assert.equal(expected.length,3)
+  assert.ok(bytes.equals(Buffer.from(expected[0],'base64')))
+  const match=async()=>{
+    const digest=x=>createHash('sha256').update(Buffer.from(x,'base64')).digest('hex')
+    const actual=(await panels()).map(digest)
+    assert.deepEqual(actual,expected.map(digest))
+    console.log('All panel digests',actual)
+  }
   await match();console.log('panel PNG SHA256',createHash('sha256').update(bytes).digest('hex'))
   await snap('aplus-style','.fc-panels figure')
   const html=await download('export','aplus.html')
-  assert.ok(html.includes(bytes.toString('base64')))
+  assert.ok(expected.every(x=>html.includes(x)))
   await hit('jump','copy')
   assert.equal(await el('[data-fc-block=highlight]').count(),0)
   await hit('one','B3');await input('instruction').fill('   ');await hit('plan')
@@ -159,7 +171,7 @@ async function listing(){
   assert.match(await el('video').getAttribute('src'),/masters\/V2/)
   await hit('mobile');await hit('desktop');await hit('fullscreen');await p.evaluate(()=>document.exitFullscreen())
   const bundle=await download('export','buyer.html')
-  assert.ok(bundle.includes(bytes.toString('base64'))&&bundle.includes('Keep toiletries organized.')&&!bundle.includes('A later draft.'))
+  assert.ok(expected.every(x=>bundle.includes(x))&&bundle.includes('Keep toiletries organized.')&&!bundle.includes('A later draft.'))
   await snap('buyer','.fc-cover')
   await hit('origin','copy/B3')
   assert.equal(await el('[data-fc-block=B3] p').innerText(),'Keep toiletries organized.')

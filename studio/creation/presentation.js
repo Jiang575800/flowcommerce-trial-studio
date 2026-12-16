@@ -46,7 +46,8 @@ window.FCArt=(()=>{
     return rows.map(b=>[b])
   }
   function render(panel,index,last,images,rgb,style){
-    const cv=document.createElement('canvas'),ctx=cv.getContext('2d')
+    // This canvas is read back for both downloads and previews. Keep the same raster path after navigation.
+    const cv=document.createElement('canvas'),ctx=cv.getContext('2d',{willReadFrequently:true})
     const col=panel.length>1||style.layout==='columns',width=1500/panel.length
     const right=style.layout==='right'||style.layout==='auto'&&index%2===0&&index===last&&index>0
     const dark=style.tone==='dark'||style.tone==='auto'&&!col
