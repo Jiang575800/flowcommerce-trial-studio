@@ -37,7 +37,7 @@ window.FCBook=(()=>{
     add('vision','vision','seen',text('可见细节，待人工核实','Visible details for review'),{item:'',shape:'',left:'',front:'',bottom:'',background:'',uncertain:''})
     function copyItem(id,title,value,locked){add('copy','copy',id,title,{text:value},{locked:locked?['text']:[]})}
     copyItem('title',text('商品标题','Product title'),copy.title)
-    if(!tt)copyItem('highlight','Top Highlights',copy.highlight??'')
+    if(tt&&copy.highlight)copyItem('highlight',text('短视频发布配文','Video caption'),copy.highlight)
     const bullets=copy.bullets||[]
     for(let i=0;i<Math.max(tt?3:5,bullets.length);i++){
       const b=bullets[i];copyItem('B'+(i+1),text('卖点 ','Benefit ')+(i+1),b?.text??b,b?.locked)
@@ -56,7 +56,7 @@ window.FCBook=(()=>{
       media[id]=b.image||photos[i%photos.length]
       add('rich','rich',id,(tt?text('第 ','Panel '):'A+ · ')+(i+1)+(tt?text(' 屏',''):''),{
         headline:b.headline||(!merchant?copy.bullets?.[i-1]?.text:''),
-        body:b.body||(!merchant&&i===count-1?(copy.description||copy.desc):''),prompt:b.prompt||''})
+        body:b.body||(!merchant&&i===count-1?(copy.description||copy.desc):''),prompt:b.prompt||''},{baked:!!b.baked})
     }
     const actual=shots.length?shots:Array.from({length:6},()=>({seconds:3}))
     const durations=actual.map(s=>Math.max(1,Math.round(s.seconds*1000)))

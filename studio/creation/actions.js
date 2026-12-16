@@ -52,6 +52,7 @@ window.FCCreationActions=(()=>{
   async function persist(s,change,branch=false){
     const revision=s.editor?.base||s.current.id
     const result=await send(s,'editions',{change,revision,branch})
+    if(change.id&&s.section==='story')s.shot=change.id
     s.editor=null
     await refresh(s,result.id)
     draw(s)
@@ -82,9 +83,12 @@ window.FCCreationActions=(()=>{
     }
     rows.push(...attachments.values())
     let html='<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><title>'+h(s.snap.name)+'</title><style>body{margin:5% auto;max-width:840px;font:16px/1.65 system-ui;padding:1rem;color:#19202c}article{border-top:1px solid #ddd;white-space:pre-wrap;overflow-wrap:anywhere}img,video{max-width:100%;max-height:560px}small{font-weight:bold}p{margin-top:0}</style><h1>'+h(s.snap.name)+'</h1>'
+    html+='<script type="application/json" id="sources">'+JSON.stringify(Object.fromEntries(rows.map(([b,e])=>[b.section,e.id])))+'</script>'
     let previous=''
     for(const [b,e] of rows){
-      if(previous!==b.section){html+='<h2>'+h(label(b.section))+'</h2>';previous=b.section}
+      if(previous!==b.section){html+='<h2>'+h(label(b.section))+'</h2>';previous=b.section
+        if(b.section==='rich')for(const url of await FCArt.panels(s,e))html+='<img alt="图文成品" src="'+url+'">'
+      }
       let content=FCCreationView.content(s,b,e,true)
       const src=await FCCreation.layout(s,b,e)
       if(src){
@@ -106,48 +110,91 @@ window.FCCreationActions=(()=>{
     }
     download(new Blob([html+'</html>'],{type:'text/html'}),s.key.product+'-'+s.key.platform+'-'+(report?'campaign':s.section)+'.html')
   }
-  async function canvas(s){
-    const rows=s.current.blocks.filter(b=>b.kind==='rich')
-    const panels=s.key.platform==='amazon'&&rows.length===5?[[rows[0]],rows.slice(1,4),[rows[4]]]:rows.map(b=>[b])
-    for(const [i,panel] of panels.entries()){
-      const cv=document.createElement('canvas'),cx=cv.getContext('2d')
-      const w=1500/panel.length
-      const imgs=await Promise.all(panel.map(async b=>{const im=new Image();im.src=await FCCreation.layout(s,b);await im.decode();return im}))
-      const wrap=(text,size)=>{
-        cx.font=size+'px sans-serif'
-        const result=['']
-        for(const item of String(text||'').match(/[\u3400-\u9fff]|[^\s\u3400-\u9fff]+|\s/g)||[]){
-          if(cx.measureText(result.at(-1)+item).width>w-84)result.push('')
-          result[result.length-1]+=item
-        }
-        return result
-      }
-      const copy=panel.map(({fields:f})=>[wrap(f.headline,38),wrap(f.body,28)])
-      cv.width=1500;cv.height=810+Math.max(...copy.map(([a,b])=>a.length*48+b.length*38))
-      cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height)
-      for(const [j,im] of imgs.entries()){
-        const k=Math.min((w-24)/im.width,650/im.height)
-        cx.drawImage(im,j*w+(w-im.width*k)/2,30+(650-im.height*k)/2,im.width*k,im.height*k)
-        cx.fillStyle='#111'
-        let y=730
-        for(const [m,lines] of copy[j].entries()){
-          cx.font=(m?28:38)+'px sans-serif'
-          for(const line of lines){cx.fillText(line,j*w+42,y,w-84);y+=m?38:48}
-          y+=10
-        }
-      }
-      download(await new Promise(r=>cv.toBlob(r)),s.key.product+'-panel-'+(i+1)+'.png')
+  async function canvas(s,index){
+    const panels=await FCArt.panels(s,s.current)
+    for(const [i,url] of panels.entries()){
+      if(index!==undefined&&+index!==i)continue
+      download(await fetch(url).then(r=>r.blob()),s.key.product+'-panel-'+(i+1)+'.png')
     }
   }
   async function act(s,action,id,b){
     const row=target(s,id),revision=s.current.id
+    if(action==='saveStyle'){
+      if(!s.styling||s.styling.base!==revision)return notify('请先调整样式')
+      const result=await send(s,'styles',{revision,style:s.styling.value})
+      s.styling=null;await refresh(s,result.id);draw(s);return
+    }
+    if(action==='resetStyle'){s.styling=null;draw(s);return}
+    if(action==='panel')return canvas(s,id)
+    if(action==='mobile'||action==='desktop'){s.mobile=action==='mobile';draw(s);return}
+    if(action==='fullscreen'){
+      if(document.fullscreenElement)return document.exitFullscreen()
+      return s.node.requestFullscreen()
+    }
+    if(action==='example'){
+      const first=s.editions.find(x=>x.label==='V1'),second=s.editions.find(x=>x.label==='V2')
+      await refresh(s,second.id)
+      s.compare=await send(s,'editions/'+first.id)
+      draw(s);goTop(s);return
+    }
+    if(action==='shot'){
+      s.shot=id;s.editor=null;draw(s)
+      s.node.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});return
+    }
+    if(action==='seek'){
+      s.shot=id
+      const player=s.node.querySelector('[data-fc-block=cut] video')
+      if(player)player.currentTime=Number(b.dataset.at)
+      for(const el of s.node.querySelectorAll('.fc-strip button'))el.setAttribute('aria-pressed',String(el===b))
+      return
+    }
+    if(action==='origin'){
+      const [section,key]=id.split('/')
+      if(document.fullscreenElement)await document.exitFullscreen()
+      const adopted=s.adopted[section]
+      await act(s,'jump',section)
+      if(adopted){await refresh(s,adopted);draw(s)}
+      if(key)FCCreation.focus(s,'[data-fc-block="'+key+'"]')
+      return
+    }
     if(action==='top')return goTop(s)
+    if(action==='zoom'){
+      const modal=document.createElement('dialog'),img=new Image()
+      img.src=b.querySelector('img').src
+      modal.className='fc-zoom'
+      modal.append(img)
+      document.body.append(modal);modal.onclose=()=>modal.remove()
+      modal.onclick=()=>modal.close();modal.showModal();return
+    }
+    if(action==='replaceImage'){
+      const el=document.createElement('input')
+      el.type='file';el.accept='image/png,image/jpeg,image/webp'
+      el.onchange=async()=>{
+        const data=el.files[0]
+        if(!data)return
+        const url=URL.createObjectURL(data)
+        try{
+          const asset=await upload(s,url)
+          if(s.current.id!==revision)throw Error(t('版本已变化，请重新选择图片','Version changed. Select again.'))
+          await persist(s,{id,asset,replace:true})
+        }catch(error){notify(error.message)}finally{URL.revokeObjectURL(url)}
+      }
+      el.click();return
+    }
+    if(action==='cancelQuestion'){
+      await send(s,'proposals/'+id+'/cancel',{})
+      if(s.ask?.draft)sessionStorage.removeItem(s.ask.draft)
+      s.taskId=s.proposal=s.plan=s.ask=null
+      await refresh(s);await poll();draw(s);return
+    }
     if(action==='tasks')return FCCreation.tasks()
     if(action==='proposal')return FCCreation.task(s,id)
     if(action==='scroll')return s.node.querySelector('[data-fc-block="'+id+'"]').scrollIntoView({block:'start'})
     if(action==='clip'){
       const [block,key]=id.split('.')
-      await navigator.clipboard.writeText(target(s,block).fields[key])
+      try{await navigator.clipboard.writeText(target(s,block).fields[key])}
+      catch{throw Error(t('复制失败，请选中英文手动复制。','Select and copy the text manually.'))}
+      const original=b.textContent;b.textContent=t('已复制','Copied');setTimeout(()=>b.textContent=original,1400)
       return notify(t('已复制英文','Copied'))
     }
     if(action==='copy'){
@@ -205,7 +252,7 @@ window.FCCreationActions=(()=>{
     if(['remove','insert'].includes(action))return persist(s,{id,operation:action})
     if(action==='lock')return persist(s,{id,operation:'lock',locked:row.locked.length?[]:Object.keys(row.fields)})
     if(action==='history'){s.history=!s.history;s.expanded=true;s.compare=null;await refresh(s,revision)}
-    if(action==='view'){s.history=false;s.compare=null;s.proposal=null;await refresh(s,id)}
+    if(action==='view'){s.editor=s.plan=s.ask=s.styling=null;s.history=false;s.compare=null;s.proposal=null;await refresh(s,id)}
     if(action==='compare')s.compare=await send(s,'editions/'+id)
     if(action==='restore'){await send(s,'restore',{revision:s.head.id,from:id});s.history=false;s.compare=null;await refresh(s)}
     if(action==='adopt'){
@@ -218,40 +265,75 @@ window.FCCreationActions=(()=>{
     }
     if(action==='expand'||action==='collapse'){s.expanded=action==='expand';s.history=false}
     if(action==='jump'){
+      if(!s.source.merchant&&(tabs.indexOf(id)>=7)!==(tabs.indexOf(s.section)>=7)){
+        if(document.fullscreenElement)await document.exitFullscreen()
+        return FCHub.open(s.source.p.n,s.key.platform,tabs.indexOf(id)>=7?id:tabs.indexOf(id)+1)
+      }
+      if(s.editor)buffer(s)
+      s.budget=s.recording=s.sources=false
+      s.expanded=true
+      if(id==='preview')await refresh(s)
       s.positions??={}
       const current=[...s.node.querySelectorAll('[data-fc-block]')].find(el=>el.getBoundingClientRect().bottom>110)
       if(current)s.positions[s.section]=current.dataset.fcBlock
-      s.section=id;s.history=false;s.editor=s.ask=s.plan=s.proposal=s.compare=null;s.batch=false
+      s.taskId=null;s.section=id;s.history=false;s.editor=s.ask=s.plan=s.proposal=s.compare=null;s.batch=false
     }
     if(action==='cancel'){
       if(s.editor)await clearDraft(s,s.editor)
+      if(s.ask?.draft)sessionStorage.removeItem(s.ask.draft)
       s.ask=s.editor=s.plan=null
     }
-    if(action==='dismiss'){s.proposal=null;await refresh(s)}
+    if(action==='dismiss'){s.taskId=s.ask=s.plan=s.proposal=null;await refresh(s)}
     if(action==='source')s.sources=!s.sources
     if(action==='choose')s.core=+id
     if(action==='updateSource'){await update(s,true);s.sources=false;notify(t('已更新资料','Updated'))}
     if(action==='batch')s.batch=!s.batch
-    if(['ask','one','regen','feedback','image','images','answer'].includes(action)){
+    if(['ask','one','regen','feedback','image','images','retouch','answer','continue','allPictures','wholeRich'].includes(action)){
       if(action==='feedback')s.section='story'
-      const p=action==='answer'?s.proposal:null
+      const p=['answer','continue'].includes(action)?s.proposal:null
       const ids=action==='images'?values(s,'batch'):row?[id]:[]
       if(action==='images'&&!ids.length)throw Error(t('请选择图片','Select images'))
-      const mode=action==='ask'?id:action==='regen'?'regenerate':['image','images'].includes(action)?'image':'edit'
-      s.ask={ids,mode,...(p?{...p.spec,parent:p.id,question:p.question}:{})}
-      s.expanded=true;s.history=false;s.plan=null;s.proposal=null
+      const mode=action==='ask'?id:['regen','wholeRich'].includes(action)?'regenerate':['retouch','image','images','allPictures'].includes(action)?'image':'edit'
+      const draft=['fc-opinion',s.scope,revision,s.section,action,id||ids.join(','),p?.id].join(':')
+      const type=p?.spec.mode==='image'?'image':mode
+      s.ask={ids:p?p.spec.ids:ids,mode:type,retouch:action==='retouch'||action==='continue'&&type==='image',
+        includeImages:action==='wholeRich'||s.section==='rich'&&mode==='fill',draft,value:sessionStorage.getItem(draft)||'',
+        parent:p?.id,question:p?.state==='clarify'?p.question:null,continuing:action==='continue'}
+      if(action==='allPictures'||action==='wholeRich')s.ask.ids=s.current.blocks.filter(x=>x.section===s.section&&!x.locked.length).map(x=>x.id)
+      if(action==='answer')s.ask.mode=p.spec.mode
+      if(!p)s.proposal=null
+      s.expanded=true;s.history=false;s.plan=s.editor=null
+      draw(s);FCCreation.focus(s,'[data-fc-ask]');return
     }
     if(action==='plan'){
       const a=s.ask,box=select(s,'instruction'),prompt=box?.value.trim()||''
-      const media=['produce','vision','image'].includes(a.mode)
+      if((a.parent||a.mode==='edit'||a.retouch)&&!prompt){
+        s.node.querySelector('[data-fc-required]').textContent=t('请填写修改意见后再继续。','Enter your instructions first.')
+        box.focus();return
+      }
+      a.value=prompt
+      const media=['produce','vision','image'].includes(a.mode)||a.includeImages
       if(!s.capabilities.ai&&a.mode!=='produce'&&a.mode!=='vision')throw Error(t('暂未配置生成服务，仍可编辑与导出','Generation unavailable. You can still edit and export.'))
       if(media&&!s.snap.sources.length)await update(s)
       const shots=values(s,'shots')
       const spec={revision,mode:a.mode,ids:shots.length?shots:a.ids,section:s.section,field:select(s,'field')?.value||undefined,instruction:prompt,
         reuse:!select(s,'force')?.checked}
-      if(a.parent)Object.assign(spec,{answer:prompt,parent:a.parent,instruction:a.instruction})
+      if(a.parent)Object.assign(spec,{answer:a.question?prompt:undefined,parent:a.parent})
+      if(a.retouch&&!a.parent){
+        spec.retouch=true;spec.current={}
+        for(const k of spec.ids){
+          const original=target(s,k)
+          if(!original.asset)spec.current[k]=await upload(s,await FCCreation.layout(s,original))
+        }
+      }
+      if(a.includeImages){
+        spec.includeImages=true
+        spec.missingImages=s.current.blocks.filter(b=>b.section==='rich'&&!file(s,b)&&!b.locked.length).map(b=>b.id)
+      }
       if(select(s,'music')?.files[0])spec.music=await upload(s,select(s,'music').files[0],true)
-      s.plan=await send(s,'plans',{spec})
+      const plan=await send(s,'plans',{spec})
+      if(s.ask!==a||!s.node.isConnected)return
+      s.plan=plan
       draw(s)
       for(const input of s.node.querySelectorAll('[data-fc-ask] textarea,[data-fc-ask] select,[name="shots"],[name="music"],[name="force"]'))input.disabled=true
       if(select(s,'instruction'))select(s,'instruction').value=prompt
@@ -262,14 +344,26 @@ window.FCCreationActions=(()=>{
       const auth=select(s,'authorized')?.checked
       if(s.plan.reference&&!auth)throw Error(t('请确认图片授权','Confirm rights first'))
       s.plan.operationId??=crypto.randomUUID()
-      await send(s,'jobs',{plan:s.plan.id,consent:true,authorize:auth,operationId:s.plan.operationId})
-      s.ask=s.plan=null;s.batch=false
-      await poll()
+      const plan=s.plan,ask=s.ask
+      s.submitting=true
+      let result
+      try{
+        result=await send(s,'jobs',{plan:plan.id,consent:true,authorize:auth,operationId:plan.operationId})
+      }catch(error){
+        if(error.status&&error.status<500)throw error
+        result=(await FCCreation.call('tasks')).tasks.find(j=>j.scope===s.scope&&j.plan===plan.id)
+        if(!result)throw Error(t('暂时无法确认受理情况，请先查看生成任务。修改意见已保留。','Check Tasks before continuing. Your input is safe.'))
+      }finally{s.submitting=false}
+      sessionStorage.removeItem(ask.draft)
+      if(s.plan!==plan)return
+      s.taskId=result.id
+      s.ask=s.plan=s.proposal=null;s.batch=false
+      draw(s);await poll();return
     }
     if(action==='accept'||action==='reject'){
       const p=s.proposal
       const result=await send(s,'proposals/'+p.id+'/decisions',{reject:action==='reject',branch:p.base!==s.head.id})
-      s.proposal=null;await refresh(s,result.id);await poll()
+      s.ask=s.plan=s.taskId=s.proposal=null;await refresh(s,result.id);await poll()
     }
     if(action==='budget')s.budget=!s.budget
     if(action==='saveBudget'){

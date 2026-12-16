@@ -60,7 +60,7 @@ test('copy revisions preserve manual fields, blanks, reduced lists, prompts and 
   assert.deepEqual(work.res.rich,{rows:['mine']});
   assert.deepEqual(work.res.gallery,[1]);
   assert.doesNotMatch(exportText(saved,'amazon'),/Item Highlights/);
-  assert.match(exportText(profile.copyDefaults.amazon.copy,'amazon'),/Item Highlights\nHighlight/);
+  assert.doesNotMatch(exportText(profile.copyDefaults.amazon.copy,'amazon'),/Item Highlights\nHighlight/);
 });
 
 test('video and promotion read saved US listing fields without mixing platforms or replacing the archived cut', async () => {

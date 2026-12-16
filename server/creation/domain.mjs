@@ -76,7 +76,7 @@ function checkLength(old,value,spec){
 export function targets(base,spec) {
   return base.filter(b=>!(spec.platform==='amazon'&&b.id==='highlight')&&b.section===spec.section&&(!spec.ids.length||spec.ids.includes(b.id))).map(b=>({
     id:b.id,label:b.kind==='offer'?b.fields.title:b.kind==='creator'?b.fields.profile:b.label,day:b.day,kind:b.kind,fields:Object.fromEntries(Object.entries(b.fields).filter(([k,v])=>
-      !b.locked.includes(k)&&(!spec.field||spec.field===k)&&(spec.mode!=='fill'||!v)))
+      !(b.kind==='rich'&&k==='prompt'&&!spec.manual)&&!b.locked.includes(k)&&(!spec.field||spec.field===k)&&(spec.mode!=='fill'||!v)))
   })).filter(b=>Object.keys(b.fields).length)
 }
 export function compileText(base,snap,spec,observations=[]) {
@@ -163,12 +163,12 @@ export function revise(base,snap,input,assetExists) {
   }else if(input.operation==='lock'){
     b.locked=z.array(id).parse(input.locked)
   }else if(input.operation==='insert'){
-    check(['gallery','shot','post','offer'].includes(b.kind))
+    check(['gallery','rich','shot','post','offer'].includes(b.kind))
     const fresh={...b,id:'extra-'+uuid(),locked:[],fields:Object.fromEntries(Object.entries(b.fields).map(([k,v])=>[k,['seconds','join'].includes(k)?v:'']))}
     delete fresh.asset;fresh.refs=[];delete fresh.baked;delete fresh.mediaLink;delete fresh.date
     rows.splice(rows.indexOf(b)+1,0,fresh)
   }else if(input.operation==='remove'){
-    check(['gallery','shot','post','offer'].includes(b.kind)&&rows.filter(x=>x.section===b.section).length>1)
+    check(['gallery','rich','shot','post','offer'].includes(b.kind)&&rows.filter(x=>x.section===b.section).length>1)
     rows.splice(rows.indexOf(b),1)
   }else {
     check(!b.baked||input.replace,'原图文字已合并，请先确认重新排版')
@@ -188,7 +188,7 @@ export function revise(base,snap,input,assetExists) {
     if(input.refs){check(['gallery','rich','shot'].includes(b.kind)&&input.refs.every(assetExists));b.refs=input.refs}
     if(input.asset){check(['gallery','rich'].includes(b.kind)&&assetExists(input.asset));b.asset=input.asset}
     const changes=Object.entries(input.fields||{}).map(([field,value])=>({block_id:b.id,field,value:plain.parse(value)}))
-    return applyChanges(rows,snap,{section:b.section,ids:[b.id],mode:'edit'},{status:'patch',changes},false).blocks
+    return applyChanges(rows,snap,{section:b.section,ids:[b.id],mode:'edit',manual:true},{status:'patch',changes},false).blocks
   }
   return blocks.parse(rows)
 }

@@ -163,7 +163,7 @@
 
   function exportText(copy, platform) {
     const tt = platform === 'tiktok';
-    return [copy.title, ...(tt || !copy.highlight ? [] : ['', 'Item Highlights', copy.highlight]),
+    return [copy.title,
       '', tt ? 'Product Highlights' : 'About This Item', ...copy.bullets.filter(text => text.trim()).map(text => '• ' + text),
       '', 'Product Description', copy.desc, '', tt ? 'Search Keywords (seller reference)' : 'Search Terms',
       copy.keywords].join('\n');

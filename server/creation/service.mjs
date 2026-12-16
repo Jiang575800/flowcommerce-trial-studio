@@ -18,8 +18,8 @@ const records=z.strictObject({type:z.enum(['rights','receipt','budget','review',
   target:id,window:z.string().max(90).default(''),note:z.string().max(3000).default(''),
   numbers:z.record(id,z.number().int().min(0).max(1000000000).nullable()).default({})})
 const reference=z.strictObject({revision:id,source:id,ids:z.array(id).min(1).max(50)})
-const publicEdition=e=>({id:e.id,parent:e.parent,changed:e.changed,created:e.created,label:e.label,master:e.master,
-  confirmed:!!e.confirmed,blocks:e.blocks,budget:e.budget})
+const expose=(e,key)=>({id:e.id,parent:e.parent,changed:e.changed,created:e.created,label:e.label,master:e.master,
+  confirmed:!!e.confirmed,blocks:e.blocks.filter(b=>key.platform!=='amazon'||b.id!=='highlight'),style:e.style,budget:e.budget})
 const conflict='原稿已在其他窗口更新，请刷新或另存为分支'
 function media(buf,mime,req){
   const headers={'Content-Type':mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes'}
@@ -187,7 +187,7 @@ export function createService(env=process.env,inject={}){
     return {id:job.id,scope:job.scope,key:scope.key,name:job.snap.name,section:job.spec.section,revision:job.base,
       state:unavailable?'unknown':job.state,started:job.started,ended:job.ended,eta:job.eta,
       read:job.read||['answered','archived','cancelled','accepted','rejected'].includes(proposal),proposal,
-      clock:Date.now(),chain:chain.root(job.id),targets:job.spec.ids,notice:job.notice,edition:result?.edition,
+      clock:Date.now(),chain:chain.root(job.id),targets:job.spec.ids,plan:job.plan,notice:job.notice,edition:result?.edition,
       missing:job.state==='failed'&&worker.ordersFor(job).some(o=>['failed','held','invalid'].includes(o.state))}
   }
   async function route(req,url,owner,input,paid,authorized=paid){
@@ -233,7 +233,7 @@ export function createService(env=process.env,inject={}){
       return p
     }
     const asset=id=>db.asset(owner,scope.key.product,id)
-    const edition=id=>scoped('edition',id),head=edition(scope.head)
+    const edition=id=>scoped('edition',id),head=edition(scope.head),publicEdition=e=>expose(e,scope.key)
     const capabilities={ai:paid,video:paid&&video}
     if(read){
       switch(action){
@@ -342,7 +342,7 @@ export function createService(env=process.env,inject={}){
         const chain=history()
         const existing=list('job',owner,sid).find(j=>j.intent===intent&&!['cancelled','rejected','answered','archived'].includes(chain.state(get('proposal',j.id)))&&(!j.ended||j.state==='unknown'||j.started+60000>Date.now()||get('proposal',j.id)?.state==='pending'))
         if(existing)return task(existing)
-        const job={...row,id:uuid(),account:sha(key||'offline'),intent,product:scope.key.product,authorized:!!input.authorize}
+        const job={...row,plan:row.id,id:uuid(),account:sha(key||'offline'),intent,product:scope.key.product,authorized:!!input.authorize}
         put('plan',{...row,job:job.id})
         return task(worker.enqueue(job,row.orders,budget,account))
       })
@@ -434,6 +434,12 @@ export function createService(env=process.env,inject={}){
       }
       if(!input.branch)validHead()
       const base=edition(input.revision)
+      if(action==='styles'){
+        const style=z.strictObject({layout:z.enum(['auto','left','right','columns']),tone:z.enum(['auto','dark','light','white']),
+          font:z.enum(['sans','serif']),color:z.string().regex(/^#[a-f0-9]{6}$/i).optional()}).parse(input.style)
+        check(sha(style)!==sha(base.style||{}),'当前已使用这套排版')
+        return {id:derive(scope,base,base.blocks,'调整图文排版',{style}).id}
+      }
       if(action==='editions'){
         if(input.change?.date!==undefined){
           const b=base.blocks.find(v=>v.id===input.change.id)
@@ -459,7 +465,7 @@ export function createService(env=process.env,inject={}){
       }
       if(action==='restore'){
         const e=edition(input.from)
-        return {id:derive(scope,head,e.blocks,'恢复历史',{budget:e.budget,master:e.master,units:e.units||[],confirmed:e.confirmed,originalSource:e.originalSource}).id}
+        return {id:derive(scope,head,e.blocks,'恢复历史',{budget:e.budget,style:e.style,master:e.master,units:e.units||[],confirmed:e.confirmed,originalSource:e.originalSource}).id}
       }
       if(action==='confirm'){
         const shots=base.blocks.filter(b=>b.kind==='shot')

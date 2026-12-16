@@ -56,7 +56,7 @@ test('catalogue: aligned strategy, execution, five independent briefs, 14 dated 
       }
       assert.match(people[1].fields.invite,/folders/)
     }
-    if(p.n===12)assert.equal(rows.find(b=>b.id==='highlight')?.fields.text,platform==='amazon'?FCbrief[p.id].amazon.highlight:undefined)
+    if(p.n===12)assert.equal(rows.find(b=>b.id==='highlight')?.fields.text,platform==='tiktok'?FCbrief[p.id].tiktok.highlight||undefined:undefined)
     assert.equal(rows.filter(b=>b.id==='keywords').length,1)
     results.push({sku:p.sku,product:p.id,platform,people:people.length,posts:posts.length,offers:home.length,
       title:!!FCbrief[p.id]?.[platform]?.title,markdown:sha(md),edition:sha(rows)})
@@ -94,7 +94,7 @@ test('zero, inheritance, cents, deselection and independent negotiated terms',()
 })
 test('merchant, headings, explicit blanks, C2-only edits, locks and two non-adjacent hooks',()=>{
   const other=FCBook.build({merchant:true,p:{id:'own',name:'My product',n:12},copy:{bullets:['x','y']},platform:'amazon',facts:{},photos:[],shots:[],rich:[],gallery:[]})
-  assert.equal(other.blocks.find(b=>b.id==='highlight').fields.text,'')
+  assert.ok(!other.blocks.some(b=>b.id==='highlight'))
   assert.doesNotMatch(JSON.stringify(other.blocks),/Vorspack|旅行洗漱/)
   blocks.parse(other.blocks)
   const {rows,snap}=sample(FCproducts[21],'tiktok')

@@ -25,16 +25,30 @@ window.FCCreation=(()=>{
     return s.renders.get(b.id)
   }
   const local=location.protocol!=='file:'
-  let session,latest=[],active,pending,notification=false
-  const age=s=>s<60?Math.max(0,Math.floor(s))+t(' 秒',' s'):Math.ceil(s/60)+t(' 分钟',' min')
+  let session,latest=[],active,pending,notification=false,serial=0,request=0
+  const closed=j=>['answered','archived','cancelled','rejected','accepted','no_change'].includes(j.proposal)
+  function focus(s,selector='[data-fc-result]'){
+    const expected=s.node.querySelector(selector)
+    if(!expected)return
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(!expected.isConnected||s!==active)return
+      expected.tabIndex=-1
+      expected.focus({preventScroll:true})
+      expected.scrollIntoView({block:'start',behavior:'instant'})
+    }))
+  }
+  const age=seconds=>{
+    const n=Math.max(0,Math.floor(seconds||0))
+    return (n>=60?Math.floor(n/60)+t(' 分 ',' min '):'')+n%60+t(' 秒',' s')
+  }
   function progress(job){
-    const elapsed=Math.max(0,(Date.now()-job.started)/1000)
+    const elapsed=Math.max(0,(Date.now()+(job.offset||0)-job.started)/1000)
     const messages={
       unknown:t('受理状态待核对，请勿重新提交','Submission uncertain. Do not resubmit.'),
-      invalid:t('内容未通过检查，已保留原稿','Could not validate the response. Original retained.'),
+      invalid:job.notice||t('内容未通过检查，已保留原稿','Could not validate the response. Original retained.'),
       failed:t('部分内容未完成，已保留成功项','Incomplete. Finished items kept.'),
       post_failed:t('合成未完成，可继续处理','Assembly incomplete. Resume processing.'),
-      done:({pending:t('等待审核','Ready for review'),clarify:t('需要补充信息','Clarification needed'),accepted:t('已接受','Accepted'),rejected:t('已拒绝','Rejected'),no_change:t('原稿无需变动','No change')})[job.proposal]||t('已完成','Done')
+      done:({answered:t('已补充','Answered'),archived:t('已归档','Archived'),cancelled:t('已取消','Cancelled'),pending:t('等待审核','Ready for review'),clarify:t('需要补充信息','Clarification needed'),accepted:t('已接受','Accepted'),rejected:t('已拒绝','Rejected'),no_change:t('原稿无需变动','No change')})[job.proposal]||t('已完成','Done')
     }
     if(messages[job.state])return messages[job.state]
     const suffix=' · '+t('已用 ','Elapsed ')+age(elapsed)
@@ -52,11 +66,15 @@ window.FCCreation=(()=>{
   const start=()=>session??=call('tasks').catch(e=>{session=null;throw e})
   const send=(s,name,body,method)=>call(path(s,name),body,method)
   async function refresh(s,view){
-    Object.assign(s,await send(s,'book'))
-    s.current=view&&view!==s.head.id?await send(s,'editions/'+view):s.head
-    s.adoptedEditions={}
-    for(const id of new Set(Object.values(s.adopted)))s.adoptedEditions[id]=id===s.head.id?s.head:await send(s,'editions/'+id)
-    s.view=view
+    const n=s.sequence=(s.sequence||0)+1
+    const data=await send(s,'book')
+    const next=view&&view!==data.head.id?await send(s,'editions/'+view):data.head
+    const adopted={}
+    for(const id of new Set(Object.values(data.adopted)))adopted[id]=id===data.head.id?data.head:await send(s,'editions/'+id)
+    if(s.sequence!==n)return false
+    Object.assign(s,data,{current:next,adoptedEditions:adopted,view})
+    return true
+
   }
   const areaOf=st=>st.area==='promotion'?st.tab:['vision','','copy','gallery','rich','story','film','preview'][st.stage]
   const taskPanel=document.createElement('dialog')
@@ -71,8 +89,8 @@ window.FCCreation=(()=>{
   }
   function taskList(){
     taskPanel.innerHTML='<div class="fc-line"><h2>'+t('生成任务','Tasks')+'</h2>'+btn('close',t('关闭','Close'))+'</div>'+
-      (latest.map(j=>'<article><b>'+h(j.name)+'</b><p>'+h(j.key.platform==='amazon'?'Amazon':'TikTok Shop')+' · '+label(j.section)+' · '+h(progress(j))+'</p>'+
-        btn('visit',t('查看结果','View result'),j.id,'solid')+
+      (latest.filter(j=>!['answered','archived'].includes(j.proposal)).map(j=>'<article><b>'+h(j.name)+'</b><p>'+h(j.key.platform==='amazon'?'Amazon':'TikTok Shop')+' · '+label(j.section)+' · <span data-fc-clock="'+j.id+'">'+h(progress(j))+'</span></p>'+
+        (closed(j)&&!j.edition?'':btn('visit',t('查看结果','View result'),j.id,'solid'))+
         (['failed','post_failed'].includes(j.state)?btn('recover',j.missing?t('确认只补缺失内容','Confirm missing items'):t('继续处理','Resume'),j.id):'')+'</article>').join('')||'<p>'+t('暂无生成任务','No tasks yet')+'</p>')
   }
   taskButton.onclick=()=>{taskList();taskPanel.showModal();poll()}
@@ -87,9 +105,11 @@ window.FCCreation=(()=>{
       }
       taskPanel.close()
       if(!job)return
+      const turn=++serial
       await call('tasks/'+job.id+'/read',{})
+      if(turn!==serial)return
       if(active?.scope===job.scope&&active.node.isConnected&&active.node.getBoundingClientRect().width){
-        return openTask(active,job)
+        return await openTask(active,job)
       }
       pending=job
       const product=window.FCproducts.find(p=>p.id===job.key.product)
@@ -102,30 +122,47 @@ window.FCCreation=(()=>{
     }catch(e){notify(e.message)}finally{b.disabled=false}
   }
   async function openTask(s,job){
+    if(!job||job.scope!==s.scope)return
     pending=null
-    s.section=job.section;s.expanded=true
-    await refresh(s,job.revision)
-    s.proposal=job.proposal?await send(s,'proposals/'+job.id):null
-    s.editor=null;s.history=false
+    const turn=++serial
+    const proposal=job.proposal&&!closed(job)?await send(s,'proposals/'+job.id):null
+    if(turn!==serial||!s.node.isConnected||s!==active)return
+    if(!await refresh(s,job.edition||job.revision)||turn!==serial||s!==active)return
+    Object.assign(s,{section:job.section,expanded:true,taskId:job.id,history:false,batch:false,
+      editor:null,ask:null,plan:null,compare:null,proposal,shot:proposal?.changed?.[0]||job.targets?.[0]})
     draw(s)
-    s.node.scrollIntoView({block:'start'})
+    focus(s,proposal?'[data-fc-result]':job.edition?'[data-fc-block]':'[data-fc-status]')
   }
   async function poll(){
     if(!local)return
     try{
+      const seq=++request
       const {tasks}=await (session?call('tasks'):start())
+      if(seq!==request)return
+      for(const j of tasks)j.offset=(j.clock||Date.now())-Date.now()
       if(notification&&tasks.some(j=>j.ended&&!j.read&&latest.find(v=>v.id===j.id&&!v.ended)))notify(t('生成任务已更新，可在顶部查看','A task has finished. View it in Tasks.'))
       latest=tasks;notification=true;attach()
       if(taskPanel.open)taskList()
-      if(active?.node.isConnected)updateProgress(active)
+      if(active?.node.isConnected){
+        const s=active
+        const stale=latest.find(j=>j.id===(s.ask?.parent||s.proposal?.id)&&closed(j))
+        if(stale&&!s.submitting){
+          s.proposal=s.ask=s.plan=null
+          await refresh(s);draw(s)
+        }
+        const done=latest.find(j=>j.scope===s.scope&&j.id===s.taskId&&j.section===s.section&&['pending','clarify'].includes(j.proposal))
+        if(done&&!s.editor&&!s.ask&&!s.proposal)await openTask(s,done)
+        else updateProgress(s)
+      }
     }catch{}
   }
   function updateProgress(s){
     const host=s.node.querySelector('[data-fc-status]')
     if(!host)return
-    const j=latest.find(v=>v.scope===s.scope&&v.section===s.section&&!['accepted','rejected','no_change'].includes(v.proposal))
-    host.hidden=!j
-    if(j)host.innerHTML='<span>'+h(progress(j))+'</span>'+(j.proposal?btn('proposal',t('查看结果','View result'),j.id):btn('tasks',t('查看任务','Tasks')))
+    const jobs=latest.filter(v=>v.scope===s.scope&&v.section===s.section&&!closed(v))
+    const j=jobs.find(v=>v.id===s.taskId)||jobs[0]
+    host.hidden=!j||!!s.proposal||!!s.ask
+    if(j)host.innerHTML='<span data-fc-clock="'+j.id+'">'+h(progress(j))+'</span>'+(j.proposal?btn('proposal',t('查看结果','View result'),j.id):btn('tasks',t('查看任务','Tasks')))
   }
   function draw(s){
     if(!s.node.isConnected)return
@@ -138,9 +175,11 @@ window.FCCreation=(()=>{
         el.setAttribute('aria-current',el.dataset.step===String(stage<0?tab:stage)?'step':'false')
       }
     }
+    s.pendingCount=latest.filter(j=>j.scope===s.scope&&j.proposal==='pending').length
     s.node.innerHTML=FCCreationView.render(s)
+    FCArt.paint(s)
     for(const img of s.node.querySelectorAll('img[data-fc-layout]')){
-      const b=s.blocks.find(row=>row.id===img.dataset.fcLayout)
+      const b=(s.section==='preview'?FCArt.source(s,'gallery'):s.current).blocks.find(row=>row.id===img.dataset.fcLayout)
       if(b)layout(s,b).then(src=>{if(src&&img.isConnected)img.src=src})
     }
     s.node.querySelectorAll('textarea').forEach(resize)
@@ -157,7 +196,7 @@ window.FCCreation=(()=>{
     node.className='fc-paper';node.dataset.noI18n=''
     let data
     try{data=build(source,purpose,pending?.key.locale)}catch(e){console.error('Creation view',e.name,e.message.slice(0,120));return}
-    const s=active=node.state={...data,node,section,entry:section,route,expanded:!!(source.merchant&&section!=='vision'||['film','story'].includes(section)||pending)}
+    const s=active=node.state={...data,node,section,entry:section,route,expanded:section!=='vision'||!!pending}
     parent.classList.remove('fc-book-open')
     parent.prepend(node)
     node.addEventListener('click',async e=>{
@@ -165,6 +204,7 @@ window.FCCreation=(()=>{
       if(!b)return
       e.preventDefault();e.stopPropagation()
       if(b.disabled)return
+      if(!['proposal','tasks'].includes(b.dataset.fcAction))serial++
       b.disabled=true
       try{await FCCreationActions.act(s,b.dataset.fcAction,b.dataset.key,b)}
       catch(error){
@@ -173,8 +213,17 @@ window.FCCreation=(()=>{
         notify(error.message)
       }finally{b.disabled=false}
     })
+    node.addEventListener('change',e=>{
+      if(e.target.hasAttribute('data-style'))FCArt.change(s,e.target)
+    })
     node.addEventListener('input',e=>{
       if(e.target.matches('textarea'))resize(e.target)
+      if(e.target.name==='instruction'&&s.ask){
+        sessionStorage.setItem(s.ask.draft,e.target.value)
+        s.ask.value=e.target.value
+        e.target.setCustomValidity('')
+        s.node.querySelector('[data-fc-required]').textContent=''
+      }
       if(e.target.closest('[data-fc-editor]'))FCCreationActions.buffer(s)
     })
     s.ready=(async()=>{
@@ -182,7 +231,7 @@ window.FCCreation=(()=>{
       const {scope}=await call('resolve',{key:data.key,snap:data.snap,blocks:data.blocks,editedAt:source.plan?.editedAt,copyAt:source.copyAt,budget:source.plan?FCBook.money(source,[]).v:undefined,legacy:data.legacy,archived:data.archived})
       s.scope=scope
       await refresh(s)
-      if(!node.isConnected)return
+      if(!node.isConnected||s!==active)return
       if(s.source.merchant&&s.snap.sources.length===0){
         const updated=build(s.source,s.key.purpose).snap
         if(Object.keys(updated.facts).length&&JSON.stringify(s.snap.facts)!==JSON.stringify(updated.facts)){
@@ -191,6 +240,12 @@ window.FCCreation=(()=>{
         }
       }
       if(pending?.scope===scope)return openTask(s,pending)
+      const outstanding=latest.find(j=>j.scope===scope&&j.section===section&&['pending','clarify'].includes(j.proposal))
+      if(outstanding&&!pending){
+        s.proposal=await send(s,'proposals/'+outstanding.id)
+        s.taskId=outstanding.id
+        s.expanded=true
+      }
       if(s.adopted[section]||section==='preview'&&Object.keys(s.adopted).length||s.head.parent&&!['V2','同步推广设置','同步上架文案'].includes(s.head.label)&&section!=='vision')s.expanded=true
       draw(s)
     })().catch(e=>{
@@ -201,10 +256,20 @@ window.FCCreation=(()=>{
     if(!local)return
     attach();poll()
     setInterval(()=>{attach();poll()},4000)
+    function tick(){
+      for(const host of [active?.node,taskPanel]){
+        for(const el of host?.querySelectorAll('[data-fc-clock]')||[]){
+          const job=latest.find(j=>j.id===el.dataset.fcClock)
+          if(job&&!job.ended)el.textContent=progress(job)
+        }
+      }
+    }
+    setInterval(tick,1000)
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();poll()}})
     document.addEventListener('integration-route-change',attach)
     document.addEventListener('ui-language-change',attach)
   }
   document.addEventListener('DOMContentLoaded',init)
-  return {h,btn,path,send,start,call,mount,merchant,progress,poll,refresh,draw,assetUrl,file,layout,age,notify,tasks:()=>taskButton.click(),
+  return {focus,h,btn,path,send,start,call,mount,merchant,progress,poll,refresh,draw,assetUrl,file,layout,age,notify,tasks:()=>taskButton.click(),
     task:(s,id)=>openTask(s,latest.find(j=>j.id===id)),areaOf}
 })()

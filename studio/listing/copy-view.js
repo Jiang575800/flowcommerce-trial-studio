@@ -44,7 +44,7 @@
     const bullets = copy.bullets.filter(v => v.trim());
     return '<article class="lc-copy-sheet"><div class="lc-copy-lead"><div class="lc-copy-image">' + m.hero +
       '</div><div><span class="lc-eyebrow" data-user-content>' + escape(m.brand) + '</span><h3 lang="en" data-user-content>' +
-      escape(copy.title) + '</h3>' + (!tt && copy.highlight ? section(l.highlight, escape(copy.highlight),'lc-item-highlight') : '') +
+      escape(copy.title) + '</h3>' + '' +
       '</div></div>' + (bullets.length ? section(l.bullets, '<ul class="lc-highlights">' +
         bullets.map(b => '<li>' + point(b) + '</li>').join('') + '</ul>') : '') +
       (copy.desc ? section(l.desc, paragraphs(copy.desc),'lc-description') : '') +
@@ -70,7 +70,7 @@
         '" data-index="' + (index ?? '') + '" ' + (meter ? 'aria-describedby="' + id + '-counter" aria-invalid="' +
           (meter.state === 'invalid') + '"' : '') + (lock ? ' readonly' : '') + '>' + escape(value) + '</textarea></div>';
     }
-    return '<div class="lc-copy-form">' + field('title',1) + (tt ? '' : field('highlight',2)) +
+    return '<div class="lc-copy-form">' + field('title',1) + '' +
       '<fieldset><legend>' + l.bullets + '</legend>' + Array.from({length:Math.max(rules.points,copy.bullets.length)},
         (_,i) => field('bullets',3,i)).join('') + '</fieldset>' +
       field('desc',6) + field('keywords',2) + '</div>';
@@ -154,7 +154,7 @@
     }
     function finish(m, v) {
       const rules = model.rules(m.platform, m.category, m.overrides);
-      for (const key of ['title',m.platform === 'amazon' ? 'highlight' : 'desc']) {
+      for (const key of (m.platform==='amazon'?['title']:['title','desc'])) {
         const value = v.edit[key] || '';
         // Existing, untouched copy may predate a limit. Never truncate or
         // require a rewrite of unrelated fields to save an edit.
