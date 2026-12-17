@@ -81,9 +81,10 @@ window.FCCreation=(()=>{
   taskPanel.className='fc-task-panel fc-paper';taskPanel.dataset.noI18n=''
   const taskButton=document.createElement('button')
   taskButton.className='fc-task-entry';taskButton.type='button';taskButton.dataset.noI18n=''
+  const compact=window.matchMedia('(max-width:1023px)')
   function attach(){
-    const anchor=document.getElementById('menu')
-    if(anchor&&!taskButton.isConnected)anchor.before(taskButton)
+    const anchor=(compact.matches && document.querySelector('#navigation [data-help]')) || document.getElementById('menu')
+    if(anchor&&taskButton.parentElement!==anchor.parentElement)anchor.before(taskButton)
     if(document.body&&!taskPanel.isConnected)document.body.append(taskPanel)
     taskButton.textContent=t('生成任务','Tasks')+(latest.some(j=>!j.read&&j.ended)?' •':'')
   }
@@ -102,7 +103,13 @@ window.FCCreation=(()=>{
         (closed(j)&&!j.edition?'':btn('visit',t('查看结果','View result'),j.id,'solid'))+
         (['failed','post_failed'].includes(j.state)?btn('recover',j.missing?t('确认只补缺失内容','Confirm missing items'):t('继续处理','Resume'),j.id):'')+'</article>').join('')||'<p>'+t('暂无生成任务','No tasks yet')+'</p>')
   }
-  taskButton.onclick=()=>{transcript=null;taskList();taskPanel.showModal();poll()}
+  taskButton.onclick=()=>{
+    if(taskButton.closest('#navigation.open')){
+      window.Integration.syncNavigation()
+      document.getElementById('menu').focus()
+    }
+    transcript=null;taskList();taskPanel.showModal();poll()
+  }
   taskPanel.onclick=async ev=>{
     const b=ev.target.closest('button');if(!b)return
     const job=latest.find(j=>j.id===b.dataset.key)
@@ -156,7 +163,7 @@ window.FCCreation=(()=>{
       const {tasks}=await (session?call('tasks'):start())
       if(seq!==request)return
       for(const j of tasks)j.offset=(j.clock||Date.now())-Date.now()
-      if(notification&&tasks.some(j=>j.ended&&!j.read&&latest.find(v=>v.id===j.id&&!v.ended)))notify(t('生成任务已更新，可在顶部查看','A task has finished. View it in Tasks.'))
+      if(notification&&tasks.some(j=>j.ended&&!j.read&&latest.find(v=>v.id===j.id&&!v.ended)))notify(t('生成任务已更新，请查看“生成任务”','A task has finished. View it in Tasks.'))
       latest=tasks;notification=true;attach()
       if(taskPanel.open)taskList()
       if(active?.node.isConnected){
@@ -293,6 +300,7 @@ window.FCCreation=(()=>{
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();poll()}})
     document.addEventListener('integration-route-change',attach)
     document.addEventListener('ui-language-change',attach)
+    compact.addEventListener('change',attach)
   }
   document.addEventListener('DOMContentLoaded',init)
   return {focus,h,btn,path,send,start,call,mount,merchant,progress,poll,refresh,draw,assetUrl,file,layout,age,notify,tasks:()=>taskButton.click(),

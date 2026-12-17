@@ -1,5 +1,24 @@
 /* The header and the menu each have their own row. The workspace uses the remaining height. */
+@media (min-width: 1024px) {
+  #navigation .guide-menu-entry {display:none !important}
+}
 @media (max-width: 1023px) {
+  body[data-scene=showcase] #navigation.open {
+    display: flex;
+    overflow: auto;
+  }
+  body[data-scene=showcase] #navigation.open .aside-foot {
+    display: grid;
+    gap: 6px;
+  }
+  body[data-scene] #navigation.open .aside-foot button:is(.guide-menu-entry,.fc-task-entry) {
+    justify-content: center;
+    color: #513d98;
+    background: #f1edf9;
+    border: 0;
+    border-radius: 9px;
+    font-size: 14px;
+  }
   body[data-scene=workspace] {
     display: flex;
     flex-direction: column;
@@ -45,15 +64,15 @@
   body[data-scene=workspace] .app-layout > #navigation.open {
     display: block;
     height: auto;
-    max-height: min(40dvh, 20rem);
+    max-height: min(48dvh, 20rem);
     overflow: auto;
     border-radius: 0;
     background: #f7f7f7;
-    padding: 8px 12px;
+    padding: 8px 12px !important;
     border-bottom: 1px solid #dedede;
   }
   body[data-scene=workspace] #navigation.open :is(.sidebar-toggle,.aside-foot p,.little-geometry) { display:none }
-  body[data-scene=workspace] #navigation.open #primary,
+  body[data-scene=workspace] .app-layout > #navigation.open #primary,
   body[data-scene=workspace] #navigation.open .aside-foot {
     display: grid;
     grid-template-columns: repeat(auto-fit,minmax(min(100%,120px),1fr));
