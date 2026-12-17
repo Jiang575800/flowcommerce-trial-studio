@@ -16,7 +16,8 @@ const loading=new Map(),packs=new Map(),summaries=new Map();
 const archive=location.protocol==='file:' ? document.currentScript?.dataset.offlineArchive || '' : '';
 let enterQueue=Promise.resolve(),retry;
 let attaching=false;
-let host,shadow,engine,panel,hero,product=null,platform=FCStoreListings.editorPlatform(),locationState,entering=false,ready=false,lock=false,visible=false,seq=0,category='',search='',pending,originalHash=location.hash;
+let host,shadow,engine,panel,hero,product=null,platform=FCStoreListings.editorPlatform(),locationState,entering=false,ready=false,lock=false,visible=false,seq=0,category='',search='',pending;
+const workspaceHash=/^#(studio|materials|library|samples|flow|tree)\//;
 const $s=s=>shadow.querySelector(s),materials=()=>I()?.route==='fc-materials';
 let libraryStep=0, libraryKind='', pickerRecords=[], listingObserver, buyerVideoObserver;
 const returnTo=new Map(),recentTab=new Map(),recentMaterial=new Map();
@@ -350,7 +351,8 @@ function navigate(){
  if(inStudio())requestAnimationFrame(()=>{const active=$('#subnav .area-tabs [aria-selected=true]');if(active){const el=active.parentElement;if(el.scrollWidth>el.clientWidth)el.scrollLeft=active.offsetLeft-el.offsetLeft-60}});
  if(!inStudio()){
   if(visible)saveSummary();engine?.leave();seq++;visible=false;entering=false;
-  if(!FCTree.onTree()&&/^#(studio|materials|samples|library|flow|tree)\//.test(location.hash))saveUrl('#flow/'+(I().route==='work'?'multi':I().route));
+  // 首次从首页进入工作台也要记录地址，首页自身的页内锚点则保留。
+  if(!FCTree.onTree()&&(I().route!=='home'||workspaceHash.test(location.hash)))saveUrl('#flow/'+(I().route==='work'?'multi':I().route));
   if(I().route==='work'&&I().engine==='flow')requestAnimationFrame(()=>{if(I()?.route==='work'&&I().engine==='flow')$('#subnav').scrollIntoView({block:'start',behavior:'instant'})});
   return;
  }
@@ -369,7 +371,7 @@ function deepLink(hash){
  const [,a,b,c]=hash.split('/');
  if((hash.startsWith('#studio/')||hash.startsWith('#materials/'))&&byN(a)){
   const key=promos.includes(c)?c:/^[0-7]$/.test(c)?+c:0;open(+a,b==='tiktok'?'tiktok':'amazon',key,hash.startsWith('#materials/')?'fc-materials':undefined)
- }else if(hash==='#flow/multi'){I().show('work','flow')}else if(hash.startsWith('#flow/')&&['catalog','work','creators','creative','fc-listing','fc-promotion','fc-materials','research','cost','plans','home','monitor','service','data','warehouse','sources','stores'].includes(a)){
+ }else if(hash==='#flow/multi'){I().show('work','flow')}else if(hash.startsWith('#flow/')&&(Navigation.group(a)||a==='home'||a==='data')){
   I().show(a,a==='work'||a==='service'?'trial':undefined);
   if(a==='catalog'&&b==='search')$('#context [data-pick]')?.click()
  }
@@ -405,8 +407,9 @@ function attach(){
  styles.then(()=>{
   ready=true;
   document.dispatchEvent(new CustomEvent('fc-studio-ready'));
-  if(originalHash && location.hash===originalHash && I().route==='home')deepLink(originalHash);
-  else if(inStudio()||I().route==='work')navigate();
+  // 编辑器异步加载期间可能已发生导航，此时以当前页面为准。
+  if(I().route!=='home')navigate();
+  else if(location.hash)deepLink(location.hash);
  }).catch(console.error)
 }
 function handle(e){
@@ -516,7 +519,7 @@ document.addEventListener('ui-language-change',()=>{
  if(!visible)return;
  if(!engine.isBusy())engine.refresh();
 });
-window.addEventListener('hashchange',()=>{if(ready&&(!location.hash||/^#(studio|materials|library|samples|flow|tree)\//.test(location.hash)))deepLink(location.hash)});
+window.addEventListener('hashchange',()=>{if(ready&&(!location.hash||workspaceHash.test(location.hash)))deepLink(location.hash)});
 document.addEventListener('flow-basic-ready',()=>setTimeout(attach,20),{once:true});
 window.addEventListener('load',()=>{if(!ready)setTimeout(attach,650)});
 window.addEventListener('pagehide',()=>{if(visible){engine.leave();saveSummary()}});
