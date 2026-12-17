@@ -147,7 +147,7 @@ test('评分接口保留已知错误状态并隐藏意外异常内容', async ()
 });
 
 test('本地 HTTP 服务在评分请求正文传输完毕前拒绝超限和错误方法', async t => {
-  const child = spawn(process.execPath, ['local.mjs'], {
+  const child = spawn(process.execPath, ['local.mjs', '--historical-market'], {
     cwd: fileURLToPath(new URL('../../', import.meta.url)),
     env: {...process.env, PORT: '0'},
     stdio: ['ignore', 'pipe', 'pipe'],

@@ -45,6 +45,29 @@ window.FCPlanView=(()=>{
     label.append(status,copy);wrap.append(label,text);
     return wrap;
   }
+  function followUpReader(section,t){
+    const layout=node('div','fp-follow'),list=node('div','fp-follow-steps'),panels=node('div','fp-follow-panels');
+    list.setAttribute('role','group');
+    list.setAttribute('aria-label',section.title);
+    const select=index=>{
+      Array.from(list.children).forEach((step,i)=>{
+        step.setAttribute('aria-pressed',String(index===i));
+        panels.children[i].hidden=index!==i;
+      });
+    };
+    section.copies.forEach((item,i)=>{
+      const step=button('',()=>select(i),'fp-follow-step');
+      const number=node('span','',String(i+1).padStart(2,'0'));
+      number.setAttribute('aria-hidden','true');
+      step.append(number,node('span','',item.label));
+      const panel=node('div','fp-follow-panel');
+      panel.append(node('p','fp-follow-hint',item.hint));
+      panel.append(item.text?copyBlock(item,t):node('p','',t('这份文案已留空，可在编辑时恢复底稿。','This message is blank. Restore its draft in Edit.')));
+      list.append(step);panels.append(panel);
+    });
+    layout.append(list,panels);select(0);
+    return layout;
+  }
   const clean=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const inline=s=>clean(s).replace(/[\r\n]+/g,' ').replace(/\|/g,'\\|');
   const line=row=>'| '+row.map(inline).join(' | ')+' |';
@@ -103,7 +126,8 @@ window.FCPlanView=(()=>{
       const content=node('div','fp-content');
       for(const p of section.paragraphs||[])if(p)content.append(node('p','',p));
       if(section.rows?.length)content.append(table(section));
-      for(const part of section.copies||[])if(part.text)content.append(copyBlock(part,t));
+      if(section.followUp)content.append(followUpReader(section,t));
+      else for(const part of section.copies||[])if(part.text)content.append(copyBlock(part,t));
       box.append(summary,content);all.append(box);
     });
     article.append(all);host.replaceChildren(article);
@@ -127,7 +151,16 @@ window.FCPlanView=(()=>{
       book.replaceChildren();
       appendAll(book,c);
     });
-    controls.append(edit,complete);
+    controls.append(edit);
+    if(id==='creators'&&c.singleCreator&&c.selected.length&&!c.cc){
+      controls.append(button(t('跟进文案','Follow-ups'),()=>{
+        const target=book.querySelector('.fp-follow');
+        if(!target)return;
+        target.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+        target.closest('.fp-chapter').scrollIntoView({block:'center'});
+      }));
+    }
+    controls.append(complete);
     nav.append(controls,button(t('下载推广方案','Download plan'),()=>download(c),'fp-primary'));
     render(book,c,id);
     return [nav,book];
@@ -140,7 +173,14 @@ window.FCPlanView=(()=>{
     commit.dataset.planSave='';
     const discard=button(t('取消','Cancel'),cancel);
     discard.dataset.planCancel='';
-    nav.append(discard,commit);
+    nav.append(discard);
+    const first=host.querySelector('.fp-follow-edit');
+    if(id==='creators'&&first)nav.append(button(t('跟进文案','Follow-ups'),()=>{
+      first.open=true;
+      first.querySelector('summary').focus({preventScroll:true});
+      first.closest('.fp-follow-editor').scrollIntoView({block:'center'});
+    }));
+    nav.append(commit);
     host.prepend(nav);
     for(const box of host.querySelectorAll('.p14-fold'))box.open=true;
   }

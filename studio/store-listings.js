@@ -132,7 +132,7 @@
     return true;
   }
   function actionTitle(id) {
-    return isListed(id) ? text('已上架 · 配置投流','Listed · Set up campaign') : text('一键上架（演示）','List product (demo)');
+    return isListed(id) ? text('已上架 · 配置投流','Listed · Set up campaign') : text('登记上架状态','Record listing status');
   }
   function listAndPromote(id, key) {
     const api = app();
@@ -142,7 +142,7 @@
     api.bridge.b.draft().productIds = [api.current().flowId];
     api.show('work','trial');
     const where = label() + ' · ' + platformName();
-    if (!wasListed) api.notify(text('已在 ' + where + ' 上架，商品中心与监控已同步。', 'Listed in ' + where + '. Product center and monitoring updated.'));
+    if (!wasListed) api.notify(text('已登记 ' + where + ' 的上架状态，仅更新本工作台。', 'Recorded listing status for ' + where + ' in this workspace only.'));
   }
   for (const event of ['integration-route-change','flow-basic-ready','ui-language-change']) document.addEventListener(event,render);
   window.addEventListener('storage', event => {

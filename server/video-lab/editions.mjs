@@ -103,16 +103,14 @@ function candidate(ed,b){
   return {creative,changes}
 }
 
-// A review records the merchant's scope verbatim. Only the catalogue determines the diff.
+// This legacy endpoint records comments only. New edits go through the creation queue.
 export function reviewCut(p,ed,feedback){
-  const {board_id,video_id,feedback_id,shot_ids,at_ms}=feedback
+  const {board_id,video_id}=feedback
   const b=get(p,'board',board_id)
   if(versionOf(ed,b)!==ed.first||get(p,'video',video_id).version!==ed.first.version)return
   const row=project(p)
   update(p,{active:board_id,draft:null,revision:row.revision+1,
     ...(row.active===board_id?{}:{approved:null,lastPlan:null})})
-  suggestCut(p,ed,{board:board_id,hash:b.content_hash,feedback:feedback_id,key:feedback_id,
-    scopeEdit:{feedback:feedback.feedback,shot_ids,at_ms,video_id}})
 }
 
 export function suggestCut(p,ed,d){
@@ -127,6 +125,8 @@ export function suggestCut(p,ed,d){
     if(film.board_id!==b.board_id&&scope.video_id!==b.source_video_id)fail('SOURCE_MISMATCH')
     timeHint(film,scope.at_ms)
   }else if(scope.at_ms!=null)fail('FEEDBACK_TIME')
+  // Archived comparisons are only meaningful for the exact historical transition.
+  if(d.archiveVersion!==ed.next.version||scope.shot_ids?.some(id=>!ed.ids.includes(id)))fail('CUT_MISMATCH')
   const {changes}=candidate(ed,b)
   const patch={base_board_id:d.board,target_shot_ids:ed.ids,conflicts:[],questions:[],related:[],
     changes:changes.map(c=>({shot_id:c.shot_ids[0],field:c.path.split('.').at(-1),value:c.after,reason:ed.edit.summary}))}

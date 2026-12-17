@@ -8,7 +8,7 @@ import {test} from 'node:test';
 
 test('首页保留选品、整合监控且只加载一次原连接层', async () => {
   const project = fileURLToPath(new URL('../../', import.meta.url));
-  const child = spawn(process.execPath, ['local.mjs'], {
+  const child = spawn(process.execPath, ['local.mjs', '--historical-market'], {
     cwd: project, env: {...process.env, PORT: '0'}, stdio: ['ignore', 'pipe', 'pipe'],
   });
   try {

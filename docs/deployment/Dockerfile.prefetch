@@ -1,0 +1,100 @@
+ARG NODE_IMAGE=node:24-bookworm-slim
+FROM ${NODE_IMAGE} AS base
+WORKDIR /app
+ENV LANG=C.UTF-8
+
+FROM base AS system
+ARG TARGETARCH
+RUN --mount=type=cache,target=/var/cache/apt,id=fc1216-apt-${TARGETARCH},sharing=locked <<'SHELL'
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+# Use the trusted roots bundled in Node before ca-certificates is installed.
+node -e 'require("fs").writeFileSync("/tmp/ca.pem",require("tls").rootCertificates.join("\n"))'
+sed -i 's|http://deb.debian.org/|https://deb.debian.org/|g' /etc/apt/sources.list.d/debian.sources
+echo 'Acquire::https::CaInfo "/tmp/ca.pem";' >/etc/apt/apt.conf.d/99fc-bootstrap
+apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+export FC_APT_PACKAGES="ca-certificates ffmpeg fontconfig fonts-dejavu-core fonts-noto-cjk"
+mkdir -p /var/cache/apt/archives/partial
+# Optional acceleration for unreliable HTTP downloads. Trust only APT's signed index.
+node --input-type=module <<'JS'
+import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {writeFileSync,renameSync} from 'node:fs'
+import {setTimeout as pause} from 'node:timers/promises'
+const command=(bin,...args)=>execFileSync(bin,args,{encoding:'utf8',maxBuffer:8*1024*1024})
+const plan=command('apt-get','--print-uris','--no-install-recommends','-y','install',...process.env.FC_APT_PACKAGES.split(' '))
+const items=plan.split('\n').filter(s=>s.startsWith("'")).map(s=>{
+ const [quoted,file,size]=s.split(' ')
+ const u=new URL(quoted.slice(1,-1))
+ if(u.hostname!=='deb.debian.org'||!/^\/debian(-security)?\/pool\//.test(u.pathname)||!/^[-A-Za-z0-9+_.%~:]+\.deb$/.test(file))throw Error('Unexpected archive')
+ u.protocol='https:'
+ return {file,size:+size,url:u,key:decodeURIComponent(u.pathname).replace(/^\/debian(-security)?\//,'')}
+})
+const index=new Map()
+if(items.length){
+ const pkgs=items.map(x=>x.file.split('_')[0])
+ const entries=command('apt-cache','show',...pkgs).split('\n\n')
+ for(const entry of entries){
+   const key=entry.match(/^Filename: (.+)$/m)?.[1], hash=entry.match(/^SHA256: ([a-f0-9]{64})$/m)?.[1]
+   if(key&&hash)index.set(key,hash)
+ }
+}
+let ready=0,skipped=0
+async function worker(){
+ while(items.length){
+   const x=items.shift(),sha=index.get(x.key)
+   if(!sha){skipped++;continue}
+   let success=false
+   for(let n=1;n<=3;n++){
+      try{
+       const r=await fetch(x.url,{redirect:'error',signal:AbortSignal.timeout(150000)})
+       if(!r.ok){await r.body?.cancel();throw Error('HTTP '+r.status)}
+       const buf=Buffer.from(await r.arrayBuffer())
+       if(buf.length!==x.size||createHash('sha256').update(buf).digest('hex')!==sha)throw Error('Digest mismatch')
+       const file='/var/cache/apt/archives/'+x.file
+       writeFileSync(file+'.part',buf)
+       renameSync(file+'.part',file)
+       success=true;ready++
+       if(ready%25===0||x.size>1e7)console.log('Verified Debian archives:',ready,x.file)
+       break
+      }catch(e){console.warn('Prefetch',x.file,n,e.message);await pause(1500*n)}
+   }
+   if(!success)skipped++
+ }
+}
+console.log('APT selected',items.length,'packages.')
+await Promise.all(Array.from({length:4},worker))
+console.log('Debian SHA256 verified:',ready,'remaining for apt:',skipped)
+JS
+for pass in 1 2 3 4; do
+ apt-get -o Acquire::Retries=3 -y --no-install-recommends --download-only install $FC_APT_PACKAGES && break
+ test "$pass" -lt 4
+ sleep 3
+done
+apt-get -y --no-download --no-install-recommends install $FC_APT_PACKAGES
+rm /etc/apt/apt.conf.d/99fc-bootstrap /tmp/ca.pem
+fc-cache -f
+ffmpeg -version >/dev/null
+ffprobe -version >/dev/null
+test -n "$(fc-list :lang=zh-cn)"
+rm -rf /var/lib/apt/lists/*
+SHELL
+
+FROM base AS deps
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-fund --no-audit
+
+FROM deps AS build
+COPY . ./
+RUN --network=none npm run build && test -s dist/public/index.html && test -s dist/server/index.js && rm -rf dist
+
+FROM system AS runtime
+COPY --from=build /app/ /app/
+RUN mkdir -p /app/.demo-data && chown node:node /app/.demo-data
+ENV NODE_ENV=production PORT=8080 FC_RUNTIME=gateway \
+    FC_CREATION_DIR=/app/.demo-data/creation FLOW_VIDEO_DATA_DIR=/app/.demo-data/video-generation \
+    FC_VIDEO_LAB_DATA_DIR=/app/.demo-data/video-lab TMPDIR=/tmp XDG_CACHE_HOME=/tmp/fc-cache
+USER node
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(r=>process.exit(r.ok?0:1))"]
+CMD ["node","local.mjs"]

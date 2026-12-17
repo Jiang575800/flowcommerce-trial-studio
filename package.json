@@ -1,5 +1,6 @@
 {
   "name": "crossborder-trial-studio",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,10 +17,20 @@
     "studio:offline-downloads": "node scripts/prepare-offline-downloads.mjs"
   },
   "dependencies": {
+    "@cloudbase/node-sdk": "4.2.3",
     "@huggingface/transformers": "3.8.1",
+    "@ngrok/ngrok": "1.8.1",
+    "cos-nodejs-sdk-v5": "3.0.0",
     "image-size": "2.3.0",
     "ipaddr.js": "2.5.0",
     "opencc-js": "1.4.2",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
+  },
+  "optionalDependencies": {
+    "@ffmpeg-installer/linux-arm64": "4.1.4",
+    "@ffmpeg-installer/linux-x64": "4.1.0",
+    "@ffprobe-installer/linux-arm64": "5.2.0",
+    "@ffprobe-installer/linux-x64": "5.2.0"
   }
 }

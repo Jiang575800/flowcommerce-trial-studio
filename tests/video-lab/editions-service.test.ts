@@ -37,7 +37,7 @@ async function client(){
     return {board:b.board_id,hash:b.content_hash}
   }
   const suggest=(ids:string[]=[],text='开头更亮',info:any={},feedback?:string)=>send('suggest',
-    {...board(),authorized:true,key:randomUUID(),scopeEdit:{feedback:text,shot_ids:ids,...info},feedback})
+    {...board(),archiveVersion:'V2',authorized:true,key:randomUUID(),scopeEdit:{feedback:text,shot_ids:ids,...info},feedback})
   const decide=(accept:boolean,err='')=>send(accept?'accept':'reject',{...board(),proposal:s.proposals[0].proposal_id},err)
   const plan=async()=>{
     await send('approve',{...board(),retained:[]})
@@ -68,9 +68,9 @@ test('完整审片、两次确认、请求防重、拒绝与复用，不触发�
   assert.ok(!JSON.stringify(c.s).includes('提包那一镜'))
   await c.send('feedback',{id:one.id,body:{board_id:base.board,shot_ids:[],feedback:'  画面更自然  '}})
   assert.equal(c.s.feedback[0].at_ms,undefined)
-  assert.deepEqual(c.s.proposals[0].scope.shot_ids,[])
-  assert.equal(c.s.proposals[0].scope.feedback,'  画面更自然  ')
-  assert.deepEqual(c.s.proposals[0].patch.target_shot_ids,['S5'])
+  assert.deepEqual(c.s.feedback[0].shot_ids,[])
+  assert.equal(c.s.feedback[0].feedback,'  画面更自然  ')
+  assert.equal(c.s.proposals.length,0)
   await c.send('adopt',{id:one.id,confirmed:true})
   for(const [at_ms,shot] of [[13490,'S4'],[13500,'S5'],[16490,'S5'],[16500,'S6']] as const){
     await c.send('feedback',{id:one.id,body:{board_id:base.board,at_ms,shot_ids:['S1'],feedback:'开场亮一点'}})
@@ -78,16 +78,21 @@ test('完整审片、两次确认、请求防重、拒绝与复用，不触发�
   }
   const original=c.s.feedback[0]
   const info={video_id:one.id,at_ms:original.at_ms}
-  await c.suggest(['S1'],'再亮一些',info,original.feedback_id)
+  for(const archiveVersion of [undefined,'V2']){
+    await c.send('suggest',{...c.board(),archiveVersion,authorized:true,key:randomUUID(),
+      scopeEdit:{feedback:'第一镜再亮一些',shot_ids:['S1'],...info}},'CUT_MISMATCH')
+  }
+  assert.equal(c.s.proposals.length,0)
+  await c.suggest(['S5'],'查看历史修改',info,original.feedback_id)
   const q=c.s.proposals[0]
-  assert.deepEqual(q.scope.shot_ids,['S1'])
-  assert.equal(q.scope.feedback,'再亮一些')
+  assert.deepEqual(q.scope.shot_ids,['S5'])
+  assert.equal(q.scope.feedback,'查看历史修改')
   assert.equal(q.feedback_id,original.feedback_id)
   assert.ok(q.changes.length&&q.changes.every((a:any)=>a.shot_ids.join()==='S5'))
   assert.equal(c.s.boards.length,1)
   await c.decide(false)
   assert.equal(c.s.active,base.board)
-  await c.suggest(['S2','S4'],'任意意见',info,original.feedback_id)
+  await c.suggest(['S5'],'恢复归档剪辑',info,original.feedback_id)
   await c.decide(true)
   assert.equal(c.s.boards.length,2)
   assert.equal(c.s.boards[0].parent_board_id,base.board)
@@ -155,7 +160,7 @@ test('自由修改的分镜不能取得定稿候选或使用成片',async()=>{
 test('锁定仍能查看建议，禁止越过锁定和并发草稿检查',async()=>{
   const c=await client()
   await c.save(['S5'])
-  await c.suggest(['S6'])
+  await c.suggest(['S5'])
   assert.equal(c.s.proposals[0].locked,true)
   await c.decide(true,'LOCKED')
   assert.equal(c.s.boards.length,1)

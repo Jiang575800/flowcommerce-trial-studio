@@ -12,7 +12,7 @@ page.setDefaultTimeout(12000);
 await context.route('**/*', route => {
   const req = route.request();
   const target = new URL(req.url());
-  if (target.origin !== url.origin || (req.method() !== 'GET' && target.pathname !== '/api/video-generation/lab/state')) return route.abort();
+  if (target.origin !== url.origin || (req.method() !== 'GET' && !(req.method()==='POST' && ['/api/video-generation/lab/state','/api/creation/v1/resolve'].includes(target.pathname)))) return route.abort();
   return route.continue();
 });
 page.on('pageerror', e => errors.push(e.message));

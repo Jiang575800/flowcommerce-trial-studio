@@ -72,8 +72,15 @@ test('5 个方向只生成选中账号的一份邀约、任务书与跟进，品
   const person=c.people[0];
   const copies=FCPlanBook.build(c,'creators').sections.flatMap(s=>s.copies||[]);
   assert.equal(copies.length,7);
-  assert.ok(copies.every(row=>row.text.includes('@roadkit')));
-  for(const label of ['英文邀约','拍摄任务书']){
+  const live={...c,singleCreator:true};
+  const direct=FCPlanBook.build(live,'creators').sections.flatMap(s=>s.copies||[]);
+  const labels=['英文邀约','拍摄任务书','未回复跟进','确认条件','寄样通知','交稿确认','授权与续约'];
+  assert.deepEqual(Array.from(direct,x=>x.label),labels);
+  assert.equal(direct[0].text,FCPlanBook.auto(live,0,'invite'));
+  assert.equal(direct[1].text,FCPlanBook.auto(live,0,'brief'));
+  assert.ok(direct.every(x=>x.text.includes('@roadkit')));
+  assert.ok(copies[0].text.includes('@roadkit'));
+  for(const label of labels){
     const material=copies.filter(p=>p.label===label);
     assert.equal(material.length,1);
   }

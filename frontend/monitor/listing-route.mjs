@@ -8,6 +8,6 @@ export function connectListingRoute(html) {
     }
   }
   return html
-    .replace(visibility,"panel.hidden=!p||!((['work','catalog'].includes(route)&&showListing)||(route==='fc-listing'&&document.body.classList.contains('fc-merchant-listing')));")
+    .replace(visibility,"panel.hidden=!p||!((['work','catalog'].includes(route)&&showListing)||(['fc-listing','fc-promotion'].includes(route)&&document.body.classList.contains('fc-merchant-listing')));")
     .replace(api,'const api={supportsProductRoute:true,briefFor,applyGenerationTemplates,validate:M.validateListing,');
 }

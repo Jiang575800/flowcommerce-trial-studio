@@ -77,13 +77,19 @@
     return day.toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
   };
   const shipping = c => quantity(c.sample) && c.sample > 0;
-  const fee = c => c.tt
+  const baseFee = c => c.tt
     ? (commission(c) && c.rate > 0
       ? 'We’re offering ' + c.rate + '% commission on qualifying TikTok Shop sales.'
       : 'Can we agree on the TikTok Shop commission before you commit?')
     : (valid(c.fee) && c.fee > 0
       ? 'Our proposed fee is ' + amount(c, c.fee) + ' for one original post on your channel.'
       : 'What would you charge for one original post on your channel?');
+  function fee(c) {
+    const offer=c.tt&&c.rate===0?'We propose no sales commission.':
+      !c.tt&&c.fee===0?'This proposal has no fixed fee.':baseFee(c);
+    return offer+(c.tt&&c.fee>0?' The fixed fee is '+amount(c,c.fee)+'.':
+      !c.tt&&c.rate>0?' Eligible attributed sales earn '+c.rate+'% commission.':'');
+  }
   function sampleTerms(c) {
     if (shipping(c)) return c.sample === 1 ? 'We can send you a complimentary sample.' : 'We can send you ' + c.sample + ' complimentary samples.';
     if (c.sample === 0) return 'We’re looking for creators who already own this exact bag.';
@@ -183,10 +189,8 @@
     const unit = c.price > 0 && commission(c) ? cents(c.price * c.rate / 100) : null;
     const margin = c.price > 0 && valid(c.cost) && valid(c.profit) && (!c.tt || unit !== null)
       ? cents(c.price) - cents(c.cost) - cents(c.profit) - (c.tt ? unit : 0) : null;
-    const fixed = !c.tt && valid(c.fee) ? count * cents(c.fee) : null;
-    const totalSamples = quantity(c.sample) ? count * c.sample : null;
-    const samples = totalSamples === null ? t('请确认每人寄样数', 'Confirm units per creator')
-      : t(count + ' 个名额 × ' + c.sample + ' 件，共 ' + totalSamples + ' 件', count + ' slots × ' + c.sample + ' units = ' + totalSamples + ' total');
+    const fixed = c.commitments.fixed;
+    const samples = c.commitments.samples===null?'—':t('已选方向合计 '+c.commitments.samples+' 件',c.commitments.samples+' units across selected creators');
     const room = margin === null ? t('补全售价、综合成本、目标利润和合作费率后再估算。', 'Complete the price, unit costs, target profit and compensation terms first.')
       : margin <= 0 ? t('本单已无余量覆盖额外开支。先调整合作条件或成本，再加寄样名额。', 'No room remains for additional expenses at this target. Revisit the terms or costs before sending more samples.')
       : t('先把本批固定支出除以 ' + amount(c, margin / 100) + '，向上取整，得到覆盖固定投入所需的净件数。若叠加广告，先从每件余量扣掉实际分摊的广告费。',
@@ -203,10 +207,10 @@
       headers: [t('预算项', 'Item'), t('当前测算', 'Estimate'), t('结算时核对', 'Reconciliation')],
       rows: [
         [t('计划寄样', 'Sample units'), samples, t('用样品进货成本、包装和实付邮费记账，避免按零售价计费或重复扣除履约费。', 'Use actual sample cost, packaging and postage. Avoid retail value or duplicate fulfillment costs.')],
-        c.tt ? [t('每件成交佣金', 'Commission per unit'), unit === null ? '—' : amount(c, c.price) + ' × ' + c.rate + '% ≈ ' + amount(c, unit / 100),
+        c.tt ? [t('默认佣金示例', 'Default commission example'), unit === null ? '—' : amount(c, c.price) + ' × ' + c.rate + '% ≈ ' + amount(c, unit / 100),
           t('按售价估算，结算时用实际计佣基数和退款调整。', 'Replace list price with the actual commission basis and refund adjustments.')]
           : [t('约稿费合计', 'Total fee'), fixed === null ? '—' : amount(c, fixed / 100), t('仅已确认的交付范围计费。单列素材授权、额外版本和加急费用。', 'Separate agreed post fees from licensing, extra edits and rush charges.')],
-        [t('每件可分摊余量', 'Allowance per unit'), margin === null ? '—' : amount(c, margin / 100),
+        [t('默认条件下的单件余量', 'Unit allowance at default terms'), margin === null ? '—' : amount(c, margin / 100),
           c.tt ? t('售价扣除综合成本、目标利润和本单佣金。', 'Price less unit costs, target profit and commission.') : t('售价扣除综合成本和目标利润。', 'Price less unit costs and target profit.')]]
     };
   }
@@ -334,15 +338,23 @@
     if (!c.tt && c.cc) return [affiliate(c), directions(c), review(c), performance(c)];
     const selected = [...new Set(c.selected || [])].filter(i => Number.isInteger(i) && !!angles[i]);
     return [
-      directions(c), selection(c, selected), economics(c, selected), schedule(c), review(c), performance(c),
-      {title: t('英文跟进消息', 'Follow-up messages'),
-        paragraphs: [t('根据合作进度选择一封。寄样通知在确认发出后发送。申请广告授权前，先核对原帖和使用期限。', 'Pick the message that fits the current stage. Confirm dispatch before sending a shipping notice, and verify the post and desired term before requesting ad rights.')],
-        copies: messages(c, selected)}
+      directions(c), selection(c, selected), economics(c, selected), schedule(c), review(c), performance(c)
     ];
+  }
+
+  function detail(c,i) {
+    const t=language(c),a=angles[i],r=c.people[i],messagesFor=messages(c,[i]);
+    return {
+      profile:r.profile??niches(c)[i],screen:t(...a.fit)+' · '+t(...a.demo),
+      avoid:t('排除用剪辑遮住关键动作的作品，核对同类观众的真实提问、合作披露与交期。','Check genuine questions, disclosure and timing. Exclude cuts that conceal the action.'),
+      invite:r.invite??invite(c,i),brief:r.brief??brief(c,i),
+      ...Object.fromEntries(['noReply','confirm','dispatch','delivery','renew'].map((key,j)=>
+        [key,r[key]??(messagesFor[j].text+'\n\n'+(j===0?'Would this angle fit your schedule? ':'Creative focus: ')+a.pitch)]))
+    };
   }
 
   const ideas=()=>angles.map(a=>({
     topic:a.demo[0],shoot:a.demo[0],amazonShot:a.demo[0],tt:a.hook,am:a.hook,brief:a.demo[1]
   }));
-  window.FC12PromotionCreators = Object.freeze({plan, invite, brief, niches, ideas, cc});
+  window.FC12PromotionCreators = Object.freeze({plan, invite, brief, niches, ideas, cc, detail});
 })();

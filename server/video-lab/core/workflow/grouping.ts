@@ -18,7 +18,7 @@ function less(a:number[],b:number[]) {
 }
 
 // 每个后缀自底向上求解，切点为右开下标。只有完全覆盖后缀的解可以成为前缀的后继。
-export function partition(shots:Shot[],input:Input,model:Model,resolution:string,previous?:Unit[],reusable?:(range:Range,unit:Unit)=>boolean) {
+export function partition(shots:Shot[],input:Input,model:Model,resolution:string,previous?:Unit[],reusable?:(range:Range,unit:Unit)=>boolean,roundOrderDuration=false) {
   const caps=capabilities[model], n=shots.length
   const resolutions=videoProfiles[model].resolutions
   if(!resolutions.includes(resolution) || !caps.ratios.includes(input.target.aspect_ratio))
@@ -40,7 +40,7 @@ export function partition(shots:Shot[],input:Input,model:Model,resolution:string
       if(ms>caps.max*1000) {why.add(ids+' 共 '+ms/1000+' 秒，超过 '+caps.max+' 秒上限');break}
       if(images.length>caps.maxImages) {why.add(ids+' 需要 '+images.length+' 张图，上限 '+caps.maxImages);break}
       if(last.join_next==='must') {why.add(last.shot_id+' 后必须连组');continue}
-      if(ms<caps.min*1000 || (ms/1000-caps.min)%caps.step!==0) {why.add(ids+' 时长不满足 '+caps.min+'–'+caps.max+' 秒、步长 '+caps.step+' 秒');continue}
+      if(ms<caps.min*1000 || (!roundOrderDuration && (ms/1000-caps.min)%caps.step!==0)) {why.add(ids+' 时长不满足 '+caps.min+'–'+caps.max+' 秒、步长 '+caps.step+' 秒');continue}
       const joins=slice.slice(0,-1).map(s=>s.shot_id+' → '+s.join_next)
       const boundary=end===n?'片尾':last.join_next==='break'?'强制断开':last.join_next==='prefer'?'在此拆开 prefer':'可选切点'
       valid[i].set(end,{shots:slice,ms,images,reason:[...joins,boundary].join(' · ')})

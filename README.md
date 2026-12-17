@@ -1,5 +1,9 @@
 # FlowCommerce 出海试销台
 
+**现网部署请读 [CloudBase 个人版交接与验收](docs/deployment/README.md)**。沿用原有云托管、网关和自动发布流程。拟光密钥留在服务端。请先核对云数据库、私有云存储和工作区付费授权。
+
+本机默认用 `npm start` 打开预设商品。仅在本机联调历史市场数据库时，准备好数据后使用 `node local.mjs --historical-market`。该入口仅限本机回环地址。
+
 [操作助手与选品顺序](guided/README.md) · [逐入口验收、冷启动与推荐分页实测](docs/verification/README.md)
 
 ## 上架与推广联调版

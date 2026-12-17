@@ -7,14 +7,40 @@ window.FCPlanBook=(()=>{
   const factor=n=>Number.isFinite(n)&&n>=0?Number(n.toFixed(2))+'×':'—';
   const count=n=>n==null?'—':String(n);
   const nonempty=values=>values.filter(x=>x!=null && String(x).trim());
-  const sampleTitle=(c,i)=>c.custom?c.custom.creators().niches(c)[i]:
-    c.t(c.q.ideas[i]?.niche||'达人',window.FCCampaignSamples?.[c.product.n-1]?.niches?.[i]||'Creator');
+  const sampleTitle=(c,i)=>c.people[i].profile??(c.custom?c.custom.creators().niches(c)[i]:
+    c.t(c.q.ideas[i]?.niche||'达人',window.FCCampaignSamples?.[c.product.n-1]?.niches?.[i]||'Creator'));
   function person(c,i) {
     return nonempty([c.people[i]?.handle?.trim(),sampleTitle(c,i)]).join(' · ');
   }
+  function individual(c,i){
+    const v=c.commitments.persons[i];
+    return {...c,fee:v.fee==null?null:v.fee/100,rate:v.rateBp==null?null:v.rateBp/100,sample:v.samples,due:v.dueDate};
+  }
+  function detail(c,i){
+    const r=c.people[i],personal=individual(c,i);
+    if(c.custom&&c.custom.creators().detail)return c.custom.creators().detail(personal,i);
+    if(c.p.editorialVersion)return window.FCEditorial.creator(c.product.n,i,c.tt,r,c.agreements[i],c.en);
+    return {invite:r.invite??auto(c,i,'invite'),brief:r.brief??auto(c,i,'brief')};
+  }
+  const labels={invite:['英文邀约','Invitation'],brief:['拍摄任务书','Creative brief'],noReply:['未回复跟进','Follow-up'],confirm:['确认条件','Confirm terms'],dispatch:['寄样通知','Sample dispatch'],delivery:['交稿确认','Delivery'],renew:['授权与续约','Licensing and renewal']};
+  function followUps(c,i){
+    const {t}=c,d=detail(c,i);
+    const hints={
+      noReply:t('初次邀约后 48–72 小时仍未收到回复时使用。','Send once if the first invitation goes unanswered for 48–72 hours.'),
+      confirm:t('对方表示有兴趣后，核对合作费用、寄样数量和交稿日。','Confirm the offer, samples and draft date before booking.'),
+      dispatch:c.commitments.persons[i].samples>0
+        ?t('确认样品已发出后，再通知达人查收。','Use only after the sample has shipped.')
+        :t('当前未安排寄样，拍摄前先核对商品款式。','No shipment planned. Confirm the exact product before filming.'),
+      delivery:t('临近交稿日时，确认初稿、披露说明和发布时间。','Check the draft, disclosure and posting date as the deadline approaches.'),
+      renew:t('发布后洽谈使用范围与期限，获得书面授权后再投放。','Agree on usage and duration. Wait for written permission before running ads.')
+    };
+    return model.followUpKeys.filter(key=>d[key]!=null).map(key=>({
+      key,label:t(...labels[key]),text:d[key],hint:hints[key]
+    }));
+  }
   function auto(c,i,key){
     const person=c.people[i], body=template(c,i,key);
-    if(!person?.creator || c.cc)return body;
+    if(!person?.creator || !body || c.cc)return body;
     if(key==='brief')return person.handle+' · '+(c.tt?'TikTok Shop':'Amazon')+'\n\n'+body;
     if(person.creator.source==='recommended'&&person.creator.idea){
       return body.replace('\n\n',()=>'\n\nHere’s a filming idea for your channel. '+person.creator.idea+'\n\n');
@@ -26,8 +52,10 @@ window.FCPlanBook=(()=>{
     return body.replace('\n\n','\n\nWe’d love to see your take on '+setting+'. ');
   }
   function template(c,i,key){
-    const {tt,q,people,brand,fee,money,rate,due,sample,custom}=c;
-    if(custom)return custom.creators()[key](c,i);
+    const personal=individual(c,i);
+    const {tt,q,people,brand,fee,money,rate,due,sample,custom}=personal;
+    if(custom)return custom.creators()[key](personal,i);
+    if(!c.singleCreator&&c.p.editorialVersion)return window.FCEditorial.creator(c.product.n,i,c.tt,{...people[i],[key]:null},c.agreements[i],c.en)[key];
     const idea=q.ideas[i]||q.ideas[0],hook=tt?idea.tt:idea.am;
     if(key==='brief')return [hook,idea.brief,idea.end,q.risk,tt?'Link the correct Shop product and disclose the partnership in the video.':'Use the agreed link, disclose sponsorship and do not solicit a customer review.'].join('\n\n');
     const pay=tt?(rate>0?'We offer '+rate+'% commission on eligible TikTok Shop sales.':'Let’s agree on commission before proceeding.'):
@@ -52,34 +80,43 @@ window.FCPlanBook=(()=>{
   const period=c=>c.start&&c.end?c.start+' – '+c.end:c.t('排期待定','Dates not set');
   function stats(c,tab) {
     const {t,tt,money:m,selected,entries}=c;
-    if(tab==='home')return [[t('商品售价','Price'),m(c.price)],[t('单件成本','Cost per item'),m(c.cost)],
-      [t('单件广告空间','Ad spend per item'),m(c.available)],[tt?t('收入花费比参考','Revenue / cost'):t('目标 ACoS 上限','ACoS ceiling'),tt?factor(c.ratio):pct(c.acos)]];
+    if(tab==='home')return [[t('观察期预算','Planned spend'),m(c.budget)],[t('日预算','Daily limit'),m(c.daily)],
+      [t('单件可用广告费','Ad spend per item'),m(c.available)],[tt?t('收入花费比参考','Revenue / cost'):t('目标 ACoS 上限','ACoS ceiling'),tt?factor(c.ratio):pct(c.acos)]];
     if(tab==='ads')return [[t('日预算','Daily budget'),m(c.daily)],[t('观察期预算','Planned spend'),m(c.budget)],
       ...(tt?[[t('平台目标 ROI','Target ROI'),factor(c.roi)],[t('单件收入花费比参考','Unit revenue / cost'),factor(c.ratio)]]:
         [[t('起始竞价','Starting bid'),m(c.bid)],[t('参考 CPC 上限','CPC ceiling'),m(c.cpc)]])];
     if(tab==='creators')return c.cc?[[t('奖励佣金','Bonus rate'),pct(c.rate)],[t('预算上限','Budget cap'),m(c.cap)],[t('活动开始日','Start'),c.ccStart||'—'],[t('活动天数','Days'),count(c.period)]]:
-      [[t('合作意向','Shortlisted'),String(selected.length)],[tt?t('成交佣金','Commission'):t('单条约稿费','Post fee'),tt?pct(c.rate):m(c.fee)],
-       [t('计划寄样','Samples'),c.sample===null?'—':String(selected.length*c.sample)],[t('期望交稿日','Draft due'),c.due||'—']];
+      c.singleCreator?[[t('合作意向','Shortlisted'),String(selected.length)],[tt?t('成交佣金','Commission'):t('单条约稿费','Post fee'),tt?pct(c.rate):m(c.fee)],
+       [t('计划寄样','Samples'),c.sample===null?'—':String(selected.length*c.sample)],[t('期望交稿日','Draft due'),c.due||'—']]:
+      [[t('合作意向','Shortlisted'),String(selected.length)],[t('计划寄样','Samples'),count(c.commitments.samples)],
+       [t('固定费合计','Fixed fees'),usd(c.commitments.fixed)],[t('寄样与固定费估算','Samples and fees'),usd(c.commitments.upfront)]];
     if(tab==='calendar')return [[t('计划内容','Planned'),String(entries.length)],[t('已发布','Published'),String(entries.filter(e=>e.published).length)],
       [t('计划首日','Start'),c.p.calendar.start||'—'],[t('计划末日','End'),entries.map(r=>r.date).filter(Boolean).sort().pop()||'—']];
     return [];
   }
+  const usd=n=>n==null?'—':model.money(n/100);
   function home(c){
-    const {t,tt,money:m,p}=c;
-    return [
-      {title:t('目标受众与执行要求','Audience and direction'),paragraphs:nonempty([c.audience,c.goal,c.position]),
-       headers:[t('商品与成本','Product & costs'),t('当前设置','Campaign value')],
-       rows:[...(c.listing.title?[[t('上架标题','Listing title'),c.listing.title]]:[]),
+    const sections=model.strategy(c).map(({fields:f})=>({title:f.title,paragraphs:nonempty([f.body,f.evidence,f.next])}));
+    if(c.custom){
+      const [buyers,launch]=c.custom.overview(c);
+      Object.assign(sections[1],{headers:buyers.headers,rows:buyers.rows});
+      sections[2].paragraphs.push(...launch.paragraphs);
+    }
+    return sections;
+  }
+  function basis(c){
+    const {t,tt,p,money:m}=c,b=c.commitments;
+    return {title:t('计划成本与归因口径','Planned costs and attribution'),paragraphs:[
+      t('只统计已选方向。寄样以单件成本估算，按实际货品、运费和履约明细核销，避免重复扣费。佣金按每位达人归因订单分算。','Only shortlisted creators count. Reconcile estimated samples against goods, shipping and fulfillment once. Calculate each commission on attributed orders.')],
+      headers:[t('预算依据','Plan basis'),t('当前设置','Campaign value')],
+      rows:[...(c.listing.title?[[t('上架标题','Listing title'),c.listing.title]]:[]),
         [t('已选商品图','Selected photos'),count(c.listing.photos)],
         [t('上架已采用成片','Adopted listing video'),c.listing.film?(String(c.listing.film).startsWith('V')?'':'V')+c.listing.film:'—'],
-        [tt?'TikTok Shop ID':'ASIN',p.productId||'—'],[t('商品链接','Listing'),p.landing||'—'],[t('预留利润 / 件','Retained profit per item'),m(c.profit)],
-        [t('计佣订单占比','Commissionable share'),pct(c.share)],[t('平均佣金 / 件','Average commission per item'),m(c.commission)]]},
-      ...(c.custom?c.custom.overview(c):[]),
-      {title:t('投入边界与复盘','Cost guardrails'),
-       paragraphs:[c.available>0?t('售价扣除货品、履约、平台费、目标利润与平均佣金后，每件最多可分配 '+m(c.available)+' 给广告。寄样、固定合作费和退款另计。','After product cost, fulfillment, platform fees, target profit and average commission, '+m(c.available)+' per item remains for ads. Allow separately for samples, flat fees and refunds.'):
-       t('核对售价、佣金、成本和预留利润后再分配广告费。','Check price, commission, costs and profit before allocating spend.'),
-       t('以同一批订单核算收益。广告、达人与自营报表可能覆盖同一笔成交，不可直接相加。','Reconcile a single order cohort. Ads, creators and owned posts may receive credit for the same order.')]}
-    ];
+        [tt?'TikTok Shop ID':'ASIN',p.productId||'—'],[t('商品链接','Listing'),p.landing||'—'],[t('售价','Price'),m(c.price)],[t('单件成本','Cost per item'),m(c.cost)],
+        [t('预留利润 / 件','Retained profit per item'),m(c.profit)],[t('计佣订单占比','Commissionable share'),pct(c.share)],
+        [t('平均佣金 / 件','Average commission per item'),m(c.commission)],[t('广告预算','Ad spend'),m(c.budget)],
+        ...(c.cc?[[t('活动上限','Campaign cap'),m(c.cap)]]:[[t('寄样成本估算','Sample cost'),usd(b.sampleCost)],[t('固定费','Fixed fees'),usd(b.fixed)],
+        [t('广告、寄样与固定费合计','Ads, samples and fees'),b.upfront==null||c.budget==null?'—':usd(model.cents(c.budget)+b.upfront)]])]};
   }
   function targeting(c){
     const {t,tt,p}=c;
@@ -130,9 +167,9 @@ window.FCPlanBook=(()=>{
     const directions=selected;
     const changed=c.cc?p.ccDraft!=null&&p.ccSign!==signature:directions.some(i=>{
       const r=c.people[i];
-      return (r.invite!==null||r.brief!==null)&&r.sign!==signature;
+      return model.messageKeys.some(k=>r[k]!=null)&&r.sign!==model.signature(p,c.brand,c.q,i,c.tt);
     });
-    const check=changed?t('合作条件有变动，发送前请核对已编辑的邀约和任务书。','Terms changed. Review edited messages and briefs before sending.'):'';
+    const check=changed?t('合作条件有变动，发送前请核对手动编辑的文案。','Terms changed. Check edited messages before sending.'):'';
     const result=[{title:t('合作条件与进度','Terms and status'),paragraphs:nonempty([c.goal,c.rights,p.creatorNotes,check]),
       ...(!c.cc&&rows.length?{headers:[t('合作对象或方向','Creator or niche'),t('合作进度','Status'),t('广告授权','Ad rights')],rows}:{})}];
     if(!c.cc && !selected.length) {
@@ -142,9 +179,26 @@ window.FCPlanBook=(()=>{
     if(c.cc)result.push({title:t('品牌合作活动','Creator Connections'),copies:[{label:t('英文活动说明','Campaign invitation'),text:p.ccDraft??activity(c)}]});
     else for(const i of directions){
       const r=c.people[i];
-      result.push({title:person(c,i),paragraphs:nonempty([r.creator?'https://www.tiktok.com/'+r.creator.handle:'',r.url,r.memo]),copies:[
-        {label:t('英文邀约','Invitation'),text:r.invite??auto(c,i,'invite')},
-        {label:t('拍摄任务书','Creative brief'),text:r.brief??auto(c,i,'brief')}]});
+      if(c.singleCreator){
+        result.push({title:person(c,i),paragraphs:nonempty([r.creator?'https://www.tiktok.com/'+r.creator.handle:'',r.url,r.memo]),copies:[
+          {label:t('英文邀约','Invitation'),text:r.invite??auto(c,i,'invite')},
+          {label:t('拍摄任务书','Creative brief'),text:r.brief??auto(c,i,'brief')}]});
+        const follow=followUps(c,i);
+        if(follow.length)result.push({title:t('英文跟进消息','Follow-up messages'),followUp:true,copies:follow});
+        continue;
+      }
+      const d=detail(c,i),v=c.commitments.persons[i];
+      const state=[t('待沟通','To contact'),t('已沟通','Contacted'),t('已确认合作','Confirmed'),t('已寄样','Sample sent'),t('已交付','Delivered')][+r.stage];
+      const verified=model.eligibleMedia(r,c.end);
+      result.push({title:nonempty([r.handle,d.profile??sampleTitle(c,i)]).join(' · '),
+        paragraphs:nonempty([d.screen,d.avoid,r.creator?'https://www.tiktok.com/'+r.creator.handle:'',r.url,r.memo]),
+        headers:[t('合作条件','Terms'),t('拟议安排','Proposed terms')],
+        rows:[[t('人选与进度','Status'),(r.chosen?t('已选','Selected'):t('候选','Candidate'))+' · '+state],
+          [t('成交佣金与单笔估算','Commission per order'),pct(v.rateBp==null?null:v.rateBp/100)+' · '+usd(v.commission)],
+          [t('寄样数量','Samples'),count(v.samples)],[t('固定费用','Fixed fee'),usd(v.fee)],
+          [t('交稿日期','Draft due'),v.dueDate||t('待商定','To agree')],
+          [t('授权与剪辑','Rights and editing'),(verified?t('广告授权覆盖观察期','Ad use verified'):t('广告授权待核验','Ad permission unverified'))+' · '+(r.expiry||'—')+' · '+c.rights]],
+        copies:Object.entries(labels).filter(([k])=>d[k]).map(([k,pair])=>({label:t(...pair),text:r.creator&&r[k]==null&&['invite','brief'].includes(k)?auto(c,i,k):d[k]}))});
     }
     if(c.custom)result.push(...c.custom.creators().plan(c));
     return result;
@@ -208,7 +262,14 @@ window.FCPlanBook=(()=>{
       t('同一订单可能出现在多个渠道，不将渠道销售额相加。','Do not add channel revenues if they share attributed orders.')])},...list];
   }
   function build(c,id) {
-    return {id,title:titles(c)[id],stats:stats(c,id),sections:({home,ads,creators,calendar,reports})[id](c)};
+    const sections=({home,ads,creators,calendar,reports})[id](c);
+    if(id==='reports')sections.push(basis(c));
+    if(c.p.editorialVersion&&id!=='home'&&!(id==='creators'&&c.singleCreator)){
+      const extra=window.FCEditorial.strategy(c.product.n,c.tt,c).filter(b=>b.section===id)
+        .map(({fields:f})=>({title:f.title,paragraphs:nonempty([f.body,f.evidence,f.next])}));
+      sections.splice(1,0,...extra);
+    }
+    return {id,title:titles(c)[id],stats:stats(c,id),sections};
   }
-  return {titles,build,person,auto,activity,decision,period};
+  return {titles,build,person,auto,detail,followUps,individual,activity,decision,period};
 })();
