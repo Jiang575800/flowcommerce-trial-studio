@@ -1,5 +1,5 @@
 import {createRequire} from 'node:module'
-import {Changed,cloudStore} from './cloud-store.mjs'
+import {Changed,cloudStore,optionalDocument} from './cloud-store.mjs'
 import {cloudPublisher} from './cloud-publisher.mjs'
 import {cloudEnvironment} from './config.mjs'
 
@@ -10,14 +10,12 @@ function connect(env){
   return sdk.init({env:envId,throwOnCode:true})
 }
 
-// No gateway changes are needed on an existing public site. A workspace may
-// only spend after its opaque hash has been explicitly granted access in the
-// private database. A valid signed tenant identity also works without a grant.
-async function permission(app,owner){
-  const result=await app.database().collection('fc_creation').doc('grant-'+owner.slice(0,24)).get()
-  if(result.code)throw Error('Could not verify permission')
-  const grant=Array.isArray(result.data)?result.data[0]:result.data
-  if(!grant||grant.owner!==owner||!Number.isSafeInteger(grant.expires)||grant.expires<=Date.now())return false
+// Public access applies only to unlisted visitors. Explicit denials, expired
+// grants and malformed records must never fall back to the public policy.
+async function permission(app,owner,allowVisitors){
+  const grant=await optionalDocument(app.database().collection('fc_creation').doc('grant-'+owner.slice(0,24)))
+  if(grant==null)return allowVisitors
+  if(grant.owner!==owner||!Number.isSafeInteger(grant.expires)||grant.expires<=Date.now())return false
   return grant.spend===true
 }
 
@@ -29,7 +27,7 @@ export function cloudService(env,inject,create){
     const db=await store.open()
     const publisher=cloudPublisher(app,db,inject.verify)
     const unit=create(env,{...inject,db,manual:true,cloud:true,publisher,
-      permission:owner=>permission(app,owner)})
+      permission:owner=>permission(app,owner,env.FC_CREATION_PUBLIC_SPEND==='1')})
     healthy=true
     return {...unit,publisher}
   }
