@@ -26,8 +26,13 @@ ui.innerHTML=`<link rel="stylesheet" href="studio/guided/dock.css"><div class="d
 </div>`
 const $=s=>ui.querySelector(s)
 const frame=$('#stage')
+const menuLaunch=document.createElement('button')
+menuLaunch.type='button'
+menuLaunch.className='guide-menu-entry'
+menuLaunch.dataset.noI18n=''
 function localizeLauncher(){
   const label=window.OperationsUI?.L('操作助手','Workflow guide') || '操作助手'
+  menuLaunch.textContent=label
   $('#launch').setAttribute('aria-label',label)
   $('#launch').title=label
   $('[data-launch-label]').textContent=label
@@ -556,6 +561,7 @@ function toggle(fold){
   stop()
   panel.hidden=fold
   $('#launch').hidden=!fold
+  menuLaunch.setAttribute('aria-expanded',String(!fold))
   $('.dock').classList.toggle('folded',fold)
   document.body.classList.toggle('guide-open',!fold)
   $('#sheet').hidden=true
@@ -720,6 +726,13 @@ try{
   observeSteps()
   bind()
   toggle(true)
+  menuLaunch.onclick=()=>{
+    app.syncNavigation()
+    toggle(!panel.hidden)
+    if(panel.hidden)doc.getElementById('menu').focus()
+    else $('#collapse').focus()
+  }
+  doc.querySelector('#navigation .aside-foot')?.prepend(menuLaunch)
   document.body.append(host)
 }catch(e){console.error('操作助手启动失败',e)}
 })()

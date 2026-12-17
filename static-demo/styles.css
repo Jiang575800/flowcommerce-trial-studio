@@ -196,6 +196,12 @@
   :host([data-static-selection-docked]) .selection-filters :is(.filter-chip, [data-static-expand-filters]) { min-height: 44px; }
 }
 
+:host([data-sc-cost]) #app:has(> [data-cost-empty]) > .head { display: none; }
+[data-cost-empty] { padding: clamp(28px, 6vw, 88px) 20px; text-align: center; }
+[data-cost-empty] h1 { margin: 0; font-size: 21px; }
+[data-cost-empty] p { margin: 10px 0 22px; color: #605e6b; }
+[data-cost-empty] [data-cost-retry] { margin-top: 18px; }
+[data-cost-hold] { margin: 16px var(--sc-pad, 20px); padding: 12px 16px; border-radius: 8px; background: #fff6e8; color: #86450d; }
 .quick-cost {
   margin-block: 16px;
   padding: clamp(16px, 3vw, 30px);

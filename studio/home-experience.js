@@ -167,11 +167,25 @@
     });
 
     const canEnterFullscreen = document.fullscreenEnabled && typeof view.requestFullscreen === 'function';
-    full.hidden = !canEnterFullscreen && typeof video.webkitEnterFullscreen !== 'function';
-    full.addEventListener('click', () => {
-      if (document.fullscreenElement === view) document.exitFullscreen().catch(() => {});
-      else if (canEnterFullscreen) view.requestFullscreen().catch(() => {});
-      else video.webkitEnterFullscreen();
+    const canExpand = typeof view.showPopover === 'function';
+    full.hidden = !canEnterFullscreen && !canExpand && typeof video.webkitEnterFullscreen !== 'function';
+    view.addEventListener('toggle',event=>{
+      if (event.newState === 'closed') view.removeAttribute('popover');
+    });
+    full.addEventListener('click', async () => {
+      if (view.hasAttribute('popover')) return view.removeAttribute('popover');
+      if (document.fullscreenElement === view) return document.exitFullscreen().catch(() => {});
+      // 部分 WebKit 浏览器提供视频全屏方法，但当前设备不能进入原生全屏。
+      try {
+        if (canEnterFullscreen) return await view.requestFullscreen();
+        if (typeof video.webkitEnterFullscreen === 'function' && video.webkitSupportsFullscreen !== false) {
+          return video.webkitEnterFullscreen();
+        }
+      } catch { /* 继续使用页内播放器 */ }
+      if (canExpand && view.isConnected && !home.hidden) {
+        view.popover = 'auto';
+        view.showPopover();
+      }
     });
     video.addEventListener('error', () => { failure.hidden = false; });
     video.addEventListener('loadedmetadata', () => { failure.hidden = true; });
@@ -211,6 +225,7 @@
     const headerEntry = document.querySelector('.site-header .showcase-nav button.primary[data-route]');
     if (headerEntry) headerEntry.dataset.route = 'research';
     if (!home || home.hidden || (window.Integration && window.Integration.route !== 'home')) {
+      player?.querySelector('.fc-film-view')?.removeAttribute('popover');
       const video = player?.querySelector('video');
       if (video && !video.paused) video.pause();
       return;

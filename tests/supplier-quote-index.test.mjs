@@ -70,6 +70,7 @@ test('成本页保留单独确认的商品，直接进入时恢复清单中的�
     app, samples:[], text:value=>value,
     root:{querySelector:() => ({querySelector:() => ({querySelector:() => back})})},
     window:{Operations:{activeBatch:() => batch}, CompactUI:{activeProduct:() => 'flow:bag'}},
+    costStatus:() => ({}), renderCostStatus(){},
     renderQuoteIndex() { calls.push(['index',selected.id]); },
   });
   render(selected.id);

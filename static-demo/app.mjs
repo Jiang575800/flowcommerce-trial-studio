@@ -123,6 +123,10 @@ function storedCost(row) {
   try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
 }
 window.FCStaticCosts = {
+  listingBlock() {
+    const {empty, hold} = costStatus(app.current(), window.Operations.activeBatch());
+    return empty || hold;
+  },
   transit(row) {
     const lane=trialLane(row);
     if(!lane)return null;
@@ -141,7 +145,7 @@ window.FCStaticCosts = {
       app.notify(text('该商品暂不能打开成本核算。','Costing is unavailable for this product.'));
       return;
     }
-    confirmedProductId = row.productId;
+    confirmCostProduct(row.productId);
     stockTarget = row;
     revealShipping = true;
     app.show('cost','trial');
@@ -152,6 +156,19 @@ window.FCStaticCosts = {
 };
 let focused, evidence, quotes, monitor;
 let confirmedProductId = null;
+// 单品确认不覆盖试销清单。只在同一标签刷新成本页时恢复本次选择。
+const costSelectionKey = 'flowcommerce.cost-selection.v1';
+if (location.hash === '#flow/cost') {
+  try { confirmedProductId = sessionStorage.getItem(costSelectionKey); } catch {}
+}
+function confirmCostProduct(id) {
+  if (id && confirmedProductId === id) return;
+  confirmedProductId = id;
+  try {
+    if (id) sessionStorage.setItem(costSelectionKey, id);
+    else sessionStorage.removeItem(costSelectionKey);
+  } catch {}
+}
 // 本地预览可直接从指定样品进入试算，不改试销清单或已存单据。
 let previewSku=['localhost','127.0.0.1'].includes(location.hostname) && location.hash==='#flow/cost'
   ? new URLSearchParams(location.search).get('costSku') : null;
@@ -159,8 +176,8 @@ let revealShipping=false;
 let query = '', scheduled = false;
 const sample = () => samples.find(product => product.id === app.current()?.flowId);
 const selectedDestination = () => evidence?.destinationMarkets?.[app.bridge.a.current().market];
-function heldPolicy(product) {
-  return importPolicies(selectedDestination(), evidence?.products[product.n]).find(policy => policy.demoHold);
+function heldPolicy(product, destination = selectedDestination()) {
+  return importPolicies(destination, evidence?.products[product.n]).find(policy => policy.demoHold);
 }
 window.FCStaticHold = id => {
   const product = samples.find(item => 'flow:' + item.id === id);
@@ -412,6 +429,58 @@ function offerCard(offer) {
   </article>`;
 }
 
+function costStatus(selected, batch) {
+  const item = samples.find(p => p.id === selected?.flowId);
+  if (!selected || (item && selected.id !== confirmedProductId && !batch?.productIds.includes(selected.id))) {
+    return {empty:text('请先选择要核算的商品', 'Choose a product to estimate costs')};
+  }
+  if (!item) return {};
+  if (!evidence) return evidenceFailed
+    ? {empty:text('暂时无法核对市场要求', 'Could not check market requirements'), retry:true}
+    : {empty:text('正在核对市场要求…', 'Checking market requirements…'), loading:true};
+  // 样品上架编辑器使用美国站。其他市场仍可核价，但转入编辑器前需同时核对美国站。
+  const current = heldPolicy(item);
+  const policy = current || heldPolicy(item, evidence.destinationMarkets.US);
+  if (!policy) return {};
+  const destination = current ? selectedDestination() : evidence.destinationMarkets.US;
+  const market = destinationName(destination);
+  return {hold:text(market+'市场暂缓上架', 'Listing on hold in '+market)+' · '+text(policy.demoHold, policy.en?.demoHold || policy.demoHold)};
+}
+
+function openCostListing(productId) {
+  if (app.current()?.id !== productId || window.FCStaticCosts.listingBlock()) return;
+  app.show('fc-listing', 'flow');
+}
+
+function renderCostStatus(area, status) {
+  const shortcut = navigation.querySelector('.context-shortcuts [data-route="fc-listing"]');
+  if (shortcut) shortcut.disabled = Boolean(status.empty || status.hold);
+  let panel = area.querySelector('[data-cost-empty], [data-cost-hold]');
+  if (!status.empty && !status.hold) {
+    panel?.remove();
+    return;
+  }
+  if (status.empty) {
+    area.querySelectorAll('[data-supplier-index], [data-quick-cost], [data-cost-competitors]').forEach(node => node.remove());
+  }
+  const html = status.hold ? esc(status.hold) : `
+    <h1>${esc(status.empty)}</h1>
+    ${status.loading ? '' : status.retry
+      ? `<button type="button" class="primary" data-cost-retry>${text('重试','Retry')}</button>`
+      : `<p>${text('在选品研究中勾选商品，或从选品依据中单独确认一款。','Select products in Product research or confirm one from its selection evidence.')}</p>
+         <button type="button" class="primary" data-cost-back>${text('去选品','Choose products')}</button>`}`;
+  if (panel?.markup === html) return;
+  panel?.remove();
+  panel = document.createElement('section');
+  panel.setAttribute(status.hold ? 'data-cost-hold' : 'data-cost-empty', '');
+  panel.setAttribute('role','status');
+  panel.dataset.noI18n = '';
+  panel.innerHTML = panel.markup = html;
+  panel.querySelector('[data-cost-back]')?.addEventListener('click', () => app.show('research', 'trial'));
+  panel.querySelector('[data-cost-retry]')?.addEventListener('click', refreshRoute);
+  area.querySelector(':scope > .head').after(panel);
+}
+
 function renderQuoteIndex(area) {
   if (!area) return;
   let panel = area.querySelector('[data-supplier-index]');
@@ -454,7 +523,7 @@ function renderCost() {
   const area = root.querySelector('#app');
   const heading = area?.querySelector(':scope > .head');
   if (!heading) return;
-  if (selected && window.FCHub?.costTarget === selected.id) confirmedProductId = selected.id;
+  if (selected && window.FCHub?.costTarget === selected.id) confirmCostProduct(selected.id);
   // 从菜单重新进入时恢复清单。单独确认商品时只核算刚确认的这一款。
   const batch = window.Operations.activeBatch();
   if (batch?.productIds.length && !batch.productIds.includes(selected?.id) && selected?.id !== confirmedProductId) {
@@ -464,12 +533,9 @@ function renderCost() {
       return;
     }
   }
-  if (!selected) {
-    const initial = samples.find(item => quotes?.[item.n]?.some(row => row.quoteOrigin === 'manual')
-      && app.catalog().some(entry => entry.id === 'flow:' + item.id));
-    if (initial && app.select('flow:' + initial.id, app.bridge.a.current().market)) app.show('cost','trial');
-    return;
-  }
+  const status = costStatus(selected, batch);
+  renderCostStatus(area, status);
+  if (status.empty) return;
   renderQuoteIndex(area);
   let back = heading.querySelector('[data-cost-back]');
   if (!back) {
@@ -518,8 +584,14 @@ function renderCost() {
         try { localStorage.setItem(key, JSON.stringify(values)); return true; }
         catch { return false; }
       },
-      next:() => app.show('fc-listing', 'flow'),
+      next:() => openCostListing(selected.id),
     });
+    if (status.hold) {
+      const next = view.querySelector('[data-cost-next]');
+      next.disabled = true;
+      next.title = status.hold;
+      next.textContent = text('暂缓上架', 'Listing on hold');
+    }
   }
   const native = nativeOffers(product, project);
   const active = sample();
@@ -605,7 +677,7 @@ function schedule() {
         const target=app.catalog().find(item=>item.demo && item.sku===previewSku);
         previewSku=null;
         if(target && app.select(target.id,app.bridge.a.current().market)){
-          confirmedProductId=target.id;
+          confirmCostProduct(target.id);
           revealShipping=true;
           app.show('cost','trial');
           return;
@@ -617,12 +689,13 @@ function schedule() {
 }
 
 function refreshRoute() {
-  if (app.route !== 'cost') confirmedProductId = null;
+  if (app.route !== 'cost' && location.hash !== '#flow/cost') confirmCostProduct(null);
   schedule();
-  if (app.route === 'research' && !evidence) {
+  if (['research','cost'].includes(app.route) && !evidence) {
     evidenceFailed = false;
     evidenceRequest ||= json(new URL('evidence.json', import.meta.url)).then(data => {
-      if (!data?.products || !Array.isArray(data.weightLabels) || !data.destinationMarkets) {
+      if (!Array.isArray(data?.weightLabels) || samples.some(p => !data.products?.[p.n]) ||
+          ['US','GB','SG'].some(market => !Array.isArray(data.destinationMarkets?.[market]?.policies))) {
         throw Error('选品依据不完整。');
       }
       evidence = data;
@@ -661,7 +734,7 @@ function confirmSelection(n, {market, platform, alive} = app.bridge.a.current())
       !panel.querySelector(`[data-static-search]:not([hidden]) [data-static-view="${n}"]:not(:disabled)`)) return false;
   const id = 'flow:' + product.id;
   if (!app.select(id, market)) return false;
-  confirmedProductId = id;
+  confirmCostProduct(id);
   app.show('cost', 'trial');
   return app.route === 'cost' && app.current()?.id === id;
 }
@@ -729,6 +802,15 @@ root.addEventListener('input', event => {
 new MutationObserver(records => {
   if (records.some(record => record.target.id === 'app' || [...record.addedNodes].some(node => node.id === 'app'))) schedule();
 }).observe(root, {childList: true, subtree: true});
+// 公用商品切换器也可以明确指定单款，初次加载的默认目录项不算选择。
+function costProductChanged(event) {
+  if (app.route !== 'cost') return;
+  const id = event.type === 'change' && event.target.id === 'shared-product' ? event.target.value
+    : event.target.closest('[data-choose][data-then="cost"]')?.dataset.choose;
+  if (id && app.current()?.id === id) confirmCostProduct(id);
+}
+document.addEventListener('change', costProductChanged);
+document.addEventListener('click', costProductChanged);
 document.addEventListener('integration-route-change', refreshRoute);
 document.addEventListener('operations-updated', schedule);
 document.addEventListener('warehouse-book-change',schedule);

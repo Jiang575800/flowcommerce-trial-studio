@@ -125,6 +125,10 @@ function moreSteps(frame) {
   function section(route, name, engine, steps) {
     return [route, {name, steps, async open() {
       if (I.bridge.a.current().locked) throw Error('请先等待当前任务完成。')
+      if (I.route==='cost' && route==='fc-listing') {
+        const reason=win.FCStaticCosts?.listingBlock()
+        if(reason)throw Error(reason)
+      }
       if (!I.current() && ['work','creators','service'].includes(route)) {
         if (!win.FlowGuide.selectGuideSample(I)) throw Error('请先选择试销商品。')
       }

@@ -79,7 +79,11 @@ async function plan(text){
 }
 const current=()=>root().evaluate(el=>el.state.current.id)
 const dialog=a=>p.locator('dialog.fc-task-panel [data-fc-action="'+a+'"]').first()
-const visit=async()=>{await p.locator('.fc-task-entry').click();await dialog('visit').click()}
+const openTasks=async()=>{
+  if(await p.locator('#navigation:not(.open) .fc-task-entry').count())await p.locator('#menu').click()
+  await p.locator('.fc-task-entry').click()
+}
+const visit=async()=>{await openTasks();await dialog('visit').click()}
 const selectStage=async n=>{
   await p.locator('#fc-content [data-step="'+n+'"]').first().click()
   await p.waitForTimeout(400)
@@ -180,7 +184,7 @@ try{
   await selectStage(3)
   assert.equal(await button('answer').count(),0)
   assert.equal(await galleryImage(),before)
-  await p.locator('.fc-task-entry').click()
+  await openTasks()
   await dialog('transcript').click();await p.waitForTimeout(350)
   assert.match(await p.locator('.fc-task-panel').innerText(),/粉红色，其他瓶盖不动/)
   await dialog('list').click()
@@ -195,7 +199,7 @@ try{
   await p.evaluate(()=>FCCreation.poll())
   for(const label of ['另一次改瓶盖','独立新意见']){
     const id=two.find(row=>row.spec.instruction===label).id
-    await p.locator('.fc-task-entry').click()
+    await openTasks()
     await p.locator('dialog.fc-task-panel [data-fc-action=visit][data-key="'+id+'"]').click()
     await p.waitForTimeout(700)
     console.log('target',label,await root().evaluate((v,id)=>[v.state?.section,v.state?.taskId===id,v.state?.proposal?.id===id,v.querySelector('[data-fc-result]')?.dataset.fcResult===id],id))
