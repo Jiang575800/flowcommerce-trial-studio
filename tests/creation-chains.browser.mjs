@@ -141,7 +141,9 @@ try{
   assert.deepEqual(check,[2,undefined])
   console.log('PASS FC13 cross platform and product return, two iterations, single save without adoption')
   await selectStage(3)
-  const before=await el('[data-fc-block=G1] img').getAttribute('src')
+  // 布局图会异步替换最初的商品图，拒绝候选稿前后都要等到渲染结束再比较。
+  const galleryImage=()=>el('[data-fc-block=G1] img[src^="data:image/jpeg"]').getAttribute('src')
+  const before=await galleryImage()
   const pink='只把右下角瓶盖改成粉红色'
   await hit('retouch','G1');await plan(pink);await hit('submit');await waitFor('answer')
   assert.match(await prev.innerText(),/瓶盖/)
@@ -177,7 +179,7 @@ try{
   await p.reload();await root().waitFor();await p.waitForTimeout(580)
   await selectStage(3)
   assert.equal(await button('answer').count(),0)
-  assert.equal(await el('[data-fc-block=G1] img').getAttribute('src'),before)
+  assert.equal(await galleryImage(),before)
   await p.locator('.fc-task-entry').click()
   await dialog('transcript').click();await p.waitForTimeout(350)
   assert.match(await p.locator('.fc-task-panel').innerText(),/粉红色，其他瓶盖不动/)

@@ -15,16 +15,26 @@ function ok(result){
   if(!result||result.code)throw Error('CloudBase operation failed')
   return result
 }
-function one(result){
+// CloudBase can reject a missing document instead of returning an empty array.
+// Only the explicit not-found code is safe to treat as absence.
+export async function optionalDocument(ref){
+  let result
+  try{result=await ref.get()}catch(error){
+    if(error?.code==='DOCUMENT_NOT_FOUND')return
+    throw error
+  }
+  if(result?.code==='DOCUMENT_NOT_FOUND')return
   const {data}=ok(result)
   if(data===undefined)throw Error('Missing data')
   return Array.isArray(data)?data[0]:data
 }
 async function head(db){
-  const value=one(await db.collection(collection).doc('head').get())
-  if(!value)return {seq:0,count:0}
+  const value=await optionalDocument(db.collection(collection).doc('head'))
+  if(!value)return {seq:0,count:0,billingSeq:0}
   if(value.schema!==1||!Number.isSafeInteger(value.cursor)||!Number.isSafeInteger(value.count))throw Error('Unknown record schema')
-  return {seq:value.cursor,count:value.count}
+  const billingSeq=value.billingSeq??0
+  if(!Number.isSafeInteger(billingSeq)||billingSeq<0||billingSeq>value.cursor)throw Error('Invalid billing cursor')
+  return {seq:value.cursor,count:value.count,billingSeq}
 }
 export async function upload(app,cloudPath,fileContent){
   // A buffer has no file name for MIME inference. The model fetch must
@@ -57,7 +67,7 @@ async function decode(app,doc){
 
 export function cloudStore(app){
   const database=app.database()
-  let cached={seq:0,rows:new Map()},loading
+  let cached={seq:0,billingSeq:0,rows:new Map()},loading
   async function load(){
     // Cursor pagination on unique, monotonically increasing sequence numbers.
     // Each document contains only its latest value. A cold start never replays
@@ -79,7 +89,7 @@ export function cloudStore(app){
       }
     }
     if(rows.size!==start.count||(await head(database)).seq!==start.seq)throw new Changed()
-    cached={seq:start.seq,rows}
+    cached={seq:start.seq,billingSeq:start.billingSeq,rows}
     return cached
   }
   async function open(){
@@ -127,7 +137,7 @@ export function cloudStore(app){
       }
       return a
     }
-    async function flush(strict=true){
+    async function flush(strict=true,submitting=false){
       if(!dirty.size)return
       const docs=[]
       for(const [key,entry] of dirty){
@@ -144,11 +154,14 @@ export function cloudStore(app){
       }
       // Enqueue and claim compare the entire snapshot (budgets, limits, leases).
       // After provider I/O only unrelated writes may be merged.
+      const billed=docs.some(({entry})=>entry.type==='order'&&JSON.parse(entry.value).cost!=null)
       const written=await database.runTransaction(async tx=>{
         const current=await head(tx),table=tx.collection(collection)
         if(strict&&current.seq!==snapshot.seq)throw new Changed()
+        // An unrelated reconciliation may have increased the total after claim.
+        if(submitting&&current.billingSeq!==snapshot.billingSeq)throw new Changed()
         if(!strict)for(const {key,entry} of docs){
-          const prior=one(await table.doc(key).get())
+          const prior=await optionalDocument(table.doc(key))
           if(prior?.seq!==entry.seq)throw new Changed()
         }
         let {seq,count}=current
@@ -157,7 +170,7 @@ export function cloudStore(app){
           if(!entry.seq)count++
           ok(await table.doc(key).set({...data,type:entry.type,seq,birth:entry.seq?entry.birth:seq}))
         }
-        ok(await table.doc('head').set({schema:1,cursor:seq,count}))
+        ok(await table.doc('head').set({schema:1,cursor:seq,count,billingSeq:billed?seq:current.billingSeq}))
         return seq
       })
       if(!Number.isSafeInteger(written))throw Error('Unconfirmed transaction')
@@ -168,7 +181,7 @@ export function cloudStore(app){
       })
       dirty.clear()
     }
-    return {...operations({atomic,get,put,list,path}),ensure,flush,checkpoint:()=>flush(false),
+    return {...operations({atomic,get,put,list,path}),ensure,flush,checkpoint:()=>flush(false,true),
       writable:()=>true,close(){if(scratch)rmSync(scratch,{recursive:true,force:true})}}
   }
   return {open}

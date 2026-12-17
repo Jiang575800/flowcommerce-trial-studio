@@ -9,6 +9,7 @@ export const defaults={video:6,image:6,text:4,global:12}
 const channel=o=>o.kind==='vision'?'text':o.kind
 const active=new Set(['preparing','submitting','pending','polling','unknown'])
 const rate=o=>o.reserve??baseRate(o)
+const accounted=o=>Number.isSafeInteger(o.cost)&&o.cost>=0?o.cost:rate(o)
 const baseRate=o=>o.kind==='video'?Math.round(65000*o.duration):({text:Math.max(o.long?150000:50000,Buffer.byteLength(o.prompt||'')+24000),vision:85000,image:Math.max(500000,360000+40000*(o.refs?.length||0))})[o.kind]
 export const reserve=orders=>orders.reduce((s,o)=>s+rate(o),0)
 export const limits=env=>Object.fromEntries(Object.entries(defaults).map(([key,max])=>{
@@ -74,7 +75,7 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
     return atomic(()=>{
       const all=list('order'),held=all.filter(o=>active.has(o.state)||o.state==='waiting')
       const reserved=reserve(orders)
-      const spent=all.filter(o=>o.attempted&&!active.has(o.state)).reduce((s,o)=>s+(o.cost??rate(o)),0)
+      const spent=all.filter(o=>o.attempted&&!active.has(o.state)).reduce((s,o)=>s+accounted(o),0)
       check(orders.every(o=>account.allowed.includes(o.kind)),'当前账户不支持所选操作')
       check(!orders.length||!account.expires||account.expires>Date.now()+120000,'服务授权即将到期')
       check(!orders.length||reserved+reserve(held)<=Math.min(budget-spent,account.available),'当前可用额度不足，请稍后再试')
@@ -188,7 +189,7 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
         check(policy.enabled!==false,'生成服务暂不可用')
         if(policy.budget!==undefined){
           const all=list('order').filter(row=>row.attempted||row.state==='waiting'||row.state==='preparing')
-          check(all.reduce((sum,row)=>sum+(row.cost??rate(row)),0)<=policy.budget,'可用额度不足')
+          check(all.reduce((sum,row)=>sum+accounted(row),0)<=policy.budget,'可用额度不足')
         }
         if(policy.canSubmit)check(await policy.canSubmit(get('job',o.job)),'工作区生成授权已失效')
         if(api.beforeSubmit)await api.beforeSubmit(o,body)

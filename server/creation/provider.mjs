@@ -119,7 +119,7 @@ export function provider(key,send=fetch,localMapping=false){
     const {json}=await call('/api/log/token')
     const rows=Array.isArray(json.data)?json.data:json.data?.items||[]
     const found=rows.filter(r=>r.type===2&&[r.request_id,r.task_id].includes(upstream))
-    if(found.length!==1||!Number.isSafeInteger(found[0].quota))return null
+    if(found.length!==1||!Number.isSafeInteger(found[0].quota)||found[0].quota<0||!Number.isSafeInteger(found[0].quota*2))return null
     return found[0].quota*2
   }
   return {account,submit,query,download:(url,kind)=>download(url,kind,localMapping),charge,prices}
