@@ -143,7 +143,18 @@ test('未核计价单位的 1688 SKU 挂牌价可切换试算，仍标为参考�
 test('核价入口都先准备商品上架，不写入投流草稿', async () => {
   const [app, quick, shell] = await Promise.all(['./app.mjs','./quick-cost.mjs','../index.html'].map(path => readFile(new URL(path, import.meta.url), 'utf8')));
   assert.match(quick, /data-cost-next[^>]*>.*商品上架.*Product listing/);
-  assert.match(app, /next:\(\) => app\.show\('fc-listing', 'flow'\)/);
+  const guard = app.slice(app.indexOf('function openCostListing('), app.indexOf('function renderCostStatus('));
+  const shown = [];
+  const selected = {id:'flow:bag'};
+  const next = (current, block) => runInNewContext(guard + '\nopenCostListing', {
+    app:{current:()=>current, show:(...args)=>shown.push(args)},
+    window:{FCStaticCosts:{listingBlock:()=>block}},
+  })(selected.id);
+  next(selected, '当前市场暂缓上架');
+  next({id:'flow:frame'});
+  assert.deepEqual(shown, []);
+  next(selected);
+  assert.deepEqual(shown, [['fc-listing','flow']]);
   assert.match(shell, /cost:\[\['catalog','查看商品目錄'\],\['fc-listing','商品上架'\]\]/);
   assert.match(shell, /buttons\("toListing","前往商品上架"/);
   assert.match(shell, /case "toListing":window.Integration.show\('fc-listing','flow'\)/);
