@@ -3797,7 +3797,10 @@ const context=()=>{
   const data=W130.data();
   sourceData.listing={title:data.copy.title,qty:data.gallery.length};
  }
- return window.FCPlan.context(api.product(),tt(),sourceData,state());
+ const plan=window.FCPlan.context(api.product(),tt(),sourceData,state());
+ // Keep the picker, editor, first edition and reader on the same two fields.
+ // Previously saved multi-creator plans retain their full export.
+ return {...plan,singleCreator:plan.selected.length<=1};
 };
 const ideas=()=>custom()?.creators().ideas()||window.FCEditorial?.ideas(api.product().n)||plan().ideas;
 const campaignProduct=()=>context().name;
