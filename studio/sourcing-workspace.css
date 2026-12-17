@@ -328,7 +328,10 @@ body[data-product-area=cost] #ops-panel:empty {display:none}
 :host([data-sc-cost]) #app .quick-offer-section {grid-area:quotes;padding-inline:0;padding-bottom:0}
 :host([data-sc-cost]) #app .quick-offer-section>h3 {padding-inline:var(--sc-pad)}
 :host([data-sc-cost]) #app .quick-controls {grid-area:controls}
-:host([data-sc-cost]) #app :is([data-cost-next],[data-act=toListing])::after {content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 2px 2px 10px}
+:host([data-sc-cost]) #app :is([data-cost-next],[data-act=toListing]):enabled::after {content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 2px 2px 10px}
+:host([data-sc-cost]) #app button[data-cost-next]:disabled {
+  background:var(--sc-soft)!important;color:#625e6b!important;border-color:var(--sc-line)!important;cursor:not-allowed;
+}
 :host([data-sc-cost]) #app :is(.sc-calculator,.quick-controls) {border-inline-start:1px solid var(--sc-line);background:var(--sc-soft)}
 :host([data-sc-cost]) #app :is(.quick-offer-section,.quick-controls)>h3,
 :host([data-sc-cost]) #app .quick-breakdown figcaption strong {margin:0 0 12px;font-size:16px;line-height:1.4;font-weight:600}

@@ -34,6 +34,7 @@ async function expectHold(){
   assert.match(await notice.innerText(),/木材来源/);
   assert.equal(await next.isDisabled(),true);
   assert.match(await next.innerText(),/暂缓/);
+  assert.equal(await next.evaluate(button=>getComputedStyle(button,'::after').content),'none','暂缓按钮不应显示前进箭头');
   assert.equal(await shortcut.isDisabled(),true);
 }
 try {
