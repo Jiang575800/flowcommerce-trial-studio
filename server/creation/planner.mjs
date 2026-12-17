@@ -82,6 +82,11 @@ export function planner(db){
         return order?{...unit,file:order.file,seconds:order.seconds,order:order.id}:unit
       })
       const key=db.require('scope',scope,owner).key
+      if(db.ensure){
+        const ids=units.filter(unit=>!unit.master).map(unit=>unit.file)
+        if(spec.music)ids.push(spec.music)
+        for(const id of new Set(ids))await db.ensure(db.asset(owner,product,id))
+      }
       const locate=unit=>{
         if(!unit.master)return db.path(db.asset(owner,product,unit.file))
         const archive=masters(key).find(a=>a.version===unit.master)

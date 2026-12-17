@@ -8,7 +8,8 @@ import {planner} from './planner.mjs'
 import {archivedTiming,masters} from './film.mjs'
 import {localPublisher} from './access.mjs'
 import {cosPublisher} from './cos.mjs'
-import {serviceKey,verifiedIdentity,originFor} from './config.mjs'
+import {cloudService} from './cloudbase.mjs'
+import {isCloud,serverKey,verifiedIdentity,originFor} from './config.mjs'
 import {provider,jpeg} from './provider.mjs'
 import {store} from './store.mjs'
 import {queue,limits,estimate,grantWindow} from './queue.mjs'
@@ -31,27 +32,31 @@ function media(buf,mime,req){
   return new Response(req.method==='HEAD'?null:buf.subarray(start,end+1),{status:range?206:200,headers})
 }
 export function createService(env=process.env,inject={}){
-  const db=store(env.FC_CREATION_DIR||join(process.cwd(),'.demo-data','creation'))
-  const gateway=env.FC_RUNTIME==='gateway'
-  const preview=env.NODE_ENV==='production'&&!gateway
+  const cloud=!!inject.cloud
+  if(!cloud&&isCloud(env))return cloudService(env,inject,createService)
+  const db=inject.db||store(env.FC_CREATION_DIR||join(process.cwd(),'.demo-data','creation'))
+  const gateway=!cloud&&env.FC_RUNTIME==='gateway'
+  const preview=env.NODE_ENV==='production'&&!gateway&&!cloud
   const local=!env.FLOW_LISTEN_HOST||env.FLOW_LISTEN_HOST==='127.0.0.1'
   const identity=env.FC_IDENTITY_SECRET
   const origin=gateway&&originFor(env)
-  const configured=!preview&&(gateway?!!(origin&&identity&&Buffer.byteLength(identity)>=32):local)
-  const key=configured&&!inject.api?serviceKey():''
-  const storage=env.FC_REF_STORAGE||(gateway?'none':'ngrok')
+  const configured=cloud||!preview&&(gateway?!!(origin&&identity&&Buffer.byteLength(identity)>=32):local)
+  const key=configured&&!inject.api?serverKey(env,cloud):''
+  const storage=cloud?'cloudbase':env.FC_REF_STORAGE||(gateway?'none':'ngrok')
   const video=!!(inject.publisher||storage==='cos'&&configured||!gateway&&storage==='ngrok'&&env.NGROK_AUTHTOKEN)
   const publisher=inject.publisher||(storage==='cos'&&configured?cosPublisher(env,db):
     video?localPublisher(env.NGROK_AUTHTOKEN):{close(){}})
-  const api=inject.api||provider(key,fetch,local&&!gateway&&env.FC_LOCAL_COS_PROXY==='1')
+  const api=inject.api||provider(key,fetch,local&&!cloud&&!gateway&&env.FC_LOCAL_COS_PROXY==='1')
   const {get,list,put}=db,{plan,finish}=planner(db),cap=limits(env)
-  const budget=Math.floor(Number(env.FC_CREATION_BUDGET_CNY??(gateway?0:10))*1000000)
+  const budget=Math.floor(Number(env.FC_CREATION_BUDGET_CNY??(gateway||cloud?0:10))*1000000)
   const enabled=!!(configured&&(key||inject.api)&&Number.isSafeInteger(budget)&&budget>0)
-  const worker=queue(db,api,publisher,finish,cap,sha(key||'offline'),{budget,enabled})
+  const worker=queue(db,api,publisher,finish,cap,sha(key||'offline'),{budget,enabled,
+    canSubmit:cloud?job=>!job.workspaceGrant||inject.permission(job.owner):undefined})
   if(!inject.manual)worker.start()
+  const workerReady=()=>cloud||worker.healthy()
   function readiness(){
     try{
-      const healthy=worker.healthy()&&db.writable()
+      const healthy=workerReady()&&db.writable()
       const storageOK=storage==='none'||storage==='cos'&&video&&(!publisher.valid||publisher.valid())
       return !!(healthy&&(!gateway||configured&&storageOK))
     }catch{return false}
@@ -210,6 +215,7 @@ export function createService(env=process.env,inject={}){
     const path=url.pathname.slice('/api/creation/v1/'.length).split('/')
     const [area,sid,action,rid,action2]=path,read=['GET','HEAD'].includes(req.method)
     const once=fn=>db.once(owner,input.operationId,[url.pathname,input],fn)
+    if(area==='workspace'&&cloud&&read)return {workspace:owner,authorized}
     if(area==='status'&&read){
       check(!preview&&authorized,'请由已授权账号核对服务',403)
       const missing=[]
@@ -219,7 +225,7 @@ export function createService(env=process.env,inject={}){
       let media=video
       try{if(storage==='cos'&&publisher.valid)media=publisher.valid()}catch{media=false}
       if(gateway&&storage!=='none'&&(storage!=='cos'||!media))missing.push('reference')
-      return {ready:readiness(),generation:paid,video:paid&&media,worker:worker.healthy(),...(missing.length?{missing}:{})}
+      return {ready:readiness(),generation:paid,video:paid&&media,worker:workerReady(),...(missing.length?{missing}:{})}
     }
     if(area==='tasks'){
       if(read)return {tasks:tasks(list('job',owner))}
@@ -277,6 +283,7 @@ export function createService(env=process.env,inject={}){
         case 'assets':{
           const a=asset(rid)
           check(['jpg','mp4','audio'].includes(a.ext)&&(path[4]==='revisions'&&+path[5]===a.revision&&path[6]==='content'&&path.length===7))
+          await db.ensure?.(a)
           return media(db.read(a),{jpg:'image/jpeg',mp4:'video/mp4',audio:'audio/mpeg'}[a.ext],req)
         }
         case 'masters':{
@@ -352,7 +359,7 @@ export function createService(env=process.env,inject={}){
       if(!recovery&&row.spec.parent)liveProposal(row.spec.parent,'clarify','pending')
       const needs=recovery?input.confirm:row.orders.length
       check(!needs||paid,'生成服务暂不可用',503)
-      check(!needs||(!gateway&&inject.api&&!key)||input.consent===true,'请确认本次生成',403)
+      check(!needs||(!gateway&&!cloud&&inject.api&&!key)||input.consent===true,'请确认本次生成',403)
       let account=emptyAccount
       if(needs)try{account=await api.account()}catch(e){
         check(false,e.http===429?'服务繁忙，尚未提交，请稍后再确认':'暂时无法核对生成权限，尚未提交',e.http===429?429:503)
@@ -370,7 +377,8 @@ export function createService(env=process.env,inject={}){
         const chain=history()
         const existing=list('job',owner,sid).find(j=>j.intent===intent&&!['cancelled','rejected','answered','archived'].includes(chain.state(get('proposal',j.id)))&&(!j.ended||j.state==='unknown'||j.started+60000>Date.now()||get('proposal',j.id)?.state==='pending'))
         if(existing)return task(existing)
-        const job={...row,plan:row.id,id:uuid(),account:sha(key||'offline'),intent,product:scope.key.product,authorized:!!input.authorize}
+        const job={...row,plan:row.id,id:uuid(),account:sha(key||'offline'),intent,product:scope.key.product,authorized:!!input.authorize,
+          ...(cloud&&!req.headers.has('x-fc-assertion')?{workspaceGrant:true}:{})}
         put('plan',{...row,job:job.id})
         return task(worker.enqueue(job,row.orders,budget,account))
       })
@@ -510,7 +518,7 @@ export function createService(env=process.env,inject={}){
       const write=!['GET','HEAD'].includes(req.method)
       check(!write||['POST','PUT'].includes(req.method)&&req.headers.get('content-type')?.startsWith('application/json')&&
         (!req.headers.get('origin')||req.headers.get('origin')===url.origin)&&req.headers.get('sec-fetch-site')!=='cross-site','请在本工作台内操作',403)
-      if(gateway){
+      if(gateway||cloud&&req.headers.has('x-fc-assertion')){
         const who=verifiedIdentity(req,identity)
         check(who,'请登录已授权的工作台',401)
         check(!write||who.write,'当前账号无编辑权限',403)
@@ -521,11 +529,12 @@ export function createService(env=process.env,inject={}){
       let session=req.headers.get('cookie')?.match(/(?:^|;\s*)fc_workspace=([0-9a-f]{64})(?:;|$)/)?.[1]
       if(!session){
         session=randomBytes(32).toString('hex')
-        headers['Set-Cookie']='fc_workspace='+session+'; Path=/api/creation/; HttpOnly; SameSite=Strict; Max-Age=31536000'+(gateway||url.protocol==='https:'?'; Secure':'')
+        headers['Set-Cookie']='fc_workspace='+session+'; Path=/api/creation/; HttpOnly; SameSite=Strict; Max-Age=31536000'+(cloud||gateway||url.protocol==='https:'?'; Secure':'')
       }
       const local=['127.0.0.1','localhost','[::1]'].includes(url.hostname)
-      const paid=enabled&&local&&!gateway
-      const result=await route(req,url,sha(session),write?await req.json():{},paid)
+      const owner=sha(session)
+      const paid=cloud?enabled&&await inject.permission(owner):enabled&&local&&!gateway
+      const result=await route(req,url,owner,write?await req.json():{},paid)
       if(result instanceof Response)return result
       return Response.json(result,{headers})
     }catch(e){

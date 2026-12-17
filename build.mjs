@@ -49,6 +49,7 @@ await Promise.all([
     " }",
     " if(p.startsWith('/api/video-generation/')){",
     "   if(typeof process==='undefined' || !process.versions?.node) return Response.json({error:'视频生成需要 Node 服务。'},{status:503});",
+    "   if((await import('./server/creation/config.mjs')).isCloud({...process.env,...env})&&!['GET','HEAD'].includes(request.method))return Response.json({error:'请在创作工作台内操作'},{status:403});",
     "   if(p.startsWith('/api/video-generation/lab/')) return (await import('./server/video-lab/service.mjs')).handle(request);",
     "   serveVideo ??= (await import('./server/video-generation.mjs')).createVideoGenerationHandler();",
     "   return (await serveVideo(request,{...process.env,...env})) ?? new Response(null,{status:404});",

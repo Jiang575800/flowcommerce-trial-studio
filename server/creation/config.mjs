@@ -7,6 +7,14 @@ export const credentialFile=process.platform==='darwin'
   ?join(homedir(),'Library','Application Support','FlowCommerce','credentials','niguang.json')
   :'/etc/flowcommerce/credentials/niguang.json'
 
+export const cloudEnvironment=env=>env.CLOUDBASE_ENV_ID||env.TCB_ENV||env.CLOUDBASE_ENV||env.CLOUD_BASE_ENV_ID
+export const isCloud=env=>env.FC_RUNTIME==='cloudbase'||!!cloudEnvironment(env)||!!env.CLOUDBASE_RUN_SERVICE_NAME
+export function serverKey(env,cloud){
+  const value=env.NIGUANG_API_KEY?.trim()
+  if(value)return /\s/.test(value)?'':value
+  return cloud?'':serviceKey()
+}
+
 export function serviceKey(path=credentialFile){
   try{
     const value=JSON.parse(readFileSync(path,'utf8')).NIGUANG_API_KEY

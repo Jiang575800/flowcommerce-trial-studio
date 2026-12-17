@@ -1,5 +1,8 @@
+import {createListingAssets} from './server/listing-assets.mjs';
+import {gzipSync} from 'node:zlib';
+import {composeStudio as composeMonitor} from './frontend/monitor/compose-studio.mjs';
 import {createCloudbaseGateway} from './server/cloudbase-gateway.mjs';
-import {originFor} from './server/creation/config.mjs';
+import {isCloud,originFor} from './server/creation/config.mjs';
 import {service} from './server/creation/service.mjs';
 import http from 'node:http';
 import {Readable} from 'node:stream';
@@ -12,7 +15,7 @@ import {parseEnv} from 'node:util';
 import {createSite} from './routes.js';
 import {demoFetch} from './server/demo-api/http.mjs';
 import {nativeFetch} from './server/demo-api/native-compat.mjs';
-import {selectionRankingErrorResponse, selectionRankingMethod} from './server/demo-api/selection-ranking-http.mjs';
+import {selectionRankingBuffer, selectionRankingErrorResponse, selectionRankingMethod} from './server/demo-api/selection-ranking-http.mjs';
 
 const originalDigest = webcrypto.subtle.digest.bind(webcrypto.subtle);
 webcrypto.subtle.digest = async function (algorithm, bytes) {
@@ -23,16 +26,22 @@ webcrypto.subtle.digest = async function (algorithm, bytes) {
   return originalDigest(algorithm, bytes);
 };
 
-// The catalogue is the standard workspace, independently of creative service credentials.
-const catalogue = await (await import('./static-demo/respond.mjs')).createStaticDemoResponse();
-const html = await readFile(new URL('index.html',import.meta.url),'utf8');
 const studioAsset = createStudioAssets();
+const cloud = isCloud(process.env);
 const creation = service(process.env);
 const serveVideo = createVideoHttpHandler();
-const port = Number(process.env.PORT || 44179);
+const port = Number(process.env.PORT || (cloud ? 8080 : 44179));
 const gateway = process.env.FC_RUNTIME === 'gateway';
-const host = gateway ? '127.0.0.1' : process.env.FLOW_LISTEN_HOST || '127.0.0.1';
-const localCreatorShop = !gateway && ['127.0.0.1','localhost'].includes(host);
+const host = gateway ? '127.0.0.1' : process.env.FLOW_LISTEN_HOST || (cloud ? '0.0.0.0' : '127.0.0.1');
+const localCreatorShop = !cloud && !gateway && ['127.0.0.1','localhost'].includes(host);
+// The public workspace always opens with its catalogue. Historical market
+// integration is an explicit loopback-only tool, never a cloud fallback.
+const historical = localCreatorShop && process.argv.includes('--historical-market');
+const catalogue = historical ? null : await (await import('./static-demo/respond.mjs')).createStaticDemoResponse();
+const html = historical ? (await composeMonitor(await readFile(new URL('index.html', import.meta.url), 'utf8')))
+  .replace('</body>', '<script type="module" src="/native-backend/client.mjs"></script></body>') : '';
+const compressedEntry = historical ? gzipSync(html, {level: 3}) : null;
+const listingAsset = historical ? createListingAssets() : null;
 const site = createSite(html,{localCreatorShop});
 const hostedCreatorSite = createSite('');
 
@@ -66,7 +75,12 @@ function receiveBody(req, signal, limit) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (gateway && req.url?.startsWith('/api/video-generation/') && !['GET','HEAD'].includes(req.method)) {
+  if (cloud && req.url==='/healthz' && ['GET','HEAD'].includes(req.method)) {
+    res.writeHead(creation.readiness()?200:503,{'Cache-Control':'no-store'});
+    res.end(creation.readiness()?'ready':'unavailable');
+    return;
+  }
+  if ((cloud || gateway) && req.url?.startsWith('/api/video-generation/') && !['GET','HEAD'].includes(req.method)) {
     req.resume();
     res.writeHead(403, {'Content-Type':'application/json'});
     res.end(JSON.stringify({error:'请在工作台的创作与版本中操作。'}));
@@ -95,22 +109,49 @@ const server = http.createServer(async (req, res) => {
     }
     const bodyInput=skipBody?undefined:await receiveBody(req,controller.signal,limitBody?bodyLimit:Infinity);
     const boundPort = server.address().port;
-    const requestHost = req.headers.host === `localhost:${boundPort}` ? req.headers.host : `${host}:${boundPort}`;
+    // The existing gateway rewrites the origin to the loopback address,
+    // including when this container listens on all interfaces.
+    const loopback = ['localhost', '127.0.0.1'].some(name => req.headers.host === name + ':' + boundPort);
+    const requestHost = loopback ? req.headers.host : host + ':' + boundPort;
     const url = new URL(`http://${requestHost}${req.url}`);
     const proxyHttps = req.headers['x-forwarded-proto']?.split(',')[0].trim() === 'https';
     const hostedCreators = creators && (!localCreatorShop || proxyHttps);
+    if (cloud && creating && !gateway && (proxyHttps || req.headers.origin?.startsWith('https://'))) {
+      const site = originFor(process.env) || 'https://' + (req.headers.host || requestHost);
+      url.host = new URL(site).host;
+      url.protocol = 'https:';
+      url.port = new URL(site).port;
+    }
     if (hostedCreators) {
       // 托管服务在代理后接收 HTTP 请求，同源校验使用浏览器访问的主机与协议。
       url.port = '';
       url.host = req.headers.host || requestHost;
       if (proxyHttps) url.protocol = 'https:';
     }
+    if (rankingMethod && historical && url.pathname === requestPath) {
+      const started = performance.now();
+      const result = await selectionRankingBuffer({url,method:req.method,origin:req.headers.origin,
+        body:bodyInput,signal:controller.signal});
+      const bytes = Buffer.from(JSON.stringify(result.body));
+      res.writeHead(result.status,{...result.headers,'Content-Length':bytes.length,
+        'Server-Timing':'selection;dur=' + (performance.now()-started).toFixed(3)});
+      res.end(bytes);
+      return;
+    }
     const request = new Request(url, {
       method: req.method,
       headers: req.headers,
       body: bodyInput, signal:controller.signal,
     });
-    const asset = creating ? await creation.handle(request) : (await catalogue(request)) ?? await studioAsset(request);
+    if (compressedEntry && ['/', '/index.html'].includes(requestPath) && ['GET','HEAD'].includes(req.method)
+        && /\bgzip\b(?!\s*;\s*q=0(?:\.0+)?(?:\s*,|$))/.test(req.headers['accept-encoding'] || '')) {
+      res.writeHead(200, {'Content-Type':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff',
+        'Content-Length':compressedEntry.length,'Content-Encoding':'gzip','Vary':'Accept-Encoding','Cache-Control':'no-cache'});
+      res.end(req.method==='HEAD' ? null : compressedEntry);
+      return;
+    }
+    const asset = creating ? await creation.handle(request) :
+      (await catalogue?.(request)) ?? (await listingAsset?.(request)) ?? await studioAsset(request);
     if(asset){
       res.writeHead(asset.status,Object.fromEntries(asset.headers));
       if(asset.body)await pipeline(Readable.fromWeb(asset.body),res);

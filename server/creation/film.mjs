@@ -2,12 +2,34 @@ import {partition} from '../video-lab/core/workflow/grouping.ts'
 import {check,sha} from './domain.mjs'
 import {readFileSync} from 'node:fs'
 import {execFile} from 'node:child_process'
+import {createRequire} from 'node:module'
+import {access,chmod,copyFile} from 'node:fs/promises'
+import {constants} from 'node:fs'
 import {promisify} from 'node:util'
 import {mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import sharp from 'sharp'
-const run=promisify(execFile)
+const exec=promisify(execFile)
+const require=createRequire(import.meta.url)
+// Existing images keep their system tools. On minimal Linux images use only
+// the matching locked binary. The publisher installs npm packages without scripts.
+async function run(command,args,options){
+  try{return await exec(command,args,options)}catch(error){
+    if(error.code!=='ENOENT'||process.platform!=='linux'||!['x64','arm64'].includes(process.arch))throw error
+  }
+  const binary=require.resolve('@'+command+'-installer/linux-'+process.arch+'/'+command)
+  try{await access(binary,constants.X_OK)}catch{
+    const dir=await mkdtemp(join(tmpdir(),'fc-tool-'))
+    try{
+      const filename=join(dir,command)
+      await copyFile(binary,filename)
+      await chmod(filename,0o700)
+      return await exec(filename,args,options)
+    }finally{await rm(dir,{recursive:true,force:true})}
+  }
+  return exec(binary,args,options)
+}
 const materials=new URL('../video-lab/materials/fc12-us-listing/',import.meta.url)
 const {versions}=JSON.parse(readFileSync(new URL('case.json',materials)))
 export function masters(scope){

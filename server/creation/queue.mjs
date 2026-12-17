@@ -172,7 +172,11 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
     let release=true
     try{
       if(o.state==='preparing'){
-        const refs=await Promise.all((o.refs||[]).map(id=>jpeg(db.read(db.asset(o.owner,o.product,id)),o.kind==='vision')))
+        const refs=await Promise.all((o.refs||[]).map(async id=>{
+          const asset=db.asset(o.owner,o.product,id)
+          await db.ensure?.(asset)
+          return jpeg(db.read(asset),o.kind==='vision')
+        }))
         if(o.kind==='video'){
           const needed=grantWindow(o,list('timing')),ttl=Math.max(900000,needed+120000+30000*refs.length)
           check(!publisher.maxTtl||needed+120000<=publisher.maxTtl,'参考图有效期无法覆盖制作时间')
@@ -186,9 +190,13 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
           const all=list('order').filter(row=>row.attempted||row.state==='waiting'||row.state==='preparing')
           check(all.reduce((sum,row)=>sum+(row.cost??rate(row)),0)<=policy.budget,'可用额度不足')
         }
+        if(policy.canSubmit)check(await policy.canSubmit(get('job',o.job)),'工作区生成授权已失效')
         if(api.beforeSubmit)await api.beforeSubmit(o,body)
         if(lease)check(lease.expires-Date.now()>=grantWindow(o,list('timing'))+120000,'参考图有效期不足')
         write({state:'submitting',lease:Date.now()+335000,attempted:true,submitted:Date.now()})
+        // Never send an order until the submission marker is durably committed.
+        // If the commit outcome is ambiguous, let the lease recovery path decide.
+        if(db.checkpoint)try{await db.checkpoint()}catch(error){throw Object.assign(error,{checkpoint:true})}
         const result=await api.submit(o,body)
         if(result.output)write({...result,state:'done',ended:Date.now()})
         else{write({upstream:result.upstream,state:'pending',next:nextCheck(result.wait)});release=false}
@@ -207,6 +215,7 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
         }
       }
     }catch(e){
+      if(e.checkpoint)throw e
       if(get('order',o.id)?.worker!==o.worker)return
       throttle(o,e)
       if(o.state==='submitting'){
@@ -247,7 +256,7 @@ export function queue(db,api,publisher,finish,cap=defaults,accountId,policy={}){
       return put('job',{...job,state:'waiting',read:false,started:Date.now(),ended:null})
     })
   }
-  return {healthy:()=>!stopped&&Date.now()-lastTick<30000,enqueue,ordersFor,recover,claim,execute,tick,start(){timer=setInterval(tick,800).unref();billing=setInterval(reconcile,30000).unref();tick()},async close(){
+  return {reconcile,healthy:()=>!stopped&&Date.now()-lastTick<30000,enqueue,ordersFor,recover,claim,execute,tick,start(){timer=setInterval(tick,800).unref();billing=setInterval(reconcile,30000).unref();tick()},async close(){
     stopped=true;clearInterval(timer);clearInterval(billing);await Promise.allSettled([...running]);await publisher.close()
   }}
 }

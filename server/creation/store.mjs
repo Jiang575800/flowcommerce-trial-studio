@@ -25,10 +25,22 @@ export function store(dir) {
     const value=JSON.parse(row.data)
     if(owner===undefined||value.owner===owner)return value
   }
-  function requireRow(...args){const v=get(...args);check(v,'找不到这份内容',404);return v}
   const list=(type,owner,scope,active=false)=>db.prepare("SELECT data FROM docs WHERE bucket=?"+
    (owner!==undefined?' AND owner=?':'')+(scope?' AND parent=?':'')+(active?" AND state NOT IN ('done','failed','cancelled','held','invalid','download_failed','post_failed')":'')+
    " ORDER BY rowid DESC").all(type,...(owner===undefined?[]:[owner]),...(scope?[scope]:[])).map(x=>JSON.parse(x.data))
+  const path=a=>join(root,a.digest+'.'+a.ext)
+  function writable(){
+    // Exercise the same volume and SQLite write lock as the queue without retaining a heartbeat.
+    const id=uuid()
+    db.exec('BEGIN IMMEDIATE')
+    try{put('probe',{id});return get('probe',id)?.id===id}finally{db.exec('ROLLBACK')}
+  }
+  return {...operations({atomic,get,put,list,path}),writable,close:()=>db.close()}
+}
+
+// The business rules and operation idempotency are identical across stores.
+export function operations({atomic,get,put,list,path}){
+  function requireRow(...args){const v=get(...args);check(v,'找不到这份内容',404);return v}
   function once(owner,op,input,fn){
     check(/^[a-z0-9-]{12,100}$/i.test(op||''),'请重新确认操作')
     const id=sha([owner,op]),digest=sha(input)
@@ -40,7 +52,6 @@ export function store(dir) {
       return value
     })
   }
-  const path=a=>join(root,a.digest+'.'+a.ext)
   function save(owner,product,buf,ext,meta={}){
     const digest=sha(buf),id=sha([owner,product,digest,ext])
     const prior=get('asset',id)
@@ -61,11 +72,5 @@ export function store(dir) {
     check(sha(buf)===a.digest,'文件校验失败')
     return buf
   }
-  function writable(){
-    // Exercise the same volume and SQLite write lock as the queue without retaining a heartbeat.
-    const id=uuid()
-    db.exec('BEGIN IMMEDIATE')
-    try{put('probe',{id});return get('probe',id)?.id===id}finally{db.exec('ROLLBACK')}
-  }
-  return {writable,atomic,put,get,require:requireRow,list,once,path,save,asset,read,close:()=>db.close()}
+  return {atomic,put,get,require:requireRow,list,once,path,save,asset,read}
 }
