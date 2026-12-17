@@ -1,3 +1,4 @@
+# Standalone Linux only. For CloudBase Run see README.md and the root .env.example.
 # Example values are intentionally unprivileged. Supply real settings outside Git.
 NODE_ENV=production
 PORT=8080
