@@ -53,9 +53,43 @@ try{
  const initial=await invite.inputValue()
  const brief=await el('[data-f140$=".brief"]').inputValue()
  console.log('V1',initial.slice(0,64),initial.length,brief.length)
+ step='follow-up'
+ assert.equal(await fc.locator('[name=creatorPick], [data-f140$=".fee"][data-f140^="people."]').count(),0)
+ const reminder=el('[data-f140$=".noReply"]')
+ await fc.getByRole('button',{name:'跟进文案',exact:true}).click()
+ const edited='Hi, would a short packing demo work for your audience next week?'
+ await reminder.fill(edited)
+ const terms=el('[data-f140$=".confirm"]')
+ await el('[data-message=confirm] summary').click()
+ const initialTerms=await terms.inputValue()
+ await terms.fill('Temporary change')
+ await el('[data-message=confirm] [data-p140=resetFollowUp]').click()
+ assert.equal(await terms.inputValue(),initialTerms)
+ assert.equal(await reminder.inputValue(),edited)
+ const drafts=[]
+ for(const field of ['noReply','confirm','dispatch','delivery','renew']){
+   const control=fc.locator('.fp-follow-edit [data-f140$=".'+field+'"]')
+   assert.equal(await control.count(),1)
+   const text=await control.inputValue()
+   assert.ok(text.trim())
+   drafts.push(text)
+ }
  step='save'
- assert.equal(await fc.locator('[name=creatorPick], [data-f140$=".noReply"], [data-f140$=".fee"][data-f140^="people."]').count(),0)
  await el('[data-plan-save]').click()
+ const steps=fc.locator('.fp-follow-steps .fp-follow-step')
+ await steps.first().waitFor()
+ await fc.getByRole('button',{name:'跟进文案',exact:true}).click()
+ assert.equal(await steps.count(),5)
+ assert.equal(await steps.first().getAttribute('aria-pressed'),'true')
+ for(const [i,text] of drafts.entries()){
+   step='follow-up '+(i+1)
+   const button=steps.nth(i)
+   assert.ok((await button.textContent()).startsWith(String(i+1).padStart(2,'0')))
+   await button.click()
+   assert.equal(await button.getAttribute('aria-pressed'),'true')
+   assert.equal(await fc.locator('.fp-follow-step[aria-pressed=true]').count(),1)
+   assert.equal(await fc.locator('.fp-follow-panel:visible .fp-text').textContent(),text)
+ }
  await el('[data-fc-action=ask][data-key=edit]').waitFor()
  assert.equal(jobs,0)
  step='edit'
@@ -81,6 +115,7 @@ try{
   await el('[data-plan-edit]').click()
   const after=await invite.inputValue()
   assert.notEqual(initial,after)
+  assert.equal(await reminder.inputValue(),edited)
   assert.equal(brief,await el('[data-f140$=".brief"]').inputValue())
   console.log('saved V2',after.length,after.slice(0,50))
   await fc.locator('[data-creator-field="brief"]').last().click()
@@ -98,6 +133,25 @@ try{
   assert.equal(jobs,2)
   console.log('PASS edit, reload, rewrite empty prompt, reject. Orders',jobs)
  }
+ step='TikTok follow-ups'
+ await page.goto(url+'/#tree/12/tiktok/partners',{waitUntil:'domcontentloaded'})
+ await el('.cp-recommendation input').click()
+ await el('.cp-generate').click()
+ await el('[data-plan-save]').click()
+ await fc.getByRole('button',{name:'跟进文案',exact:true}).click()
+ assert.equal(await steps.count(),5)
+ await steps.nth(1).click()
+ const activeCopy=fc.locator('.fp-follow-panel:visible .fp-text')
+ assert.match(await activeCopy.textContent(),/TikTok Shop/)
+ assert.ok(!(await activeCopy.textContent()).includes(edited))
+ assert.equal(jobs,2)
+ const chapter=fc.locator('.fp-chapter').filter({has:page.locator('.fp-follow')})
+ if(process.env.ACCEPTANCE_DIR)await chapter.screenshot({path:join(process.env.ACCEPTANCE_DIR,'creator-followups.png')})
+ await page.setViewportSize({width:390,height:844})
+ await steps.last().click()
+ assert.match(await activeCopy.textContent(),/written terms/)
+ assert.ok(await chapter.evaluate(el=>el.scrollWidth<=el.clientWidth))
+ console.log('PASS TikTok follow-ups on desktop and narrow screens')
 }catch(e){
  console.log(step,e.message.slice(0,360),jobs)
  console.log('workspace',await el('#body').innerText({timeout:1800}).then(t=>t.slice(0,700)).catch(()=>''));process.exitCode=1

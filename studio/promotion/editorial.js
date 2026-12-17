@@ -83,11 +83,20 @@ window.FCEditorial=(()=>{
     ][i]:r.brief
     const effective=contract&&window.FCPlan.effective(contract)
     const offer=effective?termsEnglish(effective):''
-    const follow={noReply:'Hi! Would you have time for '+pitch+'? If it fits your schedule, when could you share a draft?',
-      confirm:'Before we book '+pitch+', can we confirm the terms? '+offer+' Please reply with any changes before we proceed.',
-      dispatch:'Your sample for '+pitch+' is on its way. Please confirm receipt and tell us if the item differs from the brief.',
-      delivery:'For '+pitch+', please send the original file, caption, disclosure placement and intended post date. Once live, please share the post link and dated results.',
-      renew:'Could we license your '+pitch+' post for a separate '+(tt?'Shop ad':'off-site ad')+' test? Please quote a 30-day US term, permitted edits and start date. We will wait for written approval.'}
+    const greeting='Hi '+(person.handle?.trim()||'there')+',\n\n'
+    const follow={
+      noReply:'Just checking in about the '+q.english+'. Would this opening work for your audience?\n\n'+pitch+'\n\nIf you’re interested, when could you share a first draft?',
+      confirm:'Thanks for your interest in the '+q.english+' collaboration. Here’s the opening we discussed: '+pitch+'\n\n'+offer+'\n\nDoes that work for you? Please let us know what you’d like to change before we book.',
+      dispatch:(effective?.samples>0
+        ?'Your sample shipment is on its way. Please let us know when it arrives and check that it matches the brief.'
+        :'Before filming, could you confirm that you have the exact item in the brief?')+
+        '\n\nProduct: '+q.english+'\nPlanned opening: '+pitch,
+      delivery:'How is the '+q.english+' shoot going? We had this opening in mind: '+pitch+'\n\n'+
+        (effective?.dueDate?'Does '+effective.dueDate+' still work for the first draft? ':'')+
+        'Please share the video, caption, disclosure placement and planned posting date. Once it’s live, please send the post link and dated results.',
+      renew:'Could we license your post about the '+q.english+' for a separate US '+(tt?'TikTok Shop':'off-site')+' ad test? We mean the post that opens with '+pitch+
+        '\n\nCould you quote a 30-day license and specify the start date and permitted edits? We’ll wait for written approval. If you’re interested in a follow-up post, please quote it separately.'
+    }
     const deliver=tt?'one vertical 9:16 video, 18–25 seconds, with an unobstructed product card area':'one 20–30 second demo and two clean detail stills for a tracked off-site post'
     const rights='Organic use on your agreed account only. Paid use, edits, reposts and a longer term require a separate written agreement.'
     return {
@@ -102,7 +111,7 @@ window.FCEditorial=(()=>{
         'Show the whole item and the detail in natural light. Send a clean edit and caption draft for a factual check before posting. Keep music licensed. '+q.risk,
         'Disclose the partnership at the start. '+(tt?'Check the linked Shop item.':'Use only the approved tracking link. Do not solicit reviews.'),rights,
         effective?.dueDate?'Please share a draft by '+effective.dueDate+'.':''].filter(Boolean).join('\n'),
-      ...Object.fromEntries(Object.entries(follow).map(([k,v])=>[k,person[k]??(k==='dispatch'&&effective?.samples===0?'No sample is scheduled for '+pitch+'. Please confirm that you have the exact item before filming.':v)]))
+      ...Object.fromEntries(Object.entries(follow).map(([k,v])=>[k,person[k]??(greeting+v)]))
     }
   }
   function termsEnglish(v){

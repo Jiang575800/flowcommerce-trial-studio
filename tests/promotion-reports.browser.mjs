@@ -159,7 +159,8 @@ try {
           await vis(ed + '.fp-editor');
           await save();
           const content = await book();
-          check(content, '短途旅行', '极简收纳', '酒店商务', '男士护理', '健身', '未回复跟进', '交稿确认', '授权与续约');
+          check(content, '短途旅行', '极简收纳', '酒店商务', '男士护理', '健身',
+            '未回复跟进', '确认条件', '寄样通知', '交稿确认', '授权与续约');
           assert.equal(await p.locator(ed + '.fp-copy').count(), 7);
           await clean();
         };

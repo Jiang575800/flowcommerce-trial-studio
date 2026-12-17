@@ -77,11 +77,14 @@ window.FCPlan = (() => {
       return {section:'home',kind:'offer',id,label:fields.title,fields};
     });
   }
+  const followUpKeys=['noReply','confirm','dispatch','delivery','renew'];
+  const messageKeys=['invite','brief',...followUpKeys];
   function newPerson(chosen=false) {
-    return {rate:'',sample:'',fee:'',due:'',chosen,stage:0,license:0,url:'',expiry:'',invite:null,brief:null,sign:'',memo:'',handle:'',use:false};
+    return {rate:'',sample:'',fee:'',due:'',chosen,stage:0,license:0,url:'',expiry:'',
+      ...Object.fromEntries(messageKeys.map(key=>[key,null])),sign:'',memo:'',handle:'',use:false};
   }
   function hasRecord(person) {
-    return Boolean(person.handle?.trim() || person.invite!=null || person.brief!=null || person.memo ||
+    return Boolean(person.handle?.trim() || messageKeys.some(key=>person[key]!=null) || person.memo ||
       person.url || +person.stage || +person.license || person.expiry);
   }
   function creatorRecords(plan) {
@@ -304,5 +307,5 @@ window.FCPlan = (() => {
     const source=read(product,tt);
     return context(product,tt,source);
   }
-  return {strategy,cents,agreement,effective,totals,slot,creatorRecords,selectCreator,restoreCreator,safeSku,date,endDate,reschedule,revision,signature,rights,number,money,read,prepare,context,preview,economy,language,eligibleMedia,activeMedia,tikTokURL,profile};
+  return {followUpKeys,messageKeys,strategy,cents,agreement,effective,totals,slot,creatorRecords,selectCreator,restoreCreator,safeSku,date,endDate,reschedule,revision,signature,rights,number,money,read,prepare,context,preview,economy,language,eligibleMedia,activeMedia,tikTokURL,profile};
 })();

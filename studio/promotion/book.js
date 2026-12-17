@@ -22,6 +22,22 @@ window.FCPlanBook=(()=>{
     if(c.p.editorialVersion)return window.FCEditorial.creator(c.product.n,i,c.tt,r,c.agreements[i],c.en);
     return {invite:r.invite??auto(c,i,'invite'),brief:r.brief??auto(c,i,'brief')};
   }
+  const labels={invite:['英文邀约','Invitation'],brief:['拍摄任务书','Creative brief'],noReply:['未回复跟进','Follow-up'],confirm:['确认条件','Confirm terms'],dispatch:['寄样通知','Sample dispatch'],delivery:['交稿确认','Delivery'],renew:['授权与续约','Licensing and renewal']};
+  function followUps(c,i){
+    const {t}=c,d=detail(c,i);
+    const hints={
+      noReply:t('初次邀约后 48–72 小时仍未收到回复时使用。','Send once if the first invitation goes unanswered for 48–72 hours.'),
+      confirm:t('对方表示有兴趣后，核对合作费用、寄样数量和交稿日。','Confirm the offer, samples and draft date before booking.'),
+      dispatch:c.commitments.persons[i].samples>0
+        ?t('确认样品已发出后，再通知达人查收。','Use only after the sample has shipped.')
+        :t('当前未安排寄样，拍摄前先核对商品款式。','No shipment planned. Confirm the exact product before filming.'),
+      delivery:t('临近交稿日时，确认初稿、披露说明和发布时间。','Check the draft, disclosure and posting date as the deadline approaches.'),
+      renew:t('发布后洽谈使用范围与期限，获得书面授权后再投放。','Agree on usage and duration. Wait for written permission before running ads.')
+    };
+    return model.followUpKeys.filter(key=>d[key]!=null).map(key=>({
+      key,label:t(...labels[key]),text:d[key],hint:hints[key]
+    }));
+  }
   function auto(c,i,key){
     const person=c.people[i], body=template(c,i,key);
     if(!person?.creator || !body || c.cc)return body;
@@ -151,9 +167,9 @@ window.FCPlanBook=(()=>{
     const directions=selected;
     const changed=c.cc?p.ccDraft!=null&&p.ccSign!==signature:directions.some(i=>{
       const r=c.people[i];
-      return ['invite','brief'].some(k=>r[k]!=null)&&r.sign!==model.signature(p,c.brand,c.q,i,c.tt);
+      return model.messageKeys.some(k=>r[k]!=null)&&r.sign!==model.signature(p,c.brand,c.q,i,c.tt);
     });
-    const check=changed?t('合作条件有变动，发送前请核对已编辑的邀约和任务书。','Terms changed. Review edited messages and briefs before sending.'):'';
+    const check=changed?t('合作条件有变动，发送前请核对手动编辑的文案。','Terms changed. Check edited messages before sending.'):'';
     const result=[{title:t('合作条件与进度','Terms and status'),paragraphs:nonempty([c.goal,c.rights,p.creatorNotes,check]),
       ...(!c.cc&&rows.length?{headers:[t('合作对象或方向','Creator or niche'),t('合作进度','Status'),t('广告授权','Ad rights')],rows}:{})}];
     if(!c.cc && !selected.length) {
@@ -167,10 +183,11 @@ window.FCPlanBook=(()=>{
         result.push({title:person(c,i),paragraphs:nonempty([r.creator?'https://www.tiktok.com/'+r.creator.handle:'',r.url,r.memo]),copies:[
           {label:t('英文邀约','Invitation'),text:r.invite??auto(c,i,'invite')},
           {label:t('拍摄任务书','Creative brief'),text:r.brief??auto(c,i,'brief')}]});
+        const follow=followUps(c,i);
+        if(follow.length)result.push({title:t('英文跟进消息','Follow-up messages'),followUp:true,copies:follow});
         continue;
       }
       const d=detail(c,i),v=c.commitments.persons[i];
-      const labels={invite:['英文邀约','Invitation'],brief:['拍摄任务书','Creative brief'],noReply:['未回复跟进','Follow-up'],confirm:['确认条件','Confirm terms'],dispatch:['寄样通知','Sample dispatch'],delivery:['交稿确认','Delivery'],renew:['授权与续约','Licensing and renewal']};
       const state=[t('待沟通','To contact'),t('已沟通','Contacted'),t('已确认合作','Confirmed'),t('已寄样','Sample sent'),t('已交付','Delivered')][+r.stage];
       const verified=model.eligibleMedia(r,c.end);
       result.push({title:nonempty([r.handle,d.profile??sampleTitle(c,i)]).join(' · '),
@@ -254,5 +271,5 @@ window.FCPlanBook=(()=>{
     }
     return {id,title:titles(c)[id],stats:stats(c,id),sections};
   }
-  return {titles,build,person,auto,detail,individual,activity,decision,period};
+  return {titles,build,person,auto,detail,followUps,individual,activity,decision,period};
 })();

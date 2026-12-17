@@ -3798,8 +3798,7 @@ const context=()=>{
   sourceData.listing={title:data.copy.title,qty:data.gallery.length};
  }
  const plan=window.FCPlan.context(api.product(),tt(),sourceData,state());
- // Keep the picker, editor, first edition and reader on the same two fields.
- // Previously saved multi-creator plans retain their full export.
+ // Older plans can still contain multiple creators. Preserve their full export.
  return {...plan,singleCreator:plan.selected.length<=1};
 };
 const ideas=()=>custom()?.creators().ideas()||window.FCEditorial?.ideas(api.product().n)||plan().ideas;
@@ -3879,7 +3878,19 @@ function autoText(i,which){return window.FCPlanBook.auto(context(),i,which)}
 function outreach(i,k){return state().people[i][k]??autoText(i,k)}
 function ccText(){return window.FCPlanBook.activity(context())}
 function signature(i){return window.FCPlan.signature(state(),S.f.brand,plan(),i,tt())}
-function staleInvite(p){return ['invite','brief','noReply','confirm','dispatch','delivery','renew'].some(k=>p[k]!=null)&&p.sign!==signature(state().people.indexOf(p))}
+function staleInvite(p){return window.FCPlan.messageKeys.some(k=>p[k]!=null)&&p.sign!==signature(state().people.indexOf(p))}
+function followUpEditor(i){
+ const c=context(),items=window.FCPlanBook.followUps(c,i),{t}=c;
+ if(!items.length)return '';
+ const rows=items.map(({key,label,hint,text},n)=>
+  '<details class="fp-follow-edit" data-message="'+key+'" '+(n===0?'open':'')+'>'+
+  '<summary data-step="0'+(n+1)+'">'+h(label)+'</summary>'+note(hint)+
+  ctrl('people.'+i+'.'+key,label,{rows:5,val:text})+
+  '<div class="fp-follow-reset" '+(c.people[i][key]==null?'hidden':'')+'>'+
+  btn('resetFollowUp',t('恢复这封底稿','Restore this draft'),'plain',i)+'</div></details>'
+ ).join('');
+ return '<section class="fp-follow-editor" data-no-i18n><h4>'+h(t('英文跟进消息','Follow-up messages'))+'</h4>'+rows+'</section>';
+}
 function perPerson(i){
  const p=state(),a=p.people[i],r=ideas()[i],key='people.'+i+'.',tag=tt()?'带商品链接的短视频':'站外原创内容';
  return '<article class="p14-person"><header><h3 data-user-content>'+h(name(i))+'</h3><span class="p14-meta">'+tag+'　·　'+h(statusNames[+a.stage])+'</span></header>'+note(listingEnglish()?r.brief:tt()?r.shoot:r.amazonShot)+
@@ -3887,8 +3898,9 @@ function perPerson(i){
  '<div class="p14-stale">'+(staleInvite(a)?warn('合作条件已改，请核对手动修改的内容。'):'')+'</div>'+
  ctrl(key+'invite','英文邀约',{rows:7,val:outreach(i,'invite')})+
  box('拍摄任务与使用范围',ctrl(key+'brief','英文拍摄任务书',{rows:8,val:outreach(i,'brief')})+'<p class="p14-note" data-user-content>'+h(campaignValue('rights',p.rights))+'</p>')+
+ followUpEditor(i)+
  box('交付链接与广告授权',grid([ctrl(key+'url',tt()?'TikTok 原帖链接':'发布链接',{ph:'https://…'}),ctrl(key+'license','广告使用权',{options:permissions}),date(key+'expiry','授权截止日'),ctrl(key+'memo','凭据或跟进备注',{ph:'如合同编号或约定范围'})])+note(tt()?'仅已交付、已核验广告权限且覆盖测试期的有效视频链接，可加入广告备选。需在平台复核授权。':'单独记录是否已取得广告使用权。Sponsored Products 方案使用商品详情页。'),+a.stage===4)+
- '<div class="p14-row">'+btn('copyInvite','复制邀约','quiet',i)+((a.invite!==null||a.brief!==null)?btn('resetInvite','恢复按条件生成的底稿','plain',i):'')+'</div></article>'
+ '<div class="p14-row">'+btn('copyInvite','复制邀约','quiet',i)+((a.invite!=null||a.brief!=null)?btn('resetInvite','恢复按条件生成的底稿','plain',i):'')+'</div></article>'
 }
 function creators(){
  const p=state(),cc=isCC();
@@ -4174,6 +4186,15 @@ function update(){
  const p=state();if(activePromoTab()==='creators'){
  for(const i of chosen()){
  const a=p.people[i],inv=$('[data-f140="people.'+i+'.invite"]');
+ if(inv)for(const item of window.FCPlanBook.followUps(context(),i)){
+   const row=inv.closest('article').querySelector('[data-message="'+item.key+'"]');
+   if(!row)continue;
+   const field=row.querySelector('textarea');
+   if(a[item.key]==null&&field.value!==item.text)field.value=item.text;
+   const hint=row.querySelector('.p14-note');
+   if(hint.textContent!==item.hint)hint.textContent=item.hint;
+   row.querySelector('.fp-follow-reset').hidden=a[item.key]==null;
+ }
  const brief=$('[data-f140="people.'+i+'.brief"]');
  if(brief&&a.brief===null&&brief!==document.activeElement)brief.value=autoText(i,'brief');
  if(inv){if(a.invite===null&&inv!==document.activeElement)inv.value=autoText(i,'invite');
@@ -4202,7 +4223,10 @@ document.addEventListener('input',ev=>{
  put(key,el.value);
  if(/^people\.\d+\.(invite|brief|noReply|confirm|dispatch|delivery|renew)$/.test(key)){
    const i=+key.split('.')[1],a=state().people[i];a.sign=signature(i);
-   const acts=el.closest('article').querySelector('.p14-row');if(!acts.querySelector('[data-p140=resetInvite]'))acts.insertAdjacentHTML('beforeend',btn('resetInvite','恢复按条件生成的底稿','plain',i));
+   if(!el.closest('.fp-follow-edit')){
+     const acts=el.closest('article').querySelector('[data-p140=copyInvite]').parentElement;
+     if(!acts.querySelector('[data-p140=resetInvite]'))acts.insertAdjacentHTML('beforeend',btn('resetInvite','恢复按条件生成的底稿','plain',i));
+   }
  }
  if(/^people\.\d+\.handle$/.test(key)){const i=+key.split('.')[1];el.closest('article').querySelector('h3').textContent=name(i);}
  if(key==='ccDraft'){state().ccSign=signature();if(!$('[data-p140=resetCC]'))el.closest('label').insertAdjacentHTML('afterend',btn('resetCC','按当前条件恢复底稿','plain'))}
@@ -4239,7 +4263,14 @@ document.addEventListener('click',async ev=>{
  const a=el.dataset.p140,p=state(),i=Number(el.dataset.n);
  if(['reschedule','unqueue','resetInvite','resetCC'].includes(a))markCampaignTab();
  if(a==='copyInvite'){const field=$('[data-f140="people.'+i+'.invite"]');try{await navigator.clipboard.writeText(field.value);toast('已复制英文邀约')}catch{field.focus();field.select();try{if(document.execCommand('copy'))return toast('已复制英文邀约')}catch{}toast('已选中邀约，可直接复制')}return}
- if(a==='resetInvite'){Object.assign(p.people[i],{invite:null,brief:null,sign:''});focusRefresh();return}
+ if(a==='resetFollowUp'){
+   const row=el.closest('.fp-follow-edit'),key=row?.dataset.message;
+   if(!working||!window.FCPlan.followUpKeys.includes(key))return;
+   markCampaignTab();
+   p.people[i][key]=null;
+   update();row.querySelector('textarea').focus({preventScroll:true});return
+ }
+ if(a==='resetInvite'){Object.assign(p.people[i],{invite:null,brief:null});focusRefresh();return}
  if(a==='resetCC'){p.ccDraft=null;p.ccSign='';focusRefresh();return}
  if(a==='reschedule'){if(!p.calendar.start)return toast('先选一个首日');window.FCPlan.reschedule(p.calendar);focusRefresh();toast('已更新排期');return}
  if(a==='adsReport'||a==='contentReport'){p.reports.kind=a==='adsReport'?'ads':'content';promoGo('reports');return}
