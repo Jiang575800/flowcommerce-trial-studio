@@ -164,7 +164,8 @@ window.FCCreationView=(()=>{
     if(!['produce','vision'].includes(a.mode))html+='<label>'+t('修改意见','Instructions')+(required?t('（必填）',' (required)'):t('（选填）',' (optional)'))+
       '<textarea name="instruction" rows="2" maxlength="1400" '+(required?'required':'placeholder="'+t(a.mode==='fill'?'留空只补齐缺失内容':'留空将根据已有资料尝试新版本','Use existing materials')+'"')+'>'+h(a.value)+'</textarea></label><small role="alert" data-fc-required></small>'
     if(shots)html+='<div class="fc-checks">'+s.current.blocks.filter(b=>b.kind==='shot').map(b=>'<label><input name="shots" type="checkbox" value="'+b.id+'">'+h(b.label)+'</label>').join('')+'</div>'
-    if(target&&!media&&!a.parent&&Object.keys(target.fields).length>1)html+='<label>'+t('修改范围','Scope')+'<select name="field"><option value="">'+t('自动定位','Find the target')+'</option>'+Object.keys(target.fields).filter(k=>target.kind!=='rich'||k!=='prompt').map(k=>'<option value="'+k+'">'+label(k)+'</option>').join('')+'</select></label>'
+    if(a.field)html+='<p>'+h(label(a.field))+'</p>'
+    if(!a.field&&target&&!media&&!a.parent&&Object.keys(target.fields).length>1)html+='<label>'+t('修改范围','Scope')+'<select name="field"><option value="">'+t('自动定位','Find the target')+'</option>'+Object.keys(target.fields).filter(k=>target.kind!=='rich'||k!=='prompt').map(k=>'<option value="'+k+'">'+label(k)+'</option>').join('')+'</select></label>'
     if(a.mode==='produce')html+='<p>'+t('按已确认的分镜制作，使用授权参考图。新片将去除原音轨。','Uses confirmed shots and approved images. Original audio will be removed.')+'</p><label>'+t('可选，使用有授权的 MP3','Optional licensed MP3')+'<input type="file" accept="audio/mpeg" name="music"></label><label><input type="checkbox" name="force">'+t('明确重新制作整片','Remake the full film')+'</label>'
     if(a.mode==='vision'&&!s.plan)html+='<img src="'+h(s.snap.sources[0]?FCCreation.assetUrl(s,s.snap.sources[0]):s.source.photos[s.core||0]||'')+'" alt="">'
     if(a.mode==='image')html+='<p>'+t('会重新制作选中的整张图片。请在采用前核对商品外观、尺寸与文字。','Recreates each selected image. Check product details, dimensions and lettering before adoption.')+'</p>'
@@ -259,7 +260,20 @@ window.FCCreationView=(()=>{
       (before.length?'<details><summary>'+t('查看修改前原文','View original')+'</summary>'+before.join('')+'</details>':'')+
       (!s.ask&&!['produce','vision'].includes(p.spec.mode)?btn('continue',t('继续修改','Continue editing'),p.id):'')+'</section>'
   }
+  function creatorTools(s){
+    const b=s.current.blocks[0],latest=s.current.id===s.head.id
+    const buttons=latest?btn('ask',t('AI 修改','AI edit'),'edit','solid')+btn('ask',t('重新生成','Regenerate'),'regenerate'):
+      btn('restore',t('恢复为新稿','Restore as new'),s.current.id)+btn('view',t('返回当前稿','Latest'),s.head.id)
+    let html=line(name(s,s.current),buttons+btn('history',t('历史版本','History')))+
+      '<p hidden class="fc-error" data-fc-error></p><div hidden data-fc-status></div>'
+    if(s.history)html+=history(s)
+    if(s.proposal)html+=proposal(s)
+    if(s.ask)html+=setup(s)
+    if(!latest)html+='<article data-fc-block="'+b.id+'">'+content(s,b,s.current,true)+'</article>'
+    return html
+  }
   function render(s){
+    if(s.source.creator)return creatorTools(s)
     if(s.section==='preview')return FCArt.buyer(s)
     let html=toolbar(s)+'<p hidden class="fc-error" data-fc-error></p><div hidden data-fc-status></div>'
     if(!s.expanded)return html

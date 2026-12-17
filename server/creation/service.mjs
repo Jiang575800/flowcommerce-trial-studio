@@ -98,6 +98,22 @@ export function createService(env=process.env,inject={}){
     const budget=input.budget?records.parse({type:'budget',target:'current',numbers:input.budget}).numbers:undefined
     if(budget)check(Object.entries(budget).every(([k,v])=>['price','cost','profit','daily','days','shareBp','rateBp','cvrBp','target','samples','fee'].includes(k)&&
       (!k.endsWith('Bp')||v<=10000)))
+    if(key.purpose==='outreach'){
+      const rows=blocks.parse(input.blocks),b=rows[0]
+      check(rows.length===1&&b.kind==='creator'&&!b.asset&&!b.refs.length&&!b.mediaLink&&!snap.sources.length&&
+        (b.id==='CC'?Object.keys(b.fields).join()==='ccDraft':/^C[1-5]$/.test(b.id)&&Object.keys(b.fields).sort().join()==='brief,invite'))
+      if(scope){
+        const base=get('edition',scope.head,owner)
+        if(editedAt>(scope.editedAt||0)){
+          scope={...scope,snap,editedAt}
+          if(sha(rows)!==sha(base.blocks)||sha(snap)!==sha(base.snap)){
+            const next=derive(scope,base,rows,'同步达人邀约')
+            scope.head=next.id
+          }else put('scope',scope)
+        }
+        return {scope:sid,head:scope.head,source:sha(scope.snap)}
+      }
+    }
     if(scope){
       const base=get('edition',scope.head,owner)
       const legacy=!scope.grouped&&input.legacy?.length===4&&base.blocks.some(b=>b.id==='home-0'&&b.label==='购买决策')&&

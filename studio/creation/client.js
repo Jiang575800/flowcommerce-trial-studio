@@ -245,7 +245,7 @@ window.FCCreation=(()=>{
     })
     s.ready=(async()=>{
       await start()
-      const {scope}=await call('resolve',{key:data.key,snap:data.snap,blocks:data.blocks,editedAt:source.plan?.editedAt,copyAt:source.copyAt,budget:source.plan?FCBook.money(source,[]).v:undefined,legacy:data.legacy,archived:data.archived})
+      const {scope}=await call('resolve',{key:data.key,snap:data.snap,blocks:data.blocks,editedAt:source.plan?.editedAt,copyAt:source.copyAt,budget:source.plan&&!source.creator?FCBook.money(source,[]).v:undefined,legacy:data.legacy,archived:data.archived})
       s.scope=scope
       await refresh(s)
       if(!node.isConnected||s!==active)return
@@ -257,6 +257,14 @@ window.FCCreation=(()=>{
         }
       }
       if(pending?.scope===scope)return openTask(s,pending)
+      if(pending&&source.creator){
+        pending=null;notify(t('请先在历史人选中切回这份邀约的达人和方向。','Choose the original creator and angle in History.'))
+      }
+      if(source.creator?.action){
+        const {mode,field}=source.creator.action
+        draw(s)
+        return FCCreationActions.act(s,'ask',mode,{dataset:{field}})
+      }
       const outstanding=latest.find(j=>j.scope===scope&&j.section===section&&['pending','clarify'].includes(j.proposal))
       if(outstanding&&!pending){
         s.proposal=await send(s,'proposals/'+outstanding.id)

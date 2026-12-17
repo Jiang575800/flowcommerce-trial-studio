@@ -39,7 +39,7 @@ window.FCPlanBook=(()=>{
     const personal=individual(c,i);
     const {tt,q,people,brand,fee,money,rate,due,sample,custom}=personal;
     if(custom)return custom.creators()[key](personal,i);
-    if(c.p.editorialVersion)return window.FCEditorial.creator(c.product.n,i,c.tt,{...people[i],[key]:null},c.agreements[i],c.en)[key];
+
     const idea=q.ideas[i]||q.ideas[0],hook=tt?idea.tt:idea.am;
     if(key==='brief')return [hook,idea.brief,idea.end,q.risk,tt?'Link the correct Shop product and disclose the partnership in the video.':'Use the agreed link, disclose sponsorship and do not solicit a customer review.'].join('\n\n');
     const pay=tt?(rate>0?'We offer '+rate+'% commission on eligible TikTok Shop sales.':'Let’s agree on commission before proceeding.'):
@@ -70,8 +70,8 @@ window.FCPlanBook=(()=>{
       ...(tt?[[t('平台目标 ROI','Target ROI'),factor(c.roi)],[t('单件收入花费比参考','Unit revenue / cost'),factor(c.ratio)]]:
         [[t('起始竞价','Starting bid'),m(c.bid)],[t('参考 CPC 上限','CPC ceiling'),m(c.cpc)]])];
     if(tab==='creators')return c.cc?[[t('奖励佣金','Bonus rate'),pct(c.rate)],[t('预算上限','Budget cap'),m(c.cap)],[t('活动开始日','Start'),c.ccStart||'—'],[t('活动天数','Days'),count(c.period)]]:
-      [[t('合作意向','Shortlisted'),String(selected.length)],[t('计划寄样','Samples'),count(c.commitments.samples)],
-       [t('固定费合计','Fixed fees'),usd(c.commitments.fixed)],[t('寄样与固定费估算','Samples and fees'),usd(c.commitments.upfront)]];
+      [[t('合作意向','Shortlisted'),String(selected.length)],[tt?t('成交佣金','Commission'):t('单条约稿费','Post fee'),tt?pct(c.rate):m(c.fee)],
+       [t('计划寄样','Samples'),c.sample===null?'—':String(selected.length*c.sample)],[t('期望交稿日','Draft due'),c.due||'—']];
     if(tab==='calendar')return [[t('计划内容','Planned'),String(entries.length)],[t('已发布','Published'),String(entries.filter(e=>e.published).length)],
       [t('计划首日','Start'),c.p.calendar.start||'—'],[t('计划末日','End'),entries.map(r=>r.date).filter(Boolean).sort().pop()||'—']];
     return [];
@@ -149,7 +149,7 @@ window.FCPlanBook=(()=>{
     const directions=selected;
     const changed=c.cc?p.ccDraft!=null&&p.ccSign!==signature:directions.some(i=>{
       const r=c.people[i];
-      return ['invite','brief','noReply','confirm','dispatch','delivery','renew'].some(k=>r[k]!=null)&&r.sign!==model.signature(p,c.brand,c.q,i,c.tt);
+      return ['invite','brief'].some(k=>r[k]!=null)&&r.sign!==model.signature(p,c.brand,c.q,i,c.tt);
     });
     const check=changed?t('合作条件有变动，发送前请核对已编辑的邀约和任务书。','Terms changed. Review edited messages and briefs before sending.'):'';
     const result=[{title:t('合作条件与进度','Terms and status'),paragraphs:nonempty([c.goal,c.rights,p.creatorNotes,check]),
@@ -159,21 +159,11 @@ window.FCPlanBook=(()=>{
       return result;
     }
     if(c.cc)result.push({title:t('品牌合作活动','Creator Connections'),copies:[{label:t('英文活动说明','Campaign invitation'),text:p.ccDraft??activity(c)}]});
-    for(const i of directions){
+    else for(const i of directions){
       const r=c.people[i];
-      const d=detail(c,i),v=c.commitments.persons[i];
-      const labels={invite:['英文邀约','Invitation'],brief:['拍摄任务书','Creative brief'],noReply:['未回复跟进','Follow-up'],confirm:['确认条件','Confirm terms'],dispatch:['寄样通知','Sample dispatch'],delivery:['交稿确认','Delivery'],renew:['授权与续约','Licensing and renewal']};
-      const state=[t('待沟通','To contact'),t('已沟通','Contacted'),t('已确认合作','Confirmed'),t('已寄样','Sample sent'),t('已交付','Delivered')][+r.stage];
-      const verified=model.eligibleMedia(r,c.end);
-      result.push({title:nonempty([r.handle,d.profile??sampleTitle(c,i)]).join(' · '),
-        paragraphs:nonempty([d.screen,d.avoid,r.creator?'https://www.tiktok.com/'+r.creator.handle:'',r.url,r.memo]),
-        headers:[t('合作条件','Terms'),t('拟议安排','Proposed terms')],
-        rows:[[t('人选与进度','Status'),(r.chosen?t('已选','Selected'):t('候选','Candidate'))+' · '+state],
-          [t('成交佣金与单笔估算','Commission per order'),pct(v.rateBp==null?null:v.rateBp/100)+' · '+usd(v.commission)],
-          [t('寄样数量','Samples'),count(v.samples)],[t('固定费用','Fixed fee'),usd(v.fee)],
-          [t('交稿日期','Draft due'),v.dueDate||t('待商定','To agree')],
-          [t('授权与剪辑','Rights and editing'),(verified?t('广告授权覆盖观察期','Ad use verified'):t('广告授权待核验','Ad permission unverified'))+' · '+(r.expiry||'—')+' · '+c.rights]],
-        copies:Object.entries(labels).filter(([k])=>d[k]).map(([k,pair])=>({label:t(...pair),text:r.creator&&r[k]==null&&['invite','brief'].includes(k)?auto(c,i,k):d[k]}))});
+      result.push({title:person(c,i),paragraphs:nonempty([r.creator?'https://www.tiktok.com/'+r.creator.handle:'',r.url,r.memo]),copies:[
+        {label:t('英文邀约','Invitation'),text:r.invite??auto(c,i,'invite')},
+        {label:t('拍摄任务书','Creative brief'),text:r.brief??auto(c,i,'brief')}]});
     }
     if(c.custom)result.push(...c.custom.creators().plan(c));
     return result;

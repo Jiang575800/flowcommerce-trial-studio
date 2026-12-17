@@ -125,6 +125,16 @@ function sync(st){
     body?.classList.remove('fc-book-open');
     return;
   }
+  if(promo&&st.tab==='creators'&&body.querySelector('.p14')){
+   body.classList.remove('fc-book-open');
+   const book=body.querySelector('.fp-holder'),creator=engine.creatorSource();
+   if(book&&creator){
+    const tools=document.createElement('div');
+    book.before(tools);
+    FCCreation.mount(tools,{...engine.creationSource(),creator},'creators','outreach');
+   }
+   return;
+  }
   FCCreation.mount(body,engine.creationSource(),FCCreation.areaOf(st),asset?'promotion':'listing');
  });
  buyerVideoObserver?.disconnect();

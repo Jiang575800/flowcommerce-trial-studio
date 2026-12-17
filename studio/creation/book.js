@@ -3,7 +3,7 @@ window.FCBook=(()=>{
   const tabs=['vision','copy','gallery','rich','story','film','preview','home','ads','creators','calendar','reports']
   const title={vision:['图片观察','Photo review'],copy:['商品文案','Listing copy'],gallery:['商品图片','Gallery'],rich:['详情图文','Rich content'],story:['视频分镜','Storyboard'],film:['视频成片','Video'],preview:['详情预览','Buyer view'],home:['推广策略','Strategy'],ads:['广告投放','Advertising'],creators:['达人合作','Creators'],calendar:['内容排期','Calendar'],reports:['数据复盘','Performance']}
   const fields={
-    text:['正文','Copy'],title:['标题','Title'],headline:['主标题','Heading'],body:['正文','Body'],role:['图片用途','Image role'],prompt:['画面要求','Visual direction'],
+    ccDraft:['英文活动说明','Campaign invitation'],text:['正文','Copy'],title:['标题','Title'],headline:['主标题','Heading'],body:['正文','Body'],role:['图片用途','Image role'],prompt:['画面要求','Visual direction'],
     seconds:['时长（秒）','Seconds'],action:['画面动作','Action'],camera:['机位','Camera'],subtitle:['字幕','Caption'],join:['相邻镜头衔接','Continuity'],voice:['旁白','Voiceover'],
     profile:['合作方向','Specialty'],screen:['筛选标准','Screening'],avoid:['排除与核验','Exclusions'],invite:['英文邀约','Invitation'],brief:['拍摄任务书','Shooting brief'],
     noReply:['未回复跟进','Follow-up'],confirm:['确认条件','Terms'],dispatch:['寄样通知','Sample shipped'],delivery:['交付与回执','Delivery'],renew:['授权与续约','Licensing'],
@@ -34,6 +34,21 @@ window.FCBook=(()=>{
       locale:identity(locale||source.locale||'en-US'),purpose,campaign:identity(source.campaign||'primary'),variant:identity(source.variant)}
     const facts=Object.fromEntries(Object.entries(source.facts||{}).filter(([k,v])=>v&&/^[A-Za-z][\w.-]*$/.test(k)).map(([k,v])=>[k,clean(v)]))
     const snap={name:clean(facts.name||p.name).slice(0,290),facts,sources:[],ratio:tt?'9:16':'16:9'}
+    if(source.creator){
+      const c=source.creator,links={}
+      key.campaign=identity(c.id+'-'+c.account)
+      // Only the selected creator's two editable fields, or the public campaign message.
+      // Keep external links in the merchant's browser, never in a provider request.
+      const values=Object.fromEntries(Object.entries(c.fields).map(([field,value])=>{
+        const urls=links[field]=[]
+        return [field,value.replace(/https?:\/\/[^\s)]+/gi,m=>'[LINK_'+urls.push(m)+']')]
+      }))
+      c.restore=fields=>Object.fromEntries(Object.entries(fields).map(([field,value])=>
+        [field,value.replace(/\[LINK_(\d+)\]/g,(_,i)=>links[field][+i-1]||'')]))
+      for(const [k,v] of Object.entries(c.facts))if(v!=null)facts[k]=clean(v)
+      add('creators','creator',c.id,c.title,values)
+      return {source,key,snap,blocks:list,media}
+    }
     add('vision','vision','seen',text('可见细节，待人工核实','Visible details for review'),{item:'',shape:'',left:'',front:'',bottom:'',background:'',uncertain:''})
     function copyItem(id,title,value,locked){add('copy','copy',id,title,{text:value},{locked:locked?['text']:[]})}
     copyItem('title',text('商品标题','Product title'),copy.title)
@@ -191,7 +206,7 @@ window.FCBook=(()=>{
   // Rebuild only deterministic business paragraphs. The copy, images, edited fields
   // and individual agreements belong to this edition. No replacement by number.
   function project(source,edition){
-    if(!source.plan?.people||!edition.budget||source.merchant||!source.p.n)return edition
+    if(source.creator||!source.plan?.people||!edition.budget||source.merchant||!source.p.n)return edition
     const e=structuredClone(edition),plan=structuredClone(source.plan),v=e.budget
     const dec=n=>n==null?'':String(n/100),tt=source.platform==='tiktok'
     Object.assign(plan,{cost:dec(v.cost),profit:dec(v.profit),daily:dec(v.daily),days:v.days??'',roi:dec(v.target),share:dec(v.shareBp),

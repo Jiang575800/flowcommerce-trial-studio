@@ -303,7 +303,7 @@ window.FCCreationActions=(()=>{
     }
     if(action==='expand'||action==='collapse'){s.expanded=action==='expand';s.history=false}
     if(action==='jump'){
-      if(!s.source.merchant&&(tabs.indexOf(id)>=7)!==(tabs.indexOf(s.section)>=7)){
+      if(!s.source.merchant&&(id==='creators'||(tabs.indexOf(id)>=7)!==(tabs.indexOf(s.section)>=7))){
         if(document.fullscreenElement)await document.exitFullscreen()
         return FCHub.open(s.source.p.n,s.key.platform,tabs.indexOf(id)>=7?id:tabs.indexOf(id)+1)
       }
@@ -332,16 +332,17 @@ window.FCCreationActions=(()=>{
       const ids=action==='images'?values(s,'batch'):row?[id]:[]
       if(action==='images'&&!ids.length)throw Error(t('请选择图片','Select images'))
       const mode=action==='ask'?id:['regen','wholeRich'].includes(action)?'regenerate':['retouch','image','images','allPictures'].includes(action)?'image':'edit'
-      const draft=['fc-opinion',s.scope,revision,s.section,action,id||ids.join(','),p?.id].join(':')
+      const draft=['fc-opinion',s.scope,revision,s.section,action,...(b?.dataset?.field?[b.dataset.field]:[]),id||ids.join(','),p?.id].join(':')
       const legacyPhoto=action==='answer'&&p.spec.section==='gallery'&&p.spec.mode!=='image'
       const type=p?.spec.mode==='image'||legacyPhoto?'image':mode
       s.ask={ids:p?p.spec.ids:ids,mode:type,legacyPhoto,retouch:legacyPhoto||action==='retouch'||action==='continue'&&type==='image',
         includeImages:action==='wholeRich'||s.section==='rich'&&mode==='fill',draft,value:sessionStorage.getItem(draft)||'',
         parent:p?.id,question:p?.state==='clarify'?p.question:null,continuing:action==='continue'}
       if(!p&&s.section==='creators'&&!s.ask.ids.length){
-        s.ask.ids=s.current.blocks.filter(b=>b.kind==='creator'&&b.terms?.chosen).map(b=>b.id)
+        s.ask.ids=s.current.blocks.filter(item=>item.kind==='creator'&&(s.source.creator||item.terms?.chosen)).map(b=>b.id)
         if(!s.ask.ids.length){s.ask=null;throw Error('请先选择合作对象')}
       }
+      if(s.source.creator&&b?.dataset?.field)s.ask.field=b.dataset.field
       if(action==='allPictures'||action==='wholeRich')s.ask.ids=s.current.blocks.filter(x=>x.section===s.section&&!x.locked.length).map(x=>x.id)
       if(action==='answer'&&!legacyPhoto)s.ask.mode=p.spec.mode
       if(!p)s.proposal=null
@@ -359,8 +360,9 @@ window.FCCreationActions=(()=>{
       if(!s.capabilities.ai&&a.mode!=='produce'&&a.mode!=='vision')throw Error(t('暂未配置生成服务，仍可编辑与导出','Generation unavailable. You can still edit and export.'))
       if(media&&!s.snap.sources.length)await update(s)
       const shots=values(s,'shots')
-      const spec={revision,mode:a.mode,ids:shots.length?shots:a.ids,section:s.section,field:select(s,'field')?.value||undefined,instruction:prompt,
+      const spec={revision,mode:a.mode,ids:shots.length?shots:a.ids,section:s.section,field:a.field||select(s,'field')?.value||undefined,instruction:prompt,
         reuse:!select(s,'force')?.checked}
+      if(s.source.creator)a.field=spec.field
       if(a.parent)Object.assign(spec,{answer:a.question?prompt:undefined,parent:a.parent})
       if(a.retouch&&(!a.parent||a.legacyPhoto)){
         spec.retouch=true;spec.current={}
@@ -407,6 +409,11 @@ window.FCCreationActions=(()=>{
       const p=s.proposal
       const result=await send(s,'proposals/'+p.id+'/decisions',{reject:action==='reject',branch:p.base!==s.head.id})
       s.ask=s.plan=s.taskId=s.proposal=null;await refresh(s,result.id);await poll()
+    }
+    if(s.source.creator&&['accept','restore'].includes(action)&&s.head.id===s.current.id){
+      const c=s.source.creator
+      if(!s.node.isConnected||!c.apply(c.restore(s.head.blocks[0].fields)))throw Error(t('新版已保存，当前方案已变化。请重新核对历史版本。','Saved to history. Check the current plan before using it.'))
+      return
     }
     if(action==='budget')s.budget=!s.budget
     if(action==='saveBudget'){
